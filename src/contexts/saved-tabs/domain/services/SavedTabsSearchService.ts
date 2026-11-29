@@ -8,6 +8,7 @@ import {
   resolveCategoryForTabGroup,
 } from './CategoryAssignmentPolicy'
 import { createSavedTabsSearchMatcher } from './SavedTabsSearchMatcher'
+import { resolveUrlCategoryNames } from './TabGroupUrlResolver'
 
 /**
  * 検索条件の入力。
@@ -44,8 +45,8 @@ export type SavedTabsSearchResult = {
 /**
  * 保存タブ検索の本体。
  *
- * `query` を URL / title / domain / category 名に対して部分一致で評価し、
- * カテゴリ名マッチの場合はグループ全体を返す、それ以外は URL 単位で絞り込む。
+ * URL、タイトル、ドメイン、親カテゴリと割り当て済みの子カテゴリ名を検索する。
+ * ドメインや親カテゴリ名が一致した場合はグループ全体を返す。
  *
  * @example
  * ```ts
@@ -82,10 +83,13 @@ export const searchSavedTabs = ({
     const domainMatched = matcher.matchesLabel(
       tabGroupDomainName(context.group),
     )
-    const filteredUrls =
-      categoryMatched || domainMatched
-        ? context.urls
-        : context.urls.filter((url) => matcher.matchesUrl(url))
+    let filteredUrls = context.urls
+    if (!categoryMatched && !domainMatched) {
+      const categoryNameByUrlId = resolveUrlCategoryNames(context.group)
+      filteredUrls = context.urls.filter((url) =>
+        matcher.matchesUrl(url, categoryNameByUrlId.get(url.id)),
+      )
+    }
     if (filteredUrls.length === 0 && !categoryMatched) {
       continue
     }
