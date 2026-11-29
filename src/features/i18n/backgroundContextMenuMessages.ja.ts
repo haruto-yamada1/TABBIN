@@ -9,6 +9,13 @@ const backgroundContextMenuMessagesJa = {
   'background.contextMenu.saveLinkToTabbin': 'リンク先をTABBINに保存',
   'background.contextMenu.saveSameDomainTabs':
     '現在開いているドメインのタブをすべて保存',
+  'background.contextMenu.saveAllTabsOnly':
+    'ウィンドウのすべてのタブを保存（閉じない）',
+  'background.contextMenu.saveAllWindowsTabsOnly':
+    '他のウィンドウを含めすべてのタブを保存（閉じない）',
+  'background.contextMenu.saveCurrentTabOnly': '現在のタブを保存（閉じない）',
+  'background.contextMenu.saveSameDomainTabsOnly':
+    '現在開いているドメインのタブをすべて保存（閉じない）',
   'background.saveTabs.allWindowsSaved':
     'すべてのウィンドウから{{count}}個のタブを保存しました',
   'background.saveTabs.currentTabSaved': '現在のタブを保存しました',
@@ -43,6 +50,9 @@ const backgroundContextMenuMessagesJa = {
   'background.saveTabs.linkAlreadySavedTitle': '保存済み',
   'background.saveTabs.windowTabsSaved':
     '{{count}}個のタブが保存されました。タブを閉じます。',
+  'background.saveTabs.keptOpen': 'タブは閉じていません。',
+  'background.saveTabs.windowTabsSavedKeepOpen':
+    '{{count}}個のタブが保存されました。',
 } as const satisfies Record<
   keyof typeof backgroundContextMenuMessagesEn,
   string

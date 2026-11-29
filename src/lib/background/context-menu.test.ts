@@ -9,6 +9,10 @@ const mocked = vi.hoisted(() => ({
   handleSaveWindowTabs: vi.fn(),
   handleSaveSameDomainTabs: vi.fn(),
   handleSaveAllWindowsTabs: vi.fn(),
+  handleSaveCurrentTabOnly: vi.fn(),
+  handleSaveWindowTabsOnly: vi.fn(),
+  handleSaveSameDomainTabsOnly: vi.fn(),
+  handleSaveAllWindowsTabsOnly: vi.fn(),
   openSavedTabsPage: vi.fn(),
   logger: { error: vi.fn(), warn: vi.fn() },
 }))
@@ -19,6 +23,10 @@ vi.mock('./extension-actions', () => ({
   handleSaveWindowTabs: mocked.handleSaveWindowTabs,
   handleSaveSameDomainTabs: mocked.handleSaveSameDomainTabs,
   handleSaveAllWindowsTabs: mocked.handleSaveAllWindowsTabs,
+  handleSaveCurrentTabOnly: mocked.handleSaveCurrentTabOnly,
+  handleSaveWindowTabsOnly: mocked.handleSaveWindowTabsOnly,
+  handleSaveSameDomainTabsOnly: mocked.handleSaveSameDomainTabsOnly,
+  handleSaveAllWindowsTabsOnly: mocked.handleSaveAllWindowsTabsOnly,
 }))
 vi.mock('./saved-tabs-page', () => ({
   openSavedTabsPage: mocked.openSavedTabsPage,
@@ -41,6 +49,11 @@ const ids = [
   'saveAllTabs',
   'saveSameDomainTabs',
   'saveAllWindowsTabs',
+  'sepSaveOnly',
+  'saveCurrentTabOnly',
+  'saveAllTabsOnly',
+  'saveSameDomainTabsOnly',
+  'saveAllWindowsTabsOnly',
 ]
 const createChromeHarness = () => {
   const listeners = new Set<ClickListener>()
@@ -140,6 +153,10 @@ beforeEach(async () => {
     mocked.handleSaveWindowTabs,
     mocked.handleSaveSameDomainTabs,
     mocked.handleSaveAllWindowsTabs,
+    mocked.handleSaveCurrentTabOnly,
+    mocked.handleSaveWindowTabsOnly,
+    mocked.handleSaveSameDomainTabsOnly,
+    mocked.handleSaveAllWindowsTabsOnly,
     mocked.openSavedTabsPage,
   ]) {
     action.mockResolvedValue([])
@@ -190,6 +207,10 @@ describe('synchronous context menu subscriptions', () => {
     ['saveAllTabs', mocked.handleSaveWindowTabs],
     ['saveSameDomainTabs', mocked.handleSaveSameDomainTabs],
     ['saveAllWindowsTabs', mocked.handleSaveAllWindowsTabs],
+    ['saveCurrentTabOnly', mocked.handleSaveCurrentTabOnly],
+    ['saveAllTabsOnly', mocked.handleSaveWindowTabsOnly],
+    ['saveSameDomainTabsOnly', mocked.handleSaveSameDomainTabsOnly],
+    ['saveAllWindowsTabsOnly', mocked.handleSaveAllWindowsTabsOnly],
     ['openSavedTabs', mocked.openSavedTabsPage],
   ] as const)(
     '%s を翻訳やメニュー構築より先に dispatch し tab 引数を転送しない',
@@ -296,7 +317,7 @@ describe('synchronous context menu subscriptions', () => {
 })
 
 describe('recoverable context menu reconciliation', () => {
-  it('同じ7項目を順序・翻訳・separatorを保って作成し、次回は削除や作成をしない', async () => {
+  it('同じ12項目を順序・翻訳・separatorを保って作成し、次回は削除や作成をしない', async () => {
     const harness = createChromeHarness()
     await subject.reconcileContextMenus()
     expect([...harness.menus.keys()]).toEqual(ids)
@@ -316,8 +337,8 @@ describe('recoverable context menu reconciliation', () => {
     })
     await subject.reconcileContextMenus()
     expect(harness.removeAll).not.toHaveBeenCalled()
-    expect(harness.create).toHaveBeenCalledTimes(7)
-    expect(harness.update).toHaveBeenCalledTimes(14)
+    expect(harness.create).toHaveBeenCalledTimes(12)
+    expect(harness.update).toHaveBeenCalledTimes(24)
   })
 
   it('install/update reset で旧定義を消し、並行 reconcile を直列化する', async () => {
@@ -330,7 +351,7 @@ describe('recoverable context menu reconciliation', () => {
     ])
     expect([...harness.menus.keys()]).toEqual(ids)
     expect(harness.removeAll).toHaveBeenCalledOnce()
-    expect(harness.create).toHaveBeenCalledTimes(14)
+    expect(harness.create).toHaveBeenCalledTimes(24)
   })
 
   it.each([
@@ -412,8 +433,8 @@ describe('recoverable context menu reconciliation', () => {
     expect(harness.menus.get('saveCurrentTab')?.title).toBe(
       'ja:background.contextMenu.saveCurrentTab',
     )
-    expect(harness.update).toHaveBeenCalledTimes(7)
-    expect(harness.menus.size).toBe(7)
+    expect(harness.update).toHaveBeenCalledTimes(12)
+    expect(harness.menus.size).toBe(12)
     expect(mocked.logger.error).toHaveBeenCalledExactlyOnceWith(
       'background_context_menu_reconciliation_failed',
       expect.objectContaining({
@@ -422,7 +443,7 @@ describe('recoverable context menu reconciliation', () => {
       }),
     )
     await subject.reconcileContextMenus()
-    expect(harness.menus.size).toBe(7)
+    expect(harness.menus.size).toBe(12)
     expect(harness.menus.get('openSavedTabs')?.title).toBe(
       'ja:background.contextMenu.openSavedTabs',
     )
@@ -444,7 +465,7 @@ describe('recoverable context menu reconciliation', () => {
     expect([...harness.menus.keys()]).toEqual(
       ids.filter((id) => !failedIds.has(id)),
     )
-    expect(harness.update).toHaveBeenCalledTimes(7)
+    expect(harness.update).toHaveBeenCalledTimes(12)
     expect(mocked.logger.error).toHaveBeenCalledExactlyOnceWith(
       'background_context_menu_reconciliation_failed',
       expect.objectContaining({
@@ -454,7 +475,7 @@ describe('recoverable context menu reconciliation', () => {
     )
     harness.create.mockImplementation(create)
     await subject.reconcileContextMenus()
-    expect(harness.menus.size).toBe(7)
+    expect(harness.menus.size).toBe(12)
   })
 
   it('前項目の browser callback 完了まで次項目を開始せず挿入順を保つ', async () => {
@@ -527,7 +548,7 @@ describe('recoverable context menu reconciliation', () => {
     listener({ other: { newValue: true } }, 'local')
     await Promise.resolve()
     expect(harness.update).not.toHaveBeenCalled()
-    expect(harness.create).toHaveBeenCalledTimes(7)
+    expect(harness.create).toHaveBeenCalledTimes(12)
     expect(harness.removeAll).not.toHaveBeenCalled()
   })
 })

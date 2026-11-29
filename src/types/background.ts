@@ -317,6 +317,11 @@ export type ContextMenuId =
   | 'saveLinkToTabbin'
   | 'saveSameDomainTabs'
   | 'saveAllWindowsTabs'
+  | 'sepSaveOnly'
+  | 'saveCurrentTabOnly'
+  | 'saveAllTabsOnly'
+  | 'saveSameDomainTabsOnly'
+  | 'saveAllWindowsTabsOnly'
 
 /**
  * クリック動作型

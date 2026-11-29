@@ -39,10 +39,14 @@ vi.mock('./notification', () => ({
 import {
   handleExtensionActionClick,
   handleSaveAllWindowsTabs,
+  handleSaveAllWindowsTabsOnly,
   handleSaveCurrentTab,
+  handleSaveCurrentTabOnly,
   handleSaveLink,
   handleSaveSameDomainTabs,
+  handleSaveSameDomainTabsOnly,
   handleSaveWindowTabs,
+  handleSaveWindowTabsOnly,
 } from './extension-actions'
 
 type SendTabMessage = (
@@ -317,6 +321,84 @@ describe('extension-actions モジュール', () => {
       })
     },
   )
+
+  describe('保存のみモード (#1011)', () => {
+    const saveOnlyActions = [
+      ['current', handleSaveCurrentTabOnly, 1],
+      ['window', handleSaveWindowTabsOnly, 2],
+      ['domain', handleSaveSameDomainTabsOnly, 2],
+      ['all windows', handleSaveAllWindowsTabsOnly, 2],
+    ] as const
+
+    it.each(saveOnlyActions)(
+      '%s: 保存してもタブを1枚も閉じず、閉じていない旨を通知する',
+      async (_name, save, savedCount) => {
+        const chromeTabs = createChromeTabsHarness()
+        chromeTabs.setTabs([
+          tab({ id: 10, title: 'A', url: 'https://example.test/a' }),
+          tab({
+            active: false,
+            id: 11,
+            title: 'B',
+            url: 'https://example.test/b',
+          }),
+        ])
+
+        const result = await save()
+
+        expect(result).toHaveLength(savedCount)
+        expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledOnce()
+        expect(chromeTabs.remove).not.toHaveBeenCalled()
+        const [, message] = mocked.showNotification.mock.calls.at(-1) ?? []
+        expect(message).toContain('タブは閉じていません。')
+        expect(message).not.toContain('タブを閉じます')
+      },
+    )
+
+    it('window: 保存のみの通知本文は閉鎖を示唆しない', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([
+        tab({ id: 10, title: 'A', url: 'https://example.test/a' }),
+        tab({
+          active: false,
+          id: 11,
+          title: 'B',
+          url: 'https://example.test/b',
+        }),
+      ])
+
+      await handleSaveWindowTabsOnly()
+
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        '2個のタブが保存されました。\nタブは閉じていません。',
+      )
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+    })
+
+    it('永続化に失敗した場合は拒否し、タブを閉じずに再試行を促す', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([tab({ id: 10, url: 'https://example.test/a' })])
+      const error = new Error('private failure detail')
+      mocked.dataPlaneSaveTabs.mockRejectedValueOnce(error)
+
+      await expect(handleSaveCurrentTabOnly()).rejects.toThrow(error)
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブの保存を完了できませんでした',
+        'タブは閉じていません。保存状態を確認してから、もう一度保存してください。',
+      )
+    })
+
+    it('対象がすべて除外URLの場合は保存せず、タブも閉じない', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([tab({ id: 10, url: 'https://ignore.example/a' })])
+
+      await expect(handleSaveWindowTabsOnly()).resolves.toEqual([])
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+    })
+  })
 
   it.each([
     ['window', handleSaveWindowTabs],

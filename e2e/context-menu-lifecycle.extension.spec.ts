@@ -16,6 +16,11 @@ test('context menus survive an MV3 worker wake and recover a missing action with
     'saveAllTabs',
     'saveSameDomainTabs',
     'saveAllWindowsTabs',
+    'sepSaveOnly',
+    'saveCurrentTabOnly',
+    'saveAllTabsOnly',
+    'saveSameDomainTabsOnly',
+    'saveAllWindowsTabsOnly',
   ]
   await expect
     .poll(async () =>
