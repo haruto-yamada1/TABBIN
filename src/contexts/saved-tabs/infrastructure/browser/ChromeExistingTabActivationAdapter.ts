@@ -9,6 +9,7 @@ type BrowserTab = {
   readonly id?: number
   readonly windowId?: number
   readonly url?: string | undefined
+  readonly pendingUrl?: string | undefined
   readonly active?: boolean
   readonly incognito?: boolean | undefined
   readonly lastAccessed?: number | undefined
@@ -50,6 +51,15 @@ const isTabId = (id: number | undefined): id is number =>
 const isWindowId = (id: number | undefined): id is number =>
   typeof id === 'number' && Number.isInteger(id) && id >= 0
 
+/**
+ * `pendingUrl` が確定 URL と異なるタブは、別 URL へ移動中であり
+ * 現在の URL で再利用してはいけない (CodeRabbit 指摘, PR #1184)。
+ */
+const isNavigatingElsewhere = (tab: BrowserTab): boolean =>
+  typeof tab.pendingUrl === 'string' &&
+  tab.pendingUrl.length > 0 &&
+  tab.pendingUrl !== tab.url
+
 const toCandidate = (
   tab: BrowserTab,
   currentWindowId: number | undefined,
@@ -58,7 +68,8 @@ const toCandidate = (
   if (
     tab.incognito !== false ||
     !isTabId(tab.id) ||
-    !isWindowId(tab.windowId)
+    !isWindowId(tab.windowId) ||
+    isNavigatingElsewhere(tab)
   ) {
     return undefined
   }
@@ -93,12 +104,46 @@ const isActivatableTab = (
     tab.incognito !== false ||
     !isWindowId(tab.windowId) ||
     tab.windowId !== windowId ||
-    typeof tab.url !== 'string'
+    typeof tab.url !== 'string' ||
+    isNavigatingElsewhere(tab)
   ) {
     return false
   }
   try {
     return hasSameUrlIdentity(tab.url, expectedUrl)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * タブを含むウィンドウを前面化する。既に現在のウィンドウなら不要。
+ * 別ウィンドウではフォーカスが完了した場合だけ成功とし、API の欠落・
+ * 失敗時は `false` を返して呼び出し側のフォールバックへ進める
+ * (CodeRabbit 指摘, PR #1184)。
+ */
+const focusContainingWindow = async (
+  api: BrowserExistingTabApi | undefined,
+  windowId: number,
+): Promise<boolean> => {
+  let currentWindowId: number | undefined
+  try {
+    const currentWindow = await api?.windows?.getCurrent?.()
+    currentWindowId = isWindowId(currentWindow?.id)
+      ? currentWindow.id
+      : undefined
+  } catch {
+    currentWindowId = undefined
+  }
+  if (currentWindowId === windowId) {
+    return true
+  }
+  if (!api?.windows?.update) {
+    return false
+  }
+  try {
+    await api.windows.update(windowId, { focused: true })
+    return true
   } catch {
     return false
   }
@@ -154,15 +199,18 @@ export const createChromeExistingTabActivationAdapter = (
         if (!isActivatableTab(tab, tabId, windowId, expectedUrl)) {
           return false
         }
-        await tabs.update(tabId, { active: true })
-        // Focus the containing window when the tab lives elsewhere.
-        // Window focus failure does not undo the tab activation.
-        try {
-          await api?.windows?.update?.(windowId, { focused: true })
-        } catch {
-          // The tab itself is already active in its window.
+        const updated = await tabs.update(tabId, { active: true })
+        // The tab may have navigated between re-verification and
+        // activation; only report success when the updated tab still
+        // shows the expected URL (CodeRabbit 指摘, PR #1184).
+        if (
+          !updated ||
+          typeof updated.url !== 'string' ||
+          !hasSameUrlIdentity(updated.url, expectedUrl)
+        ) {
+          return false
         }
-        return true
+        return await focusContainingWindow(api, windowId)
       } catch {
         return false
       }

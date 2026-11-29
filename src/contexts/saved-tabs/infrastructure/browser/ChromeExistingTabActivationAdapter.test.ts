@@ -6,6 +6,7 @@ type TestTab = {
   id?: number
   windowId?: number
   url?: string
+  pendingUrl?: string
   active?: boolean
   incognito?: boolean
   lastAccessed?: number
@@ -220,7 +221,7 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
     ])
   })
 
-  it('ウィンドウのフォーカスに失敗してもタブ活性化は成功扱いにする', async () => {
+  it('別ウィンドウのフォーカスに失敗した場合は成功を返さない', async () => {
     const port = createChromeExistingTabActivationAdapter({
       getApi: () => ({
         tabs: {
@@ -230,9 +231,15 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
             url: 'https://example.com/a',
             windowId: 2,
           }),
-          update: async () => undefined,
+          update: async (id: number) => ({
+            id,
+            incognito: false,
+            url: 'https://example.com/a',
+            windowId: 2,
+          }),
         },
         windows: {
+          getCurrent: async () => ({ id: 10 }),
           update: async () => {
             throw new Error('cannot focus')
           },
@@ -245,7 +252,81 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
         tabId: 1,
         windowId: 2,
       }),
+    ).resolves.toBe(false)
+  })
+
+  it('同じウィンドウのタブはウィンドウフォーカスなしで成功する', async () => {
+    const { api, focusedWindows } = createApi(
+      [{ id: 7, incognito: false, url: 'https://example.com/a', windowId: 10 }],
+      10,
+    )
+    const port = createChromeExistingTabActivationAdapter({
+      getApi: () => api,
+    })
+    await expect(
+      port.activateTab({
+        expectedUrl: 'https://example.com/a',
+        tabId: 7,
+        windowId: 10,
+      }),
     ).resolves.toBe(true)
+    expect(focusedWindows).toEqual([])
+  })
+
+  it('別 URL へ移動中 (pendingUrl) のタブは候補から除外し活性化もしない', async () => {
+    const { api, updated } = createApi([
+      {
+        id: 7,
+        incognito: false,
+        pendingUrl: 'https://example.com/elsewhere',
+        url: 'https://example.com/a',
+        windowId: 10,
+      },
+    ])
+    const port = createChromeExistingTabActivationAdapter({
+      getApi: () => api,
+    })
+    await expect(port.listOpenTabs()).resolves.toEqual([])
+    await expect(
+      port.activateTab({
+        expectedUrl: 'https://example.com/a',
+        tabId: 7,
+        windowId: 10,
+      }),
+    ).resolves.toBe(false)
+    expect(updated).toEqual([])
+  })
+
+  it('活性化直後にタブ URL が変わっていたら成功を返さない', async () => {
+    const port = createChromeExistingTabActivationAdapter({
+      getApi: () => ({
+        tabs: {
+          get: async (id: number) => ({
+            id,
+            incognito: false,
+            url: 'https://example.com/a',
+            windowId: 10,
+          }),
+          update: async (id: number) => ({
+            id,
+            incognito: false,
+            url: 'https://example.com/moved',
+            windowId: 10,
+          }),
+        },
+        windows: {
+          getCurrent: async () => ({ id: 10 }),
+          update: async () => ({}),
+        },
+      }),
+    })
+    await expect(
+      port.activateTab({
+        expectedUrl: 'https://example.com/a',
+        tabId: 1,
+        windowId: 10,
+      }),
+    ).resolves.toBe(false)
   })
 
   it('再確認で URL が無効文字列の場合は活性化しない', async () => {
