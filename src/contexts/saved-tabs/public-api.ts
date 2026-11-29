@@ -12,6 +12,13 @@
  * 実装詳細や branded entity の生成口は含めない。
  */
 
+export {
+  normalizeEmbedding,
+  rankExactFirst,
+  rankLexicalCandidates,
+  rankSemanticCandidates,
+  reciprocalRankFusion,
+} from './domain/services/SavedTabsSemanticRanking'
 export { normalizeDomainString } from './domain/value-objects/DomainName'
 
 export type { ExpiredUrlRecoveryDto } from './application/dto/ExpiredUrlRecoveryDto'

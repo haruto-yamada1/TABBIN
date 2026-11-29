@@ -880,6 +880,46 @@ const coreMessagesEn = {
     'This category now has assigned domains, so it was not deleted.',
   'savedTabs.emptyCategoriesTitle': 'Empty categories',
   'savedTabs.searchPlaceholder': 'Search',
+  'savedTabs.semanticSearch.allScopes': 'All categories',
+  'savedTabs.semanticSearch.build': 'Build index',
+  'savedTabs.semanticSearch.delete': 'Delete index',
+  'savedTabs.semanticSearch.enable': 'Enable semantic search',
+  'savedTabs.semanticSearch.error.changed':
+    'The saved tabs or index changed during the operation. Standard search is available below. Update the index if needed, then try again.',
+  'savedTabs.semanticSearch.error.storage':
+    'The index could not be saved or read. Standard search is available below. Check available storage and try rebuilding the index.',
+  'savedTabs.semanticSearch.error.unavailable':
+    'Ollama or the selected model is unavailable. Standard search is available below. Check the Ollama setup and try again.',
+  'savedTabs.semanticSearch.favorites': 'Favorites only',
+  'savedTabs.semanticSearch.indexPhase.building':
+    'Indexing {{indexed}} of {{total}}…',
+  'savedTabs.semanticSearch.indexPhase.idle':
+    'Build the index to use semantic search.',
+  'savedTabs.semanticSearch.indexPhase.ready':
+    'Indexed {{indexed}} of {{total}}.',
+  'savedTabs.semanticSearch.indexPhase.stopped':
+    'Indexing stopped at {{indexed}} of {{total}}.',
+  'savedTabs.semanticSearch.mode': 'Search mode',
+  'savedTabs.semanticSearch.model': 'Embedding model',
+  'savedTabs.semanticSearch.noResults': 'No semantic results in this scope.',
+  'savedTabs.semanticSearch.ordinary': 'Standard search',
+  'savedTabs.semanticSearch.privacy':
+    'Indexing sends only tab titles, URL paths and domains to Ollama on this device. Ollama receives the search phrase when you run a semantic search.',
+  'savedTabs.semanticSearch.progress': 'Index progress',
+  'savedTabs.semanticSearch.queryHelp':
+    'Enter what you remember in the search box above, then run semantic search.',
+  'savedTabs.semanticSearch.resultCount': 'Semantic results ({{count}})',
+  'savedTabs.semanticSearch.results': 'Semantic results',
+  'savedTabs.semanticSearch.run': 'Run semantic search',
+  'savedTabs.semanticSearch.scope': 'Category',
+  'savedTabs.semanticSearch.searching': 'Searching with Ollama…',
+  'savedTabs.semanticSearch.semantic': 'Semantic search',
+  'savedTabs.semanticSearch.setup': 'Ollama setup',
+  'savedTabs.semanticSearch.setupHelp':
+    'Start Ollama and run the command below to install the selected model. If Ollama denies access, add the exact extension origin (scheme and host from this page address) to OLLAMA_ORIGINS and restart Ollama. Then build the index.',
+  'savedTabs.semanticSearch.size': 'Index uses {{size}}.',
+  'savedTabs.semanticSearch.stop': 'Stop indexing',
+  'savedTabs.semanticSearch.update': 'Update index',
   'savedTabs.sort.asc': 'Saved date ascending',
   'savedTabs.sort.default': 'Default',
   'savedTabs.sort.desc': 'Saved date descending',

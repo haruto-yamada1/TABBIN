@@ -872,6 +872,47 @@ const coreMessagesJa = {
     'ドメインが割り当てられたため削除できませんでした。',
   'savedTabs.emptyCategoriesTitle': '空のカテゴリ',
   'savedTabs.searchPlaceholder': '検索',
+  'savedTabs.semanticSearch.allScopes': 'すべてのカテゴリ',
+  'savedTabs.semanticSearch.build': 'インデックスを作成',
+  'savedTabs.semanticSearch.delete': 'インデックスを削除',
+  'savedTabs.semanticSearch.enable': '意味検索を有効にする',
+  'savedTabs.semanticSearch.error.changed':
+    '操作中に保存済みタブまたはインデックスが更新されました。下の通常検索を使えます。必要に応じてインデックスを更新し、もう一度お試しください。',
+  'savedTabs.semanticSearch.error.storage':
+    'インデックスを保存または読み込みできませんでした。下の通常検索を使えます。空き容量を確認し、インデックスを作り直してください。',
+  'savedTabs.semanticSearch.error.unavailable':
+    'Ollama または選択中のモデルを利用できません。下の通常検索を使えます。Ollama の設定手順を確認してから、もう一度お試しください。',
+  'savedTabs.semanticSearch.favorites': 'お気に入りのみ',
+  'savedTabs.semanticSearch.indexPhase.building':
+    '{{total}} 件中 {{indexed}} 件をインデックスに登録済み…',
+  'savedTabs.semanticSearch.indexPhase.idle':
+    '意味検索を使うにはインデックスを作成してください。',
+  'savedTabs.semanticSearch.indexPhase.ready':
+    '{{total}} 件中 {{indexed}} 件をインデックスに登録済みです。',
+  'savedTabs.semanticSearch.indexPhase.stopped':
+    '{{total}} 件中 {{indexed}} 件でインデックスの作成を停止しました。',
+  'savedTabs.semanticSearch.mode': '検索モード',
+  'savedTabs.semanticSearch.model': '埋め込みモデル',
+  'savedTabs.semanticSearch.noResults':
+    'この範囲で意味検索の結果はありません。',
+  'savedTabs.semanticSearch.ordinary': '通常検索',
+  'savedTabs.semanticSearch.privacy':
+    'インデックスの作成時には、タブのタイトル、URL のパス、ドメインだけをこの端末の Ollama に送信します。意味検索を実行すると、検索語を Ollama に送信します。',
+  'savedTabs.semanticSearch.progress': 'インデックスの進捗',
+  'savedTabs.semanticSearch.queryHelp':
+    '上の検索欄に覚えていることを入力し、意味検索を実行してください。',
+  'savedTabs.semanticSearch.resultCount': '意味検索の結果（{{count}} 件）',
+  'savedTabs.semanticSearch.results': '意味検索の結果',
+  'savedTabs.semanticSearch.run': '意味検索を実行',
+  'savedTabs.semanticSearch.scope': 'カテゴリ',
+  'savedTabs.semanticSearch.searching': 'Ollama で検索しています…',
+  'savedTabs.semanticSearch.semantic': '意味検索',
+  'savedTabs.semanticSearch.setup': 'Ollama の設定手順',
+  'savedTabs.semanticSearch.setupHelp':
+    'Ollama を起動し、以下のコマンドで選択したモデルをインストールします。アクセスが拒否されたら、この画面の URL のスキームとホストを OLLAMA_ORIGINS に追加して Ollama を再起動します。その後、インデックスを作成してください。',
+  'savedTabs.semanticSearch.size': 'インデックスの使用容量は {{size}} です。',
+  'savedTabs.semanticSearch.stop': 'インデックスの作成を停止',
+  'savedTabs.semanticSearch.update': 'インデックスを更新',
   'savedTabs.sort.asc': '保存日時の昇順',
   'savedTabs.sort.default': 'デフォルト',
   'savedTabs.sort.desc': '保存日時の降順',

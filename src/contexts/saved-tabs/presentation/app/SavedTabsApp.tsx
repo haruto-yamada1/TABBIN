@@ -12,7 +12,6 @@ import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/create
 import { savedTabsDefaultUserSettings as defaultUserSettings } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import { CategoryReorderFooter } from '@/contexts/saved-tabs/presentation/components/Footer'
-import { Header } from '@/contexts/saved-tabs/presentation/components/Header' // ヘッダーコンポーネントをインポート
 import { CustomModeContainer } from '@/contexts/saved-tabs/presentation/containers/CustomModeContainer'
 import { DomainModeContainer } from '@/contexts/saved-tabs/presentation/containers/DomainModeContainer'
 import { useDomainModeController } from '@/contexts/saved-tabs/presentation/controllers/useDomainModeController'
@@ -55,6 +54,7 @@ import {
   useOpenTabsRows,
   useSavedTabsStorageSync,
 } from './savedTabsApp.helpers'
+import { SavedTabsSearchView } from './SavedTabsSearchView'
 
 // eslint-disable-next-line import/no-unassigned-import
 import '@/assets/global.css'
@@ -79,6 +79,13 @@ const useSaveAllOpenTabs = (
       throw new Error('saveAllOpenTabs failed in background')
     }
   }, [messagingPort])
+
+const selectCategoryManagementUseCases = (useCases: SavedTabsUseCases) => ({
+  renameParentCategory: useCases.renameParentCategory,
+  addDomainToParentCategory: useCases.addDomainToParentCategory,
+  removeDomainFromParentCategory: useCases.removeDomainFromParentCategory,
+  deleteParentCategory: useCases.deleteParentCategory,
+})
 
 const useSavedTabsAppView = ({
   controller,
@@ -235,15 +242,16 @@ const useSavedTabsAppView = ({
     () => buildPresentationCategoryLookup(categories),
     [categories],
   )
-  const { handleOpenTab, handleOpenAllTabs } = useTabOpeningHandlers({
-    savedTabsUseCases,
-    deps,
-    settings,
-    categories,
-    refreshTabGroupsWithUrls,
-    setCustomProjects,
-    t,
-  })
+  const { handleOpenTab, handleOpenSavedTab, handleOpenAllTabs } =
+    useTabOpeningHandlers({
+      savedTabsUseCases,
+      deps,
+      settings,
+      categories,
+      refreshTabGroupsWithUrls,
+      setCustomProjects,
+      t,
+    })
 
   const {
     handleDeleteGroup,
@@ -498,19 +506,8 @@ const useSavedTabsAppView = ({
     [deps.categoryAssignmentPort, savedTabsUseCases.getSavedTabsPageData],
   )
   const categoryManagementModalUseCases = useMemo(
-    () => ({
-      renameParentCategory: savedTabsUseCases.renameParentCategory,
-      addDomainToParentCategory: savedTabsUseCases.addDomainToParentCategory,
-      removeDomainFromParentCategory:
-        savedTabsUseCases.removeDomainFromParentCategory,
-      deleteParentCategory: savedTabsUseCases.deleteParentCategory,
-    }),
-    [
-      savedTabsUseCases.renameParentCategory,
-      savedTabsUseCases.addDomainToParentCategory,
-      savedTabsUseCases.removeDomainFromParentCategory,
-      savedTabsUseCases.deleteParentCategory,
-    ],
+    () => selectCategoryManagementUseCases(savedTabsUseCases),
+    [savedTabsUseCases],
   )
   const mainContent =
     viewMode === 'domain' ? (
@@ -598,7 +595,11 @@ const useSavedTabsAppView = ({
         } py-2${isDomainEmptyState ? ' relative' : ''}`}
       >
         <h1 className='sr-only'>{t('sidebar.tabList')}</h1>
-        <Header
+        <SavedTabsSearchView
+          semanticSearch={savedTabsUseCases.semanticSearch}
+          includeParentCategories={settings.enableCategories}
+          sourceCategories={categories}
+          onOpenSavedTab={handleOpenSavedTab}
           tabGroups={tabGroups}
           filteredTabGroups={headerFilteredTabGroups}
           customProjects={customProjects}
@@ -617,10 +618,11 @@ const useSavedTabsAppView = ({
           assignDomainToCategoryUseCase={
             savedTabsUseCases.assignDomainToCategory
           }
-        />
-        <SavedTabsCardCollapseContext value={cardCollapsePolicy}>
-          {mainContent}
-        </SavedTabsCardCollapseContext>
+        >
+          <SavedTabsCardCollapseContext value={cardCollapsePolicy}>
+            {mainContent}
+          </SavedTabsCardCollapseContext>
+        </SavedTabsSearchView>
         {shouldShowCategoryReorderFooter && (
           <CategoryReorderFooter
             // eslint-disable-next-line typescript/no-misused-promises

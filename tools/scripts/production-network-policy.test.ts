@@ -502,6 +502,10 @@ describe('production network call-site inventory', () => {
         kind: 'fetch',
         path: 'src/components/ai-elements/prompt-input.tsx',
       },
+      {
+        kind: 'fetch',
+        path: 'src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts',
+      },
     ])
     expect(() =>
       assertProductionNetworkCallsiteInventory(callsites),

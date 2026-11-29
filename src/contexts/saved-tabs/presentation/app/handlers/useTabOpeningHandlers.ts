@@ -80,58 +80,66 @@ export const useTabOpeningHandlers = ({
     },
     [t],
   )
-  const handleOpenTab = useCallback(
-    async (url: string) => {
-      await runOpening([url], 'single', async () => {
-        const lookup = await savedTabsUseCases.findUrlRecordByUrl({ url })
+  const openSaved = useCallback(
+    async (id: string) => {
+      const snapshot = settings.removeTabAfterOpen
+        ? await savedTabsUseCases.buildSavedTabsSnapshot({
+            parentCategories: toDomainParentCategories(categories),
+          })
+        : undefined
 
-        if (!lookup.record) {
-          await deps.browserTabPort.open({ url })
-          return
-        }
-
-        const snapshot = settings.removeTabAfterOpen
-          ? await savedTabsUseCases.buildSavedTabsSnapshot({
-              parentCategories: toDomainParentCategories(categories),
-            })
-          : undefined
-
-        const result = await savedTabsUseCases.openSavedUrl({
-          origin: 'click',
-          settings: {
-            removeTabAfterExternalDrop: false,
-            removeTabAfterOpen: settings.removeTabAfterOpen,
-          },
-          urlRecordId: lookup.record.id,
-        })
-
-        if (snapshot && result.snapshot) {
-          try {
-            await refreshTabGroupsWithUrls()
-            showOpenedUrlsUndoToast({
-              count: 1,
-              refreshTabGroupsWithUrls,
-              savedTabsUseCases,
-              setCustomProjects,
-              snapshot,
-              t,
-            })
-          } catch {
-            toast.error(t('savedTabs.tab.openUpdateError'))
-          }
-        }
+      const result = await savedTabsUseCases.openSavedUrl({
+        origin: 'click',
+        settings: {
+          removeTabAfterExternalDrop: false,
+          removeTabAfterOpen: settings.removeTabAfterOpen,
+        },
+        urlRecordId: id,
       })
+
+      if (snapshot && result.snapshot) {
+        try {
+          await refreshTabGroupsWithUrls()
+          showOpenedUrlsUndoToast({
+            count: 1,
+            refreshTabGroupsWithUrls,
+            savedTabsUseCases,
+            setCustomProjects,
+            snapshot,
+            t,
+          })
+        } catch {
+          toast.error(t('savedTabs.tab.openUpdateError'))
+        }
+      }
     },
     [
-      runOpening,
       savedTabsUseCases,
-      deps,
       settings.removeTabAfterOpen,
       categories,
       refreshTabGroupsWithUrls,
       setCustomProjects,
       t,
     ],
+  )
+
+  const handleOpenSavedTab = useCallback(
+    async (id: string) => runOpening([id], 'single', async () => openSaved(id)),
+    [openSaved, runOpening],
+  )
+
+  const handleOpenTab = useCallback(
+    async (url: string) => {
+      await runOpening([url], 'single', async () => {
+        const lookup = await savedTabsUseCases.findUrlRecordByUrl({ url })
+        if (lookup.record) {
+          await openSaved(lookup.record.id)
+        } else {
+          await deps.browserTabPort.open({ url })
+        }
+      })
+    },
+    [deps.browserTabPort, openSaved, runOpening, savedTabsUseCases],
   )
 
   const handleOpenAllTabs = useCallback(
@@ -185,5 +193,5 @@ export const useTabOpeningHandlers = ({
     ],
   )
 
-  return { handleOpenTab, handleOpenAllTabs }
+  return { handleOpenTab, handleOpenSavedTab, handleOpenAllTabs }
 }

@@ -173,9 +173,8 @@ unchanged; optional page access is not an approved outbound destination.
 
 ### `http://localhost:11434/*` and `http://127.0.0.1:11434/*`
 
-Purpose: connect to the user's own local Ollama service for AI chat. These are
-loopback hosts only. They are not remote servers, not LAN hosts, and not cloud
-endpoints.
+These loopback host permissions connect to the user's own local Ollama
+service for AI chat and opt-in saved-tab semantic search.
 
 Primary usage sites:
 
@@ -184,6 +183,9 @@ Primary usage sites:
 - `src/lib/background/ai-chat.ts` — sends the user's prompt, chat history,
   attachments, system instructions, and locally derived saved-tab context to the
   configured local Ollama origin via `ai-sdk-ollama`.
+- `src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts`
+  sends selected saved-tab metadata and submitted queries to a verified local
+  embedding model.
 
 Review notes: the host permission exists solely so the extension can call the
 user's local Ollama runtime. The CSP `connect-src` is pinned to the same

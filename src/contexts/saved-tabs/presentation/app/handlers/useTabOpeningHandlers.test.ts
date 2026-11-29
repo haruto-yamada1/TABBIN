@@ -60,11 +60,35 @@ describe('URL opening handlers', () => {
 
     expect(Object.keys(result.current).toSorted()).toEqual([
       'handleOpenAllTabs',
+      'handleOpenSavedTab',
       'handleOpenTab',
     ])
     expect(notifications.info).not.toHaveBeenCalled()
     expect(notifications.success).not.toHaveBeenCalled()
     expect(notifications.error).not.toHaveBeenCalled()
+  })
+
+  it('opens a ranked result by its saved ID and never opens an unsaved fallback', async () => {
+    const browserOpen = vi.fn(async (input: { readonly url: string }) => input)
+    const openSavedUrl = vi.fn(async () => {
+      throw new Error('Saved record was deleted')
+    })
+    const { result } = setup(browserOpen, {
+      savedTabsUseCases: createSavedTabsUseCasesStub({ openSavedUrl }),
+    })
+    await act(async () => {
+      await result.current.handleOpenSavedTab('deleted-record-id')
+    })
+    expect(openSavedUrl).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        urlRecordId: 'deleted-record-id',
+        origin: 'click',
+      }),
+    )
+    expect(browserOpen).not.toHaveBeenCalled()
+    expect(notifications.error).toHaveBeenCalledExactlyOnceWith(
+      'savedTabs.tab.openError',
+    )
   })
 
   it.each([false, true])(

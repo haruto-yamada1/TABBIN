@@ -134,10 +134,14 @@ returns to the default order; preferences for absent IDs remain inert.
 
 | LINK-CAPTURE-SETTINGS | linkCaptureSettings | explicit mutation | options/background/content | updateLinkCaptureSettings | `src/lib/storage/link-capture-settings.ts` | One capture preference | One capture preference | Yes | Shared exclusive Web Lock across gesture sections and Options pages; latest read and partial merge inside lock; unavailable coordination fails closed | UI state | Two opt-in booleans and independent rectangle/click shortcuts; code/key labels bounded to 64 characters | Strict schema and collision validation; legacy rectangle preference preserved with click default OFF; healthy missing read defaults both OFF; explicit permission grant before enabling | Chrome onChanged | Chrome device-local opt-in preference; outside userSettings, Backup V2 and recovery |
 
-The three IndexedDB mutation files below are shared physical boundaries.
+| SEMANTIC-SEARCH-INDEX | Local saved-URL semantic index | explicit mutation | saved-tabs page | Enable, build, reconcile, stop, or clear semantic search | `src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSemanticIndexRepository.ts` | Settings and generation, hashed source metadata, Float32 vectors | Separate settings and embedding stores | Yes | IndexedDB transaction, generation fence, source revision guard | Semantic search status | 10,000 indexed URLs and 48 MiB of row payloads | Opt-in, model identity and dimensions, source-hash pruning | Read on demand | Derived IndexedDB, excluded from Backup V2 and recovery |
+
+The three Persistence V2 mutation files below are shared physical boundaries.
 Saved-tabs, AI-history, and analytics writer rows intentionally point to the
 same UnitOfWork; their compositions select the appropriate logical changes.
-Replacement and recovery snapshot writers have separate transactions.
+Replacement and recovery snapshot writers have separate transactions. The
+semantic search writer uses its own database for device-local settings and
+derived vectors.
 
 Settings policy reads and their destructive-operation gates are documented in
 [user-settings-read-safety.md](user-settings-read-safety.md). Auto-delete period
@@ -157,6 +161,7 @@ valid stored settings and cannot authorize mutations.
 - `src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceRecoverySnapshotRepository.ts`
 - `src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter.ts`
 - `src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork.ts`
+- `src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSemanticIndexRepository.ts`
 - `src/entrypoints/background.ts`
 - `src/features/navigation/app/AppRouter.tsx`
 - `src/features/options/hooks/useColorSettings.ts`

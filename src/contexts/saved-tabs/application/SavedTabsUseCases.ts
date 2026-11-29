@@ -4,6 +4,7 @@ import type { GetCustomProjectsQuery } from './queries/GetCustomProjectsQuery'
 import type { GetCustomProjectUndoSnapshotQuery } from './queries/GetCustomProjectUndoSnapshotQuery'
 import type { GetSavedTabsPageDataQuery } from './queries/GetSavedTabsPageDataQuery'
 import type { GetSavedTabsQuery } from './queries/GetSavedTabsQuery'
+import type { SemanticSearchService } from './services/SemanticSearchService'
 import type { AddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import type { AddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
 import type { AddUrlToCustomProjectUseCase } from './use-cases/AddUrlToCustomProjectUseCase'
@@ -80,6 +81,7 @@ import type { UpdateCustomProjectNameUseCase } from './use-cases/UpdateCustomPro
  * および `src/app/composition/createSavedTabsUseCases.ts` が提供する。
  */
 export type SavedTabsUseCases = {
+  readonly semanticSearch?: SemanticSearchService
   readonly setSavedUrlFavorite: SetSavedUrlFavoriteUseCase
   readonly openSavedUrl: OpenSavedUrlUseCase
   readonly openAllSavedUrls: OpenAllSavedUrlsUseCase

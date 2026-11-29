@@ -70,6 +70,7 @@ export const createNativeIndexedDbSavedTabsRuntime = ({
 
 export const createIndexedDbSavedTabsUseCases = (
   options: CreateIndexedDbSavedTabsUseCasesOptions,
+  semanticSearch?: SavedTabsUseCases['semanticSearch'],
 ): SavedTabsUseCases => {
   const runtime = createNativeIndexedDbSavedTabsRuntime(options)
   const createSessionUseCases = (state: IndexedDbSavedTabsMutableState) =>
@@ -109,6 +110,9 @@ export const createIndexedDbSavedTabsUseCases = (
     {},
     {
       get: (_target, property): unknown => {
+        if (property === 'semanticSearch') {
+          return semanticSearch
+        }
         if (property === 'openSavedUrl') {
           return openSavedUrl
         }

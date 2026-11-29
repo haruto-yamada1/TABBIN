@@ -48,6 +48,14 @@ Current production call sites are:
 - `src/components/ai-elements/prompt-input.tsx` calls `fetch` only for a
   `blob:` URL created from a user-selected local file. This converts local Blob
   data to a data URL and is not outbound traffic.
+- `src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts`
+  uses the same local Ollama origins for opt-in semantic search. It checks
+  the selected model against the installed tag, pinned official digest,
+  embedding capability, and local model metadata before sending any search
+  text. Embedding requests use the verified local digest through
+  `/api/embed`, with redirects and credentials disabled. The connection was
+  verified on Ollama 0.40.15.
+  [Ollama's local digest resolution](https://github.com/ollama/ollama/blob/v0.40.15/server/model_resolver.go#L96)
 
 There are no production `XMLHttpRequest`, WebSocket, EventSource, or
 `sendBeacon` call sites. Ollama download and FAQ URLs are user navigation links;
