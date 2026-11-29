@@ -93,10 +93,11 @@ const processBatches = async <Item>(
     { length: Math.ceil(items.length / batchSize) },
     (_, index) => index * batchSize,
   )
-  await offsets.reduce(async (previous, offset) => {
-    await previous
-    await run(items.slice(offset, offset + batchSize))
-  }, Promise.resolve())
+  await offsets.reduce(
+    async (previous, offset) =>
+      previous.then(async () => run(items.slice(offset, offset + batchSize))),
+    Promise.resolve(),
+  )
 }
 
 const prepareDocuments = async (
@@ -367,8 +368,10 @@ export const createSemanticSearchService = (
     }
     const projection = await source.read()
     const scoped = findInScope(projection, scope)
-    const { hashes } = await prepareIndex(projection)
-    const current = await reconcile(projection, state)
+    const [{ hashes }, current] = await Promise.all([
+      prepareIndex(projection),
+      reconcile(projection, state),
+    ])
     if (current.phase !== 'ready' || current.generation !== state.generation) {
       throw new SemanticSearchError('changed')
     }
