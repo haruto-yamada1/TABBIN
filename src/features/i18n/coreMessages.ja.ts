@@ -365,6 +365,10 @@ const coreMessagesJa = {
     'オンにすると、保存したタブを別ブラウザへドラッグ&ドロップした際にリストから削除します。',
   'options.autoDelete.openAfter':
     '保存したタブを開いた後、リストから自動的に削除する',
+  'options.autoDelete.focusExistingOpenTab':
+    '保存したURLが既に開いている場合は、そのタブへ移動する',
+  'options.autoDelete.focusExistingOpenTabDescription':
+    'オンにすると、保存したタブを開く際に同じURLのタブが既にあれば、新しいタブを作らずそのタブへ移動します。この場合、保存リストからは削除されません。「バックグラウンドタブで開く」設定は、新しいタブを開く場合にのみ適用されます。',
   'options.autoDelete.openAfterDescription':
     'オンにすると、保存したタブを開いた後、そのタブは保存リストから自動的に削除されます。オフにすると、保存したタブを開いても、リストからは削除されません。',
   'options.autoDelete.periodLabel': 'タブの自動削除期間',

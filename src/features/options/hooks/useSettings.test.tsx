@@ -9,6 +9,7 @@ vi.mock('@/lib/storage/settings', () => {
   const defaultSettings = {
     removeTabAfterOpen: true,
     removeTabAfterExternalDrop: true,
+    focusExistingOpenTab: false,
     protectFavoriteFromAutoRemoval: true,
     excludePatterns: ['chrome-extension://', 'chrome://'],
     enableCategories: true,

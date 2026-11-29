@@ -142,6 +142,9 @@ const toUserSettingsBehaviorPatch = (
   ...(settings.removeTabAfterOpen !== undefined
     ? { removeTabAfterOpen: settings.removeTabAfterOpen }
     : {}),
+  ...(settings.focusExistingOpenTab !== undefined
+    ? { focusExistingOpenTab: settings.focusExistingOpenTab }
+    : {}),
   ...(settings.showRelativeSavedTime !== undefined
     ? { showRelativeSavedTime: settings.showRelativeSavedTime }
     : {}),

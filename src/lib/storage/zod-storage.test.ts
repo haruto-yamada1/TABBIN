@@ -118,6 +118,7 @@ describe('zod-storage helpers', () => {
       const result = UserSettingsSchema.safeParse({
         removeTabAfterOpen: true,
         removeTabAfterExternalDrop: false,
+        focusExistingOpenTab: false,
         protectFavoriteFromAutoRemoval: true,
         excludePatterns: [],
         enableCategories: true,

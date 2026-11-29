@@ -227,6 +227,9 @@ export const createSavedTabsUseCases = (
   }),
   openSavedUrl: createOpenSavedUrlUseCase({
     browserTabPort: deps.browserTabPort,
+    ...(deps.existingTabActivationPort
+      ? { existingTabActivationPort: deps.existingTabActivationPort }
+      : {}),
     customProjectRepository: deps.customProjectRepository,
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,

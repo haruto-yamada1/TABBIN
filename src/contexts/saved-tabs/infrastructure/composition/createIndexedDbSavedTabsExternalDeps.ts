@@ -4,6 +4,7 @@ import { getBrowserCreationApi } from '@/contexts/saved-tabs/infrastructure/brow
 import { createChromeBrowserTabAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserTabAdapter'
 import type { ChromeApiLike as ChromeApiLikeBase } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserTabAdapter'
 import { createChromeBrowserWindowAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserWindowAdapter'
+import { createChromeExistingTabActivationAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeExistingTabActivationAdapter'
 import { createChromeMessagingAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeMessagingAdapter'
 import type { ChromeApiLike as ChromeMessagingApiLike } from '@/contexts/saved-tabs/infrastructure/browser/ChromeMessagingAdapter'
 import { createChromeStorageChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeStorageChangeAdapter'
@@ -69,6 +70,7 @@ export const createIndexedDbSavedTabsExternalDeps = (
     browserWindowPort: createChromeBrowserWindowAdapter({
       getApi: getBrowserCreationApi,
     }),
+    existingTabActivationPort: createChromeExistingTabActivationAdapter(),
     clock: createSystemClock(),
     idGenerator: createSystemIdGenerator(),
     messagingPort: createChromeMessagingAdapter({

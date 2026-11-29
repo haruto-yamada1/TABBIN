@@ -67,6 +67,7 @@ import { CategoryGroupContent } from './CategoryGroupContent'
 const settings: UserSettingsDto = {
   removeTabAfterOpen: true,
   removeTabAfterExternalDrop: true,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   excludePatterns: [],
   enableCategories: true,

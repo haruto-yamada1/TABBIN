@@ -76,6 +76,7 @@ const setup = (hasRecord = true, parentHasInitial = true) => {
       const opened = await open({ url: record.url })
       return {
         openedUrl: opened.url,
+        outcome: 'openedNewTab' as const,
         removedUrlRecord: null,
         removedUrlRecordId: null,
         snapshot: null,

@@ -228,6 +228,7 @@ describe('URL opening handlers', () => {
         }
         return {
           openedUrl: url,
+          outcome: 'openedNewTab' as const,
           removedUrlRecordId: null,
           removedUrlRecord: null,
           snapshot,

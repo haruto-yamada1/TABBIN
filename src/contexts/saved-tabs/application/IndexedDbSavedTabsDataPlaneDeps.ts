@@ -3,6 +3,7 @@ import type { UserSettingsRepository } from '@/contexts/saved-tabs/domain/reposi
 import type { BrowserTabPort } from './ports/BrowserTabPort'
 import type { BrowserWindowPort } from './ports/BrowserWindowPort'
 import type { ClockPort } from './ports/ClockPort'
+import type { ExistingTabActivationPort } from './ports/ExistingTabActivationPort'
 import type { IdGeneratorPort } from './ports/IdGeneratorPort'
 import type { MessagingPort } from './ports/MessagingPort'
 import type { NotificationPort } from './ports/NotificationPort'
@@ -19,6 +20,7 @@ import type { StorageChangePort } from './ports/StorageChangePort'
  */
 export type IndexedDbSavedTabsDataPlaneDeps = {
   readonly browserTabPort: BrowserTabPort
+  readonly existingTabActivationPort?: ExistingTabActivationPort
   readonly browserWindowPort: BrowserWindowPort
   readonly clock: ClockPort
   readonly idGenerator: IdGeneratorPort

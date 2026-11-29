@@ -228,6 +228,7 @@ describe('syncStorageChanges', () => {
     const initialSettings = {
       removeTabAfterOpen: false,
       removeTabAfterExternalDrop: false,
+      focusExistingOpenTab: false,
       protectFavoriteFromAutoRemoval: true,
       excludePatterns: [],
       enableCategories: true,

@@ -351,6 +351,7 @@ describe('settings storage', () => {
       openAllInNewWindow: false,
       openUrlInBackground: true,
       removeTabAfterExternalDrop: true,
+      focusExistingOpenTab: false,
       protectFavoriteFromAutoRemoval: true,
       removeTabAfterOpen: true,
       showRelativeSavedTime: false,
