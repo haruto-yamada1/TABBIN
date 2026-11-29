@@ -25,7 +25,7 @@ const UNSETTLED_PROJECTS: FilteredCustomProjects = {
 
 /**
  * 現在の検索語・プロジェクト・storage revision に対応する完了済み結果だけを公開する。
- * 空検索は元の配列を即座に返し、索引の読み取りを行わない。
+ * 空検索は元の配列を即座に返し、URL の読み取りを行わない。
  * 絞り込みが未確定の間は `isSettled: false` を返し、呼び出し側が
  * 一時的な空配列を確定した 0 件と誤認しないようにする。
  */
@@ -33,26 +33,40 @@ export const useFilteredCustomProjects = (
   savedTabsUseCases: Pick<SavedTabsUseCases, 'getProjectSearchUrls'>,
   customProjects: CustomProject[],
   searchQuery: string,
-  storageRevision = 0,
+  {
+    storageRevision = 0,
+    defaultUncategorizedName,
+  }: {
+    readonly storageRevision?: number
+    readonly defaultUncategorizedName?: string
+  } = {},
 ): FilteredCustomProjects => {
   const query = searchQuery.trim()
   const isSearching = query !== ''
-  // Storage sync and local writes replace the displayed project array. Keep
-  // just one index for that projection while searching in Custom mode.
+  // Reuse the batch URL read for this Custom projection until its source changes.
   const { search, source } = useMemo(
     () => ({
       search: isSearching
-        ? createCustomProjectSearch(customProjects, async (projects) =>
-            savedTabsUseCases.getProjectSearchUrls(
-              projects.map(toCustomProjectFromViewModel),
-            ),
+        ? createCustomProjectSearch(
+            customProjects,
+            async (projects) =>
+              savedTabsUseCases.getProjectSearchUrls(
+                projects.map(toCustomProjectFromViewModel),
+              ),
+            defaultUncategorizedName,
           )
         : null,
       source: { storageRevision },
     }),
-    [customProjects, isSearching, savedTabsUseCases, storageRevision],
+    [
+      customProjects,
+      isSearching,
+      savedTabsUseCases,
+      storageRevision,
+      defaultUncategorizedName,
+    ],
   )
-  // A → B → A gets a new request. This token cannot retain a retired index.
+  // A → B → A gets a new request. This token cannot retain a retired source.
   const request = useMemo(() => ({ source, query }), [source, query])
   const [filtered, setFiltered] = useState<{
     request: typeof request

@@ -346,12 +346,14 @@ const useSavedTabsAppView = ({
   console.log('- uncategorized:', uncategorized)
 
   const [customSearchRevision, setCustomSearchRevision] = useState(0)
-  const customProjectsForHeader = customProjects
   const filteredCustomProjectsResult = useFilteredCustomProjects(
     savedTabsUseCases,
     customProjects,
     viewMode === 'custom' ? searchQuery : '',
-    customSearchRevision,
+    {
+      storageRevision: customSearchRevision,
+      defaultUncategorizedName: t('savedTabs.uncategorized'),
+    },
   )
   const filteredCustomProjects = filteredCustomProjectsResult.projects
 
@@ -599,7 +601,7 @@ const useSavedTabsAppView = ({
         <Header
           tabGroups={tabGroups}
           filteredTabGroups={headerFilteredTabGroups}
-          customProjects={customProjectsForHeader}
+          customProjects={customProjects}
           filteredCustomProjects={filteredCustomProjects}
           // eslint-disable-next-line typescript/no-misused-promises
           onCreateProject={handleCreateProject}

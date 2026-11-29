@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
@@ -29,6 +29,10 @@ import { ViewModeToggle } from './ViewModeToggle'
 
 const EMPTY_CUSTOM_PROJECTS: CustomProject[] = []
 const noopCreateProject = () => {}
+const SEARCH_SCOPE_MESSAGE = {
+  custom: 'savedTabs.searchCustomScope',
+  domain: 'savedTabs.searchDomainScope',
+} as const
 
 type HeaderProps = {
   tabGroups: TabGroup[]
@@ -75,6 +79,8 @@ export const Header = ({
   const { isCompactLayout } = useSavedTabsResponsiveLayout()
   const [isComposing, setIsComposing] = useState(false)
   const history = useSearchHistory(searchHistoryPort, searchQuery, isComposing)
+  const searchScopeId = useId()
+  const descriptionId = searchQuery.trim() ? searchScopeId : undefined
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isCustomProjectModalOpen, setIsCustomProjectModalOpen] =
     useState(false)
@@ -111,6 +117,7 @@ export const Header = ({
           query={searchQuery}
           entries={history.entries}
           historyError={history.error}
+          descriptionId={descriptionId}
           onQueryChange={onSearchChange}
           onRemove={history.handleRemove}
           onCompositionChange={setIsComposing}
@@ -167,6 +174,11 @@ export const Header = ({
         <div className='w-full' data-testid='header-counts-row'>
           {counts}
         </div>
+      )}
+      {descriptionId && (
+        <p id={descriptionId} className='w-full text-sm text-muted-foreground'>
+          {t(SEARCH_SCOPE_MESSAGE[currentMode])}
+        </p>
       )}
       {currentMode === 'domain' && isModalOpen && (
         <CategoryModal

@@ -60,6 +60,25 @@ export const resolveTabGroupsWithUrls = ({
   }))
 }
 
+export const resolveUrlCategoryNames = ({
+  collectionCategories,
+  memberships,
+}: Pick<TabGroupDto, 'collectionCategories' | 'memberships'>): ReadonlyMap<
+  string,
+  string | undefined
+> => {
+  const categoryNameById = new Map(
+    collectionCategories.map(({ id, name }) => [id, name]),
+  )
+  const categoryNameByUrlId = new Map<string, string | undefined>()
+  for (const { categoryId, urlId } of memberships) {
+    if (typeof categoryId === 'string' && categoryId.length > 0) {
+      categoryNameByUrlId.set(urlId, categoryNameById.get(categoryId))
+    }
+  }
+  return categoryNameByUrlId
+}
+
 /**
  * `TabGroupDto.urlIds` を `UrlRecord` に解決し、解決済み
  * `ResolvedTabGroupUrlDto[]` を返す。
@@ -80,25 +99,14 @@ export const resolveGroupUrls = ({
   if (urlIds.length === 0) {
     return []
   }
-  const categoryByUrlId = new Map(
-    group.memberships.flatMap(({ categoryId, urlId }) =>
-      typeof categoryId === 'string' && categoryId.length > 0
-        ? [[urlId, categoryId] as const]
-        : [],
-    ),
-  )
-  const categoryNameById = new Map(
-    group.collectionCategories.map(({ id, name }) => [id, name]),
-  )
+  const categoryNameByUrlId = resolveUrlCategoryNames(group)
   return urlIds.flatMap((urlId) => {
     const record = urlRecordMap.get(urlId)
     if (!record) {
       return []
     }
     const recordId = urlRecordIdToString(record.id)
-    const categoryId = categoryByUrlId.get(recordId)
-    const subCategory =
-      categoryId === undefined ? undefined : categoryNameById.get(categoryId)
+    const subCategory = categoryNameByUrlId.get(recordId)
     return [
       {
         ...(record.isFavorite !== undefined

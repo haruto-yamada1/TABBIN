@@ -115,6 +115,27 @@ describe('SavedTabsSearchService.searchSavedTabs', () => {
     ])
   })
 
+  it('子カテゴリ名が一致する所属 URL だけを表示する', () => {
+    const context = buildContext('group-1', 'example.com', [
+      { id: 'url-1', url: 'https://example.com/a', title: 'First' },
+      { id: 'url-2', url: 'https://example.com/b', title: 'Second' },
+    ])
+    const group = createTabGroup({
+      domain: 'example.com',
+      id: 'group-1',
+      memberships: [{ urlId: 'url-1' }, { urlId: 'url-2', category: 'Later' }],
+      subCategories: ['Later'],
+    })
+
+    expect(
+      searchSavedTabs({
+        input: { query: 'later' },
+        contexts: [{ group, urls: context.urls }],
+        categories: [docs],
+      }),
+    ).toEqual([{ group, urls: [context.urls[1]], categoryMatched: false }])
+  })
+
   it('どの URL も一致しない場合はグループごと除外する', () => {
     const contexts = [
       buildContext('group-1', 'other.example.com', [

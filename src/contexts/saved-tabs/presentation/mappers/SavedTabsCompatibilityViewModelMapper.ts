@@ -228,7 +228,9 @@ export const toCustomProjectFromViewModel = (
   )
   const memberships =
     view.memberships ??
-    view.urls?.flatMap(({ id }) => (id !== undefined ? [{ urlId: id }] : [])) ??
+    view.urls?.flatMap(({ id, category }) =>
+      id !== undefined ? [{ urlId: id, category }] : [],
+    ) ??
     []
   return createSavedTabsCustomProjectDtoFromProjection({
     collection: {
@@ -248,8 +250,7 @@ export const toCustomProjectFromViewModel = (
     },
     collectionCategories: categories,
     memberships: memberships.map((membership, sortOrder) => {
-      const category =
-        'category' in membership ? membership.category : undefined
+      const { category } = membership
       const categoryId =
         category !== undefined ? categoryIdByName.get(category) : undefined
       const notes = 'notes' in membership ? membership.notes : undefined

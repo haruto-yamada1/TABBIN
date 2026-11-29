@@ -853,6 +853,10 @@ const coreMessagesJa = {
   'savedTabs.scrollControls.previousProject': '上のプロジェクトへ移動',
   'savedTabs.scrollControls.top': '最上部へ移動',
   'savedTabs.searchClear': '検索をクリア',
+  'savedTabs.searchCustomScope':
+    'プロジェクト名が一致すると、そのプロジェクトのタブがすべて検索結果に含まれます。',
+  'savedTabs.searchDomainScope':
+    'ドメイン名または表示中の親カテゴリ名が一致すると、配下のタブがすべて検索結果に含まれます。',
   'savedTabs.searchNoResultsDescription':
     '「{{query}}」に一致する結果はありません。',
   'savedTabs.searchNoResultsTitle': '一致する結果がありません',

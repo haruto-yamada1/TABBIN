@@ -12,6 +12,7 @@ type Props = {
   readonly onRemove: (query: string) => Promise<void>
   readonly onCompositionChange?: (composing: boolean) => void
   readonly historyError?: boolean
+  readonly descriptionId?: string | undefined
 }
 
 type RowProps = {
@@ -84,6 +85,7 @@ export const SearchHistoryInput = ({
   onRemove,
   onCompositionChange,
   historyError = false,
+  descriptionId,
 }: Props) => {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -182,6 +184,7 @@ export const SearchHistoryInput = ({
         ref={inputRef}
         type='text'
         aria-label={t('savedTabs.searchPlaceholder')}
+        aria-describedby={descriptionId}
         placeholder={t('savedTabs.searchPlaceholder')}
         value={query}
         onFocus={handleFocus}
