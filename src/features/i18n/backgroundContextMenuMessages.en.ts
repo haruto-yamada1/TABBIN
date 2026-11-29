@@ -7,6 +7,13 @@ const backgroundContextMenuMessagesEn = {
   'background.contextMenu.saveLinkToTabbin': 'Save link to TABBIN',
   'background.contextMenu.saveSameDomainTabs':
     'Save all tabs from the current domain',
+  'background.contextMenu.saveAllTabsOnly':
+    'Save all tabs in this window (keep open)',
+  'background.contextMenu.saveAllWindowsTabsOnly':
+    'Save all tabs across all windows (keep open)',
+  'background.contextMenu.saveCurrentTabOnly': 'Save current tab (keep open)',
+  'background.contextMenu.saveSameDomainTabsOnly':
+    'Save all tabs from the current domain (keep open)',
   'background.saveTabs.allWindowsSaved':
     'Saved {{count}} tabs across all windows.',
   'background.saveTabs.currentTabSaved': 'Saved the current tab.',
@@ -41,6 +48,8 @@ const backgroundContextMenuMessagesEn = {
   'background.saveTabs.linkAlreadySavedTitle': 'Already saved',
   'background.saveTabs.windowTabsSaved':
     'Saved {{count}} tabs. Closing the tabs now.',
+  'background.saveTabs.keptOpen': 'The tabs were left open.',
+  'background.saveTabs.windowTabsSavedKeepOpen': 'Saved {{count}} tabs.',
 } as const
 
 export { backgroundContextMenuMessagesEn }

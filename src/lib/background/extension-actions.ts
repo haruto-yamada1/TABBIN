@@ -25,6 +25,12 @@ import { requireOperationalUserSettings } from './settings-policy'
 type CaptureAction = Exclude<CaptureScope, 'selectedTabs'>
 type CaptureResult = { url: string; title: string }[]
 
+/**
+ * 保存後動作 (issue #1011)。保存対象の選択 (CaptureAction) とは独立した
+ * 関心として分離し、`saveOnly` では保存後もタブを1枚も閉じない。
+ */
+type PostSaveAction = 'saveOnly' | 'saveAndClose'
+
 // Start the browser request now and observe failures even if the selected
 // scope does not need this result.
 const beginTabQuery = (request: Promise<chrome.tabs.Tab[]>) => {
@@ -166,12 +172,14 @@ const buildCaptureSavedMessage = ({
   hostname,
   language,
   outcome,
+  postSaveAction,
   scope,
   skipped,
 }: {
   hostname: string | undefined
   language: AppLanguage
   outcome: CaptureSaveOutcome
+  postSaveAction: PostSaveAction
   scope: CaptureAction
   skipped: ReturnType<typeof summarizeSkippedTabs>
 }): string => {
@@ -185,8 +193,14 @@ const buildCaptureSavedMessage = ({
       }),
     )
   } else {
+    // ウィンドウ保存の通常文言は「タブを閉じます」を含むため、保存のみでは
+    // 閉じない旨と矛盾しない文言に差し替える (issue #1011)。
+    const savedMessageKey =
+      postSaveAction === 'saveOnly' && scope === 'saveWindowTabs'
+        ? 'background.saveTabs.windowTabsSavedKeepOpen'
+        : captureMessages[scope]
     lines.push(
-      getMessage(language, captureMessages[scope], undefined, {
+      getMessage(language, savedMessageKey, undefined, {
         count: String(total),
         domain: hostname ?? '',
       }),
@@ -215,6 +229,9 @@ const buildCaptureSavedMessage = ({
         count: String(skipped.count),
       }),
     )
+  }
+  if (postSaveAction === 'saveOnly') {
+    lines.push(getMessage(language, 'background.saveTabs.keptOpen'))
   }
   return lines.join('\n')
 }
@@ -330,6 +347,7 @@ const closeCaptureTabs = async (
 const runTabCapture = async (
   action?: CaptureAction,
   clickedTab?: chrome.tabs.Tab,
+  postSaveAction: PostSaveAction = 'saveAndClose',
 ): Promise<CaptureResult> => {
   let language: AppLanguage = 'ja'
   try {
@@ -341,12 +359,10 @@ const runTabCapture = async (
     const settings = await requireOperationalUserSettings()
     language = resolveCaptureLanguage(settings.language)
     const scope = action ?? settings.clickBehavior
-    const plan = createCapturePlan(
-      scope,
-      await readTabs(scope),
-      settings,
-      clickedTab ? { sameDomainAnchor: clickedTab } : undefined,
-    )
+    const plan = createCapturePlan(scope, await readTabs(scope), settings, {
+      closeAfterSave: postSaveAction === 'saveAndClose',
+      ...(clickedTab ? { sameDomainAnchor: clickedTab } : {}),
+    })
     const skipped = summarizeSkippedTabs(plan)
     if (plan.includedTabs.length === 0) {
       if (skipped) {
@@ -378,6 +394,7 @@ const runTabCapture = async (
         hostname: plan.hostname,
         language,
         outcome,
+        postSaveAction,
         scope,
         skipped: effectiveSkipped,
       }),
@@ -495,3 +512,20 @@ export const handleSaveAllWindowsTabs = async (): Promise<CaptureResult> =>
 
 export const handleSaveWindowTabs = async (): Promise<CaptureResult> =>
   runTabCapture('saveWindowTabs')
+
+/**
+ * 保存のみ (issue #1011): 保存対象の選択は既存ハンドラと共通で、
+ * 保存後にタブを閉じない導線。永続化に失敗した場合は保存自体が
+ * 完了しないため、既存導線と同様にタブは閉じられない。
+ */
+export const handleSaveCurrentTabOnly = async (): Promise<CaptureResult> =>
+  runTabCapture('saveCurrentTab', undefined, 'saveOnly')
+
+export const handleSaveSameDomainTabsOnly = async (): Promise<CaptureResult> =>
+  runTabCapture('saveSameDomainTabs', undefined, 'saveOnly')
+
+export const handleSaveAllWindowsTabsOnly = async (): Promise<CaptureResult> =>
+  runTabCapture('saveAllWindowsTabs', undefined, 'saveOnly')
+
+export const handleSaveWindowTabsOnly = async (): Promise<CaptureResult> =>
+  runTabCapture('saveWindowTabs', undefined, 'saveOnly')

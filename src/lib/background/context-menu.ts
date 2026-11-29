@@ -9,10 +9,14 @@ import type { ContextMenuId } from '@/types/background'
 
 import {
   handleSaveAllWindowsTabs,
+  handleSaveAllWindowsTabsOnly,
   handleSaveCurrentTab,
+  handleSaveCurrentTabOnly,
   handleSaveLink,
   handleSaveSameDomainTabs,
+  handleSaveSameDomainTabsOnly,
   handleSaveWindowTabs,
+  handleSaveWindowTabsOnly,
 } from './extension-actions'
 import { openSavedTabsPage } from './saved-tabs-page'
 
@@ -35,6 +39,10 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
     saveAllTabs,
     saveSameDomainTabs,
     saveAllWindowsTabs,
+    saveCurrentTabOnly,
+    saveAllTabsOnly,
+    saveSameDomainTabsOnly,
+    saveAllWindowsTabsOnly,
   ] = await Promise.all([
     getBackgroundMessage('background.contextMenu.saveLinkToTabbin'),
     getBackgroundMessage('background.contextMenu.openSavedTabs'),
@@ -42,6 +50,10 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
     getBackgroundMessage('background.contextMenu.saveAllTabs'),
     getBackgroundMessage('background.contextMenu.saveSameDomainTabs'),
     getBackgroundMessage('background.contextMenu.saveAllWindowsTabs'),
+    getBackgroundMessage('background.contextMenu.saveCurrentTabOnly'),
+    getBackgroundMessage('background.contextMenu.saveAllTabsOnly'),
+    getBackgroundMessage('background.contextMenu.saveSameDomainTabsOnly'),
+    getBackgroundMessage('background.contextMenu.saveAllWindowsTabsOnly'),
   ])
   return [
     {
@@ -79,6 +91,32 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
       contexts: ['page'],
       id: 'saveAllWindowsTabs',
       title: saveAllWindowsTabs,
+    },
+    {
+      contexts: ['page'],
+      id: 'sepSaveOnly',
+      title: '',
+      type: 'separator',
+    },
+    {
+      contexts: ['page'],
+      id: 'saveCurrentTabOnly',
+      title: saveCurrentTabOnly,
+    },
+    {
+      contexts: ['page'],
+      id: 'saveAllTabsOnly',
+      title: saveAllTabsOnly,
+    },
+    {
+      contexts: ['page'],
+      id: 'saveSameDomainTabsOnly',
+      title: saveSameDomainTabsOnly,
+    },
+    {
+      contexts: ['page'],
+      id: 'saveAllWindowsTabsOnly',
+      title: saveAllWindowsTabsOnly,
     },
   ]
 }
@@ -188,6 +226,22 @@ const dispatchMenuClick = async (
       }
       case 'saveAllWindowsTabs': {
         await handleSaveAllWindowsTabs()
+        break
+      }
+      case 'saveCurrentTabOnly': {
+        await handleSaveCurrentTabOnly()
+        break
+      }
+      case 'saveAllTabsOnly': {
+        await handleSaveWindowTabsOnly()
+        break
+      }
+      case 'saveSameDomainTabsOnly': {
+        await handleSaveSameDomainTabsOnly()
+        break
+      }
+      case 'saveAllWindowsTabsOnly': {
+        await handleSaveAllWindowsTabsOnly()
         break
       }
       case 'openSavedTabs': {
