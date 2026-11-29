@@ -206,6 +206,7 @@ export const createChromeExistingTabActivationAdapter = (
         if (
           !updated ||
           typeof updated.url !== 'string' ||
+          isNavigatingElsewhere(updated) ||
           !hasSameUrlIdentity(updated.url, expectedUrl)
         ) {
           return false

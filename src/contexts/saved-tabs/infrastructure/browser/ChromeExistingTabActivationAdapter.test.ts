@@ -329,6 +329,39 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
     ).resolves.toBe(false)
   })
 
+  it('活性化後に別 URL への移動が始まっていたら成功を返さない', async () => {
+    const port = createChromeExistingTabActivationAdapter({
+      getApi: () => ({
+        tabs: {
+          get: async (id: number) => ({
+            id,
+            incognito: false,
+            url: 'https://example.com/a',
+            windowId: 10,
+          }),
+          update: async (id: number) => ({
+            id,
+            incognito: false,
+            pendingUrl: 'https://example.com/elsewhere',
+            url: 'https://example.com/a',
+            windowId: 10,
+          }),
+        },
+        windows: {
+          getCurrent: async () => ({ id: 10 }),
+          update: async () => ({}),
+        },
+      }),
+    })
+    await expect(
+      port.activateTab({
+        expectedUrl: 'https://example.com/a',
+        tabId: 1,
+        windowId: 10,
+      }),
+    ).resolves.toBe(false)
+  })
+
   it('再確認で URL が無効文字列の場合は活性化しない', async () => {
     const port = createChromeExistingTabActivationAdapter({
       getApi: () => ({
