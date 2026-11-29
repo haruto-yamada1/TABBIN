@@ -162,7 +162,12 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
         extension: { inIncognitoContext: true },
         tabs: {
           query: async () => [
-            { id: 1, incognito: false, url: 'https://example.com/a', windowId: 1 },
+            {
+              id: 1,
+              incognito: false,
+              url: 'https://example.com/a',
+              windowId: 1,
+            },
           ],
           get: async (id: number) => ({
             id,
@@ -189,7 +194,12 @@ describe('createChromeExistingTabActivationAdapter edge cases', () => {
       getApi: () => ({
         tabs: {
           query: async () => [
-            { id: 1, incognito: false, url: 'https://example.com/a', windowId: 1 },
+            {
+              id: 1,
+              incognito: false,
+              url: 'https://example.com/a',
+              windowId: 1,
+            },
           ],
         },
         windows: {

@@ -86,8 +86,7 @@ export const createOpenSavedUrlUseCase = (
     // から削除しないため、成功したら削除処理を一切行わずに返す。
     if (
       await tryFocusExistingTab({
-        enabled:
-          command.origin === 'click' && settings.focusExistingOpenTab,
+        enabled: command.origin === 'click' && settings.focusExistingOpenTab,
         port: deps.existingTabActivationPort,
         url: urlRecord.url,
       })
