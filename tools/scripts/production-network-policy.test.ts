@@ -488,6 +488,14 @@ describe('collectSourceNetworkCallsites', () => {
 })
 
 describe('production network call-site inventory', () => {
+  // This test scans every production source file in the repository with a
+  // full TypeScript AST analysis, so it is inherently slow: about 15.5s when
+  // run on its own locally, and 31.1s under the full `test:coverage` run on
+  // CI (run 46233844474), where coverage instrumentation and parallel
+  // workers compete for CPU. The previous 30s limit therefore timed out
+  // under ordinary CI load even though the inventory itself was unchanged.
+  // 60s keeps a real guard against a runaway scan while leaving headroom
+  // for CI load. Do not lower this without first speeding up the scan.
   it('requires every production network call site to be explicitly inventoried', () => {
     const projectRoot = path.resolve(import.meta.dirname, '..', '..')
 
@@ -506,7 +514,7 @@ describe('production network call-site inventory', () => {
     expect(() =>
       assertProductionNetworkCallsiteInventory(callsites),
     ).not.toThrow()
-  }, 30000)
+  }, 60000)
 
   it('reports the full changed inventory with source locations', () => {
     expect(() =>
