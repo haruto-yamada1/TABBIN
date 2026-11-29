@@ -1,17 +1,8 @@
-import Fuse from 'fuse.js'
-
+import { createSavedTabsSearchMatcher } from '@/contexts/saved-tabs/application/services/SavedTabsSearchService'
 import type { ProjectUrlEntry } from '@/contexts/saved-tabs/application/use-cases/GetProjectUrlsUseCase'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
-const projectFuseOptions = {
-  keys: ['name'],
-  threshold: 0.4,
-}
-
-const projectUrlFuseOptions = {
-  keys: ['title', 'url'],
-  threshold: 0.4,
-}
+import { isDefaultUncategorizedProject } from './custom-project-display-name'
 
 const mapMatchedUrlsToProject = (
   project: CustomProject,
@@ -45,28 +36,31 @@ export const createCustomProjectSearch = (
   loadProjectUrls: (
     projects: CustomProject[],
   ) => Promise<ReadonlyMap<string, ProjectUrlEntry[]>>,
+  defaultUncategorizedName?: string,
 ) => {
-  let projectIndex: Fuse<CustomProject> | undefined
   let projectUrls: ReturnType<typeof loadProjectUrls> | undefined
-  const urlIndexes = new Map<string, Fuse<ProjectUrlEntry>>()
 
   return async (
     searchQuery: string,
     signal?: AbortSignal,
   ): Promise<CustomProject[]> => {
-    const query = searchQuery.trim()
-    if (!query) {
+    const matcher = createSavedTabsSearchMatcher(searchQuery)
+    if (!matcher) {
       return customProjects
     }
 
-    projectIndex ??= new Fuse(customProjects, projectFuseOptions)
-    const nameMatches = projectIndex.search(query).map(({ item }) => item)
-    const matchedByName = new Set(nameMatches)
-    const projectsToSearch = customProjects.filter(
-      (project) => !matchedByName.has(project),
+    const matchesDefaultProjectName =
+      defaultUncategorizedName !== undefined &&
+      matcher.matchesLabel(defaultUncategorizedName)
+    const nameMatches = new Set(
+      customProjects.filter(
+        (project) =>
+          matcher.matchesLabel(project.name) ||
+          (matchesDefaultProjectName && isDefaultUncategorizedProject(project)),
+      ),
     )
-    if (projectsToSearch.length === 0) {
-      return nameMatches
+    if (nameMatches.size === customProjects.length) {
+      return customProjects
     }
 
     projectUrls ??= loadProjectUrls(customProjects).catch((error: unknown) => {
@@ -78,31 +72,23 @@ export const createCustomProjectSearch = (
       return []
     }
 
-    const matches = new Map(nameMatches.map((project) => [project.id, project]))
-    for (const project of projectsToSearch) {
-      const urls = urlsByProject.get(project.id)
-      if (!urls?.length) {
+    const matches: CustomProject[] = []
+    for (const project of customProjects) {
+      if (nameMatches.has(project)) {
+        matches.push(project)
         continue
-      }
-      let index = urlIndexes.get(project.id)
-      if (!index) {
-        index = new Fuse(urls, projectUrlFuseOptions)
-        urlIndexes.set(project.id, index)
       }
 
       const urlsById = new Map<string, ProjectUrlEntry>()
-      for (const { item } of index.search(query)) {
-        if (!urlsById.has(item.id)) {
+      for (const item of urlsByProject.get(project.id) ?? []) {
+        if (matcher.matchesUrl(item, item.category) && !urlsById.has(item.id)) {
           urlsById.set(item.id, item)
         }
       }
       if (urlsById.size > 0) {
-        matches.set(
-          project.id,
-          mapMatchedUrlsToProject(project, [...urlsById.values()]),
-        )
+        matches.push(mapMatchedUrlsToProject(project, [...urlsById.values()]))
       }
     }
-    return [...matches.values()]
+    return matches
   }
 }

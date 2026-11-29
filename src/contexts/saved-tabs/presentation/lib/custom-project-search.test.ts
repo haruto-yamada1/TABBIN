@@ -181,3 +181,34 @@ describe('createCustomProjectSearch', () => {
     expect(loadProjectUrls).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('localized default project name', () => {
+  it('matches the visible name and keeps stored-name queries working', async () => {
+    const project = {
+      id: 'custom-uncategorized',
+      name: '未分類',
+      categories: [],
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const loadProjectUrls = vi.fn(async () => new Map())
+    const search = createCustomProjectSearch(
+      [project],
+      loadProjectUrls,
+      'Uncategorized',
+    )
+
+    expect(await search('Uncategorized')).toEqual([project])
+    expect(await search('未分類')).toEqual([project])
+    expect(loadProjectUrls).not.toHaveBeenCalled()
+
+    const renamed = { ...project, name: 'Inbox' }
+    const searchRenamed = createCustomProjectSearch(
+      [renamed],
+      loadProjectUrls,
+      'Uncategorized',
+    )
+    expect(await searchRenamed('Uncategorized')).toEqual([])
+    expect(await searchRenamed('Inbox')).toEqual([renamed])
+  })
+})

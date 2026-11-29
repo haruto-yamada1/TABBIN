@@ -12,6 +12,13 @@ type TranslateFn = (
   values?: Record<string, string>,
 ) => string
 
+export const isDefaultUncategorizedProject = (project: {
+  id: string
+  name: string
+}): boolean =>
+  project.id === savedTabsUncategorizedProjectId &&
+  project.name === SEEDED_UNCATEGORIZED_PROJECT_NAME
+
 /**
  * 既定プロジェクトの表示名を UI 言語で返す (#1114)。
  *
@@ -23,8 +30,7 @@ const resolveCustomProjectDisplayName = (
   project: { id: string; name: string },
   t: TranslateFn,
 ): string =>
-  project.id === savedTabsUncategorizedProjectId &&
-  project.name === SEEDED_UNCATEGORIZED_PROJECT_NAME
+  isDefaultUncategorizedProject(project)
     ? t('savedTabs.uncategorized')
     : project.name
 

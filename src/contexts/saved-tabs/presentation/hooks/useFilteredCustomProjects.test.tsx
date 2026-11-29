@@ -144,13 +144,43 @@ describe('useFilteredCustomProjects current results', () => {
     expect(result.current.isSettled).toBe(false)
     await runSearch()
     expect(result.current.projects.map(({ id }) => id)).toEqual([
-      'added',
       'project',
+      'added',
     ])
-    expect(result.current.projects[1]?.urls?.map((url) => url.id)).toEqual([
+    expect(result.current.projects[0]?.urls?.map((url) => url.id)).toEqual([
       'new',
     ])
-    expect(result.current.projects[1]?.name).toBe('資料庫更新')
+    expect(result.current.projects[0]?.name).toBe('資料庫更新')
+    expect(result.current.isSettled).toBe(true)
+    expect(readers.getProjectSearchUrls).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes matching rows when only saved URL metadata changes', async () => {
+    const newUrls = urls.map((url) => ({
+      ...url,
+      title: url.id === 'beta' ? 'Updated reference' : url.title,
+    }))
+    const readers = buildReaders(
+      vi
+        .fn<GetProjectSearchUrlsUseCase>()
+        .mockResolvedValueOnce(new Map([['project', urls]]))
+        .mockResolvedValueOnce(new Map([['project', newUrls]])),
+    )
+    const { result, rerender } = renderHook(
+      ({ revision }) =>
+        useFilteredCustomProjects(readers, projects, 'updated reference', {
+          storageRevision: revision,
+        }),
+      { initialProps: { revision: 0 } },
+    )
+
+    await runSearch()
+    expect(result.current).toEqual({ projects: [], isSettled: true })
+    rerender({ revision: 1 })
+    expect(result.current.isSettled).toBe(false)
+
+    await runSearch()
+    expect(result.current.projects[0]?.urls).toEqual([newUrls[1]])
     expect(result.current.isSettled).toBe(true)
     expect(readers.getProjectSearchUrls).toHaveBeenCalledTimes(2)
   })

@@ -7,6 +7,7 @@ import {
   tabGroupCollectionGroupId,
   tabGroupDomainName,
 } from '@/contexts/saved-tabs/domain/entities/TabGroup'
+import { createSavedTabsSearchMatcher } from '@/contexts/saved-tabs/domain/services/SavedTabsSearchMatcher'
 
 /**
  * 親カテゴリの高速検索用マップ (domain DTO ベース)。
@@ -92,60 +93,46 @@ const resolveCategoryIdByDomainName = (
   return category?.id
 }
 
-const matchesParentCategoryQuery = (
+const resolveSearchParentCategory = (
   group: TabGroupDto,
   categoryLookup: PresentationCategoryLookup,
-  normalizedQuery: string,
-): boolean => {
+): ParentCategoryDto | undefined => {
   const groupId = tabGroupCollectionGroupId(group)
   if (typeof groupId === 'string' && groupId.length > 0) {
     const parentCategory = categoryLookup.byId.get(groupId)
     if (parentCategory) {
-      return parentCategory.name.toLowerCase().includes(normalizedQuery)
+      return parentCategory
     }
   }
-  const fallbackCategory =
-    // `||` needed: Map.get() could return empty string
-    // eslint-disable-next-line typescript/prefer-nullish-coalescing
-    categoryLookup.byGroupId.get(group.id) ||
+  return (
+    categoryLookup.byGroupId.get(group.id) ??
     categoryLookup.byDomainName.get(tabGroupDomainName(group))
-  if (fallbackCategory) {
-    return fallbackCategory.name.toLowerCase().includes(normalizedQuery)
-  }
-  return false
+  )
 }
 
 const filterGroupByQuery = (
   group: TabGroupDto,
-  normalizedQuery: string,
+  matcher: NonNullable<ReturnType<typeof createSavedTabsSearchMatcher>>,
   categoryLookup: PresentationCategoryLookup | undefined,
 ): TabGroupDto => {
   const currentUrls = group.resolvedUrls ?? []
-  if (currentUrls.length === 0) {
+  const parentCategory = categoryLookup
+    ? resolveSearchParentCategory(group, categoryLookup)
+    : undefined
+  if (
+    currentUrls.length === 0 ||
+    matcher.matchesLabel(tabGroupDomainName(group)) ||
+    (parentCategory && matcher.matchesLabel(parentCategory.name))
+  ) {
     return group
   }
-  const parentCategoryMatched =
-    categoryLookup !== undefined &&
-    matchesParentCategoryQuery(group, categoryLookup, normalizedQuery)
-  const filteredUrls = currentUrls.filter((item) => {
-    const matchesBasicFields =
-      item.title.toLowerCase().includes(normalizedQuery) ||
-      item.url.toLowerCase().includes(normalizedQuery) ||
-      tabGroupDomainName(group).toLowerCase().includes(normalizedQuery)
-    const matchesSubCategory = item.subCategory
-      ?.toLowerCase()
-      .includes(normalizedQuery)
-    return (
-      matchesBasicFields || matchesSubCategory === true || parentCategoryMatched
-    )
-  })
+  const filteredUrls = currentUrls.filter((item) =>
+    matcher.matchesUrl(item, item.subCategory),
+  )
   if (filteredUrls.length === currentUrls.length) {
     return group
   }
-  return {
-    ...group,
-    resolvedUrls: filteredUrls,
-  }
+  return { ...group, resolvedUrls: filteredUrls }
 }
 
 const sortGroupsByDomainOrder = (
@@ -247,17 +234,17 @@ export const organizeTabGroupsWithCategories = ({
   readonly categorized: Record<string, TabGroupDto[]>
   readonly uncategorized: TabGroupDto[]
 } => {
-  const normalizedQuery = searchQuery?.trim().toLowerCase() ?? ''
+  const matcher = createSavedTabsSearchMatcher(searchQuery ?? '')
   const searchCategoryLookup = enableCategories ? categoryLookup : undefined
-  const matchingGroups = normalizedQuery
+  const matchingGroups = matcher
     ? tabGroupsWithUrls.map((group) =>
-        filterGroupByQuery(group, normalizedQuery, searchCategoryLookup),
+        filterGroupByQuery(group, matcher, searchCategoryLookup),
       )
     : tabGroupsWithUrls
   if (!enableCategories) {
     return {
       categorized: {},
-      uncategorized: normalizedQuery
+      uncategorized: matcher
         ? matchingGroups.filter(hasDisplayableUrls)
         : [...matchingGroups],
     }

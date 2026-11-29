@@ -7,7 +7,7 @@ import {
   buildCategoryLookup,
   resolveCategoryForTabGroup,
 } from './CategoryAssignmentPolicy'
-import type { CategoryLookup } from './CategoryAssignmentPolicy'
+import { createSavedTabsSearchMatcher } from './SavedTabsSearchMatcher'
 
 /**
  * 検索条件の入力。
@@ -41,37 +41,6 @@ export type SavedTabsSearchResult = {
   readonly categoryMatched: boolean
 }
 
-const normalizeQuery = (query: string): string => query.trim().toLowerCase()
-
-const includesQuery = (value: string, query: string): boolean =>
-  value.toLowerCase().includes(query)
-
-/**
- * 親カテゴリ名がクエリにマッチするかを判定する pure 関数。
- *
- * `SavedTabsApp.tsx` の `matchesParentCategoryQuery` を domain 等価物にしたもの。
- */
-const matchesCategoryQuery = (
-  group: TabGroup,
-  lookup: CategoryLookup,
-  normalizedQuery: string,
-): boolean => {
-  const category = resolveCategoryForTabGroup(group, lookup)
-  if (!category) {
-    return false
-  }
-  return includesQuery(category.name, normalizedQuery)
-}
-
-const matchesUrlOrTitleOrDomain = (
-  urlRecord: UrlRecord,
-  group: TabGroup,
-  normalizedQuery: string,
-): boolean =>
-  includesQuery(urlRecord.title, normalizedQuery) ||
-  includesQuery(urlRecord.url, normalizedQuery) ||
-  includesQuery(tabGroupDomainName(group), normalizedQuery)
-
 /**
  * 保存タブ検索の本体。
  *
@@ -96,8 +65,8 @@ export const searchSavedTabs = ({
   contexts: readonly SavedTabsSearchContext[]
   categories: readonly ParentCategory[]
 }): SavedTabsSearchResult[] => {
-  const normalizedQuery = normalizeQuery(input.query)
-  if (normalizedQuery.length === 0) {
+  const matcher = createSavedTabsSearchMatcher(input.query)
+  if (!matcher) {
     return contexts.map((context) => ({
       group: context.group,
       urls: context.urls,
@@ -107,29 +76,23 @@ export const searchSavedTabs = ({
   const lookup = buildCategoryLookup(categories)
   const results: SavedTabsSearchResult[] = []
   for (const context of contexts) {
-    const categoryMatched = matchesCategoryQuery(
-      context.group,
-      lookup,
-      normalizedQuery,
+    const category = resolveCategoryForTabGroup(context.group, lookup)
+    const categoryMatched =
+      category !== undefined && matcher.matchesLabel(category.name)
+    const domainMatched = matcher.matchesLabel(
+      tabGroupDomainName(context.group),
     )
-    if (categoryMatched) {
-      results.push({
-        group: context.group,
-        urls: context.urls,
-        categoryMatched: true,
-      })
-      continue
-    }
-    const filteredUrls = context.urls.filter((urlRecord) =>
-      matchesUrlOrTitleOrDomain(urlRecord, context.group, normalizedQuery),
-    )
-    if (filteredUrls.length === 0) {
+    const filteredUrls =
+      categoryMatched || domainMatched
+        ? context.urls
+        : context.urls.filter((url) => matcher.matchesUrl(url))
+    if (filteredUrls.length === 0 && !categoryMatched) {
       continue
     }
     results.push({
       group: context.group,
       urls: filteredUrls,
-      categoryMatched: false,
+      categoryMatched,
     })
   }
   return results

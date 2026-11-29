@@ -861,6 +861,10 @@ const coreMessagesEn = {
   'savedTabs.scrollControls.previousProject': 'Scroll to previous project',
   'savedTabs.scrollControls.top': 'Scroll to top',
   'savedTabs.searchClear': 'Clear search',
+  'savedTabs.searchCustomScope':
+    'Matching a project name includes all tabs in that project.',
+  'savedTabs.searchDomainScope':
+    'Matching a domain or visible parent category name includes all its tabs.',
   'savedTabs.searchNoResultsDescription':
     'No results match your search for "{{query}}".',
   'savedTabs.searchNoResultsTitle': 'No matching results',
