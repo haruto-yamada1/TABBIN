@@ -8,6 +8,7 @@ type SavedTabsActionSettings = Pick<
   | 'protectFavoriteFromAutoRemoval'
   | 'removeTabAfterExternalDrop'
   | 'removeTabAfterOpen'
+  | 'focusExistingOpenTab'
 >
 
 /**
@@ -24,4 +25,5 @@ export const savedTabsActionSettingsDefaults = {
   protectFavoriteFromAutoRemoval: true,
   removeTabAfterExternalDrop: false,
   removeTabAfterOpen: true,
+  focusExistingOpenTab: false,
 } satisfies SavedTabsActionSettings

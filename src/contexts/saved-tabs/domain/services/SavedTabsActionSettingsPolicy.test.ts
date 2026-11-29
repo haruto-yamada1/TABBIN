@@ -11,6 +11,7 @@ describe('savedTabsActionSettingsDefaults', () => {
       protectFavoriteFromAutoRemoval: true,
       removeTabAfterExternalDrop: false,
       removeTabAfterOpen: true,
+      focusExistingOpenTab: false,
     })
   })
 })

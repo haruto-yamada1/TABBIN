@@ -366,6 +366,10 @@ const coreMessagesEn = {
     'When enabled, saved tabs are removed after you drag and drop them into another browser.',
   'options.autoDelete.openAfter':
     'Delete automatically after opening a saved tab',
+  'options.autoDelete.focusExistingOpenTab':
+    'Go to the already-open tab when a saved URL is already open',
+  'options.autoDelete.focusExistingOpenTabDescription':
+    'When enabled, a regular click on a saved tab switches to the existing tab with the same URL instead of creating a new one (this does not apply to modifier-key clicks or Open All). In that case the saved tab is not removed from the list. The "Open in background tabs" setting only applies when a new tab is created.',
   'options.autoDelete.openAfterDescription':
     'When enabled, a saved tab is removed from the list after you open it. When disabled, the tab stays in the list.',
   'options.autoDelete.periodLabel': 'Auto-delete period for tabs',

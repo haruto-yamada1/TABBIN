@@ -106,6 +106,7 @@ describe('SavedTabsPresentationMapper', () => {
       openAllInNewWindow: false,
       openUrlInBackground: true,
       removeTabAfterExternalDrop: false,
+      focusExistingOpenTab: false,
       protectFavoriteFromAutoRemoval: true,
       removeTabAfterOpen: true,
       showRelativeSavedTime: true,

@@ -125,6 +125,7 @@ import { ProjectCardRoot } from './ProjectCardRoot'
 const defaultSettings: UserSettings = {
   removeTabAfterOpen: true,
   removeTabAfterExternalDrop: true,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   excludePatterns: [],
   enableCategories: true,

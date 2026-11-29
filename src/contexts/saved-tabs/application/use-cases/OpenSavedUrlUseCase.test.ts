@@ -887,3 +887,194 @@ describe('OpenSavedUrlUseCase', () => {
     expect(saveSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('OpenSavedUrlUseCase focusExistingOpenTab (issue #1044)', () => {
+  const createRecord = () =>
+    createUrlRecord({
+      id: 'url-1',
+      title: 'A',
+      url: 'https://example.com/a',
+      savedAt: 1,
+    })
+
+  const enableFocus = (repos: Repositories) => {
+    vi.spyOn(repos.userSettingsRepository, 'findAll').mockResolvedValue({
+      ...defaultUserSettings,
+      focusExistingOpenTab: true,
+      removeTabAfterOpen: true,
+      removeTabAfterExternalDrop: false,
+    })
+  }
+
+  it('ON で一致する既存タブがあれば新規タブを作らず削除もしない', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    enableFocus(repos)
+    const browser = createSpyBrowserTabPort()
+    const activateTab = vi.fn(async () => true)
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab,
+        listOpenTabs: async () => [
+          {
+            active: false,
+            id: 42,
+            isCurrentWindow: true,
+            url: record.url,
+            windowId: 10,
+          },
+        ],
+      },
+    })
+    const result = await useCase({
+      origin: 'click',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result).toMatchObject({
+      openedUrl: record.url,
+      outcome: 'focusedExistingTab',
+      removedUrlRecordId: null,
+      snapshot: null,
+    })
+    expect(activateTab).toHaveBeenCalledWith({
+      expectedUrl: record.url,
+      tabId: 42,
+      windowId: 10,
+    })
+    expect(browser.opened).toEqual([])
+    expect(repos.urlRecords).toEqual([record])
+  })
+
+  it('ON でも一致がなければ従来どおり新規タブを開く', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    enableFocus(repos)
+    const browser = createSpyBrowserTabPort()
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab: vi.fn(async () => true),
+        listOpenTabs: async () => [],
+      },
+    })
+    const result = await useCase({
+      origin: 'click',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result.outcome).toBe('openedNewTab')
+    expect(browser.opened).toEqual([{ url: record.url }])
+  })
+
+  it('活性化が直前確認で失敗したら新規タブへフォールバックする', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    enableFocus(repos)
+    const browser = createSpyBrowserTabPort()
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab: vi.fn(async () => false),
+        listOpenTabs: async () => [
+          {
+            active: false,
+            id: 42,
+            isCurrentWindow: true,
+            url: record.url,
+            windowId: 10,
+          },
+        ],
+      },
+    })
+    const result = await useCase({
+      origin: 'click',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result.outcome).toBe('openedNewTab')
+    expect(browser.opened).toEqual([{ url: record.url }])
+  })
+
+  it('候補取得が失敗しても新規タブへフォールバックする', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    enableFocus(repos)
+    const browser = createSpyBrowserTabPort()
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab: vi.fn(async () => true),
+        listOpenTabs: async () => {
+          throw new Error('tabs.query unavailable')
+        },
+      },
+    })
+    const result = await useCase({
+      origin: 'click',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result.outcome).toBe('openedNewTab')
+    expect(browser.opened).toEqual([{ url: record.url }])
+  })
+
+  it('OFF のときは既存タブを探さず新規タブを開く', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    const browser = createSpyBrowserTabPort()
+    const listOpenTabs = vi.fn(async () => [
+      {
+        active: false,
+        id: 42,
+        isCurrentWindow: true,
+        url: record.url,
+        windowId: 10,
+      },
+    ])
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab: vi.fn(async () => true),
+        listOpenTabs,
+      },
+    })
+    const result = await useCase({
+      origin: 'click',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result.outcome).toBe('openedNewTab')
+    expect(listOpenTabs).not.toHaveBeenCalled()
+    expect(browser.opened).toEqual([{ url: record.url }])
+  })
+
+  it('externalDrop では ON でも既存タブへ移動しない', async () => {
+    const record = createRecord()
+    const repos = createInMemoryRepositories({ urlRecords: [record] })
+    enableFocus(repos)
+    const browser = createSpyBrowserTabPort()
+    const listOpenTabs = vi.fn(async () => [])
+    const useCase = createOpenSavedUrlUseCase({
+      ...repos,
+      browserTabPort: browser.port,
+      existingTabActivationPort: {
+        activateTab: vi.fn(async () => true),
+        listOpenTabs,
+      },
+    })
+    const result = await useCase({
+      origin: 'externalDrop',
+      settings: baseSettings,
+      urlRecordId: record.id,
+    })
+    expect(result.outcome).toBe('openedNewTab')
+    expect(listOpenTabs).not.toHaveBeenCalled()
+  })
+})

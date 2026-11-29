@@ -21,6 +21,7 @@ type ExternalDeps = Pick<
   SavedTabsUseCasesDeps,
   | 'browserTabPort'
   | 'browserWindowPort'
+  | 'existingTabActivationPort'
   | 'clock'
   | 'idGenerator'
   | 'messagingPort'

@@ -89,6 +89,7 @@ vi.mock('@/features/i18n/context/I18nProvider', async () => {
 const defaultSettings: UserSettingsDto = {
   removeTabAfterOpen: true,
   removeTabAfterExternalDrop: true,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   excludePatterns: [],
   enableCategories: true,

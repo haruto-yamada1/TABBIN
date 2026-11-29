@@ -57,6 +57,7 @@ type SortableDomainCardComponentProps = SortableDomainCardProps & {
 const defaultSettings: UserSettingsDto = {
   removeTabAfterOpen: true,
   removeTabAfterExternalDrop: true,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   excludePatterns: [],
   enableCategories: true,

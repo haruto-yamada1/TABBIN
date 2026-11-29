@@ -12,6 +12,7 @@ import type { CategoriesCommandService } from './ports/CategoriesCommandService'
 import type { CategoryAssignmentPort } from './ports/CategoryAssignmentPort'
 import type { ClockPort } from './ports/ClockPort'
 import type { CustomProjectsCommandService } from './ports/CustomProjectsCommandService'
+import type { ExistingTabActivationPort } from './ports/ExistingTabActivationPort'
 import type { IdGeneratorPort } from './ports/IdGeneratorPort'
 import type { MessagingPort } from './ports/MessagingPort'
 import type { NotificationPort } from './ports/NotificationPort'
@@ -25,6 +26,7 @@ import type { StorageChangePort } from './ports/StorageChangePort'
 export type SavedTabsUseCasesDeps = {
   readonly setSavedUrlFavoritePort: SetSavedUrlFavoritePort
   readonly browserTabPort: BrowserTabPort
+  readonly existingTabActivationPort?: ExistingTabActivationPort
   readonly browserWindowPort: BrowserWindowPort
   readonly categoriesCommandService: CategoriesCommandService
   readonly categoryAssignmentPort: CategoryAssignmentPort

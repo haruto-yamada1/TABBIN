@@ -49,6 +49,7 @@ import { CustomModeContainer } from './CustomModeContainer'
 const defaultSettings: UserSettingsDto = {
   removeTabAfterOpen: true,
   removeTabAfterExternalDrop: true,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   excludePatterns: [],
   enableCategories: true,

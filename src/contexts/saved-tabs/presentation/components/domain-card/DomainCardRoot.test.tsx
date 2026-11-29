@@ -180,6 +180,7 @@ describe('DomainCardRoot', () => {
         settings={{
           removeTabAfterOpen: true,
           removeTabAfterExternalDrop: true,
+          focusExistingOpenTab: false,
           protectFavoriteFromAutoRemoval: true,
           excludePatterns: [],
           enableCategories: true,
@@ -229,6 +230,7 @@ describe('DomainCardRoot', () => {
         settings={{
           removeTabAfterOpen: true,
           removeTabAfterExternalDrop: true,
+          focusExistingOpenTab: false,
           protectFavoriteFromAutoRemoval: true,
           excludePatterns: [],
           enableCategories: true,

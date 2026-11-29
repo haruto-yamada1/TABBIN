@@ -79,6 +79,7 @@ const setup = (options: { initial?: boolean } = {}) => {
       const opened = await open({ url: record.url })
       return {
         openedUrl: opened.url,
+        outcome: 'openedNewTab' as const,
         removedUrlRecord: null,
         removedUrlRecordId: null,
         snapshot: null,
@@ -257,12 +258,14 @@ describe('useSavedTabsController', () => {
     vi.mocked(useCases.openSavedUrl)
       .mockResolvedValueOnce({
         openedUrl: record.url,
+        outcome: 'openedNewTab' as const,
         removedUrlRecord: record,
         removedUrlRecordId: record.id,
         snapshot: fullSnapshot,
       })
       .mockResolvedValueOnce({
         openedUrl: record.url,
+        outcome: 'openedNewTab' as const,
         removedUrlRecord: null,
         removedUrlRecordId: null,
         snapshot: {},

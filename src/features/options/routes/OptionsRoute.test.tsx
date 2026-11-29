@@ -162,6 +162,7 @@ const createSettings = (
   enableCategories: true,
   excludePatterns: ['chrome://', '  ', 'https://example.com'],
   excludePinnedTabs: true,
+  focusExistingOpenTab: false,
   fontSizePercent: 100,
   openAllInNewWindow: false,
   openUrlInBackground: true,

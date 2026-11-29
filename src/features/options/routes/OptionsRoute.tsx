@@ -164,6 +164,13 @@ const useOptionsRouteView = () => {
     [updateSetting],
   )
 
+  const handleToggleFocusExistingOpenTab = useCallback(
+    async (checked: boolean) => {
+      await updateSetting('focusExistingOpenTab', checked)
+    },
+    [updateSetting],
+  )
+
   const handleToggleRemoveAfterExternalDrop = useCallback(
     async (checked: boolean) => {
       await updateSetting('removeTabAfterExternalDrop', checked)
@@ -410,6 +417,25 @@ const useOptionsRouteView = () => {
           </div>
           <p className='mt-1 ml-7 text-sm text-muted-foreground'>
             {t('options.autoDelete.openAfterDescription')}
+          </p>
+
+          <div className='mt-6 mb-4 flex items-center gap-x-2'>
+            <Checkbox
+              id='focus-existing-open-tab'
+              checked={settings.focusExistingOpenTab}
+              // eslint-disable-next-line typescript/no-misused-promises
+              onCheckedChange={handleToggleFocusExistingOpenTab}
+              className='cursor-pointer'
+            />
+            <Label
+              htmlFor='focus-existing-open-tab'
+              className='cursor-pointer text-foreground'
+            >
+              {t('options.autoDelete.focusExistingOpenTab')}
+            </Label>
+          </div>
+          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+            {t('options.autoDelete.focusExistingOpenTabDescription')}
           </p>
 
           <div className='mt-6 mb-4 flex items-center gap-x-2'>

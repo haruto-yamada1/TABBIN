@@ -68,6 +68,7 @@ export const toUserSettingsDto = (storage: UserSettings): UserSettingsDto => ({
   protectFavoriteFromAutoRemoval: storage.protectFavoriteFromAutoRemoval,
   removeTabAfterExternalDrop: storage.removeTabAfterExternalDrop,
   removeTabAfterOpen: storage.removeTabAfterOpen,
+  focusExistingOpenTab: storage.focusExistingOpenTab,
   showRelativeSavedTime: storage.showRelativeSavedTime,
   showSavedTime: storage.showSavedTime,
 })
@@ -96,6 +97,7 @@ export const toStorageUserSettings = (dto: UserSettingsDto): UserSettings => {
     protectFavoriteFromAutoRemoval: dto.protectFavoriteFromAutoRemoval,
     removeTabAfterExternalDrop: dto.removeTabAfterExternalDrop,
     removeTabAfterOpen: dto.removeTabAfterOpen,
+    focusExistingOpenTab: dto.focusExistingOpenTab,
     showRelativeSavedTime: dto.showRelativeSavedTime,
     showSavedTime: dto.showSavedTime,
   }

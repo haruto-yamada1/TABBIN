@@ -20,6 +20,7 @@ export type SavedTabsProjectKeywordSettingsDto = {
 export type SavedTabsUserSettingsDto = {
   language?: 'system' | 'ja' | 'en'
   removeTabAfterOpen: boolean
+  focusExistingOpenTab: boolean
   removeTabAfterExternalDrop: boolean
   protectFavoriteFromAutoRemoval: boolean
   excludePatterns: string[]

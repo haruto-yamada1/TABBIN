@@ -201,6 +201,8 @@ const BackupUserSettingsSchema: z.ZodType<UserSettings> = z
     aiSystemPrompts: z.array(backupAiSystemPromptPresetSchema).optional(),
     // Older V2 backups predate favorite auto-removal protection.
     protectFavoriteFromAutoRemoval: z.boolean().default(true),
+    // Older V2 backups predate the focus-existing-tab opt-in (issue #1044).
+    focusExistingOpenTab: z.boolean().default(false),
     // Older V2 backups predate this opt-in display setting.
     showRelativeSavedTime: z.boolean().default(false),
   })

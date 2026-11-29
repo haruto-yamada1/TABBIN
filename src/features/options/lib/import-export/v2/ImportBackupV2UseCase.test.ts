@@ -45,6 +45,7 @@ const createUserSettings = (): UserSettings => ({
   openAllInNewWindow: false,
   openUrlInBackground: true,
   removeTabAfterExternalDrop: false,
+  focusExistingOpenTab: false,
   protectFavoriteFromAutoRemoval: true,
   removeTabAfterOpen: false,
   showRelativeSavedTime: false,

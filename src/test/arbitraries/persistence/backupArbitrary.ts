@@ -14,6 +14,7 @@ export const canonicalUserSettings = {
   openUrlInBackground: false,
   protectFavoriteFromAutoRemoval: true,
   removeTabAfterExternalDrop: false,
+  focusExistingOpenTab: false,
   removeTabAfterOpen: false,
   showRelativeSavedTime: false,
   showSavedTime: true,

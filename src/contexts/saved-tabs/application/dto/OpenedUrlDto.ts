@@ -19,6 +19,11 @@ import type { SavedTabsUrlRecordDto } from './SavedTabsPresentationDto'
  */
 export type OpenedUrlDto = {
   readonly openedUrl: string
+  /**
+   * URL の開き方 (issue #1044)。`focusedExistingTab` のときは新規タブを
+   * 作成しておらず、保存リストからの削除も行われていない。
+   */
+  readonly outcome: 'openedNewTab' | 'focusedExistingTab'
   readonly removedUrlRecordId: string | null
   /**
    * 開いた URL がどの `UrlRecord` だったか。Undo 時の

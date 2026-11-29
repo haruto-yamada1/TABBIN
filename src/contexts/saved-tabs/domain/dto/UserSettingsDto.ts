@@ -33,6 +33,7 @@ export type AiSystemPromptPresetDto = {
 export type UserSettingsDto = {
   language?: 'system' | 'ja' | 'en'
   removeTabAfterOpen: boolean
+  focusExistingOpenTab: boolean
   removeTabAfterExternalDrop: boolean
   protectFavoriteFromAutoRemoval: boolean
   excludePatterns: string[]

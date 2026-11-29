@@ -34,6 +34,7 @@ export const toSavedTabsUserSettingsDto = (
     protectFavoriteFromAutoRemoval: settings.protectFavoriteFromAutoRemoval,
     removeTabAfterExternalDrop: settings.removeTabAfterExternalDrop,
     removeTabAfterOpen: settings.removeTabAfterOpen,
+    focusExistingOpenTab: settings.focusExistingOpenTab,
     showRelativeSavedTime: settings.showRelativeSavedTime,
     showSavedTime: settings.showSavedTime,
   }

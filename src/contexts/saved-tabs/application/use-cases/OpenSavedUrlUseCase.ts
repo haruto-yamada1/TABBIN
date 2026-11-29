@@ -8,11 +8,14 @@ import {
   toSavedTabsUrlRecordDto,
 } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
 import type { BrowserTabPort } from '@/contexts/saved-tabs/application/ports/BrowserTabPort'
+import type { ExistingTabActivationPort } from '@/contexts/saved-tabs/application/ports/ExistingTabActivationPort'
+import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repositories/CustomProjectRepository'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
 import type { UserSettingsRepository } from '@/contexts/saved-tabs/domain/repositories/UserSettingsRepository'
+import { selectExistingTabToFocus } from '@/contexts/saved-tabs/domain/services/ExistingTabSelectionPolicy'
 import {
   decideUrlRecordIdsToRemoveAfterOpen,
   removeUrlRecordIdsFromTabGroups,
@@ -29,6 +32,11 @@ export type OpenSavedUrlUseCaseDeps = {
   readonly customProjectRepository: CustomProjectRepository
   readonly userSettingsRepository: UserSettingsRepository
   readonly browserTabPort: BrowserTabPort
+  /**
+   * 既存タブへの移動 (issue #1044) 用 port。未注入の環境では
+   * 従来どおり常に新規タブを開く。
+   */
+  readonly existingTabActivationPort?: ExistingTabActivationPort
 }
 
 /**
@@ -73,33 +81,37 @@ export const createOpenSavedUrlUseCase = (
       )
     }
 
+    // issue #1044: 設定 ON かつ通常クリックのときだけ、同一 URL の
+    // 既存タブへの移動を試みる。既存タブのフォーカスでは保存リスト
+    // から削除しないため、成功したら削除処理を一切行わずに返す。
+    if (
+      await tryFocusExistingTab({
+        enabled: command.origin === 'click' && settings.focusExistingOpenTab,
+        port: deps.existingTabActivationPort,
+        url: urlRecord.url,
+      })
+    ) {
+      return {
+        openedUrl: urlRecord.url,
+        outcome: 'focusedExistingTab',
+        removedUrlRecord: null,
+        removedUrlRecordId: null,
+        snapshot: null,
+      }
+    }
+
     const opened = await deps.browserTabPort.open({ url: urlRecord.url })
 
     try {
-      const idsToRemove = decideUrlRecordIdsToRemoveAfterOpen({
-        openedUrls: [
-          {
-            ...(urlRecord.isFavorite === undefined
-              ? {}
-              : { isFavorite: urlRecord.isFavorite }),
-            origin: command.origin,
-            urlRecordId: urlRecord.id,
-          },
-        ],
-        // A caller may opt out, but stale presentation state cannot authorize deletion.
-        settings: {
-          protectFavoriteFromAutoRemoval:
-            settings.protectFavoriteFromAutoRemoval,
-          removeTabAfterOpen:
-            command.settings.removeTabAfterOpen && settings.removeTabAfterOpen,
-          removeTabAfterExternalDrop:
-            command.settings.removeTabAfterExternalDrop &&
-            settings.removeTabAfterExternalDrop,
-        },
+      const idsToRemove = decideIdsToRemoveAfterOpen({
+        command,
+        settings,
+        urlRecord,
       })
       if (idsToRemove.size === 0) {
         return {
           openedUrl: opened.url,
+          outcome: 'openedNewTab',
           removedUrlRecord: null,
           removedUrlRecordId: null,
           snapshot: null,
@@ -176,6 +188,7 @@ export const createOpenSavedUrlUseCase = (
 
       return {
         openedUrl: opened.url,
+        outcome: 'openedNewTab',
         removedUrlRecord: removedRecord
           ? toSavedTabsUrlRecordDto(removedRecord)
           : null,
@@ -186,4 +199,66 @@ export const createOpenSavedUrlUseCase = (
       throw new UrlOpeningPostProcessingError([opened.url])
     }
   }
+}
+
+/**
+ * 開いた URL に対して削除ポリシーを評価する。presentation 側の opt-out
+ * だけでは削除できず、repository で再取得した設定も ON が必要。
+ */
+const decideIdsToRemoveAfterOpen = (input: {
+  readonly command: OpenSavedUrlCommand
+  readonly settings: Awaited<ReturnType<UserSettingsRepository['findAll']>>
+  readonly urlRecord: UrlRecord
+}): ReturnType<typeof decideUrlRecordIdsToRemoveAfterOpen> => {
+  const { command, settings, urlRecord } = input
+  return decideUrlRecordIdsToRemoveAfterOpen({
+    openedUrls: [
+      {
+        ...(urlRecord.isFavorite === undefined
+          ? {}
+          : { isFavorite: urlRecord.isFavorite }),
+        origin: command.origin,
+        urlRecordId: urlRecord.id,
+      },
+    ],
+    settings: {
+      protectFavoriteFromAutoRemoval: settings.protectFavoriteFromAutoRemoval,
+      removeTabAfterOpen:
+        command.settings.removeTabAfterOpen && settings.removeTabAfterOpen,
+      removeTabAfterExternalDrop:
+        command.settings.removeTabAfterExternalDrop &&
+        settings.removeTabAfterExternalDrop,
+    },
+  })
+}
+
+/**
+ * 既存タブへの移動を試みる。候補の取得に失敗した場合や、活性化直前の
+ * 再確認で一致しなかった場合は `false` を返し、呼び出し側が通常の
+ * 新規タブ作成へフォールバックする。誤ったタブをフォーカスするより
+ * 新規タブが増える方が安全という判断 (issue #1044)。
+ */
+const tryFocusExistingTab = async (input: {
+  readonly enabled: boolean
+  readonly port?: ExistingTabActivationPort | undefined
+  readonly url: string
+}): Promise<boolean> => {
+  if (!input.enabled || !input.port) {
+    return false
+  }
+  let candidates: Awaited<ReturnType<ExistingTabActivationPort['listOpenTabs']>>
+  try {
+    candidates = await input.port.listOpenTabs()
+  } catch {
+    return false
+  }
+  const selected = selectExistingTabToFocus(candidates, input.url)
+  if (!selected) {
+    return false
+  }
+  return input.port.activateTab({
+    expectedUrl: input.url,
+    tabId: selected.id,
+    windowId: selected.windowId,
+  })
 }
