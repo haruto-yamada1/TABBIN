@@ -12,15 +12,28 @@ import {
   NativeSavedTabTitleCaptureError,
   normalizeSavedTabTitles,
 } from '@/lib/browser/normalize-saved-tab-titles'
+import { logger } from '@/lib/logging/logger'
 import { UserSettingsReadError } from '@/lib/storage/settings'
 import { toSavableLinkUrl } from '@/lib/url-filter'
+import type {
+  CapturePreviewMessage,
+  CapturePreviewResponse,
+  CapturePreviewResult,
+} from '@/types/capture-preview'
 
 import type { CapturePlan, CaptureScope } from './capture-plan'
 import { createCapturePlan, TabFilteringError } from './capture-plan'
+import {
+  isBulkCaptureScope,
+  openCapturePreview,
+  readCapturePreview,
+} from './capture-preview'
 import { getBackgroundLanguage } from './i18n'
 import { showNotification } from './notification'
 import { openSavedTabsPage } from './saved-tabs-page'
 import { requireOperationalUserSettings } from './settings-policy'
+
+const BULK_PREVIEW_THRESHOLD = 10
 
 type CaptureResult = { url: string; title: string }[]
 
@@ -89,11 +102,12 @@ const getAllTabsAcrossWindows = async (): Promise<chrome.tabs.Tab[]> => {
 
 const queryCaptureTabs = async (
   action: Exclude<CaptureScope, 'selectedTabs'>,
+  windowId: number | undefined,
 ): Promise<chrome.tabs.Tab[]> =>
   action === 'saveAllWindowsTabs'
     ? getAllTabsAcrossWindows()
     : browser.tabs.query({
-        currentWindow: true,
+        ...(windowId === undefined ? { currentWindow: true } : { windowId }),
         ...(action === 'saveCurrentTab' ? { active: true } : {}),
       })
 
@@ -121,12 +135,13 @@ const beginCaptureTabQuery = (
   action: CaptureScope | undefined,
   clickedTab: chrome.tabs.Tab | undefined,
   selectedWindowId: number | undefined,
+  windowId: number | undefined,
 ) => {
   if (action === 'selectedTabs') {
     return beginTabQuery(querySelectedTabs(selectedWindowId))
   }
   return action
-    ? beginTabQuery(queryCaptureTabs(action))
+    ? beginTabQuery(queryCaptureTabs(action, windowId))
     : queryToolbarTabs(clickedTab)
 }
 
@@ -175,7 +190,7 @@ const summarizeSkippedTabs = (
 ): { count: number; primaryReason: SkippedReason } | undefined => {
   const counts = new Map<SkippedReason, number>()
   for (const { reason } of plan.excludedReasons) {
-    if (reason === 'outside-scope') {
+    if (reason === 'outside-scope' || reason === 'changing') {
       continue
     }
     counts.set(reason, (counts.get(reason) ?? 0) + 1)
@@ -385,11 +400,11 @@ const includeUnsavedTabsInSkipped = (
 }
 
 const closeCaptureTabs = async (
-  plan: CapturePlan,
+  targetIds: readonly number[],
   savedTabs: CaptureSavedTab[],
   savedTabsPageId: number | undefined,
 ): Promise<number> => {
-  const closeTargetIds = new Set(plan.closeTargetIds)
+  const closeTargetIds = new Set(targetIds)
   const failures = await Promise.all(
     savedTabs.map(async ({ id, url, windowId }) => {
       if (
@@ -403,7 +418,7 @@ const closeCaptureTabs = async (
       const current = await browser.tabs.get(id).catch(() => undefined)
       if (
         current?.id !== id ||
-        (plan.scope === 'selectedTabs' && current.windowId !== windowId) ||
+        current.windowId !== windowId ||
         current.pinned ||
         current.status === 'loading' ||
         current.url !== url ||
@@ -423,23 +438,84 @@ const closeCaptureTabs = async (
   return failures.filter(Boolean).length
 }
 
+const executeImmediateCapture = async (
+  plan: CapturePlan,
+  language: AppLanguage,
+  postSaveAction: PostSaveAction,
+): Promise<CaptureResult> => {
+  const { scope } = plan
+  const skipped = summarizeSkippedTabs(plan)
+  if (plan.includedTabs.length === 0) {
+    await notifyEmptyCapture(language, scope, skipped)
+    return []
+  }
+
+  const outcome = await saveCaptureTabs(plan)
+  const savedTabs = outcome.savedTabs
+  if (savedTabs.length === 0) {
+    await notifyNoneSaved(language, 'background.saveTabs.noneSavedUrlPolicy')
+    return []
+  }
+  const savedTabsPageId = isBulkCaptureScope(scope)
+    ? await openSavedTabsPage({ closeDuplicates: false })
+    : undefined
+  const effectiveSkipped = includeUnsavedTabsInSkipped(
+    skipped,
+    outcome.unsavedCount,
+  )
+  await showNotification(
+    getMessage(language, 'background.saveTabs.notificationTitle'),
+    buildCaptureSavedMessage({
+      hostname: plan.hostname,
+      language,
+      outcome,
+      postSaveAction,
+      scope,
+      skipped: effectiveSkipped,
+    }),
+  )
+  if (savedTabsPageId !== null) {
+    const unclosedCount = await closeCaptureTabs(
+      plan.closeTargetIds,
+      savedTabs,
+      savedTabsPageId,
+    )
+    if (scope === 'selectedTabs') {
+      await notifyUnclosedSelectedTabs(language, unclosedCount)
+    }
+  }
+  return savedTabs.map(({ title, url }) => ({
+    title: title ?? '',
+    url: url.trim(),
+  }))
+}
+
 const runTabCapture = async (
   action?: CaptureScope,
   {
     clickedTab,
     postSaveAction = 'saveAndClose',
     selectedWindowId,
+    windowId,
+    preview,
   }: {
     clickedTab?: chrome.tabs.Tab | undefined
     postSaveAction?: PostSaveAction
     selectedWindowId?: number | undefined
+    windowId?: number | undefined
+    preview?: 'always'
   } = {},
 ): Promise<CaptureResult> => {
   let language: AppLanguage = 'ja'
   try {
     // A toolbar click can select any scope. Start its browser snapshot before
     // waiting for storage so tabs created during that read stay out of capture.
-    const readTabs = beginCaptureTabQuery(action, clickedTab, selectedWindowId)
+    const readTabs = beginCaptureTabQuery(
+      action,
+      clickedTab,
+      selectedWindowId,
+      windowId,
+    )
     const settings = await requireOperationalUserSettings()
     language = resolveCaptureLanguage(settings.language)
     const scope = action ?? settings.clickBehavior
@@ -451,61 +527,115 @@ const runTabCapture = async (
       )
       return []
     }
+    const review =
+      isBulkCaptureScope(scope) &&
+      postSaveAction === 'saveAndClose' &&
+      (preview === 'always' || tabs.length >= BULK_PREVIEW_THRESHOLD)
     const plan = createCapturePlan(scope, tabs, settings, {
+      review,
       closeAfterSave: postSaveAction === 'saveAndClose',
       ...(clickedTab ? { sameDomainAnchor: clickedTab } : {}),
     })
-    const skipped = summarizeSkippedTabs(plan)
-    if (plan.includedTabs.length === 0) {
-      await notifyEmptyCapture(language, scope, skipped)
-      return []
-    }
-
-    const outcome = await saveCaptureTabs(plan)
-    const savedTabs = outcome.savedTabs
-    if (savedTabs.length === 0) {
-      await notifyNoneSaved(language, 'background.saveTabs.noneSavedUrlPolicy')
-      return []
-    }
-    const savedTabsPageId =
-      scope === 'saveAllWindowsTabs' || scope === 'saveWindowTabs'
-        ? await openSavedTabsPage({ closeDuplicates: false })
-        : undefined
-    const effectiveSkipped = includeUnsavedTabsInSkipped(
-      skipped,
-      outcome.unsavedCount,
-    )
-    await showNotification(
-      getMessage(language, 'background.saveTabs.notificationTitle'),
-      buildCaptureSavedMessage({
-        hostname: plan.hostname,
-        language,
-        outcome,
-        postSaveAction,
-        scope,
-        skipped: effectiveSkipped,
-      }),
-    )
-    if (savedTabsPageId !== null) {
-      const unclosedCount = await closeCaptureTabs(
+    if (review) {
+      await openCapturePreview(
         plan,
-        savedTabs,
-        savedTabsPageId,
+        scope,
+        language,
+        clickedTab?.windowId ?? windowId,
       )
-      if (scope === 'selectedTabs') {
-        await notifyUnclosedSelectedTabs(language, unclosedCount)
-      }
+      return []
     }
-    return savedTabs.map(({ title, url }) => ({
-      title: title ?? '',
-      url: url.trim(),
-    }))
+    return await executeImmediateCapture(plan, language, postSaveAction)
   } catch (error) {
     if (!(error instanceof UserSettingsReadError)) {
       await notifyCaptureError(language, error)
     }
     throw error
   }
+}
+
+export const handleCapturePreview = async (
+  command: CapturePreviewMessage['command'],
+  tabId: number | undefined,
+): Promise<CapturePreviewResponse> => {
+  const pending =
+    tabId === undefined
+      ? undefined
+      : await readCapturePreview(tabId, command !== 'read')
+  if (!pending) {
+    return { status: 'unavailable' }
+  }
+  if (command === 'read') {
+    return { status: 'ready', preview: pending.preview }
+  }
+  if (command === 'cancel') {
+    return { status: 'cancelled' }
+  }
+
+  const result: CapturePreviewResult = {
+    saved: 0,
+    failed: 0,
+    skipped: pending.preview.excluded,
+    closed: 0,
+  }
+  let attempted = pending.tabs.length
+  try {
+    if (attempted > 0) {
+      const settings = await requireOperationalUserSettings()
+      const snapshot = new Map(
+        (await browser.tabs.query({})).map((tab) => [tab.id, tab]),
+      )
+      const unchanged = pending.tabs.flatMap((original) => {
+        const current = snapshot.get(original.id)
+        return current &&
+          current.url === original.url &&
+          current.windowId === original.windowId &&
+          current.pinned === original.pinned
+          ? [current]
+          : []
+      })
+      const plan = createCapturePlan(
+        pending.preview.scope,
+        unchanged,
+        settings,
+        {
+          closeAfterSave: command === 'saveAndClose',
+          review: true,
+        },
+      )
+      attempted = plan.includedTabs.length
+      result.skipped += pending.tabs.length - attempted
+      if (attempted > 0) {
+        const outcome = await saveCaptureTabs(plan)
+        result.saved = outcome.savedTabs.length
+        result.failed = outcome.unsavedCount
+        const targetIds = new Set(pending.closeTargetIds)
+        const savedCloseTargets = plan.closeTargetIds.filter((id) =>
+          targetIds.has(id),
+        )
+        const savedTargetIds = new Set(savedCloseTargets)
+        const requestedClosures = outcome.savedTabs.filter(
+          ({ id }) => id !== undefined && savedTargetIds.has(id),
+        ).length
+        result.closed =
+          requestedClosures -
+          (await closeCaptureTabs(savedCloseTargets, outcome.savedTabs, tabId))
+      }
+    }
+  } catch {
+    logger.warn('background_capture_preview_execution_failed')
+    result.failed = attempted - result.saved
+  }
+  await showNotification(
+    getMessage(pending.language, 'background.saveTabs.notificationTitle'),
+    getMessage(pending.language, 'capturePreview.result', undefined, {
+      saved: String(result.saved),
+      failed: String(result.failed),
+      skipped: String(result.skipped),
+      closed: String(result.closed),
+    }),
+  )
+  return { status: 'done', result }
 }
 
 export const handleExtensionActionClick = async (
@@ -601,11 +731,18 @@ export const handleSaveCurrentTab = async (): Promise<CaptureResult> =>
 export const handleSaveSameDomainTabs = async (): Promise<CaptureResult> =>
   runTabCapture('saveSameDomainTabs')
 
-export const handleSaveAllWindowsTabs = async (): Promise<CaptureResult> =>
-  runTabCapture('saveAllWindowsTabs')
+type WindowCaptureOptions = {
+  windowId?: number | undefined
+  preview?: 'always'
+}
 
-export const handleSaveWindowTabs = async (): Promise<CaptureResult> =>
-  runTabCapture('saveWindowTabs')
+export const handleSaveAllWindowsTabs = async (
+  options?: WindowCaptureOptions,
+): Promise<CaptureResult> => runTabCapture('saveAllWindowsTabs', options)
+
+export const handleSaveWindowTabs = async (
+  options?: WindowCaptureOptions,
+): Promise<CaptureResult> => runTabCapture('saveWindowTabs', options)
 
 export const handleSaveSelectedTabs = async (
   windowId?: number,
@@ -626,8 +763,10 @@ export const handleSaveSameDomainTabsOnly = async (): Promise<CaptureResult> =>
 export const handleSaveAllWindowsTabsOnly = async (): Promise<CaptureResult> =>
   runTabCapture('saveAllWindowsTabs', { postSaveAction: 'saveOnly' })
 
-export const handleSaveWindowTabsOnly = async (): Promise<CaptureResult> =>
-  runTabCapture('saveWindowTabs', { postSaveAction: 'saveOnly' })
+export const handleSaveWindowTabsOnly = async (
+  windowId?: number,
+): Promise<CaptureResult> =>
+  runTabCapture('saveWindowTabs', { postSaveAction: 'saveOnly', windowId })
 
 export const handleSaveSelectedTabsOnly = async (
   windowId?: number,

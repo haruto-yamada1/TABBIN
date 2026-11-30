@@ -7,6 +7,7 @@ const mocked = vi.hoisted(() => ({
   checkAndRemoveExpiredTabs: vi.fn(),
   getAlarm: vi.fn(),
   getExpirationPeriodMs: vi.fn(),
+  handleCapturePreview: vi.fn(),
   handleSaveWindowTabs: vi.fn(),
   handleUrlDragStarted: vi.fn(),
   handleUrlDropped: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('./ai-chat', () => ({
 }))
 
 vi.mock('./extension-actions', () => ({
+  handleCapturePreview: mocked.handleCapturePreview,
   handleSaveWindowTabs: mocked.handleSaveWindowTabs,
 }))
 
@@ -243,6 +245,38 @@ describe('setupMessageListener', () => {
       expect(mocked.runAiChatRequest).not.toHaveBeenCalled()
     },
   )
+
+  it('restricts capture preview requests to the dedicated extension page', async () => {
+    const { listener } = setupListener()
+    const sendResponse = vi.fn()
+    const request = { action: 'capturePreview', command: 'saveAndClose' }
+    const previewSender = {
+      ...trustedSender,
+      url: 'chrome-extension://test-extension-id/capture-preview.html',
+      tab: { id: 42 },
+    }
+
+    expect(listener(request, trustedSender, sendResponse)).toBe(false)
+    expect(sendResponse).toHaveBeenLastCalledWith({ status: 'forbidden' })
+    expect(
+      listener({ ...request, tabIds: [1] }, previewSender, sendResponse),
+    ).toBe(false)
+    expect(sendResponse).toHaveBeenLastCalledWith({ status: 'invalid_message' })
+    expect(
+      listener({ action: 'saveAllOpenTabs' }, previewSender, sendResponse),
+    ).toBe(false)
+    expect(mocked.handleCapturePreview).not.toHaveBeenCalled()
+
+    mocked.handleCapturePreview.mockResolvedValue({ status: 'unavailable' })
+    expect(listener(request, previewSender, sendResponse)).toBe(true)
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenLastCalledWith({ status: 'unavailable' })
+    })
+    expect(mocked.handleCapturePreview).toHaveBeenCalledExactlyOnceWith(
+      'saveAndClose',
+      42,
+    )
+  })
 
   it('accepts only the no-payload title refresh action', () => {
     expect(

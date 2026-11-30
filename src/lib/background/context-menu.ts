@@ -88,7 +88,7 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
       title: saveCurrentTab,
     },
     {
-      contexts: ['page'],
+      contexts: ['page', toolbarContext],
       id: 'saveAllTabs',
       title: saveAllTabs,
     },
@@ -98,7 +98,7 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
       title: saveSameDomainTabs,
     },
     {
-      contexts: ['page'],
+      contexts: ['page', toolbarContext],
       id: 'saveAllWindowsTabs',
       title: saveAllWindowsTabs,
     },
@@ -237,7 +237,7 @@ const dispatchMenuClick = async (
         break
       }
       case 'saveAllTabs': {
-        await handleSaveWindowTabs()
+        await handleSaveWindowTabs({ preview: 'always', windowId })
         break
       }
       case 'saveSameDomainTabs': {
@@ -245,7 +245,7 @@ const dispatchMenuClick = async (
         break
       }
       case 'saveAllWindowsTabs': {
-        await handleSaveAllWindowsTabs()
+        await handleSaveAllWindowsTabs({ preview: 'always', windowId })
         break
       }
       case 'saveCurrentTabOnly': {
@@ -253,7 +253,7 @@ const dispatchMenuClick = async (
         break
       }
       case 'saveAllTabsOnly': {
-        await handleSaveWindowTabsOnly()
+        await handleSaveWindowTabsOnly(windowId)
         break
       }
       case 'saveSameDomainTabsOnly': {

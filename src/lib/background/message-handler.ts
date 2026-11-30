@@ -22,6 +22,7 @@ import {
   backgroundMessageSchema,
   messageActionSchema,
 } from '@/types/background'
+import { CAPTURE_PREVIEW_PATH } from '@/types/capture-preview'
 import {
   emptyLinkCaptureResponse,
   isLinkCaptureAction,
@@ -36,7 +37,7 @@ import {
   isAutoDeletePeriod,
   updateTabTimestamps,
 } from './expired-tabs'
-import { handleSaveWindowTabs } from './extension-actions'
+import { handleCapturePreview, handleSaveWindowTabs } from './extension-actions'
 import {
   handleLinkCaptureMessage,
   linkCaptureSenderOrigin,
@@ -204,7 +205,17 @@ const setupMessageListener = (): void => {
       )
       return true
     }
-    if (!isTrustedExtensionPageSender(sender, chrome.runtime)) {
+    const isPreviewRequest =
+      typeof message === 'object' &&
+      message !== null &&
+      Reflect.get(message, 'action') === 'capturePreview'
+    if (
+      !isTrustedExtensionPageSender(
+        sender,
+        chrome.runtime,
+        isPreviewRequest ? CAPTURE_PREVIEW_PATH : undefined,
+      )
+    ) {
       logger.warn('background_message_rejected', {
         errorCode: 'UNTRUSTED_SENDER',
       })
@@ -237,6 +248,16 @@ const setupMessageListener = (): void => {
       action: typedMessage.action,
     })
     switch (typedMessage.action) {
+      case 'capturePreview': {
+        void handlePromiseSettlement(
+          handleCapturePreview(typedMessage.command, sender.tab?.id),
+          sendResponse,
+          () => {
+            sendResponse({ status: 'error' })
+          },
+        )
+        return true
+      }
       case 'refreshNativeSavedTabTitles': {
         void handlePromiseSettlement(
           refreshSavedTabTitleIndicator(),
@@ -310,7 +331,7 @@ const setupMessageListener = (): void => {
         // メニュー「ウィンドウのすべてのタブを保存」と同じ既存キャプチャ
         // フロー (`handleSaveWindowTabs`) を再利用する。
         void handlePromiseSettlement(
-          handleSaveWindowTabs(),
+          handleSaveWindowTabs({ windowId: sender.tab?.windowId }),
           () => {
             sendResponse({ status: 'ok' })
           },

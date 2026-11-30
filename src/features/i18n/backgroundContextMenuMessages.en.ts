@@ -1,8 +1,8 @@
 const backgroundContextMenuMessagesEn = {
   'background.contextMenu.openSavedTabs': 'Open saved tabs',
-  'background.contextMenu.saveAllTabs': 'Save all tabs in this window',
+  'background.contextMenu.saveAllTabs': 'Review and save tabs in this window…',
   'background.contextMenu.saveAllWindowsTabs':
-    'Save all tabs across all windows',
+    'Review and save tabs across all windows…',
   'background.contextMenu.saveCurrentTab': 'Save current tab',
   'background.contextMenu.saveLinkToTabbin': 'Save link to TABBIN',
   'background.contextMenu.saveSameDomainTabs':

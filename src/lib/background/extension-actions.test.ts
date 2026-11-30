@@ -37,6 +37,7 @@ vi.mock('./notification', () => ({
 }))
 
 import {
+  handleCapturePreview,
   handleExtensionActionClick,
   handleSaveAllWindowsTabs,
   handleSaveAllWindowsTabsOnly,
@@ -58,6 +59,7 @@ type SendTabMessage = (
 ) => Promise<unknown>
 
 type TabsHarness = {
+  create: ReturnType<typeof vi.fn>
   query: ReturnType<
     typeof vi.fn<(options: chrome.tabs.QueryInfo) => Promise<chrome.tabs.Tab[]>>
   >
@@ -84,6 +86,8 @@ const createChromeTabsHarness = (): TabsHarness => {
       }
     }
   }
+  let pending: Record<string, unknown> = {}
+  const create = vi.fn(async () => ({ id: 9998 }))
   const remove = vi.fn(async () => undefined)
   const get = vi.fn(async (id: number) => {
     const found = liveTabs.get(id)
@@ -99,7 +103,20 @@ const createChromeTabsHarness = (): TabsHarness => {
       chrome?: typeof chrome
     }
   ).chrome = {
+    runtime: { getURL: (path: string) => `chrome-extension://tabbin${path}` },
+    storage: {
+      session: {
+        get: vi.fn(async () => pending),
+        set: vi.fn(async (value: Record<string, unknown>) => {
+          pending = value
+        }),
+        remove: vi.fn(async () => {
+          pending = {}
+        }),
+      },
+    },
     tabs: {
+      create,
       query,
       get,
       remove,
@@ -110,6 +127,7 @@ const createChromeTabsHarness = (): TabsHarness => {
     },
   } as unknown as typeof chrome
   return {
+    create,
     query,
     setTabs,
     remove,
@@ -158,6 +176,74 @@ describe('extension-actions モジュール', () => {
         savedUrls: tabs.map(({ url }) => url),
       }),
     )
+  })
+
+  it('reviews a bulk toolbar capture before saving or closing any source tab', async () => {
+    const harness = createChromeTabsHarness()
+    const tabs = Array.from({ length: 10 }, (_, index) => ({
+      ...tab({ id: index + 1, url: `https://example.test/${index}` }),
+      windowId: 10,
+    }))
+    harness.setTabs(tabs)
+
+    await handleExtensionActionClick(tabs[0])
+
+    expect(harness.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: expect.stringContaining('/capture-preview.html'),
+      }),
+    )
+    expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+    expect(harness.remove).not.toHaveBeenCalled()
+  })
+
+  it('discards a pending capture without saving, closing, or permitting replay', async () => {
+    const harness = createChromeTabsHarness()
+    harness.setTabs([
+      { ...tab({ id: 1, url: 'https://example.test/' }), windowId: 10 },
+    ])
+    await handleSaveWindowTabs({ windowId: 10, preview: 'always' })
+
+    await expect(handleCapturePreview('saveAndClose', 1)).resolves.toEqual({
+      status: 'unavailable',
+    })
+    await expect(handleCapturePreview('cancel', 9998)).resolves.toEqual({
+      status: 'cancelled',
+    })
+    await expect(handleCapturePreview('saveAndClose', 9998)).resolves.toEqual({
+      status: 'unavailable',
+    })
+    expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+    expect(harness.remove).not.toHaveBeenCalled()
+  })
+
+  it('uses the persistence receipt and rechecks the window just before closing', async () => {
+    const harness = createChromeTabsHarness()
+    const source = [1, 2, 3].map((id) => ({
+      ...tab({ id, url: `https://example.test/${id}` }),
+      windowId: 10,
+    }))
+    harness.setTabs(source)
+    await handleSaveWindowTabs({ windowId: 10, preview: 'always' })
+    mocked.dataPlaneSaveTabs.mockImplementationOnce(async () => {
+      harness.setTabs(
+        source.map((tab) => (tab.id === 3 ? { ...tab, windowId: 11 } : tab)),
+      )
+      return { savedUrls: ['https://example.test/1', 'https://example.test/3'] }
+    })
+
+    const [approved, duplicate] = await Promise.all([
+      handleCapturePreview('saveAndClose', 9998),
+      handleCapturePreview('saveAndClose', 9998),
+    ])
+
+    expect(approved).toEqual({
+      status: 'done',
+      result: { saved: 2, failed: 1, skipped: 0, closed: 1 },
+    })
+    expect(duplicate).toEqual({ status: 'unavailable' })
+    expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledOnce()
+    expect(harness.remove).toHaveBeenCalledExactlyOnceWith(1)
   })
 
   describe('ブラウザで選択したタブの保存', () => {

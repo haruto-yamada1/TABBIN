@@ -167,6 +167,7 @@ const createChromeHarness = (
       onCreated: {
         addListener: tabsOnCreatedAddListener,
       },
+      onRemoved: { addListener: vi.fn() },
     },
     [manifestVersion === 2 ? 'browserAction' : 'action']: {
       onClicked: {

@@ -11,6 +11,7 @@ import {
   setupExpiredTabsCheckAlarm,
   setupExpiredUrlRecoveryPurgeAlarm,
 } from '@/lib/background/alarm-notification'
+import { registerCapturePreviewCleanup } from '@/lib/background/capture-preview'
 // 分離したモジュールをインポート
 import {
   reconcileContextMenus,
@@ -36,6 +37,7 @@ export default defineBackground(() => {
   registerReviewReminderListeners()
   registerSavedTabTitleIndicator()
   registerLinkCaptureLifecycle()
+  registerCapturePreviewCleanup()
   registerContextMenuClickListener()
   registerContextMenuSettingsListener()
   // 拡張機能インストール・更新時の処理

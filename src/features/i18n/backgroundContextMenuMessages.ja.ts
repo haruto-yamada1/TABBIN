@@ -2,9 +2,9 @@ import type { backgroundContextMenuMessagesEn } from './backgroundContextMenuMes
 
 const backgroundContextMenuMessagesJa = {
   'background.contextMenu.openSavedTabs': '保存したタブを開く',
-  'background.contextMenu.saveAllTabs': 'ウィンドウのすべてのタブを保存',
+  'background.contextMenu.saveAllTabs': 'ウィンドウのタブを確認して保存…',
   'background.contextMenu.saveAllWindowsTabs':
-    '他のウィンドウを含めすべてのタブを保存',
+    'すべてのウィンドウのタブを確認して保存…',
   'background.contextMenu.saveCurrentTab': '現在のタブを保存',
   'background.contextMenu.saveLinkToTabbin': 'リンク先をTABBINに保存',
   'background.contextMenu.saveSameDomainTabs':

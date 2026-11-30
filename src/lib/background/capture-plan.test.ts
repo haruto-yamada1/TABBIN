@@ -12,7 +12,7 @@ const tab = (
 
 const policy = {
   excludePinnedTabs: true,
-  excludePatterns: ['   blocked   ', ' '],
+  excludePatterns: ['about:', '   blocked   ', ' '],
 }
 
 describe('capture plan', () => {
@@ -127,6 +127,87 @@ describe('capture plan', () => {
       { tabId: 1, reason: 'url-policy' },
       { tabId: 2, reason: 'url-policy' },
       { tabId: 3, reason: 'url-policy' },
+    ])
+  })
+
+  it('projects reviewed tab titles, domains and reasons in window order', () => {
+    const plan = createCapturePlan(
+      'saveAllWindowsTabs',
+      [
+        tab(1, 'https://one.test/private?q=x', { title: 'One', windowId: 10 }),
+        tab(2, 'https://one.test/pinned', {
+          title: 'Pin',
+          windowId: 10,
+          pinned: true,
+        }),
+        tab(3, 'https://two.test/blocked', { title: 'Blocked', windowId: 20 }),
+        tab(4, 'about:config', { title: 'Browser', windowId: 20 }),
+        tab(5, 'https://two.test/loading', {
+          title: 'Loading',
+          windowId: 20,
+          status: 'loading',
+        }),
+      ],
+      policy,
+      { review: true },
+    )
+
+    expect(plan.includedTabIds).toEqual([1])
+    expect(plan.closeTargetIds).toEqual([1])
+    expect(plan.reviewRows).toEqual([
+      {
+        key: 'tab-1',
+        title: 'One',
+        hostname: 'one.test',
+        windowId: 10,
+        state: 'close',
+      },
+      {
+        key: 'tab-2',
+        title: 'Pin',
+        hostname: 'one.test',
+        windowId: 10,
+        state: 'pinned',
+      },
+      {
+        key: 'tab-3',
+        title: 'Blocked',
+        hostname: 'two.test',
+        windowId: 20,
+        state: 'url-policy',
+      },
+      {
+        key: 'tab-4',
+        title: 'Browser',
+        hostname: '',
+        windowId: 20,
+        state: 'url-policy',
+      },
+      {
+        key: 'tab-5',
+        title: 'Loading',
+        hostname: 'two.test',
+        windowId: 20,
+        state: 'changing',
+      },
+    ])
+  })
+
+  it('uses the existing window-capture URL policy in a reviewed plan', () => {
+    const source = tab(1, 'file:///tmp/notes.txt', {
+      title: 'Notes',
+      windowId: 10,
+    })
+
+    const immediate = createCapturePlan('saveWindowTabs', [source], policy)
+    const reviewed = createCapturePlan('saveWindowTabs', [source], policy, {
+      review: true,
+    })
+
+    expect(reviewed.includedTabs).toEqual(immediate.includedTabs)
+    expect(reviewed.closeTargetIds).toEqual(immediate.closeTargetIds)
+    expect(reviewed.reviewRows).toMatchObject([
+      { title: 'Notes', state: 'close' },
     ])
   })
 
