@@ -322,6 +322,8 @@ export type ContextMenuId =
   | 'saveAllTabsOnly'
   | 'saveSameDomainTabsOnly'
   | 'saveAllWindowsTabsOnly'
+  | 'saveSelectedTabs'
+  | 'saveSelectedTabsOnly'
 
 /**
  * クリック動作型

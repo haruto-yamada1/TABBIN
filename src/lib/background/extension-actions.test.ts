@@ -43,6 +43,8 @@ import {
   handleSaveCurrentTab,
   handleSaveCurrentTabOnly,
   handleSaveLink,
+  handleSaveSelectedTabs,
+  handleSaveSelectedTabsOnly,
   handleSaveSameDomainTabs,
   handleSaveSameDomainTabsOnly,
   handleSaveWindowTabs,
@@ -156,6 +158,212 @@ describe('extension-actions モジュール', () => {
         savedUrls: tabs.map(({ url }) => url),
       }),
     )
+  })
+
+  describe('ブラウザで選択したタブの保存', () => {
+    const selectedTab = (
+      id: number,
+      url: string | undefined = `https://selected.example/${id}`,
+      properties: Partial<chrome.tabs.Tab> = {},
+    ): chrome.tabs.Tab => ({
+      ...tab({ id, url, title: `Tab ${id}` }),
+      active: false,
+      highlighted: true,
+      windowId: 10,
+      ...properties,
+    })
+
+    it('設定を読む前の選択だけを対象にし、別ウィンドウや後から選択したタブを閉じない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      const first = selectedTab(1)
+      const duplicate = selectedTab(2, first.url)
+      const unselected = selectedTab(3, undefined, { highlighted: false })
+      const foreign = selectedTab(4, undefined, { windowId: 20 })
+      const pinned = selectedTab(5, undefined, { pinned: true })
+      const excluded = selectedTab(6, 'https://ignore.example/')
+      const internal = selectedTab(7, 'about:config')
+      const tabs = [
+        first,
+        duplicate,
+        unselected,
+        foreign,
+        pinned,
+        excluded,
+        internal,
+      ]
+      browserTabs.setTabs(tabs)
+      browserTabs.query.mockImplementationOnce(
+        async ({ highlighted, windowId }) =>
+          tabs.filter(
+            (tab) =>
+              tab.highlighted === highlighted && tab.windowId === windowId,
+          ),
+      )
+      const settings = Promise.withResolvers<UserSettings>()
+      mocked.getUserSettings.mockReturnValueOnce(settings.promise)
+
+      const result = handleSaveSelectedTabs(10)
+      expect(browserTabs.query).toHaveBeenCalledExactlyOnceWith({
+        highlighted: true,
+        windowId: 10,
+      })
+      browserTabs.setTabs([
+        ...tabs.filter(({ id }) => id !== first.id && id !== unselected.id),
+        { ...first, highlighted: false },
+        { ...unselected, highlighted: true },
+      ])
+      settings.resolve(buildSettings({ language: 'en' }))
+      await expect(result).resolves.toHaveLength(2)
+      expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledExactlyOnceWith([
+        expect.objectContaining({ id: 1, url: first.url }),
+        expect.objectContaining({ id: 2, url: first.url }),
+      ])
+      expect(browserTabs.remove.mock.calls).toEqual([[1], [2]])
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledWith(
+        'Tab saved',
+        expect.stringContaining('Saved 2 selected tabs.'),
+      )
+    })
+
+    it('1件を保存のみで扱い、未読み込みでも URL が取得できれば再読み込みを要求しない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      const source = selectedTab(1, undefined, { discarded: true })
+      browserTabs.query.mockResolvedValueOnce([source])
+      mocked.getUserSettings.mockResolvedValueOnce(
+        buildSettings({ language: 'en' }),
+      )
+
+      await expect(handleSaveSelectedTabsOnly(10)).resolves.toEqual([
+        { url: source.url, title: source.title },
+      ])
+      expect(browserTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledWith(
+        'Tab saved',
+        'Saved 1 selected tab.\nThe tabs were left open.',
+      )
+    })
+
+    it('0件は選択がないと通知し、保存も閉鎖もしない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      mocked.getUserSettings.mockResolvedValueOnce(
+        buildSettings({ language: 'en' }),
+      )
+      await expect(handleSaveSelectedTabs(10)).resolves.toEqual([])
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(browserTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'No tabs saved',
+        expect.stringContaining('No tabs were selected'),
+      )
+    })
+
+    it.each([
+      ['highlighted がないタブ', { highlighted: undefined }],
+      ['選択外のタブ', { highlighted: false }],
+      ['別ウィンドウのタブ', { windowId: 20 }],
+      ['ID がないタブ', { id: undefined }],
+    ] as const)(
+      '%s が返されたら選択 API を利用不可と扱う',
+      async (_name, properties) => {
+        const browserTabs = createChromeTabsHarness()
+        browserTabs.query.mockResolvedValueOnce([
+          selectedTab(1),
+          { ...selectedTab(2), ...properties } as chrome.tabs.Tab,
+        ])
+        mocked.getUserSettings.mockResolvedValueOnce(
+          buildSettings({ language: 'en' }),
+        )
+        await expect(handleSaveSelectedTabs(10)).resolves.toEqual([])
+        expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+        expect(browserTabs.remove).not.toHaveBeenCalled()
+        expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+          'No tabs saved',
+          expect.stringContaining('could not read the selected tabs'),
+        )
+      },
+    )
+
+    it('選択元のウィンドウが不明な場合やクエリ失敗では対象を広げない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      await expect(handleSaveSelectedTabsOnly()).resolves.toEqual([])
+      expect(browserTabs.query).not.toHaveBeenCalled()
+      browserTabs.query.mockRejectedValueOnce(
+        new Error('Selected tabs unavailable'),
+      )
+      await expect(handleSaveSelectedTabsOnly(10)).resolves.toEqual([])
+      expect(browserTabs.query).toHaveBeenCalledOnce()
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(browserTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledTimes(2)
+    })
+
+    it('URL にアクセスできない選択タブは保存も閉鎖もしない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      browserTabs.query.mockResolvedValueOnce([
+        selectedTab(1, undefined, { url: undefined }),
+      ])
+      mocked.getUserSettings.mockResolvedValueOnce(
+        buildSettings({ language: 'en' }),
+      )
+      await expect(handleSaveSelectedTabs(10)).resolves.toEqual([])
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(browserTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'No tabs saved',
+        expect.stringContaining('URL'),
+      )
+    })
+
+    it('保存に失敗した場合は一切閉じない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      browserTabs.query.mockResolvedValueOnce([selectedTab(1)])
+      mocked.getUserSettings.mockResolvedValueOnce(
+        buildSettings({ language: 'en' }),
+      )
+      const error = new Error('storage unavailable')
+      mocked.dataPlaneSaveTabs.mockRejectedValueOnce(error)
+      await expect(handleSaveSelectedTabs(10)).rejects.toBe(error)
+      expect(browserTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'Could not complete saving tabs',
+        expect.any(String),
+      )
+    })
+
+    it('移動した選択タブと閉鎖に失敗したタブを残し、選択外のタブに触れない', async () => {
+      const browserTabs = createChromeTabsHarness()
+      const source = selectedTab(1)
+      const moved = selectedTab(2)
+      const pinned = selectedTab(3, undefined, { pinned: true })
+      browserTabs.query.mockResolvedValueOnce([source, moved, pinned])
+      browserTabs.setTabs([
+        source,
+        { ...moved, windowId: 20 },
+        pinned,
+        selectedTab(4, undefined, { highlighted: false }),
+      ])
+      browserTabs.remove.mockRejectedValueOnce(new Error('remove unavailable'))
+      mocked.getUserSettings.mockResolvedValueOnce(
+        buildSettings({ language: 'en', excludePinnedTabs: false }),
+      )
+
+      await expect(handleSaveSelectedTabs(10)).resolves.toHaveLength(3)
+      expect(browserTabs.remove).toHaveBeenCalledExactlyOnceWith(1)
+      expect(mocked.showNotification).toHaveBeenNthCalledWith(
+        1,
+        'Tab saved',
+        'Saved 3 selected tabs.',
+      )
+      expect(mocked.showNotification.mock.invocationCallOrder[0]).toBeLessThan(
+        browserTabs.remove.mock.invocationCallOrder[0] ?? 0,
+      )
+      expect(mocked.showNotification).toHaveBeenNthCalledWith(
+        2,
+        'Tab saved',
+        expect.stringContaining('Could not close 2'),
+      )
+    })
   })
 
   describe('リンク先の保存', () => {

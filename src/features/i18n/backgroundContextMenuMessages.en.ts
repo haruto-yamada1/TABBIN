@@ -14,6 +14,9 @@ const backgroundContextMenuMessagesEn = {
   'background.contextMenu.saveCurrentTabOnly': 'Save current tab (keep open)',
   'background.contextMenu.saveSameDomainTabsOnly':
     'Save all tabs from the current domain (keep open)',
+  'background.contextMenu.saveSelectedTabs': 'Save and close selected tabs',
+  'background.contextMenu.saveSelectedTabsOnly':
+    'Save selected tabs (keep open)',
   'background.saveTabs.allWindowsSaved':
     'Saved {{count}} tabs across all windows.',
   'background.saveTabs.currentTabSaved': 'Saved the current tab.',
@@ -33,6 +36,16 @@ const backgroundContextMenuMessagesEn = {
   'background.saveTabs.noneSavedTitle': 'No tabs saved',
   'background.saveTabs.noneSavedUrlPolicy':
     'None of the target tabs can be saved. Check the URLs or your exclusion patterns.',
+  'background.saveTabs.noneSelected':
+    'No tabs were selected. Select tabs in the tab bar and try again.',
+  'background.saveTabs.selectionUnavailable':
+    'TABBIN could not read the selected tabs in this window.',
+  'background.saveTabs.selectedTabSaved': 'Saved {{count}} selected tab.',
+  'background.saveTabs.selectedTabsSaved': 'Saved {{count}} selected tabs.',
+  'background.saveTabs.selectedSkippedSummary':
+    'Skipped {{count}}. Check the URLs, pinned tabs, and exclusion settings.',
+  'background.saveTabs.selectedUnclosedSummary':
+    'Could not close {{count}} of the saved tabs.',
   'background.saveTabs.sameDomainSaved':
     'Saved {{count}} tabs from {{domain}}.',
   'background.saveTabs.skippedSummary':

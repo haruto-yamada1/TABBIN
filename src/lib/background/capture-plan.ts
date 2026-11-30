@@ -1,4 +1,4 @@
-import { filterItemsBySavableUrl } from '@/lib/url-filter'
+import { filterItemsBySavableUrl, toSafeSavedUrlHref } from '@/lib/url-filter'
 import type { UserSettings } from '@/types/storage'
 
 export type CaptureScope = UserSettings['clickBehavior'] | 'selectedTabs'
@@ -136,7 +136,8 @@ export const createCapturePlan = (
         tab,
         isInCaptureScope(scope, index, tab.url, hostname),
         settingsPolicy.excludePinnedTabs,
-        savableUrls.has(tab),
+        savableUrls.has(tab) &&
+          (scope !== 'selectedTabs' || toSafeSavedUrlHref(tab.url) !== null),
       )
       if (reason !== undefined || tab.url === undefined) {
         excludedReasons.push(

@@ -16,6 +16,9 @@ const backgroundContextMenuMessagesJa = {
   'background.contextMenu.saveCurrentTabOnly': '現在のタブを保存（閉じない）',
   'background.contextMenu.saveSameDomainTabsOnly':
     '現在開いているドメインのタブをすべて保存（閉じない）',
+  'background.contextMenu.saveSelectedTabs': '選択したタブを保存して閉じる',
+  'background.contextMenu.saveSelectedTabsOnly':
+    '選択したタブを保存（閉じない）',
   'background.saveTabs.allWindowsSaved':
     'すべてのウィンドウから{{count}}個のタブを保存しました',
   'background.saveTabs.currentTabSaved': '現在のタブを保存しました',
@@ -35,6 +38,18 @@ const backgroundContextMenuMessagesJa = {
   'background.saveTabs.noneSavedTitle': 'タブは保存されませんでした',
   'background.saveTabs.noneSavedUrlPolicy':
     '対象のタブは保存できません。URLまたは除外パターンを確認してください。',
+  'background.saveTabs.noneSelected':
+    '選択されたタブがありません。タブバーでタブを選択してからお試しください。',
+  'background.saveTabs.selectionUnavailable':
+    'このウィンドウで選択されているタブを取得できませんでした。',
+  'background.saveTabs.selectedTabSaved':
+    '選択したタブを{{count}}個保存しました。',
+  'background.saveTabs.selectedTabsSaved':
+    '選択したタブを{{count}}個保存しました。',
+  'background.saveTabs.selectedSkippedSummary':
+    '{{count}}個をスキップしました。URL、ピン留め、除外設定を確認してください。',
+  'background.saveTabs.selectedUnclosedSummary':
+    '保存したタブのうち{{count}}個を閉じられませんでした。',
   'background.saveTabs.sameDomainSaved':
     '{{domain}}の{{count}}個のタブを保存しました',
   'background.saveTabs.skippedSummary':
