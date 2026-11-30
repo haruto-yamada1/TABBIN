@@ -77,16 +77,8 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipTrigger: ({ children }: { children: React.ReactNode }) => (
     <div data-testid='tooltip-trigger'>{children}</div>
   ),
-  TooltipContent: ({
-    children,
-    className,
-  }: {
-    children: React.ReactNode
-    className?: string
-  }) => (
-    <div data-testid='tooltip-content' data-class-name={className}>
-      {children}
-    </div>
+  TooltipContent: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid='tooltip-content'>{children}</div>
   ),
 }))
 
@@ -109,9 +101,11 @@ describe('ViewModeToggle', () => {
 
     const value = within(screen.getByTestId('select-value'))
     expect(value.getByText('ドメインモード')).toBeTruthy()
-    expect(screen.getByTestId('tooltip-content').textContent).toBe(
-      '表示モード切り替え',
-    )
+    expect(
+      within(screen.getByTestId('tooltip-content')).getByText(
+        '表示モード切り替え',
+      ),
+    ).toBeVisible()
     expect(screen.getByTestId('select-item-domain')).toBeTruthy()
     expect(screen.getByTestId('select-item-custom')).toBeTruthy()
 
@@ -143,9 +137,11 @@ describe('ViewModeToggle', () => {
 
     const value = within(screen.getByTestId('select-value'))
     expect(value.getByText('Domain mode')).toBeTruthy()
-    expect(screen.getByTestId('tooltip-content').textContent).toBe(
-      'Switch view mode',
-    )
+    expect(
+      within(screen.getByTestId('tooltip-content')).getByText(
+        'Switch view mode',
+      ),
+    ).toBeVisible()
   })
 
   it('compact layout でもモード切替のラベルを残す (#1138)', () => {
@@ -158,9 +154,11 @@ describe('ViewModeToggle', () => {
     expect(
       screen.getAllByText('ドメインモード')[0]?.getAttribute('class') ?? '',
     ).not.toContain('hidden')
-    expect(
-      screen.getByTestId('tooltip-content').getAttribute('data-class-name'),
-    ).toContain('block')
+    const tooltip = within(screen.getByTestId('tooltip-content'))
+    expect(tooltip.getByText('表示モード切り替え')).toBeVisible()
+    expect(tooltip.getByText('Alt', { selector: 'kbd' })).toBeVisible()
+    expect(tooltip.getByText('Shift', { selector: 'kbd' })).toBeVisible()
+    expect(tooltip.getByText('M', { selector: 'kbd' })).toBeVisible()
   })
 
   it('compact layout でも custom モードのラベルを残す (#1138)', () => {

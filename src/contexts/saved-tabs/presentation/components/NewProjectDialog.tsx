@@ -12,6 +12,7 @@ import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/save
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 type NewProjectDialogProps = {
+  onCloseAutoFocus: (event: Event) => void
   open: boolean
   onOpenChange: (open: boolean) => void
   customProjects: CustomProject[]
@@ -19,6 +20,7 @@ type NewProjectDialogProps = {
 }
 
 export const NewProjectDialog = ({
+  onCloseAutoFocus,
   open,
   onOpenChange,
   customProjects,
@@ -79,7 +81,7 @@ export const NewProjectDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{t('savedTabs.newProjectTitle')}</DialogTitle>
         </DialogHeader>

@@ -5,6 +5,8 @@ import type { ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { useFocusShortcut } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut } from '@/lib/keyboardShortcuts'
 import { toSafeSavedUrlHref } from '@/lib/url-filter'
 
 import type { ReviewCandidate } from './lib/reviewCandidates'
@@ -111,6 +113,10 @@ export const ReviewCandidateList = ({
   readonly onDelete: (ids: string[]) => void
 }) => {
   const { t, language } = useI18n()
+  const searchRef = useFocusShortcut<HTMLInputElement>(
+    'reviewSearch',
+    !disabled,
+  )
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortOrder>('oldest')
   const [selection, setSelection] = useState({
@@ -218,6 +224,8 @@ export const ReviewCandidateList = ({
               />
               <Input
                 id='review-search'
+                ref={searchRef}
+                aria-keyshortcuts={getAriaShortcut('reviewSearch')}
                 type='search'
                 value={query}
                 disabled={disabled}

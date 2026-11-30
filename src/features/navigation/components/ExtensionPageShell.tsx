@@ -14,10 +14,15 @@ export const ExtensionPageShell = ({
   search = window.location.search,
 }: ExtensionPageShellProps) => {
   const state = getSidebarStateFromLocation(pathname, search)
+  const shortcutPage =
+    pathname.toLowerCase().replace(/\/+$/, '') === '/saved-tabs' &&
+    new URLSearchParams(search).get('review') === '1'
+      ? 'review'
+      : state.item
 
   return (
     <SidebarProvider defaultOpen>
-      <ExtensionSidebar state={state} />
+      <ExtensionSidebar state={state} shortcutPage={shortcutPage} />
       <SidebarInset>{children}</SidebarInset>
     </SidebarProvider>
   )

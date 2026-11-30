@@ -40,10 +40,6 @@ vi.mock('./LinkCaptureSettings', () => ({
   LinkCaptureSettings: () => null,
 }))
 
-vi.mock('./KeyboardShortcutsSettings', () => ({
-  KeyboardShortcutsSettings: () => null,
-}))
-
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
   useI18n: () => ({
     t: (key: string) => {

@@ -15,12 +15,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { ConversationHistorySearchInput } from '@/features/ai-chat/components/ConversationHistorySearchInput'
 import { ConversationHistorySearchResults } from '@/features/ai-chat/components/ConversationHistorySearchResults'
 import { DeleteConversationDialog } from '@/features/ai-chat/components/DeleteConversationDialog'
@@ -33,6 +27,7 @@ import {
 } from '@/features/ai-chat/lib/conversation-search'
 import type { AiChatHistoryItem } from '@/features/ai-chat/types'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { cn } from '@/lib/utils'
 
 type SavedTabsChatSystemPromptOption = Readonly<{
@@ -117,31 +112,6 @@ const SystemPromptSelector = ({
     </PromptInputSelect>
   )
 }
-
-const ChatHistoryButton = ({
-  label,
-  onClick,
-}: {
-  label: string
-  onClick?: () => void
-}) => (
-  <TooltipProvider delayDuration={0}>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          aria-label={label}
-          onClick={onClick}
-        >
-          <History className='size-4' />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side='bottom'>{label}</TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
-)
 
 const ChatHistoryDropdown = ({
   historyItems,
@@ -313,6 +283,11 @@ const SavedTabsChatHeader = ({
   const { t } = useI18n()
   const { isCompactLayout, showCloseButton } = presentation
   const { isConversationCopied, isCopyDisabled } = status
+  const isChatPage = historyVariant === 'sidebar-toggle'
+  useKeyboardShortcuts([
+    ['chatHistory', isChatPage ? onToggleHistory : undefined],
+    ['newConversation', isChatPage ? onResetConversation : undefined],
+  ])
 
   return (
     <CardHeader className='items-center border-b border-border p-4 text-center'>
@@ -326,13 +301,15 @@ const SavedTabsChatHeader = ({
           className='z-10 flex min-w-0 items-center gap-1'
           data-testid='ai-chat-header-left-controls'
         >
-          {historyVariant === 'sidebar-toggle' ? (
-            <ChatHistoryButton
-              label={t('aiChat.historyTitle')}
-              {...(onToggleHistory !== undefined
-                ? { onClick: onToggleHistory }
-                : {})}
-            />
+          {isChatPage && onToggleHistory ? (
+            <SavedTabsChatHeaderTooltipButton
+              ariaLabel={t('aiChat.historyTitle')}
+              onClick={onToggleHistory}
+              shortcut='chatHistory'
+              tooltipText={t('shortcuts.chatHistory')}
+            >
+              <History className='size-4' />
+            </SavedTabsChatHeaderTooltipButton>
           ) : null}
           {historyVariant === 'dropdown' ? (
             <ChatHistoryDropdown
@@ -388,6 +365,7 @@ const SavedTabsChatHeader = ({
           <SavedTabsChatHeaderTooltipButton
             ariaLabel={t('aiChat.newConversation')}
             onClick={onResetConversation}
+            shortcut={isChatPage ? 'newConversation' : undefined}
             tooltipText={t('aiChat.newConversation')}
           >
             <Plus className='size-4' />

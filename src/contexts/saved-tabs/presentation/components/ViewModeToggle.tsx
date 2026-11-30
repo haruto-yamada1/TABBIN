@@ -1,6 +1,7 @@
 import { Folder, Globe } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 
+import { KeyboardShortcutKeys } from '@/components/KeyboardShortcutKeys'
 import {
   Select,
   SelectContent,
@@ -8,11 +9,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
-
-import { SavedTabsResponsiveTooltipContent } from './shared/SavedTabsResponsive'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut } from '@/lib/keyboardShortcuts'
 
 type ViewModeToggleProps = {
   currentMode: ViewMode
@@ -44,6 +49,14 @@ export const ViewModeToggle = ({
   onChange,
 }: ViewModeToggleProps) => {
   const { t } = useI18n()
+  useKeyboardShortcuts([
+    [
+      'switchMode',
+      () => {
+        onChange(currentMode === 'domain' ? 'custom' : 'domain')
+      },
+    ],
+  ])
   let selectedValue: ReactNode
   if (!isKnownViewMode(currentMode)) {
     selectedValue = t('savedTabs.viewMode.placeholder')
@@ -72,6 +85,7 @@ export const ViewModeToggle = ({
               data-tour='academy-view-mode'
               data-mode={currentMode}
               aria-label={t('savedTabs.viewMode.tooltip')}
+              aria-keyshortcuts={getAriaShortcut('switchMode')}
               className='flex h-9 items-center gap-2'
             >
               <SelectValue
@@ -95,9 +109,10 @@ export const ViewModeToggle = ({
           </Select>
         </div>
       </TooltipTrigger>
-      <SavedTabsResponsiveTooltipContent side='top'>
+      <TooltipContent side='top' className='flex items-center gap-2'>
         {t('savedTabs.viewMode.tooltip')}
-      </SavedTabsResponsiveTooltipContent>
+        <KeyboardShortcutKeys shortcut='switchMode' />
+      </TooltipContent>
     </Tooltip>
   )
 }
