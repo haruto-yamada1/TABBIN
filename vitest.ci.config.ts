@@ -41,6 +41,12 @@ export default defineConfig({
         }
       : {}),
     coverage: {
+      // Include every production source file in the denominator, even
+      // files no test imports yet, so a newly added or moved module
+      // cannot silently escape coverage (Issue #1207). Test, story and
+      // fixture files are removed again by the exclude list below and
+      // by Vitest's own test-file handling.
+      include: ['src/**/*.{ts,tsx}'],
       // Coverage thresholds — see docs/testing/coverage-thresholds.md
       //
       // Global thresholds are set deliberately below current coverage (~97%
@@ -94,6 +100,37 @@ export default defineConfig({
           functions: 95,
           lines: 90,
         },
+        // Saved Tabs Context layers (Issue #1207) — owner/layer floors so
+        // the migrated persistence and domain code keeps a tight floor
+        // after leaving the legacy src/lib paths. Calibrated a few
+        // points below the full-denominator baseline measured in #1207
+        // (domain 96.7/90.6/98.3/96.5, application 97.7/91.5/98.5/97.7,
+        // persistence 91.4/91.8/93.8/91.9, presentation
+        // 91.7/84.7/91.5/91.8 for statements/branches/functions/lines).
+        'src/contexts/saved-tabs/domain/**': {
+          statements: 92,
+          branches: 85,
+          functions: 95,
+          lines: 92,
+        },
+        'src/contexts/saved-tabs/application/**': {
+          statements: 93,
+          branches: 86,
+          functions: 94,
+          lines: 93,
+        },
+        'src/contexts/saved-tabs/infrastructure/persistence/**': {
+          statements: 87,
+          branches: 86,
+          functions: 89,
+          lines: 87,
+        },
+        'src/contexts/saved-tabs/presentation/**': {
+          statements: 87,
+          branches: 79,
+          functions: 87,
+          lines: 87,
+        },
       },
       exclude: [
         '**/.worktrees/**',
@@ -114,14 +151,18 @@ export default defineConfig({
         // to a follow-up because raising the large kit to 100% is a separate effort.
         // Vendored display-only (storybook demo) components live under vendor/.
         'src/components/ai-elements/**',
-        'src/components/storybook/**',
+        // 'src/components/storybook/**' was removed in Issue #1207: the
+        // directory no longer exists, so the pattern excluded nothing.
         // Self-made theme primitives were previously excluded by the src/components/**
         // blanket; kept out of coverage until they get dedicated tests.
         'src/components/ModeToggle.tsx',
         'src/components/ThemeProvider.tsx',
-        'constants/defaultColors.ts',
-        'entrypoints/options/main.tsx',
-        'lib/storybook/**',
+        // These three patterns were previously written without the src/
+        // prefix and never matched, so the files stayed in the
+        // denominator despite the intent to exclude them (Issue #1207).
+        'src/constants/defaultColors.ts',
+        'src/entrypoints/options/main.tsx',
+        'src/lib/storybook/**',
       ],
     },
     pool: 'threads',
