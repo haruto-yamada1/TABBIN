@@ -214,26 +214,36 @@ describe('synchronous context menu subscriptions', () => {
 
   it.each([
     ['saveCurrentTab', mocked.handleSaveCurrentTab],
-    ['saveAllTabs', mocked.handleSaveWindowTabs],
+    [
+      'saveAllTabs',
+      mocked.handleSaveWindowTabs,
+      { preview: 'always', windowId: 42 },
+    ],
     ['saveSameDomainTabs', mocked.handleSaveSameDomainTabs],
-    ['saveAllWindowsTabs', mocked.handleSaveAllWindowsTabs],
+    [
+      'saveAllWindowsTabs',
+      mocked.handleSaveAllWindowsTabs,
+      { preview: 'always', windowId: 42 },
+    ],
     ['saveCurrentTabOnly', mocked.handleSaveCurrentTabOnly],
-    ['saveAllTabsOnly', mocked.handleSaveWindowTabsOnly],
+    ['saveAllTabsOnly', mocked.handleSaveWindowTabsOnly, 42],
     ['saveSameDomainTabsOnly', mocked.handleSaveSameDomainTabsOnly],
     ['saveAllWindowsTabsOnly', mocked.handleSaveAllWindowsTabsOnly],
     ['openSavedTabs', mocked.openSavedTabsPage],
   ] as const)(
-    '%s を翻訳やメニュー構築より先に dispatch し tab 引数を転送しない',
-    async (menuItemId, action) => {
+    '%s を翻訳やメニュー構築より先に dispatch する',
+    async (menuItemId, action, argument?) => {
       const harness = createChromeHarness()
       subject.registerContextMenuClickListener()
       const [listener] = harness.listeners
       assert.isDefined(listener)
       await listener(
         { menuItemId } as chrome.contextMenus.OnClickData,
-        { id: 999 } as chrome.tabs.Tab,
+        { id: 999, windowId: 42 } as chrome.tabs.Tab,
       )
-      expect(action).toHaveBeenCalledExactlyOnceWith()
+      expect(action).toHaveBeenCalledExactlyOnceWith(
+        ...(argument === undefined ? [] : [argument]),
+      )
       expect(harness.create).not.toHaveBeenCalled()
     },
   )
@@ -374,13 +384,19 @@ describe('recoverable context menu reconciliation', () => {
     [3, 'action'],
     [2, 'browser_action'],
   ] as const)(
-    'MV%s では選択タブの操作をツールバーに表示する',
+    'MV%s では一括保存の確認と選択タブの操作をツールバーに表示する',
     async (version, context) => {
       const harness = createChromeHarness()
       harness.api.runtime.getManifest.mockReturnValue({
         manifest_version: version,
       })
       await subject.reconcileContextMenus()
+      for (const id of ['saveAllTabs', 'saveAllWindowsTabs']) {
+        expect(harness.menus.get(id)).toMatchObject({
+          contexts: ['page', context],
+          title: `background.contextMenu.${id}`,
+        })
+      }
       for (const id of ['saveSelectedTabs', 'saveSelectedTabsOnly']) {
         expect(harness.menus.get(id)).toMatchObject({
           contexts: [context],

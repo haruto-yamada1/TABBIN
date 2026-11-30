@@ -31,7 +31,13 @@ const getUiLocale = () =>
     typeof navigator === 'undefined' ? undefined : navigator.language,
   )
 
-export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
+export const I18nProvider = ({
+  children,
+  repairStoredSettings = true,
+}: {
+  children: React.ReactNode
+  repairStoredSettings?: boolean
+}) => {
   const [i18nState, setI18nState] = useState<{
     languageSetting: LanguageSetting
     uiLocale: string | undefined
@@ -46,7 +52,7 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
 
     const load = async () => {
       try {
-        const settings = await getUserSettings()
+        const settings = await getUserSettings({ repairStoredSettings })
         if (!cancelled) {
           setI18nState({
             languageSetting: settings.language ?? 'system',
@@ -91,7 +97,7 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
       cancelled = true
       storageOnChanged.removeListener(handleStorageChange)
     }
-  }, [])
+  }, [repairStoredSettings])
 
   const setLanguageSetting = useCallback(
     async (nextLanguage: LanguageSetting) => {

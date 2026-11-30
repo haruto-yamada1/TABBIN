@@ -4,6 +4,7 @@ import { analyticsHealthMessagesEn } from './analyticsHealthMessages.en'
 import { backgroundContextMenuMessagesEn } from './backgroundContextMenuMessages.en'
 import { backupExportMessagesEn } from './backupExportMessages.en'
 import { backupImportMessagesEn } from './backupImportMessages.en'
+import { capturePreviewMessagesEn } from './capturePreviewMessages.en'
 import { coreMessagesEn } from './coreMessages.en'
 import { dndMessagesEn } from './dndMessages.en'
 import { favoriteMessagesEn } from './favoriteMessages.en'
@@ -31,6 +32,7 @@ const messagesEn = {
   ...favoriteMessagesEn,
   ...tabOpeningErrorMessagesEn,
   ...backgroundContextMenuMessagesEn,
+  ...capturePreviewMessagesEn,
   ...coreMessagesEn,
 } as const
 

@@ -10,6 +10,7 @@ import type {
   AiChatToolTrace,
   OllamaErrorDetails,
 } from '@/types/ai-chat-protocol'
+import { capturePreviewMessageSchema } from '@/types/capture-preview'
 
 export type {
   AiChatAttachment,
@@ -47,6 +48,7 @@ const aiChatHistoryMessageSchema = z.object({
 })
 
 export const backgroundMessageSchema = z.discriminatedUnion('action', [
+  capturePreviewMessageSchema,
   z.strictObject({
     action: z.literal('refreshNativeSavedTabTitles'),
   }),

@@ -116,6 +116,25 @@ The current same-extension page guard applies to every message and AI stream
 port. No injected context is allowed to dispatch an action, including the
 metadata-free title refresh. External messaging remains disabled.
 
+### Bulk capture preview
+
+The internal `capturePreview` action reads, cancels, or confirms a pending bulk
+capture. The sender must be the top-level, non-incognito
+`capture-preview.html` page of this extension, in the browser tab that the
+background created for that snapshot. The preview page is authorized only for
+this action. The strict message schema accepts a command and rejects submitted
+tab IDs, URLs, or close targets.
+
+The background keeps one snapshot in `storage.session` so Chrome worker
+suspension does not lose a pending review. The snapshot has a 15-minute
+approval window and is removed on tab close, cancel, confirmation, replacement,
+or an expired request from the preview tab. Only title, hostname, window and
+eligibility are sent to the preview for rendering as text. The background
+rechecks the approved tabs against live identities and current exclusion rules
+before persistence, and checks the saved receipt and live identity again before
+closure. Confirmation consumes the snapshot before saving so concurrent or
+replayed commands cannot execute it twice.
+
 ## Trust-boundary review triggers
 
 The following changes require a trust-boundary review before merge:

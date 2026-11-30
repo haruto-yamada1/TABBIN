@@ -19,7 +19,11 @@ const isPublicTopFrame = (sender: object): boolean => {
   )
 }
 
-const isExtensionPageUrl = (documentUrl: URL, root: URL): boolean =>
+const isExtensionPageUrl = (
+  documentUrl: URL,
+  root: URL,
+  pagePath?: string,
+): boolean =>
   (root.protocol === 'chrome-extension:' ||
     root.protocol === 'moz-extension:') &&
   root.hostname.length > 0 &&
@@ -28,12 +32,15 @@ const isExtensionPageUrl = (documentUrl: URL, root: URL): boolean =>
   documentUrl.username === '' &&
   documentUrl.password === '' &&
   documentUrl.port === '' &&
-  EXTENSION_PAGE_PATHS.has(documentUrl.pathname)
+  (pagePath === undefined
+    ? EXTENSION_PAGE_PATHS.has(documentUrl.pathname)
+    : documentUrl.pathname === pagePath)
 
 /** Content scripts share runtime.id, so only a known extension document is trusted. */
 export const isTrustedExtensionPageSender = (
   sender: unknown,
   runtime: unknown,
+  pagePath?: string,
 ): boolean => {
   try {
     if (!isObjectLike(sender) || !isObjectLike(runtime)) {
@@ -62,7 +69,7 @@ export const isTrustedExtensionPageSender = (
     const expectedOrigin = `${root.protocol}//${root.host}`
     const senderOrigin: unknown = Reflect.get(sender, 'origin')
     return (
-      isExtensionPageUrl(documentUrl, root) &&
+      isExtensionPageUrl(documentUrl, root, pagePath) &&
       (senderOrigin === undefined || senderOrigin === expectedOrigin)
     )
   } catch {
