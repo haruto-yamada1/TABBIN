@@ -1,6 +1,7 @@
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { createOpenSavedTabsService } from '@/contexts/saved-tabs/application/services/OpenSavedTabsService'
+import { createSemanticSearchService } from '@/contexts/saved-tabs/application/services/SemanticSearchService'
 import { createChromeOpenTabsAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeOpenTabsAdapter'
 import { createChromeSavedTabsSearchHistory } from '@/contexts/saved-tabs/infrastructure/browser/ChromeSavedTabsSearchHistory'
 import { createChromeSavedTabsSortPreferences } from '@/contexts/saved-tabs/infrastructure/browser/ChromeSavedTabsSortPreferencesAdapter'
@@ -9,21 +10,29 @@ import {
   createIndexedDbSavedTabsUseCases,
   createNativeIndexedDbSavedTabsRuntime,
 } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
+import { createSemanticSearchSource } from '@/contexts/saved-tabs/infrastructure/composition/createSemanticSearchSource'
 import { createNativeCategoryAssignmentPort } from '@/contexts/saved-tabs/infrastructure/composition/NativeSavedTabsPersistenceAdapters'
 import { getPersistenceBootstrapRuntime } from '@/contexts/saved-tabs/infrastructure/composition/persistenceBootstrapRuntime'
+import { createOllamaEmbeddingProvider } from '@/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter'
+import { IndexedDbSemanticIndexRepository } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSemanticIndexRepository'
+import { getUserSettings } from '@/lib/storage/settings'
 
 export type CreateSavedTabsUseCasesOptions = CreateSavedTabsUseCasesDepsOptions
 
 /** Production composition has one authoritative persistence backend. */
 export const createSavedTabsUseCases = (
   options: CreateSavedTabsUseCasesOptions = {},
+  semanticSearch?: SavedTabsUseCases['semanticSearch'],
 ): SavedTabsUseCases => {
   const runtime = getPersistenceBootstrapRuntime()
-  return createIndexedDbSavedTabsUseCases({
-    connectionManager: runtime.connectionManager,
-    operationGate: runtime.operationGate,
-    presentationOptions: options,
-  })
+  return createIndexedDbSavedTabsUseCases(
+    {
+      connectionManager: runtime.connectionManager,
+      operationGate: runtime.operationGate,
+      presentationOptions: options,
+    },
+    semanticSearch,
+  )
 }
 
 export const createSavedTabsPresentationComposition = (
@@ -65,6 +74,15 @@ export const createSavedTabsPresentationComposition = (
           }),
       },
     },
-    useCases: createSavedTabsUseCases(options),
+    useCases: createSavedTabsUseCases(
+      options,
+      createSemanticSearchService(
+        createSemanticSearchSource(runtime),
+        new IndexedDbSemanticIndexRepository(),
+        createOllamaEmbeddingProvider({
+          getBaseUrl: async () => (await getUserSettings()).ollamaBaseUrl,
+        }),
+      ),
+    ),
   }
 }

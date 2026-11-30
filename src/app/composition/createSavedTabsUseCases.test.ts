@@ -35,6 +35,10 @@ describe('saved-tabs production composition', () => {
       resolveActive: () => false,
     })
     expect(deps.openSavedTabsPort).toBeDefined()
+    await expect(useCases.semanticSearch?.readState()).resolves.toMatchObject({
+      phase: 'idle',
+      settings: { enabled: false },
+    })
     const page = await useCases.getSavedTabsPageData()
     expect(page.tabGroups).toEqual([])
     expect(page.userSettings.openUrlInBackground).toBe(true)

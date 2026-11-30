@@ -71,6 +71,10 @@ export const PRODUCTION_NETWORK_CALLSITE_INVENTORY: readonly NormalizedNetworkCa
       kind: 'fetch',
       path: 'src/components/ai-elements/prompt-input.tsx',
     },
+    {
+      kind: 'fetch',
+      path: 'src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts',
+    },
   ]
 
 const callsiteKindOrder: readonly NetworkCallsiteKind[] = [

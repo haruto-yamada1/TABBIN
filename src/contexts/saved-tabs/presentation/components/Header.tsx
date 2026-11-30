@@ -40,6 +40,7 @@ type HeaderProps = {
   currentMode: ViewMode
   onModeChange: (mode: ViewMode) => void
   searchQuery: string
+  showSearchSummary?: boolean
   onSearchChange: (query: string) => void
   searchHistoryPort?: SavedTabsSearchHistoryPort | undefined
   onOpenFilter?: () => void
@@ -59,12 +60,35 @@ type HeaderProps = {
   assignDomainToCategoryUseCase?: AssignDomainToCategoryUseCase
 }
 
+const categoryActions = (
+  assignDomainToCategoryUseCase: AssignDomainToCategoryUseCase | undefined,
+  createParentCategoryUseCase: CreateParentCategoryUseCase | undefined,
+  deleteParentCategoryUseCase: DeleteParentCategoryUseCase | undefined,
+) => ({
+  ...(assignDomainToCategoryUseCase !== undefined
+    ? { assignDomainToCategoryUseCase }
+    : {}),
+  ...(createParentCategoryUseCase !== undefined
+    ? { createParentCategoryUseCase }
+    : {}),
+  ...(deleteParentCategoryUseCase !== undefined
+    ? { deleteParentCategoryUseCase }
+    : {}),
+})
+
+const getDescriptionId = (
+  visible: boolean,
+  query: string,
+  id: string,
+): string | undefined => (visible && query.trim() ? id : undefined)
+
 export const Header = ({
   tabGroups,
   filteredTabGroups,
   currentMode,
   onModeChange,
   searchQuery,
+  showSearchSummary = true,
   onSearchChange,
   searchHistoryPort,
   customProjects = EMPTY_CUSTOM_PROJECTS,
@@ -80,7 +104,11 @@ export const Header = ({
   const [isComposing, setIsComposing] = useState(false)
   const history = useSearchHistory(searchHistoryPort, searchQuery, isComposing)
   const searchScopeId = useId()
-  const descriptionId = searchQuery.trim() ? searchScopeId : undefined
+  const descriptionId = getDescriptionId(
+    showSearchSummary,
+    searchQuery,
+    searchScopeId,
+  )
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isCustomProjectModalOpen, setIsCustomProjectModalOpen] =
     useState(false)
@@ -99,7 +127,7 @@ export const Header = ({
 
   // 件数ピル (#1134) は単一の HeaderCounts を使い、狭幅では検索バーの
   // 下段へ逃がす (#1138)。表示位置だけを切り替え、二重管理しない。
-  const counts = (
+  const counts = showSearchSummary ? (
     <HeaderCounts
       currentMode={currentMode}
       searchQuery={searchQuery}
@@ -108,7 +136,7 @@ export const Header = ({
       customProjects={customProjects}
       filteredCustomProjects={filteredCustomProjects}
     />
-  )
+  ) : null
 
   return (
     <div className='mb-4 flex flex-wrap items-center gap-4'>
@@ -170,7 +198,7 @@ export const Header = ({
         <ViewModeToggle currentMode={currentMode} onChange={onModeChange} />
         {!isCompactLayout && counts}
       </div>
-      {isCompactLayout && (
+      {isCompactLayout && showSearchSummary && (
         <div className='w-full' data-testid='header-counts-row'>
           {counts}
         </div>
@@ -184,15 +212,11 @@ export const Header = ({
         <CategoryModal
           onClose={handleCloseModal}
           tabGroups={tabGroups}
-          {...(assignDomainToCategoryUseCase !== undefined
-            ? { assignDomainToCategoryUseCase }
-            : {})}
-          {...(createParentCategoryUseCase !== undefined
-            ? { createParentCategoryUseCase }
-            : {})}
-          {...(deleteParentCategoryUseCase !== undefined
-            ? { deleteParentCategoryUseCase }
-            : {})}
+          {...categoryActions(
+            assignDomainToCategoryUseCase,
+            createParentCategoryUseCase,
+            deleteParentCategoryUseCase,
+          )}
           getSavedTabsPageDataQuery={getSavedTabsPageDataQuery}
         />
       )}
