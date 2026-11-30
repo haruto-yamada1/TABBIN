@@ -181,6 +181,22 @@ describe('saved tabs semantic search', () => {
     )
   })
 
+  it('removes credentials, query, and fragment from noncanonical HTTP(S) URLs in an explicit query', async () => {
+    const { service, embedQuery } = setup()
+    const { signal } = new AbortController()
+
+    await service.search(
+      'Find HTTP:/reader:secret@example.com/guide?token=private#section and https:example.org/read?key=hidden#anchor',
+      scope,
+      signal,
+    )
+
+    expect(embedQuery).toHaveBeenCalledExactlyOnceWith(
+      'Find http://example.com/guide and https://example.org/read',
+      signal,
+    )
+  })
+
   it('uses the ordinary search fallback when consent is off without contacting Ollama', async () => {
     const { service, connect } = setup({
       ...state,
@@ -257,6 +273,33 @@ describe('saved tabs semantic search', () => {
     ).rejects.toMatchObject({ reason: 'unavailable' })
   })
 
+  it('leaves the current index untouched when a queued build is cancelled before acquiring the source lock', async () => {
+    const { service, source, repository } = setup()
+    const queued = Promise.withResolvers<undefined>()
+    const acquireLock = Promise.withResolvers<undefined>()
+    vi.spyOn(source, 'commitIfCurrent').mockImplementationOnce(
+      async (_revision, action) => {
+        queued.resolve(undefined)
+        await acquireLock.promise
+        return action()
+      },
+    )
+    repository.begin.mockResolvedValue({
+      state: { ...state, phase: 'building' },
+      existingIds: new Set([uuid]),
+    })
+    const controller = new AbortController()
+    const build = service.build(controller.signal, vi.fn())
+
+    await queued.promise
+    controller.abort()
+    acquireLock.resolve(undefined)
+
+    await expect(build).rejects.toMatchObject({ name: 'AbortError' })
+    expect(repository.begin).not.toHaveBeenCalled()
+    expect(repository.stop).not.toHaveBeenCalled()
+  })
+
   it('rejects a cancelled in-flight build before saving the returned vector', async () => {
     const { service, repository, embedDocuments } = setup()
     const building: SemanticIndexState = { ...state, phase: 'building' }
@@ -278,40 +321,68 @@ describe('saved tabs semantic search', () => {
     expect(repository.stop).toHaveBeenCalledExactlyOnceWith(state.generation)
   })
 
-  it('indexes sanitized metadata once and reports the committed bytes', async () => {
-    const { service, repository, embedDocuments } = setup()
-    const building: SemanticIndexState = {
-      ...state,
-      phase: 'building',
-      total: 1,
-    }
-    const updated = { ...building, indexed: 1, bytes: 80 }
-    const ready = { ...updated, phase: 'ready' as const }
-    repository.begin.mockResolvedValue({
-      state: building,
-      existingIds: new Set(),
-    })
-    repository.write.mockResolvedValue(updated)
-    repository.finish.mockResolvedValue(ready)
-    const progress = vi.fn()
-    const { signal } = new AbortController()
+  it.each([
+    ['Saved guide', 'Saved guide'],
+    [
+      'Open https://example.com/guide?token=private#section',
+      'Open https://example.com/guide',
+    ],
+    [
+      'Open https:example.com/guide?token=private#section',
+      'Open https://example.com/guide',
+    ],
+    [
+      'Open https:\t//exa\tmple.com/guide?token=private#section',
+      'Open https://example.com/guide',
+    ],
+  ])(
+    'indexes sanitized metadata once and reports the committed bytes for %s',
+    async (title, embeddingTitle) => {
+      const { service, source, repository, embedDocuments } = setup()
+      vi.spyOn(source, 'read').mockResolvedValue({
+        ...projection,
+        collections: projection.collections.map(({ items, ...group }) => ({
+          ...group,
+          items: items.map(({ url, ...item }) => ({
+            ...item,
+            url: { ...url, title },
+          })),
+        })),
+      })
+      const building: SemanticIndexState = {
+        ...state,
+        phase: 'building',
+        total: 1,
+      }
+      const updated = { ...building, indexed: 1, bytes: 80 }
+      const ready = { ...updated, phase: 'ready' as const }
+      repository.begin.mockResolvedValue({
+        state: building,
+        existingIds: new Set(),
+      })
+      repository.write.mockResolvedValue(updated)
+      repository.finish.mockResolvedValue(ready)
+      const progress = vi.fn()
+      const { signal } = new AbortController()
 
-    await expect(service.build(signal, progress)).resolves.toEqual(ready)
-    expect(embedDocuments).toHaveBeenCalledExactlyOnceWith(
-      [
-        {
-          title: 'Saved guide',
-          url: 'https://example.com/guide',
-          domain: 'example.com',
-        },
-      ],
-      signal,
-    )
-    expect(repository.write).toHaveBeenCalledExactlyOnceWith(state.generation, [
-      { id: uuid, hash: expect.stringMatching(/^[0-9a-f]{64}$/), vector },
-    ])
-    expect(progress.mock.calls).toEqual([[building], [updated]])
-  })
+      await expect(service.build(signal, progress)).resolves.toEqual(ready)
+      expect(embedDocuments).toHaveBeenCalledExactlyOnceWith(
+        [
+          {
+            title: embeddingTitle,
+            url: 'https://example.com/guide',
+            domain: 'example.com',
+          },
+        ],
+        signal,
+      )
+      expect(repository.write).toHaveBeenCalledExactlyOnceWith(
+        state.generation,
+        [{ id: uuid, hash: expect.stringMatching(/^[0-9a-f]{64}$/), vector }],
+      )
+      expect(progress.mock.calls).toEqual([[building], [updated]])
+    },
+  )
 
   it('fences a batch when saved data changes while Ollama is processing', async () => {
     const { service, repository, source, embedDocuments } = setup()

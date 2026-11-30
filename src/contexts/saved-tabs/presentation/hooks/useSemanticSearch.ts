@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import type {
   SemanticSearchResultDto,
@@ -62,9 +69,15 @@ export const useSemanticSearch = (
   const [building, setBuilding] = useState(false)
   const [pending, setPending] = useState<Pending>(null)
   const [failure, setFailure] = useState<Failure>(null)
+  const [refreshError, setRefreshError] = useState<Failure>(null)
+  const [readError, setReadError] = useState<Failure>(null)
   const [ranked, setRanked] = useState<Ranked>()
   const buildController = useRef<AbortController>(null)
   const searchController = useRef<AbortController>(null)
+  const refreshIndex = useRef<() => void>(null)
+  const sessionVersion = useRef(0)
+  const searchVersion = useRef(0)
+  const stateVersion = useRef(0)
   const scopeId =
     scope?.mode === viewMode && scopeOptions.some(({ id }) => id === scope.id)
       ? scope.id
@@ -80,48 +93,96 @@ export const useSemanticSearch = (
     }),
     [query, viewMode, sourceKey, scopeId, favoritesOnly, includeParents],
   )
+  const loadError = refreshError ?? readError
+  const error = failure ?? loadError
   const results =
-    failure === null ? findCurrentResults(mode, state, ranked, context) : null
+    error === null ? findCurrentResults(mode, state, ranked, context) : null
+
+  const publishState = useCallback((latest: SemanticIndexState) => {
+    stateVersion.current += 1
+    setState(latest)
+  }, [])
+  const captureSession = () => {
+    const captured = sessionVersion.current
+    return () => captured === sessionVersion.current
+  }
+  const invalidateSearch = useCallback(() => {
+    searchVersion.current += 1
+    searchController.current?.abort()
+  }, [])
+  const retireSession = useCallback(() => {
+    sessionVersion.current += 1
+    invalidateSearch()
+    searchController.current = null
+    buildController.current?.abort()
+    buildController.current = null
+  }, [invalidateSearch])
+  const onDismiss = useCallback(() => {
+    retireSession()
+    setState(undefined)
+    setMode('ordinary')
+    setScope(undefined)
+    setScopeOptions([])
+    setFavoritesOnly(false)
+    setBuilding(false)
+    setPending(null)
+    setFailure(null)
+    setRefreshError(null)
+    setReadError(null)
+    setRanked(undefined)
+  }, [retireSession])
+  const onRetry = useCallback(() => {
+    refreshIndex.current?.()
+  }, [])
 
   useEffect(() => {
     if (!service) {
       return undefined
     }
     let current = true
-    let stateRequest = 0
+    const session = sessionVersion.current
     let scopeRequest = 0
+    const isActive = () => current && session === sessionVersion.current
+    const isCurrentRead = (request: number) =>
+      isActive() && request === stateVersion.current
     const handleFailure = (request: number, error: unknown) => {
-      if (current && request === stateRequest) {
-        setFailure(reason(error))
+      if (isCurrentRead(request)) {
+        setReadError(reason(error))
+      }
+    }
+    const handleSuccess = (request: number, latest: SemanticIndexState) => {
+      if (isCurrentRead(request)) {
+        publishState(latest)
+        setReadError(null)
       }
     }
     const refresh = () => {
-      const request = ++stateRequest
+      const request = ++stateVersion.current
       const scopes = ++scopeRequest
       void service
         .load(viewMode, includeParents)
         .then(({ state: latest, options }) => {
-          if (current && request === stateRequest) {
-            setState(latest)
-          }
-          if (current && scopes === scopeRequest) {
+          handleSuccess(request, latest)
+          if (isActive() && scopes === scopeRequest) {
             setScopeOptions(options)
+            setRefreshError(null)
           }
         })
         .catch((error: unknown) => {
-          handleFailure(request, error)
+          if (isActive() && scopes === scopeRequest) {
+            setRefreshError(reason(error))
+          }
         })
     }
+    refreshIndex.current = refresh
     refresh()
     window.addEventListener('focus', refresh)
     const unsubscribe = service.subscribe(() => {
-      const request = ++stateRequest
+      const request = ++stateVersion.current
       void service
         .readState()
         .then((latest) => {
-          if (current && request === stateRequest) {
-            setState(latest)
-          }
+          handleSuccess(request, latest)
         })
         .catch((error: unknown) => {
           handleFailure(request, error)
@@ -129,27 +190,30 @@ export const useSemanticSearch = (
     })
     return () => {
       current = false
+      refreshIndex.current = null
       window.removeEventListener('focus', refresh)
       unsubscribe()
     }
-  }, [service, viewMode, includeParents, sourceKey, state?.settings.enabled])
+  }, [
+    service,
+    viewMode,
+    includeParents,
+    sourceKey,
+    state?.settings.enabled,
+    publishState,
+  ])
 
-  useEffect(
-    () => () => {
-      searchController.current?.abort()
-    },
-    [context, mode],
-  )
-  useEffect(
-    () => () => {
-      buildController.current?.abort()
-    },
-    [service],
-  )
+  useLayoutEffect(() => invalidateSearch, [context, mode, invalidateSearch])
+  useLayoutEffect(() => retireSession, [service, retireSession])
 
   const onConfigure = (enabled: boolean, model: SemanticEmbeddingModel) => {
+    if (!service) {
+      return
+    }
+    const isActive = captureSession()
+    stateVersion.current += 1
     buildController.current?.abort()
-    searchController.current?.abort()
+    invalidateSearch()
     setRanked(undefined)
     setFailure(null)
     setPending('configure')
@@ -157,13 +221,21 @@ export const useSemanticSearch = (
       setMode('ordinary')
     }
     void service
-      ?.configure({ enabled, model })
-      .then(setState)
+      .configure({ enabled, model })
+      .then((latest) => {
+        if (isActive()) {
+          publishState(latest)
+        }
+      })
       .catch((error: unknown) => {
-        setFailure(reason(error))
+        if (isActive()) {
+          setFailure(reason(error))
+        }
       })
       .finally(() => {
-        setPending(null)
+        if (isActive()) {
+          setPending(null)
+        }
       })
   }
 
@@ -173,52 +245,91 @@ export const useSemanticSearch = (
     }
     const controller = new AbortController()
     buildController.current = controller
+    stateVersion.current += 1
+    invalidateSearch()
     setBuilding(true)
     setFailure(null)
     setRanked(undefined)
+    const isActive = () =>
+      buildController.current === controller && !controller.signal.aborted
+    const report = (latest: SemanticIndexState) => {
+      if (isActive()) {
+        publishState(latest)
+      }
+    }
     void service
-      .build(controller.signal, setState)
-      .then(setState)
+      .build(controller.signal, report)
+      .then(report)
       .catch(async (error: unknown) => {
-        if (!controller.signal.aborted) {
-          setFailure(reason(error))
+        if (!isActive()) {
+          return
         }
+        setFailure(reason(error))
         try {
-          setState(await service.readState())
+          report(await service.readState())
         } catch {
-          setFailure('storage')
+          if (isActive()) {
+            setFailure('storage')
+          }
         }
       })
       .finally(() => {
-        buildController.current = null
-        setBuilding(false)
+        if (buildController.current === controller) {
+          buildController.current = null
+          setBuilding(false)
+        }
       })
   }
 
   const onStop = () => {
+    if (!service) {
+      return
+    }
+    const isActive = captureSession()
+    stateVersion.current += 1
+    invalidateSearch()
     buildController.current?.abort()
     void service
-      ?.stop()
-      .then(setState)
+      .stop()
+      .then((latest) => {
+        if (isActive()) {
+          publishState(latest)
+        }
+      })
       .catch((error: unknown) => {
-        setFailure(reason(error))
+        if (isActive()) {
+          setFailure(reason(error))
+        }
       })
   }
 
   const onClear = () => {
+    if (!service) {
+      return
+    }
+    const isActive = captureSession()
+    stateVersion.current += 1
     buildController.current?.abort()
-    searchController.current?.abort()
+    invalidateSearch()
     setRanked(undefined)
     setFailure(null)
     setPending('clear')
     void service
-      ?.clear()
-      .then(setState)
+      .clear()
+      .then((latest) => {
+        if (isActive()) {
+          publishState(latest)
+        }
+      })
       .catch((error: unknown) => {
-        setFailure(reason(error))
+        if (isActive()) {
+          setFailure(reason(error))
+        }
       })
       .finally(() => {
-        setPending(null)
+        if (isActive()) {
+          setPending(null)
+        }
       })
   }
 
@@ -231,9 +342,27 @@ export const useSemanticSearch = (
     ) {
       return
     }
-    searchController.current?.abort()
+    invalidateSearch()
+    const request = searchVersion.current
     const controller = new AbortController()
     searchController.current = controller
+    const isCurrentSearch = () =>
+      request === searchVersion.current && !controller.signal.aborted
+    const recover = async () => {
+      const readVersion = stateVersion.current
+      const isCurrentRead = () =>
+        isCurrentSearch() && readVersion === stateVersion.current
+      try {
+        const latest = await service.readState()
+        if (isCurrentRead()) {
+          publishState(latest)
+        }
+      } catch {
+        if (isCurrentRead()) {
+          setFailure('storage')
+        }
+      }
+    }
     setRanked(undefined)
     setFailure(null)
     setPending('search')
@@ -249,24 +378,19 @@ export const useSemanticSearch = (
         controller.signal,
       )
       .then(async (data) => {
-        if (controller.signal.aborted) {
+        if (!isCurrentSearch()) {
           return
         }
         if (data) {
           setRanked({ data, context, generation: state.generation })
         } else {
-          setState(await service.readState())
+          await recover()
         }
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
+        if (isCurrentSearch()) {
           setFailure(reason(error))
-          void service
-            .readState()
-            .then(setState)
-            .catch(() => {
-              setFailure('storage')
-            })
+          void recover()
         }
       })
       .finally(() => {
@@ -283,7 +407,10 @@ export const useSemanticSearch = (
     results,
     query,
     pending,
-    error: failure,
+    error,
+    loadError,
+    onDismiss,
+    onRetry,
     scopeId,
     favoritesOnly,
     scopeOptions,

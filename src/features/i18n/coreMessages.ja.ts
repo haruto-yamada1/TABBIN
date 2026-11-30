@@ -878,6 +878,8 @@ const coreMessagesJa = {
   'savedTabs.semanticSearch.enable': '意味検索を有効にする',
   'savedTabs.semanticSearch.error.changed':
     '操作中に保存済みタブまたはインデックスが更新されました。下の通常検索を使えます。必要に応じてインデックスを更新し、もう一度お試しください。',
+  'savedTabs.semanticSearch.error.load':
+    '意味検索のインデックスを読み込めませんでした。通常検索は引き続き使えます。',
   'savedTabs.semanticSearch.error.storage':
     'インデックスを保存または読み込みできませんでした。下の通常検索を使えます。空き容量を確認し、インデックスを作り直してください。',
   'savedTabs.semanticSearch.error.unavailable':
@@ -891,6 +893,7 @@ const coreMessagesJa = {
     '{{total}} 件中 {{indexed}} 件をインデックスに登録済みです。',
   'savedTabs.semanticSearch.indexPhase.stopped':
     '{{total}} 件中 {{indexed}} 件でインデックスの作成を停止しました。',
+  'savedTabs.semanticSearch.loading': '意味検索を読み込んでいます…',
   'savedTabs.semanticSearch.mode': '検索モード',
   'savedTabs.semanticSearch.model': '埋め込みモデル',
   'savedTabs.semanticSearch.noResults':
@@ -903,13 +906,15 @@ const coreMessagesJa = {
     '上の検索欄に覚えていることを入力し、意味検索を実行してください。',
   'savedTabs.semanticSearch.resultCount': '意味検索の結果（{{count}} 件）',
   'savedTabs.semanticSearch.results': '意味検索の結果',
+  'savedTabs.semanticSearch.retry': '再試行',
   'savedTabs.semanticSearch.run': '意味検索を実行',
   'savedTabs.semanticSearch.scope': 'カテゴリ',
   'savedTabs.semanticSearch.searching': 'Ollama で検索しています…',
   'savedTabs.semanticSearch.semantic': '意味検索',
+  'savedTabs.semanticSearch.settings': '意味検索の設定',
   'savedTabs.semanticSearch.setup': 'Ollama の設定手順',
   'savedTabs.semanticSearch.setupHelp':
-    'Ollama を起動し、以下のコマンドで選択したモデルをインストールします。アクセスが拒否されたら、この画面の URL のスキームとホストを OLLAMA_ORIGINS に追加して Ollama を再起動します。その後、インデックスを作成してください。',
+    '動作確認済みの Ollama 0.40.15 に更新してください。Ollama を起動し、以下のコマンドで選択したモデルをインストールします。アクセスが拒否されたら、この画面の URL のスキームとホストを OLLAMA_ORIGINS に追加して Ollama を再起動します。その後、インデックスを作成してください。',
   'savedTabs.semanticSearch.size': 'インデックスの使用容量は {{size}} です。',
   'savedTabs.semanticSearch.stop': 'インデックスの作成を停止',
   'savedTabs.semanticSearch.update': 'インデックスを更新',

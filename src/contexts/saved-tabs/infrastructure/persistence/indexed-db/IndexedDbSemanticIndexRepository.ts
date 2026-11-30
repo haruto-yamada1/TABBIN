@@ -403,15 +403,17 @@ export class IndexedDbSemanticIndexRepository implements SemanticIndexRepository
   async stop(generation?: string): Promise<SemanticIndexState> {
     return this.run('readwrite', (scope, complete) => {
       const { state } = scope
-      const shouldStop = isCurrentBuild(state, generation ?? state.generation)
+      if (generation !== undefined && !isCurrentBuild(state, generation)) {
+        complete(state)
+        return
+      }
+      // An explicit stop also fences builds that are still connecting to Ollama.
       complete(
-        shouldStop
-          ? scope.storeState({
-              ...state,
-              generation: newGeneration(),
-              phase: 'stopped',
-            })
-          : state,
+        scope.storeState({
+          ...state,
+          generation: newGeneration(),
+          phase: state.phase === 'building' ? 'stopped' : state.phase,
+        }),
       )
     })
   }

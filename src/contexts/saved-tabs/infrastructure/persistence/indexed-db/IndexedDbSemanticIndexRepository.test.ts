@@ -224,6 +224,37 @@ describe('IndexedDbSemanticIndexRepository', () => {
     expect(await repository.readState()).toEqual(cleared)
   })
 
+  it.each(['idle', 'ready'] as const)(
+    'rejects a deferred begin after an explicit stop while the index is %s',
+    async (phase) => {
+      const { indexedDb, repository } = await setup()
+      const otherWindow = new IndexedDbSemanticIndexRepository(indexedDb)
+      const saved = entry('a')
+      if (phase === 'ready') {
+        const { state } = await begin(repository, [saved])
+        await repository.write(state.generation, [saved])
+        await repository.finish(state.generation)
+      }
+      const previous = await repository.readState()
+      expect(previous.phase).toBe(phase)
+      expect(await otherWindow.stop(previous.generation)).toEqual(previous)
+
+      const stopped = await otherWindow.stop()
+      expect(
+        await repository.begin(
+          previous.generation,
+          { model: gemma, identity, dimensions },
+          hashes(saved),
+        ),
+      ).toBeNull()
+      expect(stopped.generation).not.toBe(previous.generation)
+      expect(stopped).toEqual({ ...previous, generation: stopped.generation })
+      expect(await repository.readEntries(stopped.generation)).toEqual(
+        phase === 'ready' ? [saved] : null,
+      )
+    },
+  )
+
   it('accepts one concurrent start per observed consent generation', async () => {
     const { indexedDb, repository } = await setup()
     const otherWindow = new IndexedDbSemanticIndexRepository(indexedDb)
@@ -348,15 +379,62 @@ describe('IndexedDbSemanticIndexRepository', () => {
     const b = entry('b')
     const { state } = await begin(repository, [a, b])
     const previous = await repository.write(state.generation, [a])
-    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
-      throw new DOMException('Test quota reached', 'QuotaExceededError')
-    })
+    const originalPut = IDBObjectStore.prototype.put
+    const queued: string[] = []
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(
+      function putWithQuotaLimit(
+        this: IDBObjectStore,
+        ...args: Parameters<typeof originalPut>
+      ) {
+        queued.push(this.name)
+        if (this.name === 'state') {
+          throw new DOMException('Test quota reached', 'QuotaExceededError')
+        }
+        return originalPut.apply(this, args)
+      },
+    )
 
     await expect(repository.write(state.generation, [b])).rejects.toMatchObject(
       {
         name: 'QuotaExceededError',
       },
     )
+    expect(queued).toEqual(['entries', 'state'])
+    expect(await repository.readState()).toEqual(previous)
+    expect(await repository.readEntries(state.generation)).toEqual([a])
+  })
+
+  it('rolls back a successful row request when the later metadata request fails', async () => {
+    const { repository } = await setup()
+    const a = entry('a')
+    const b = entry('b')
+    const { state } = await begin(repository, [a, b])
+    const previous = await repository.write(state.generation, [a])
+    const originalPut = IDBObjectStore.prototype.put
+    const completed: string[] = []
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(
+      function putWithDuplicateMetadataKey(
+        this: IDBObjectStore,
+        ...args: Parameters<typeof originalPut>
+      ) {
+        const store = this.name
+        // Adding the existing metadata key fails asynchronously in the IDB transaction.
+        const request =
+          store === 'state' ? this.add(...args) : originalPut.apply(this, args)
+        request.addEventListener(
+          store === 'state' ? 'error' : 'success',
+          () => {
+            completed.push(store)
+          },
+        )
+        return request
+      },
+    )
+
+    await expect(repository.write(state.generation, [b])).rejects.toMatchObject(
+      { name: 'ConstraintError' },
+    )
+    expect(completed).toEqual(['entries', 'state'])
     expect(await repository.readState()).toEqual(previous)
     expect(await repository.readEntries(state.generation)).toEqual([a])
   })

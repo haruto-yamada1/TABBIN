@@ -124,6 +124,58 @@ describe('semantic search benchmark ranking', () => {
     })
   })
 
+  it('gives semantic rank to an exact Custom hostname without changing ordinary matching', () => {
+    const domains = [
+      {
+        id: 'coffee',
+        domain: 'xn--53h.example',
+        url: 'https://☕.example/',
+        title: 'Coffee',
+        memberships: ['Reading'],
+      },
+    ]
+
+    expect(rankLexicalCandidates('xn--53h.example', domains, 'custom')).toEqual(
+      {
+        ordinary: [],
+        scored: ['coffee'],
+        exact: ['coffee'],
+      },
+    )
+    expect(rankLexicalCandidates('xn--53h', domains, 'custom')).toEqual({
+      ordinary: [],
+      scored: [],
+      exact: [],
+    })
+  })
+
+  it.each([
+    ['https://docs.example/Guide', 'https://docs.example/guide'],
+    [
+      'https://docs.example/guide?section=A',
+      'https://docs.example/guide?section=a',
+    ],
+  ])(
+    'prefers the case-exact URL %s over its ordinary match',
+    (url, otherUrl) => {
+      const matching = {
+        domain: 'docs.example',
+        title: 'Guide',
+        memberships: [],
+      }
+      const documents = [
+        { ...matching, id: 'a', url: otherUrl },
+        { ...matching, id: 'z', url },
+      ]
+
+      expect(rankLexicalCandidates(url, documents)).toEqual({
+        ordinary: ['a', 'z'],
+        scored: ['z', 'a'],
+        exact: ['z'],
+      })
+    },
+  )
+
   it('fuses unique ranks and breaks ties deterministically', () => {
     expect(
       reciprocalRankFusion(

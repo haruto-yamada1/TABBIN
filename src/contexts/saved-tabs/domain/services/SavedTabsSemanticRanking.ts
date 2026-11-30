@@ -127,30 +127,33 @@ export function rankSemanticCandidates(
   return top.map(({ id }) => id)
 }
 
-function lexicalScore(
+function ordinaryMatchScore(
   document: SearchDocument,
-  normalizedQuery: string,
   matcher: NonNullable<ReturnType<typeof createSavedTabsSearchMatcher>>,
   mode: 'domain' | 'custom',
 ): number {
-  const textMatches = matcher.matchesUrl(document)
+  if (matcher.matchesUrl(document)) {
+    return TITLE_OR_URL_SUBSTRING
+  }
   const domainMatches =
     mode === 'domain' && matcher.matchesLabel(document.domain)
-  const membershipMatches = document.memberships.some(matcher.matchesLabel)
-  if (!textMatches && !domainMatches && !membershipMatches) {
-    return 0
-  }
+  return domainMatches || document.memberships.some(matcher.matchesLabel)
+    ? LABEL_SUBSTRING
+    : 0
+}
 
-  if (document.url.toLowerCase() === normalizedQuery) {
+function exactMatchScore(
+  document: SearchDocument,
+  query: string,
+  normalizedQuery: string,
+): number {
+  if (document.url === query) {
     return EXACT_URL
   }
   if (document.title.toLowerCase() === normalizedQuery) {
     return EXACT_TITLE
   }
-  if (document.domain.toLowerCase() === normalizedQuery) {
-    return EXACT_DOMAIN
-  }
-  return textMatches ? TITLE_OR_URL_SUBSTRING : LABEL_SUBSTRING
+  return document.domain.toLowerCase() === normalizedQuery ? EXACT_DOMAIN : 0
 }
 
 export function rankLexicalCandidates(
@@ -167,11 +170,20 @@ export function rankLexicalCandidates(
     }
   }
 
-  const normalizedQuery = query.trim().toLowerCase()
+  const trimmedQuery = query.trim()
+  const normalizedQuery = trimmedQuery.toLowerCase()
+  const ordinary = new Set<string>()
   const scores = new Map<string, number>()
   for (const document of documents) {
     const { id } = document
-    const score = lexicalScore(document, normalizedQuery, matcher, mode)
+    const match = ordinaryMatchScore(document, matcher, mode)
+    if (match > 0) {
+      ordinary.add(id)
+    }
+    const score = Math.max(
+      match,
+      exactMatchScore(document, trimmedQuery, normalizedQuery),
+    )
     if (score > (scores.get(id) ?? 0)) {
       scores.set(id, score)
     }
@@ -181,7 +193,7 @@ export function rankLexicalCandidates(
     .map(([id, score]) => ({ id, score }))
     .toSorted(compareCandidates)
   return {
-    ordinary: [...scores.keys()],
+    ordinary: [...ordinary],
     scored: scored.map(({ id }) => id),
     exact: scored
       .filter(({ score }) => score >= EXACT_DOMAIN)

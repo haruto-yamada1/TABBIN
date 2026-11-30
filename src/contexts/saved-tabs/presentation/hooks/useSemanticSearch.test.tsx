@@ -96,6 +96,151 @@ const renderSearch = (
 ) => renderHook((input) => useSemanticSearch(service, input), { initialProps })
 
 describe('useSemanticSearch', () => {
+  it('recovers from an initial read failure once the index reloads on focus', async () => {
+    const { service } = createService()
+    service.load.mockRejectedValueOnce(new Error('Initial read failed'))
+    const { result } = renderSearch(service)
+    await waitFor(() => expect(result.current.error).toBe('storage'))
+    expect(result.current.state).toBeUndefined()
+    expect(result.current.results).toBeNull()
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(result.current.state).toEqual(index)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('keeps a full-load error until scope options reload successfully', async () => {
+    const { service, notify } = createService()
+    const { result } = renderSearch(service)
+    await waitFor(() => expect(result.current.state).toEqual(index))
+    service.load.mockRejectedValueOnce(
+      new Error('Cannot read category options'),
+    )
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(result.current.loadError).toBe('storage')
+
+    await act(async () => {
+      notify()
+    })
+    expect(result.current.loadError).toBe('storage')
+
+    await act(async () => {
+      result.current.onRetry()
+    })
+    expect(result.current.loadError).toBeNull()
+    expect(result.current.scopeOptions).toEqual(scopes)
+  })
+
+  it('preserves an unrelated search error across a failed and successful reload', async () => {
+    const { service } = createService()
+    service.search.mockRejectedValueOnce(new SemanticSearchError('unavailable'))
+    const { result } = renderSearch(service)
+    await waitFor(() => expect(result.current.state).toEqual(index))
+    act(() => {
+      result.current.onModeChange('semantic')
+    })
+    await act(async () => {
+      result.current.onSearch()
+    })
+    expect(result.current.error).toBe('unavailable')
+    service.load.mockRejectedValueOnce(new Error('Temporary read failure'))
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(result.current.error).toBe('unavailable')
+    expect(result.current.results).toBeNull()
+  })
+
+  it.each(['resolve', 'reject'] as const)(
+    'ignores an older search recovery that completes with %s after a successful retry',
+    async (settle) => {
+      const { service } = createService()
+      const recovery = Promise.withResolvers<SemanticIndexState>()
+      service.search.mockRejectedValueOnce(
+        new SemanticSearchError('unavailable'),
+      )
+      service.readState.mockReturnValueOnce(recovery.promise)
+      const { result } = renderSearch(service)
+      await waitFor(() => expect(result.current.state).toEqual(index))
+      act(() => {
+        result.current.onModeChange('semantic')
+      })
+      await act(async () => {
+        result.current.onSearch()
+      })
+      expect(result.current.pending).toBeNull()
+      expect(result.current.error).toBe('unavailable')
+      await act(async () => {
+        result.current.onSearch()
+      })
+      expect(result.current.results).toEqual([article])
+      await act(async () => {
+        if (settle === 'resolve') {
+          recovery.resolve(emptyIndex)
+        } else {
+          recovery.reject(new Error('Old recovery failed'))
+        }
+      })
+      expect(result.current.state).toEqual(index)
+      expect(result.current.error).toBeNull()
+      expect(result.current.results).toEqual([article])
+    },
+  )
+
+  it('does not apply a search state read after a model change', async () => {
+    const { service } = createService()
+    const recovery = Promise.withResolvers<SemanticIndexState>()
+    service.search.mockResolvedValueOnce(null)
+    service.readState.mockReturnValueOnce(recovery.promise)
+    const { result } = renderSearch(service)
+    await waitFor(() => expect(result.current.state).toEqual(index))
+    act(() => {
+      result.current.onModeChange('semantic')
+    })
+    await act(async () => {
+      result.current.onSearch()
+    })
+    expect(service.readState).toHaveBeenCalledOnce()
+    await act(async () => {
+      result.current.onConfigure(true, 'qwen3-embedding:0.6b')
+    })
+    await act(async () => {
+      recovery.resolve(index)
+    })
+    expect(result.current.state).toEqual({
+      ...emptyIndex,
+      settings: { enabled: true, model: 'qwen3-embedding:0.6b' },
+    })
+  })
+
+  it('does not apply a stale search read failure after the query context has changed', async () => {
+    const { service } = createService()
+    const recovery = Promise.withResolvers<SemanticIndexState>()
+    service.search.mockRejectedValueOnce(new SemanticSearchError('unavailable'))
+    service.readState.mockReturnValueOnce(recovery.promise)
+    const { result, rerender } = renderSearch(service)
+    await waitFor(() => expect(result.current.state).toEqual(index))
+    act(() => {
+      result.current.onModeChange('semantic')
+    })
+    await act(async () => {
+      result.current.onSearch()
+    })
+    rerender({ ...context, query: 'a different question', sourceKey: {} })
+    await act(async () => {
+      recovery.reject(new Error('Old recovery failed'))
+    })
+    expect(result.current.error).not.toBe('storage')
+    expect(result.current.results).toBeNull()
+  })
+
   it('leaves ordinary search available when no semantic service is installed', () => {
     const { result } = renderSearch(undefined)
     expect(result.current).toMatchObject({

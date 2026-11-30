@@ -886,6 +886,8 @@ const coreMessagesEn = {
   'savedTabs.semanticSearch.enable': 'Enable semantic search',
   'savedTabs.semanticSearch.error.changed':
     'The saved tabs or index changed during the operation. Standard search is available below. Update the index if needed, then try again.',
+  'savedTabs.semanticSearch.error.load':
+    'Could not load the semantic search index. Standard search is still available.',
   'savedTabs.semanticSearch.error.storage':
     'The index could not be saved or read. Standard search is available below. Check available storage and try rebuilding the index.',
   'savedTabs.semanticSearch.error.unavailable':
@@ -899,6 +901,7 @@ const coreMessagesEn = {
     'Indexed {{indexed}} of {{total}}.',
   'savedTabs.semanticSearch.indexPhase.stopped':
     'Indexing stopped at {{indexed}} of {{total}}.',
+  'savedTabs.semanticSearch.loading': 'Loading semantic search…',
   'savedTabs.semanticSearch.mode': 'Search mode',
   'savedTabs.semanticSearch.model': 'Embedding model',
   'savedTabs.semanticSearch.noResults': 'No semantic results in this scope.',
@@ -910,13 +913,15 @@ const coreMessagesEn = {
     'Enter what you remember in the search box above, then run semantic search.',
   'savedTabs.semanticSearch.resultCount': 'Semantic results ({{count}})',
   'savedTabs.semanticSearch.results': 'Semantic results',
+  'savedTabs.semanticSearch.retry': 'Retry',
   'savedTabs.semanticSearch.run': 'Run semantic search',
   'savedTabs.semanticSearch.scope': 'Category',
   'savedTabs.semanticSearch.searching': 'Searching with Ollama…',
   'savedTabs.semanticSearch.semantic': 'Semantic search',
+  'savedTabs.semanticSearch.settings': 'Semantic search settings',
   'savedTabs.semanticSearch.setup': 'Ollama setup',
   'savedTabs.semanticSearch.setupHelp':
-    'Start Ollama and run the command below to install the selected model. If Ollama denies access, add the exact extension origin (scheme and host from this page address) to OLLAMA_ORIGINS and restart Ollama. Then build the index.',
+    'Use Ollama 0.40.15, the version tested with this feature. Start Ollama and run the command below to install the selected model. If Ollama denies access, add the exact extension origin (scheme and host from this page address) to OLLAMA_ORIGINS and restart Ollama. Then build the index.',
   'savedTabs.semanticSearch.size': 'Index uses {{size}}.',
   'savedTabs.semanticSearch.stop': 'Stop indexing',
   'savedTabs.semanticSearch.update': 'Update index',

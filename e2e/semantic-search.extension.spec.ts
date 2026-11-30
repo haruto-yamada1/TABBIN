@@ -229,9 +229,26 @@ navigationTest(
     const articleDomain = new URL(articleOrigin).hostname
     const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
     const ollama = await mockLocalOllama(extensionContext)
+    await page.addInitScript(() => {
+      const open = indexedDB.open.bind(indexedDB)
+      indexedDB.open = (name, version) => {
+        if (name === 'tabbin-semantic-search') {
+          performance.mark('tabbin-semantic-index-open')
+        }
+        return open(name, version)
+      }
+    })
+    const indexOpens = async () =>
+      page.evaluate(
+        () => performance.getEntriesByName('tabbin-semantic-index-open').length,
+      )
+
     await page.setViewportSize({ width: 500, height: 880 })
     await page.goto(getExtensionUrl(extensionId, domainEntryPoint))
 
+    const disclosure = page.getByRole('button', {
+      name: 'Semantic search settings',
+    })
     const enable = page.getByRole('switch', { name: 'Enable semantic search' })
     const search = page.getByRole('textbox', { name: 'Search', exact: true })
     const savedLink = page.getByRole('link', {
@@ -246,10 +263,15 @@ navigationTest(
     const run = page.getByRole('button', { name: 'Run semantic search' })
     const results = page.getByRole('list', { name: 'Semantic results' })
 
-    await expect(enable).not.toBeChecked()
     await search.fill(articleTitle)
     await expect(savedLink).toBeVisible()
+    expect(await indexOpens()).toBe(0)
+    await expect(enable).toHaveCount(0)
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     expect(ollama.calls).toEqual([])
+    await disclosure.click()
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    await expect(enable).not.toBeChecked()
     await enable.press('Space')
     await expect(enable).toBeChecked()
     await expect(standardMode).toHaveAttribute('aria-pressed', 'true')
@@ -264,6 +286,9 @@ navigationTest(
     expect(transmittedDocuments).not.toContain(privateNote)
 
     await page.reload()
+    await expect(savedLink).toBeVisible()
+    expect(await indexOpens()).toBe(0)
+    await disclosure.click()
     await expect(enable).toBeChecked()
     await expect(standardMode).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText(/Indexed 3 of 3.*Index uses/)).toBeVisible()
@@ -325,9 +350,17 @@ navigationTest(
       ]),
     )
 
+    await disclosure.click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(savedLink).toBeVisible()
+    await disclosure.click()
+    await expect(enable).toBeChecked()
     await page.getByRole('button', { name: 'Delete index' }).click()
     await expect(page.getByText(/Index uses 0 bytes/)).toBeVisible()
     await page.reload()
+    await expect(savedLink).toBeVisible()
+    expect(await indexOpens()).toBe(0)
+    await disclosure.click()
     await expect(enable).toBeChecked()
     await expect(page.getByText(/Index uses 0 bytes/)).toBeVisible()
     await expect(savedLink).toBeVisible()
@@ -347,6 +380,7 @@ test('semantic search controls fit a narrow Japanese dark view and retain visibl
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto(getExtensionUrl(extensionId, domainEntryPoint))
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await page.getByRole('button', { name: '意味検索の設定' }).press('Enter')
   await page
     .getByRole('switch', { name: '意味検索を有効にする' })
     .press('Space')
@@ -368,6 +402,9 @@ test('semantic search controls fit a narrow Japanese dark view and retain visibl
   await page.keyboard.press('Enter')
   await expect(semanticMode).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('combobox', { name: 'カテゴリ' })).toBeVisible()
+  await page.getByText('Ollama の設定手順', { exact: true }).click()
+  await expect(page.getByText(/動作確認済みの Ollama 0.40.15/)).toBeVisible()
+  await page.getByText('Ollama の設定手順', { exact: true }).click()
   const panel = page.getByRole('region', { name: '意味検索' })
   expect(
     await panel.evaluate(

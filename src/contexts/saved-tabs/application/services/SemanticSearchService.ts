@@ -38,14 +38,18 @@ export class SemanticSearchError extends Error {
   }
 }
 
+// The URL parser strips ASCII tabs and line breaks from a URL token.
 const redactUrls = (input: string) =>
-  input.replaceAll(/https?:\/\/[^\s]+/gi, (value) => {
-    if (!URL.canParse(value)) {
-      return '[URL]'
-    }
-    const { origin, pathname } = new URL(value)
-    return `${origin}${pathname}`
-  })
+  input.replaceAll(
+    /https?:[\t\n\r]*\S+(?:[\t\n\r]+(?!https?:)\S+)*/gi,
+    (value) => {
+      if (!URL.canParse(value)) {
+        return '[URL]'
+      }
+      const { origin, pathname } = new URL(value)
+      return `${origin}${pathname}`
+    },
+  )
 
 const documentInput = (
   title: string,
@@ -287,7 +291,12 @@ export const createSemanticSearchService = (
     signal.throwIfAborted()
     const session = await connect(initial.settings.model, signal)
     signal.throwIfAborted()
-    const buildInfo = await withCurrentSource(projection.revision, async () =>
+    const withActiveSource = async <Value>(action: () => Promise<Value>) =>
+      withCurrentSource(projection.revision, async () => {
+        signal.throwIfAborted()
+        return action()
+      })
+    const buildInfo = await withActiveSource(async () =>
       repository.begin(
         initial.generation,
         {
@@ -308,7 +317,7 @@ export const createSemanticSearchService = (
     try {
       await processBatches(remaining, async (batch) => {
         signal.throwIfAborted()
-        const active = await withCurrentSource(projection.revision, async () =>
+        const active = await withActiveSource(async () =>
           repository.readState(),
         )
         if (active.generation !== generation) {
@@ -333,7 +342,7 @@ export const createSemanticSearchService = (
           }
           return { id, hash, vector }
         })
-        const updated = await withCurrentSource(projection.revision, async () =>
+        const updated = await withActiveSource(async () =>
           repository.write(generation, next),
         )
         if (!updated) {
@@ -342,7 +351,7 @@ export const createSemanticSearchService = (
         onProgress(updated)
       })
       signal.throwIfAborted()
-      const finished = await withCurrentSource(projection.revision, async () =>
+      const finished = await withActiveSource(async () =>
         repository.finish(generation),
       )
       if (!finished) {
