@@ -3,6 +3,8 @@ import { useCallback } from 'react'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { SettingsCrossLink } from '@/features/navigation/components/SettingsCrossLink'
 import { OPTIONS_SECTION_IDS } from '@/features/options/optionsSectionIds'
+import { useFocusShortcut } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut } from '@/lib/keyboardShortcuts'
 
 const OPTIONS_TOC_SECTIONS = [
   { id: OPTIONS_SECTION_IDS.backup, labelKey: 'options.backupRestore' },
@@ -57,10 +59,14 @@ const OptionsTocLink = ({ sectionId, label }: OptionsTocLinkProps) => {
 
 export const OptionsTableOfContents = () => {
   const { t } = useI18n()
+  const contentsRef = useFocusShortcut<HTMLElement>('settingsContents')
 
   return (
     <nav
+      ref={contentsRef}
+      tabIndex={-1}
       aria-label={t('options.toc.title')}
+      aria-keyshortcuts={getAriaShortcut('settingsContents')}
       className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'
     >
       <h2 className='mb-4 text-xl font-semibold text-foreground'>

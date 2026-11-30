@@ -21,6 +21,7 @@ import type { CategoryModalContextType } from './CategoryModalContext'
 type CategoryModalRootProps = {
   /** モーダルを閉じるハンドラ */
   onClose: () => void
+  onCloseAutoFocus?: ((event: Event) => void) | undefined
   /** タブグループ一覧 */
   tabGroups: TabGroup[]
   /** 保存タブページ全体 query (issue #510)。useCategoryModal へ伝搬。*/
@@ -55,6 +56,7 @@ const asyncNoopAssign: AssignDomainToCategoryUseCase = () => {
  */
 export const CategoryModalRoot = ({
   onClose,
+  onCloseAutoFocus,
   tabGroups,
   getSavedTabsPageDataQuery,
   createParentCategoryUseCase = asyncNoopCreate,
@@ -85,6 +87,7 @@ export const CategoryModalRoot = ({
       <Dialog open onOpenChange={handleOpenChange}>
         <DialogContent
           data-tour='academy-parent-dialog'
+          onCloseAutoFocus={onCloseAutoFocus}
           className='flex max-h-[90vh] flex-col overflow-hidden has-[[data-academy-tour-ui]]:overflow-visible sm:max-w-[500px]'
         >
           <DialogHeader>

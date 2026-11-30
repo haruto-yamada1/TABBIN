@@ -4,6 +4,8 @@ import { useCallback, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { useFocusShortcut } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut } from '@/lib/keyboardShortcuts'
 
 type Props = {
   readonly query: string
@@ -92,7 +94,7 @@ export const SearchHistoryInput = ({
   const [hiddenCurrent, setHiddenCurrent] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useFocusShortcut<HTMLInputElement>('savedTabsSearch')
   const firstEntryRef = useRef<HTMLButtonElement>(null)
   const matches = entries.filter(
     (entry) =>
@@ -113,7 +115,7 @@ export const SearchHistoryInput = ({
           setRemoving(false)
         })
     },
-    [onRemove],
+    [inputRef, onRemove],
   )
   const handleSelect = useCallback(
     (entry: string) => {
@@ -122,7 +124,7 @@ export const SearchHistoryInput = ({
       inputRef.current?.focus()
       setOpen(false)
     },
-    [onQueryChange],
+    [inputRef, onQueryChange],
   )
   const handleBlur = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -156,7 +158,7 @@ export const SearchHistoryInput = ({
         setOpen(false)
       }
     },
-    [],
+    [inputRef],
   )
   const handleInputKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -176,7 +178,7 @@ export const SearchHistoryInput = ({
   const handleClear = useCallback(() => {
     onQueryChange('')
     inputRef.current?.focus()
-  }, [onQueryChange])
+  }, [inputRef, onQueryChange])
 
   return (
     <div className='relative w-full min-w-24' onBlur={handleBlur}>
@@ -184,6 +186,7 @@ export const SearchHistoryInput = ({
         ref={inputRef}
         type='text'
         aria-label={t('savedTabs.searchPlaceholder')}
+        aria-keyshortcuts={getAriaShortcut('savedTabsSearch')}
         aria-describedby={descriptionId}
         placeholder={t('savedTabs.searchPlaceholder')}
         value={query}

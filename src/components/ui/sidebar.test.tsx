@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getMessage, resolveUiLanguage } from '@/features/i18n/lib/language'
@@ -51,7 +51,7 @@ describe('Sidebar', () => {
   })
 
   afterEach(() => {
-    document.body.innerHTML = ''
+    cleanup()
   })
 
   it('モバイルでも Sheet を使わずレイアウト内に描画する', () => {

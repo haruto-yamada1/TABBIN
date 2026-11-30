@@ -17,6 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { ActionConfirmDialog } from '@/contexts/saved-tabs/presentation/components/shared/ActionConfirmDialog'
 import { buildMarkdownLinkList } from '@/contexts/saved-tabs/presentation/lib/markdown-link-list'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { matchesKeyboardShortcut } from '@/lib/keyboardShortcuts'
 
 import type {
   SavedTabSelectionItem,
@@ -268,7 +269,7 @@ export const SavedTabsSelectionProvider = ({
   }, [scopeKey, store])
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) {
+      if (!matchesKeyboardShortcut(event, 'exitSelection')) {
         return
       }
       const state = store.getSnapshot()

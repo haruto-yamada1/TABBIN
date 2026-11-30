@@ -311,6 +311,53 @@ describe('contexts/SavedTabsScrollControls', () => {
     expect(screen.getAllByRole('button').length).toBeGreaterThan(0)
   })
 
+  it('Custom の Alt + 矢印はプロジェクトへ移動し、Domain のキーを消費しない', () => {
+    const container = renderWithContainer('custom')
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.keyDown(document.body, { altKey: true, key: 'ArrowDown' })
+    expect(scrollControlState.getRelativeScrollTarget).toHaveBeenCalledWith(
+      container,
+      'project',
+      'next',
+    )
+    scrollControlState.getRelativeScrollTarget.mockClear()
+
+    // eslint-disable-next-line testing-library/prefer-user-event
+    const unhandled = fireEvent.keyDown(document.body, {
+      altKey: true,
+      key: 'PageDown',
+      cancelable: true,
+    })
+    expect(unhandled).toBe(true)
+    expect(scrollControlState.getRelativeScrollTarget).not.toHaveBeenCalled()
+  })
+
+  it('開いたダイアログと IME 変換中はリストを移動しない', () => {
+    renderWithContainer('domain')
+    const dialog = document.createElement('dialog')
+    dialog.open = true
+    document.body.append(dialog)
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.keyDown(dialog, { altKey: true, key: 'ArrowDown' })
+    dialog.remove()
+
+    const exitingDialog = document.createElement('div')
+    exitingDialog.setAttribute('role', 'dialog')
+    exitingDialog.dataset.state = 'closed'
+    document.body.append(exitingDialog)
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.keyDown(document.body, { altKey: true, key: 'ArrowDown' })
+    exitingDialog.remove()
+
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.keyDown(document.body, {
+      altKey: true,
+      key: 'ArrowDown',
+      isComposing: true,
+    })
+    expect(scrollControlState.getRelativeScrollTarget).not.toHaveBeenCalled()
+  })
+
   it('alt キー無しの keyDown は無視される', () => {
     renderWithContainer('domain')
     act(() => {

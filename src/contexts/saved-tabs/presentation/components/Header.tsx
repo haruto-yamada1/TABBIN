@@ -1,8 +1,13 @@
 import { Plus } from 'lucide-react'
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 
+import { KeyboardShortcutKeys } from '@/components/KeyboardShortcutKeys'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import type { SavedTabsSearchHistoryPort } from '@/contexts/saved-tabs/application/ports/SavedTabsSearchHistoryPort'
 import type { GetSavedTabsPageDataQuery } from '@/contexts/saved-tabs/application/queries/GetSavedTabsPageDataQuery'
 import type { AssignDomainToCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/AssignDomainToCategoryUseCase'
@@ -15,16 +20,15 @@ import type {
   SavedTabsTabGroupDto as TabGroup,
 } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut, keyboardShortcuts } from '@/lib/keyboardShortcuts'
 
 import { CategoryModal } from './CategoryModal'
 import { HeaderCounts } from './HeaderCounts'
 import { NewProjectDialog } from './NewProjectDialog'
 import { useSavedTabsResponsiveLayout } from './SavedTabsResponsiveLayoutContext'
 import { SearchHistoryInput } from './SearchHistoryInput'
-import {
-  SavedTabsResponsiveLabel,
-  SavedTabsResponsiveTooltipContent,
-} from './shared/SavedTabsResponsive'
+import { SavedTabsResponsiveLabel } from './shared/SavedTabsResponsive'
 import { ViewModeToggle } from './ViewModeToggle'
 
 const EMPTY_CUSTOM_PROJECTS: CustomProject[] = []
@@ -109,6 +113,7 @@ export const Header = ({
     searchQuery,
     searchScopeId,
   )
+  const managementButtonRef = useRef<HTMLButtonElement>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isCustomProjectModalOpen, setIsCustomProjectModalOpen] =
     useState(false)
@@ -124,6 +129,19 @@ export const Header = ({
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false)
   }, [])
+
+  const restoreManagementFocus = useCallback((event: Event) => {
+    event.preventDefault()
+    managementButtonRef.current?.focus()
+  }, [])
+
+  const isDomain = currentMode === 'domain'
+  const managementShortcut = isDomain ? 'manageCategories' : 'addProject'
+  const managementLabel = t(keyboardShortcuts[managementShortcut].label)
+  const handleOpenManagement = isDomain
+    ? handleOpenModal
+    : handleOpenCustomProjectModal
+  useKeyboardShortcuts([[managementShortcut, handleOpenManagement]])
 
   // 件数ピル (#1134) は単一の HeaderCounts を使い、狭幅では検索バーの
   // 下段へ逃がす (#1138)。表示位置だけを切り替え、二重管理しない。
@@ -152,49 +170,29 @@ export const Header = ({
         />
       </div>
       <div className='flex shrink-0 items-center gap-1 whitespace-nowrap'>
-        {currentMode === 'domain' && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={handleOpenModal}
-                data-tour='academy-parent-categories'
-                aria-label={t('savedTabs.manageParentCategories')}
-                className='flex h-9 cursor-pointer items-center gap-2'
-              >
-                <Plus size={16} />
-                <SavedTabsResponsiveLabel>
-                  {t('savedTabs.manageParentCategories')}
-                </SavedTabsResponsiveLabel>
-              </Button>
-            </TooltipTrigger>
-            <SavedTabsResponsiveTooltipContent side='top'>
-              {t('savedTabs.manageParentCategories')}
-            </SavedTabsResponsiveTooltipContent>
-          </Tooltip>
-        )}
-        {currentMode === 'custom' && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={handleOpenCustomProjectModal}
-                aria-label={t('savedTabs.addProject')}
-                className='flex h-9 cursor-pointer items-center gap-2'
-              >
-                <Plus size={16} />
-                <SavedTabsResponsiveLabel>
-                  {t('savedTabs.addProject')}
-                </SavedTabsResponsiveLabel>
-              </Button>
-            </TooltipTrigger>
-            <SavedTabsResponsiveTooltipContent side='top'>
-              {t('savedTabs.addProject')}
-            </SavedTabsResponsiveTooltipContent>
-          </Tooltip>
-        )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              ref={managementButtonRef}
+              variant='outline'
+              size='sm'
+              onClick={handleOpenManagement}
+              data-tour={isDomain ? 'academy-parent-categories' : undefined}
+              aria-label={managementLabel}
+              aria-keyshortcuts={getAriaShortcut(managementShortcut)}
+              className='flex h-9 cursor-pointer items-center gap-2'
+            >
+              <Plus size={16} />
+              <SavedTabsResponsiveLabel>
+                {managementLabel}
+              </SavedTabsResponsiveLabel>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side='top' className='flex items-center gap-2'>
+            {managementLabel}
+            <KeyboardShortcutKeys shortcut={managementShortcut} />
+          </TooltipContent>
+        </Tooltip>
         <ViewModeToggle currentMode={currentMode} onChange={onModeChange} />
         {!isCompactLayout && counts}
       </div>
@@ -211,6 +209,7 @@ export const Header = ({
       {currentMode === 'domain' && isModalOpen && (
         <CategoryModal
           onClose={handleCloseModal}
+          onCloseAutoFocus={restoreManagementFocus}
           tabGroups={tabGroups}
           {...categoryActions(
             assignDomainToCategoryUseCase,
@@ -223,6 +222,7 @@ export const Header = ({
       <NewProjectDialog
         open={currentMode === 'custom' && isCustomProjectModalOpen}
         onOpenChange={setIsCustomProjectModalOpen}
+        onCloseAutoFocus={restoreManagementFocus}
         customProjects={customProjects}
         onCreateProject={onCreateProject}
       />

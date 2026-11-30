@@ -46,8 +46,12 @@ import type {
 import { writeLocalStorage } from '@/lib/storage/local-storage-adapter'
 import { cn } from '@/lib/utils'
 
+import { KeyboardShortcutsHelp } from './KeyboardShortcutsHelp'
+import type { ShortcutPage } from './KeyboardShortcutsHelp'
+
 type ExtensionSidebarProps = {
   state: SidebarState
+  shortcutPage?: ShortcutPage
 }
 
 const LinkLabel = ({
@@ -449,7 +453,10 @@ const FooterSection = ({
   )
 }
 
-export const ExtensionSidebar = ({ state }: ExtensionSidebarProps) => {
+export const ExtensionSidebar = ({
+  state,
+  shortcutPage = state.item,
+}: ExtensionSidebarProps) => {
   const { t } = useI18n()
   const { open, setOpen, setSidebarWidth, sidebarWidth } = useSidebar()
   const isIconCollapsed = open && sidebarWidth <= ICON_RAIL_WIDTH_PX
@@ -499,41 +506,54 @@ export const ExtensionSidebar = ({ state }: ExtensionSidebarProps) => {
   )
 
   return (
-    <Sidebar>
-      <SidebarHeader
-        className={cn('gap-1 px-3 py-3', isIconCollapsed && 'px-0 py-2')}
-      >
-        <HeaderSection
-          isIconCollapsed={isIconCollapsed}
-          onExpand={handleExpandSidebar}
-          onCollapse={handleCollapseSidebar}
-        />
-      </SidebarHeader>
+    <>
+      <Sidebar inert={!open}>
+        <SidebarHeader
+          className={cn('gap-1 px-3 py-3', isIconCollapsed && 'px-0 py-2')}
+        >
+          <HeaderSection
+            isIconCollapsed={isIconCollapsed}
+            onExpand={handleExpandSidebar}
+            onCollapse={handleCollapseSidebar}
+          />
+        </SidebarHeader>
 
-      <SidebarContent className={cn(isIconCollapsed && 'items-center')}>
-        <SidebarGroup className={cn(isIconCollapsed && 'w-full px-0 py-2')}>
-          <SidebarGroupContent>
-            {isIconCollapsed ? (
-              <CollapsedNav items={railItems} />
-            ) : (
-              <ExpandedNav state={state} savedTabsHref={savedTabsHref} />
-            )}
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+        <SidebarContent className={cn(isIconCollapsed && 'items-center')}>
+          <SidebarGroup className={cn(isIconCollapsed && 'w-full px-0 py-2')}>
+            <SidebarGroupContent>
+              {isIconCollapsed ? (
+                <CollapsedNav items={railItems} />
+              ) : (
+                <ExpandedNav state={state} savedTabsHref={savedTabsHref} />
+              )}
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
 
-      <SidebarFooter
-        className={cn(
-          'border-t border-sidebar-border p-3',
-          isIconCollapsed && 'items-center px-0 py-3',
-        )}
-      >
-        <FooterSection
-          isIconCollapsed={isIconCollapsed}
-          optionItem={optionItem}
-          isActive={state.item === optionItem.id}
-        />
-      </SidebarFooter>
-    </Sidebar>
+        <SidebarFooter
+          className={cn(
+            'border-t border-sidebar-border p-3',
+            isIconCollapsed && 'items-center px-0 py-3',
+          )}
+        >
+          <FooterSection
+            isIconCollapsed={isIconCollapsed}
+            optionItem={optionItem}
+            isActive={state.item === optionItem.id}
+          />
+          {open && (
+            <KeyboardShortcutsHelp
+              compact={isIconCollapsed}
+              page={shortcutPage}
+            />
+          )}
+        </SidebarFooter>
+      </Sidebar>
+      {!open && (
+        <div className='flex shrink-0 items-end border-r border-border bg-sidebar py-3 text-sidebar-foreground'>
+          <KeyboardShortcutsHelp compact page={shortcutPage} />
+        </div>
+      )}
+    </>
   )
 }

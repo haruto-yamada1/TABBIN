@@ -12,12 +12,12 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from 'react'
 import type { RefObject } from 'react'
 
+import { KeyboardShortcutKeys } from '@/components/KeyboardShortcutKeys'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -37,6 +37,9 @@ import type {
 } from '@/contexts/saved-tabs/presentation/lib/scroll-controls'
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
 import { useI18nText } from '@/features/i18n/lib/useI18nText'
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { getAriaShortcut } from '@/lib/keyboardShortcuts'
+import type { KeyboardShortcutId } from '@/lib/keyboardShortcuts'
 import { prefersReducedMotion } from '@/lib/reducedMotion'
 
 const HIGHLIGHT_CLASS_NAME = 'saved-tabs-scroll-highlight'
@@ -84,57 +87,7 @@ type ScrollControlButtonProps = {
   children: React.ReactNode
   disabled: boolean
   onActivate: () => void
-  tooltip: string
-}
-
-type KeyboardScrollAction =
-  | 'nextChild'
-  | 'nextDomain'
-  | 'nextParent'
-  | 'nextProject'
-  | 'previousChild'
-  | 'previousDomain'
-  | 'previousParent'
-  | 'previousProject'
-
-const isEditableEventTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  // Alt+矢印系はテキスト入力中の操作（入力欄内での移動や履歴操作）と競合する
-  // ため、入力可能な要素にフォーカスがある間は発火させない (#1128)。
-  if (target.isContentEditable || target.contentEditable === 'true') {
-    return true
-  }
-  if (target.closest('input, textarea, select') !== null) {
-    return true
-  }
-  const editableAncestor = target.closest('[contenteditable]')
-  return (
-    editableAncestor !== null &&
-    editableAncestor.getAttribute('contenteditable') !== 'false'
-  )
-}
-
-const getKeyboardScrollAction = (
-  event: KeyboardEvent,
-): KeyboardScrollAction | null => {
-  if (!event.altKey || event.metaKey || event.ctrlKey) {
-    return null
-  }
-  if (event.key === 'ArrowUp') {
-    return event.shiftKey ? 'previousChild' : 'previousParent'
-  }
-  if (event.key === 'ArrowDown') {
-    return event.shiftKey ? 'nextChild' : 'nextParent'
-  }
-  if (event.key === 'PageUp') {
-    return 'previousDomain'
-  }
-  if (event.key === 'PageDown') {
-    return 'nextDomain'
-  }
-  return null
+  shortcut: KeyboardShortcutId
 }
 
 const SavedTabsScrollControlButton = ({
@@ -142,7 +95,7 @@ const SavedTabsScrollControlButton = ({
   children,
   disabled,
   onActivate,
-  tooltip,
+  shortcut,
 }: ScrollControlButtonProps) => {
   const repeatDelayRef = useRef<number | null>(null)
   const repeatIntervalRef = useRef<number | null>(null)
@@ -182,6 +135,7 @@ const SavedTabsScrollControlButton = ({
           size='icon-sm'
           aria-disabled={disabled}
           aria-label={ariaLabel}
+          aria-keyshortcuts={getAriaShortcut(shortcut)}
           disabled={disabled}
           onBlur={stopRepeating}
           onClick={onActivate}
@@ -193,7 +147,10 @@ const SavedTabsScrollControlButton = ({
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='left'>{tooltip}</TooltipContent>
+      <TooltipContent side='left' className='flex items-center gap-2'>
+        {ariaLabel}
+        <KeyboardShortcutKeys shortcut={shortcut} />
+      </TooltipContent>
     </Tooltip>
   )
 }
@@ -359,30 +316,19 @@ const useSavedTabsScrollControlsView = ({
     scrollToRelativeTarget('project', 'next', scrollToNextProjectLabel)
   }, [scrollToNextProjectLabel, scrollToRelativeTarget])
 
-  const keyboardScrollHandlers = useMemo<
-    Record<KeyboardScrollAction, () => void>
-  >(
-    () => ({
-      nextChild: scrollToNextChild,
-      nextDomain: scrollToNextDomain,
-      nextParent: scrollToNextParent,
-      nextProject: scrollToNextProject,
-      previousChild: scrollToPreviousChild,
-      previousDomain: scrollToPreviousDomain,
-      previousParent: scrollToPreviousParent,
-      previousProject: scrollToPreviousProject,
-    }),
-    [
-      scrollToNextChild,
-      scrollToNextDomain,
-      scrollToNextParent,
-      scrollToNextProject,
-      scrollToPreviousChild,
-      scrollToPreviousDomain,
-      scrollToPreviousParent,
-      scrollToPreviousProject,
-    ],
-  )
+  const isCustomMode = viewMode === 'custom'
+  useKeyboardShortcuts([
+    ['top', availability.top ? scrollToTop : undefined],
+    ['bottom', availability.bottom ? scrollToBottom : undefined],
+    ['previousProject', isCustomMode ? scrollToPreviousProject : undefined],
+    ['nextProject', isCustomMode ? scrollToNextProject : undefined],
+    ['previousParent', isCustomMode ? undefined : scrollToPreviousParent],
+    ['nextParent', isCustomMode ? undefined : scrollToNextParent],
+    ['previousChild', isCustomMode ? undefined : scrollToPreviousChild],
+    ['nextChild', isCustomMode ? undefined : scrollToNextChild],
+    ['previousDomain', isCustomMode ? undefined : scrollToPreviousDomain],
+    ['nextDomain', isCustomMode ? undefined : scrollToNextDomain],
+  ])
 
   // Publish the first availability before paint so the controls column does
   // not appear after the list has already laid out without it.
@@ -426,34 +372,12 @@ const useSavedTabsScrollControlsView = ({
     updateAvailability()
   })
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (isEditableEventTarget(event.target)) {
-        return
-      }
-      const action = getKeyboardScrollAction(event)
-      if (!action) {
-        return
-      }
-
-      event.preventDefault()
-      keyboardScrollHandlers[action]()
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [keyboardScrollHandlers])
-
   useEffect(
     () => () => {
       clearHighlight()
     },
     [clearHighlight],
   )
-
-  const isCustomMode = viewMode === 'custom'
 
   if (!availability.isScrollable) {
     return (
@@ -482,7 +406,7 @@ const useSavedTabsScrollControlsView = ({
             ariaLabel={scrollToTopLabel}
             disabled={!availability.top}
             onActivate={scrollToTop}
-            tooltip={scrollToTopLabel}
+            shortcut='top'
           >
             <ArrowUpToLine size={16} />
           </SavedTabsScrollControlButton>
@@ -492,7 +416,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToPreviousProjectLabel}
                 disabled={!availability.previousProject}
                 onActivate={scrollToPreviousProject}
-                tooltip={scrollToPreviousProjectLabel}
+                shortcut='previousProject'
               >
                 <ChevronsUp size={16} />
               </SavedTabsScrollControlButton>
@@ -501,7 +425,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToNextProjectLabel}
                 disabled={!availability.nextProject}
                 onActivate={scrollToNextProject}
-                tooltip={scrollToNextProjectLabel}
+                shortcut='nextProject'
               >
                 <ChevronsDown size={16} />
               </SavedTabsScrollControlButton>
@@ -512,7 +436,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToPreviousParentLabel}
                 disabled={!availability.previousParent}
                 onActivate={scrollToPreviousParent}
-                tooltip={scrollToPreviousParentLabel}
+                shortcut='previousParent'
               >
                 <ChevronsUp size={16} />
               </SavedTabsScrollControlButton>
@@ -520,7 +444,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToPreviousDomainLabel}
                 disabled={!availability.previousDomain}
                 onActivate={scrollToPreviousDomain}
-                tooltip={scrollToPreviousDomainLabel}
+                shortcut='previousDomain'
               >
                 <ArrowUp size={16} />
               </SavedTabsScrollControlButton>
@@ -528,7 +452,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToPreviousChildLabel}
                 disabled={!availability.previousChild}
                 onActivate={scrollToPreviousChild}
-                tooltip={scrollToPreviousChildLabel}
+                shortcut='previousChild'
               >
                 <ChevronUp size={16} />
               </SavedTabsScrollControlButton>
@@ -537,7 +461,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToNextChildLabel}
                 disabled={!availability.nextChild}
                 onActivate={scrollToNextChild}
-                tooltip={scrollToNextChildLabel}
+                shortcut='nextChild'
               >
                 <ChevronDown size={16} />
               </SavedTabsScrollControlButton>
@@ -545,7 +469,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToNextDomainLabel}
                 disabled={!availability.nextDomain}
                 onActivate={scrollToNextDomain}
-                tooltip={scrollToNextDomainLabel}
+                shortcut='nextDomain'
               >
                 <ArrowDown size={16} />
               </SavedTabsScrollControlButton>
@@ -553,7 +477,7 @@ const useSavedTabsScrollControlsView = ({
                 ariaLabel={scrollToNextParentLabel}
                 disabled={!availability.nextParent}
                 onActivate={scrollToNextParent}
-                tooltip={scrollToNextParentLabel}
+                shortcut='nextParent'
               >
                 <ChevronsDown size={16} />
               </SavedTabsScrollControlButton>
@@ -563,7 +487,7 @@ const useSavedTabsScrollControlsView = ({
             ariaLabel={scrollToBottomLabel}
             disabled={!availability.bottom}
             onActivate={scrollToBottom}
-            tooltip={scrollToBottomLabel}
+            shortcut='bottom'
           >
             <ArrowDownToLine size={16} />
           </SavedTabsScrollControlButton>

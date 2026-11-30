@@ -14,6 +14,7 @@ import { DomainSelectionList } from './category-modal/DomainSelectionList'
 type CategoryModalProps = {
   /** モーダルを閉じるハンドラ */
   onClose: () => void
+  onCloseAutoFocus?: ((event: Event) => void) | undefined
   /** タブグループ一覧 */
   tabGroups: TabGroup[]
   /** 保存タブページ全体 query (issue #510)。`useCategoryModal` へ伝搬する。*/
@@ -33,6 +34,7 @@ type CategoryModalProps = {
  */
 export const CategoryModal = ({
   onClose,
+  onCloseAutoFocus,
   tabGroups,
   getSavedTabsPageDataQuery,
   createParentCategoryUseCase,
@@ -51,6 +53,7 @@ export const CategoryModal = ({
       : {})}
     getSavedTabsPageDataQuery={getSavedTabsPageDataQuery}
     onClose={onClose}
+    onCloseAutoFocus={onCloseAutoFocus}
     tabGroups={tabGroups}
   >
     <CategoryCreateSection />
