@@ -205,10 +205,12 @@ const testFileInventory = (): string[] => {
   const files = [...collectFiles('src'), ...collectFiles('tools')].filter(
     (file) => isTestFile(file),
   )
-  if (existsSync(path.join(projectRoot, 'wxt.config.test.ts'))) {
-    files.push('wxt.config.test.ts')
-  }
-  return files.toSorted()
+  // Root-level test files (today only wxt.config.test.ts) are enumerated
+  // generically so a new root test cannot escape the inventory either.
+  const rootFiles = readdirSync(projectRoot, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && isTestFile(entry.name))
+    .map((entry) => entry.name)
+  return [...files, ...rootFiles].toSorted()
 }
 
 const productionFileInventory = (): string[] =>
