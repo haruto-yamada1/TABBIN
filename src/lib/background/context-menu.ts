@@ -15,6 +15,8 @@ import {
   handleSaveLink,
   handleSaveSameDomainTabs,
   handleSaveSameDomainTabsOnly,
+  handleSaveSelectedTabs,
+  handleSaveSelectedTabsOnly,
   handleSaveWindowTabs,
   handleSaveWindowTabsOnly,
 } from './extension-actions'
@@ -43,6 +45,8 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
     saveAllTabsOnly,
     saveSameDomainTabsOnly,
     saveAllWindowsTabsOnly,
+    saveSelectedTabs,
+    saveSelectedTabsOnly,
   ] = await Promise.all([
     getBackgroundMessage('background.contextMenu.saveLinkToTabbin'),
     getBackgroundMessage('background.contextMenu.openSavedTabs'),
@@ -54,7 +58,13 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
     getBackgroundMessage('background.contextMenu.saveAllTabsOnly'),
     getBackgroundMessage('background.contextMenu.saveSameDomainTabsOnly'),
     getBackgroundMessage('background.contextMenu.saveAllWindowsTabsOnly'),
+    getBackgroundMessage('background.contextMenu.saveSelectedTabs'),
+    getBackgroundMessage('background.contextMenu.saveSelectedTabsOnly'),
   ])
+  const toolbarContext =
+    chrome.runtime.getManifest().manifest_version === 2
+      ? 'browser_action'
+      : 'action'
   return [
     {
       contexts: ['link'],
@@ -117,6 +127,16 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
       contexts: ['page'],
       id: 'saveAllWindowsTabsOnly',
       title: saveAllWindowsTabsOnly,
+    },
+    {
+      contexts: [toolbarContext],
+      id: 'saveSelectedTabs',
+      title: saveSelectedTabs,
+    },
+    {
+      contexts: [toolbarContext],
+      id: 'saveSelectedTabsOnly',
+      title: saveSelectedTabsOnly,
     },
   ]
 }
@@ -204,7 +224,7 @@ const reconcileContextMenus = async (
 
 const dispatchMenuClick = async (
   info: chrome.contextMenus.OnClickData,
-  _tab?: chrome.tabs.Tab,
+  windowId: number | undefined,
 ): Promise<void> => {
   try {
     switch (info.menuItemId) {
@@ -244,6 +264,14 @@ const dispatchMenuClick = async (
         await handleSaveAllWindowsTabsOnly()
         break
       }
+      case 'saveSelectedTabs': {
+        await handleSaveSelectedTabs(windowId)
+        break
+      }
+      case 'saveSelectedTabsOnly': {
+        await handleSaveSelectedTabsOnly(windowId)
+        break
+      }
       case 'openSavedTabs': {
         await openSavedTabsPage()
         break
@@ -257,8 +285,11 @@ const dispatchMenuClick = async (
   }
 }
 
-const handleMenuClick = (info: chrome.contextMenus.OnClickData): void => {
-  void dispatchMenuClick(info)
+const handleMenuClick = (
+  info: chrome.contextMenus.OnClickData,
+  tab?: chrome.tabs.Tab,
+): void => {
+  void dispatchMenuClick(info, tab?.windowId)
 }
 
 /** MV3 wake subscriptions must be synchronous and independent of all I/O. */

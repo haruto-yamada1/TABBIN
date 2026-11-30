@@ -109,6 +109,27 @@ describe('capture plan', () => {
     expect(saveOnly.closeTargetIds).toEqual([])
   })
 
+  it('keeps non-web tabs open even when the selected capture has no exclusions', () => {
+    const targets = [
+      tab(1, 'about:config'),
+      tab(2, 'chrome://settings/'),
+      tab(3, 'edge://settings/'),
+      tab(4, 'https://example.test/'),
+    ]
+    const plan = createCapturePlan('selectedTabs', targets, {
+      ...policy,
+      excludePatterns: [],
+    })
+
+    expect(plan.includedTabIds).toEqual([4])
+    expect(plan.closeTargetIds).toEqual([4])
+    expect(plan.excludedReasons).toEqual([
+      { tabId: 1, reason: 'url-policy' },
+      { tabId: 2, reason: 'url-policy' },
+      { tabId: 3, reason: 'url-policy' },
+    ])
+  })
+
   it('fails closed on malformed exclusion patterns', () => {
     const settings = { ...policy, excludePatterns: [42] as unknown as string[] }
     expect(() => createCapturePlan('saveWindowTabs', [], settings)).toThrow(

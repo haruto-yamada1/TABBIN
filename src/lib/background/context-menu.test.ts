@@ -6,6 +6,8 @@ const mocked = vi.hoisted(() => ({
   getBackgroundMessage: vi.fn(async (key: string) => key),
   handleSaveCurrentTab: vi.fn(),
   handleSaveLink: vi.fn(),
+  handleSaveSelectedTabs: vi.fn(),
+  handleSaveSelectedTabsOnly: vi.fn(),
   handleSaveWindowTabs: vi.fn(),
   handleSaveSameDomainTabs: vi.fn(),
   handleSaveAllWindowsTabs: vi.fn(),
@@ -20,6 +22,8 @@ vi.mock('./i18n', () => ({ getBackgroundMessage: mocked.getBackgroundMessage }))
 vi.mock('./extension-actions', () => ({
   handleSaveCurrentTab: mocked.handleSaveCurrentTab,
   handleSaveLink: mocked.handleSaveLink,
+  handleSaveSelectedTabs: mocked.handleSaveSelectedTabs,
+  handleSaveSelectedTabsOnly: mocked.handleSaveSelectedTabsOnly,
   handleSaveWindowTabs: mocked.handleSaveWindowTabs,
   handleSaveSameDomainTabs: mocked.handleSaveSameDomainTabs,
   handleSaveAllWindowsTabs: mocked.handleSaveAllWindowsTabs,
@@ -54,6 +58,8 @@ const ids = [
   'saveAllTabsOnly',
   'saveSameDomainTabsOnly',
   'saveAllWindowsTabsOnly',
+  'saveSelectedTabs',
+  'saveSelectedTabsOnly',
 ]
 const createChromeHarness = () => {
   const listeners = new Set<ClickListener>()
@@ -110,7 +116,9 @@ const createChromeHarness = () => {
     settingsListeners.add(listener)
   })
   const api = {
-    runtime,
+    runtime: Object.assign(runtime, {
+      getManifest: vi.fn(() => ({ manifest_version: 3 })),
+    }),
     contextMenus: {
       create,
       update,
@@ -150,6 +158,8 @@ beforeEach(async () => {
   for (const action of [
     mocked.handleSaveCurrentTab,
     mocked.handleSaveLink,
+    mocked.handleSaveSelectedTabs,
+    mocked.handleSaveSelectedTabsOnly,
     mocked.handleSaveWindowTabs,
     mocked.handleSaveSameDomainTabs,
     mocked.handleSaveAllWindowsTabs,
@@ -246,6 +256,25 @@ describe('synchronous context menu subscriptions', () => {
     expect(mocked.handleSaveCurrentTab).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['saveSelectedTabs', mocked.handleSaveSelectedTabs, 42],
+    ['saveSelectedTabsOnly', mocked.handleSaveSelectedTabsOnly, 42],
+    ['saveSelectedTabsOnly', mocked.handleSaveSelectedTabsOnly, undefined],
+  ] as const)(
+    '%s はクリック元のウィンドウ ID を渡す',
+    async (menuItemId, action, windowId) => {
+      const harness = createChromeHarness()
+      subject.registerContextMenuClickListener()
+      const [listener] = harness.listeners
+      assert.isDefined(listener)
+      await listener(
+        { menuItemId } as chrome.contextMenus.OnClickData,
+        windowId === undefined ? undefined : ({ windowId } as chrome.tabs.Tab),
+      )
+      expect(action).toHaveBeenCalledExactlyOnceWith(windowId)
+    },
+  )
+
   it.each([undefined, '', ['java', 'script:alert(1)'].join('')])(
     'saveLinkToTabbin は linkUrl (%s) を検証側へそのまま渡す',
     async (linkUrl) => {
@@ -317,7 +346,7 @@ describe('synchronous context menu subscriptions', () => {
 })
 
 describe('recoverable context menu reconciliation', () => {
-  it('同じ12項目を順序・翻訳・separatorを保って作成し、次回は削除や作成をしない', async () => {
+  it('同じ項目を順序・翻訳・separatorを保って作成し、次回は削除や作成をしない', async () => {
     const harness = createChromeHarness()
     await subject.reconcileContextMenus()
     expect([...harness.menus.keys()]).toEqual(ids)
@@ -337,9 +366,29 @@ describe('recoverable context menu reconciliation', () => {
     })
     await subject.reconcileContextMenus()
     expect(harness.removeAll).not.toHaveBeenCalled()
-    expect(harness.create).toHaveBeenCalledTimes(12)
-    expect(harness.update).toHaveBeenCalledTimes(24)
+    expect(harness.create).toHaveBeenCalledTimes(ids.length)
+    expect(harness.update).toHaveBeenCalledTimes(ids.length * 2)
   })
+
+  it.each([
+    [3, 'action'],
+    [2, 'browser_action'],
+  ] as const)(
+    'MV%s では選択タブの操作をツールバーに表示する',
+    async (version, context) => {
+      const harness = createChromeHarness()
+      harness.api.runtime.getManifest.mockReturnValue({
+        manifest_version: version,
+      })
+      await subject.reconcileContextMenus()
+      for (const id of ['saveSelectedTabs', 'saveSelectedTabsOnly']) {
+        expect(harness.menus.get(id)).toMatchObject({
+          contexts: [context],
+          title: `background.contextMenu.${id}`,
+        })
+      }
+    },
+  )
 
   it('install/update reset で旧定義を消し、並行 reconcile を直列化する', async () => {
     const harness = createChromeHarness()
@@ -351,7 +400,7 @@ describe('recoverable context menu reconciliation', () => {
     ])
     expect([...harness.menus.keys()]).toEqual(ids)
     expect(harness.removeAll).toHaveBeenCalledOnce()
-    expect(harness.create).toHaveBeenCalledTimes(24)
+    expect(harness.create).toHaveBeenCalledTimes(ids.length * 2)
   })
 
   it.each([
@@ -433,8 +482,8 @@ describe('recoverable context menu reconciliation', () => {
     expect(harness.menus.get('saveCurrentTab')?.title).toBe(
       'ja:background.contextMenu.saveCurrentTab',
     )
-    expect(harness.update).toHaveBeenCalledTimes(12)
-    expect(harness.menus.size).toBe(12)
+    expect(harness.update).toHaveBeenCalledTimes(ids.length)
+    expect(harness.menus.size).toBe(ids.length)
     expect(mocked.logger.error).toHaveBeenCalledExactlyOnceWith(
       'background_context_menu_reconciliation_failed',
       expect.objectContaining({
@@ -443,7 +492,7 @@ describe('recoverable context menu reconciliation', () => {
       }),
     )
     await subject.reconcileContextMenus()
-    expect(harness.menus.size).toBe(12)
+    expect(harness.menus.size).toBe(ids.length)
     expect(harness.menus.get('openSavedTabs')?.title).toBe(
       'ja:background.contextMenu.openSavedTabs',
     )
@@ -465,7 +514,7 @@ describe('recoverable context menu reconciliation', () => {
     expect([...harness.menus.keys()]).toEqual(
       ids.filter((id) => !failedIds.has(id)),
     )
-    expect(harness.update).toHaveBeenCalledTimes(12)
+    expect(harness.update).toHaveBeenCalledTimes(ids.length)
     expect(mocked.logger.error).toHaveBeenCalledExactlyOnceWith(
       'background_context_menu_reconciliation_failed',
       expect.objectContaining({
@@ -475,7 +524,7 @@ describe('recoverable context menu reconciliation', () => {
     )
     harness.create.mockImplementation(create)
     await subject.reconcileContextMenus()
-    expect(harness.menus.size).toBe(12)
+    expect(harness.menus.size).toBe(ids.length)
   })
 
   it('前項目の browser callback 完了まで次項目を開始せず挿入順を保つ', async () => {
@@ -548,7 +597,7 @@ describe('recoverable context menu reconciliation', () => {
     listener({ other: { newValue: true } }, 'local')
     await Promise.resolve()
     expect(harness.update).not.toHaveBeenCalled()
-    expect(harness.create).toHaveBeenCalledTimes(12)
+    expect(harness.create).toHaveBeenCalledTimes(ids.length)
     expect(harness.removeAll).not.toHaveBeenCalled()
   })
 })

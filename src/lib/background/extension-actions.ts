@@ -22,7 +22,6 @@ import { showNotification } from './notification'
 import { openSavedTabsPage } from './saved-tabs-page'
 import { requireOperationalUserSettings } from './settings-policy'
 
-type CaptureAction = Exclude<CaptureScope, 'selectedTabs'>
 type CaptureResult = { url: string; title: string }[]
 
 /**
@@ -31,11 +30,37 @@ type CaptureResult = { url: string; title: string }[]
  */
 type PostSaveAction = 'saveOnly' | 'saveAndClose'
 
+const isBrowserId = (id: number | undefined): id is number =>
+  id !== undefined && Number.isSafeInteger(id) && id >= 0
+
+const querySelectedTabs = async (
+  windowId: number | undefined,
+): Promise<chrome.tabs.Tab[] | undefined> => {
+  try {
+    if (isBrowserId(windowId)) {
+      const tabs = await browser.tabs.query({ highlighted: true, windowId })
+      if (
+        tabs.every(
+          (tab) =>
+            Object.is(tab.highlighted, true) &&
+            tab.windowId === windowId &&
+            isBrowserId(tab.id),
+        )
+      ) {
+        return tabs
+      }
+    }
+  } catch {
+    // Selection APIs may be unavailable. Never broaden the capture scope.
+  }
+  return undefined
+}
+
 // Start the browser request now and observe failures even if the selected
 // scope does not need this result.
-const beginTabQuery = (request: Promise<chrome.tabs.Tab[]>) => {
+const beginTabQuery = <T>(request: Promise<T>) => {
   const outcome = Promise.allSettled([request])
-  return async (): Promise<chrome.tabs.Tab[]> => {
+  return async (): Promise<T> => {
     const [result] = await outcome
     if (result.status === 'rejected') {
       throw result.reason
@@ -63,7 +88,7 @@ const getAllTabsAcrossWindows = async (): Promise<chrome.tabs.Tab[]> => {
 }
 
 const queryCaptureTabs = async (
-  action: CaptureAction,
+  action: Exclude<CaptureScope, 'selectedTabs'>,
 ): Promise<chrome.tabs.Tab[]> =>
   action === 'saveAllWindowsTabs'
     ? getAllTabsAcrossWindows()
@@ -79,7 +104,7 @@ const queryToolbarTabs = (clickedTab?: chrome.tabs.Tab) => {
       clickedTab ? { windowId: clickedTab.windowId } : { currentWindow: true },
     ),
   )
-  return async (scope: CaptureAction): Promise<chrome.tabs.Tab[]> => {
+  return async (scope: CaptureScope): Promise<chrome.tabs.Tab[]> => {
     if (scope === 'saveAllWindowsTabs') {
       return readAllTabs()
     }
@@ -90,6 +115,19 @@ const queryToolbarTabs = (clickedTab?: chrome.tabs.Tab) => {
         )
       : tabs
   }
+}
+
+const beginCaptureTabQuery = (
+  action: CaptureScope | undefined,
+  clickedTab: chrome.tabs.Tab | undefined,
+  selectedWindowId: number | undefined,
+) => {
+  if (action === 'selectedTabs') {
+    return beginTabQuery(querySelectedTabs(selectedWindowId))
+  }
+  return action
+    ? beginTabQuery(queryCaptureTabs(action))
+    : queryToolbarTabs(clickedTab)
 }
 
 const resolveCaptureLanguage = (
@@ -105,11 +143,12 @@ const resolveCaptureLanguage = (
   }
 }
 
-const captureMessages: Record<CaptureAction, string> = {
+const captureMessages: Record<CaptureScope, string> = {
   saveCurrentTab: 'background.saveTabs.currentTabSaved',
   saveSameDomainTabs: 'background.saveTabs.sameDomainSaved',
   saveWindowTabs: 'background.saveTabs.windowTabsSaved',
   saveAllWindowsTabs: 'background.saveTabs.allWindowsSaved',
+  selectedTabs: 'background.saveTabs.selectedTabsSaved',
 }
 
 const noneSavedMessageKeys = {
@@ -163,6 +202,35 @@ const notifyNoneSaved = async (
   )
 }
 
+const notifyEmptyCapture = async (
+  language: AppLanguage,
+  scope: CaptureScope,
+  skipped: ReturnType<typeof summarizeSkippedTabs>,
+): Promise<void> => {
+  if (skipped) {
+    await notifyNoneSaved(language, noneSavedMessageKeys[skipped.primaryReason])
+  } else if (scope === 'selectedTabs') {
+    await notifyNoneSaved(language, 'background.saveTabs.noneSelected')
+  }
+}
+
+const notifyUnclosedSelectedTabs = async (
+  language: AppLanguage,
+  count: number,
+): Promise<void> => {
+  if (count > 0) {
+    await showNotification(
+      getMessage(language, 'background.saveTabs.notificationTitle'),
+      getMessage(
+        language,
+        'background.saveTabs.selectedUnclosedSummary',
+        undefined,
+        { count: String(count) },
+      ),
+    )
+  }
+}
+
 /**
  * 保存完了通知の本文を組み立てる (issue #892 / #923)。
  * 全件が再保存で保存先も変わらない場合はその旨を本文にし、それ以外は
@@ -180,7 +248,7 @@ const buildCaptureSavedMessage = ({
   language: AppLanguage
   outcome: CaptureSaveOutcome
   postSaveAction: PostSaveAction
-  scope: CaptureAction
+  scope: CaptureScope
   skipped: ReturnType<typeof summarizeSkippedTabs>
 }): string => {
   const total = outcome.savedTabs.length
@@ -195,10 +263,12 @@ const buildCaptureSavedMessage = ({
   } else {
     // ウィンドウ保存の通常文言は「タブを閉じます」を含むため、保存のみでは
     // 閉じない旨と矛盾しない文言に差し替える (issue #1011)。
-    const savedMessageKey =
-      postSaveAction === 'saveOnly' && scope === 'saveWindowTabs'
-        ? 'background.saveTabs.windowTabsSavedKeepOpen'
-        : captureMessages[scope]
+    let savedMessageKey = captureMessages[scope]
+    if (scope === 'selectedTabs' && total === 1) {
+      savedMessageKey = 'background.saveTabs.selectedTabSaved'
+    } else if (postSaveAction === 'saveOnly' && scope === 'saveWindowTabs') {
+      savedMessageKey = 'background.saveTabs.windowTabsSavedKeepOpen'
+    }
     lines.push(
       getMessage(language, savedMessageKey, undefined, {
         count: String(total),
@@ -225,9 +295,14 @@ const buildCaptureSavedMessage = ({
   }
   if (skipped) {
     lines.push(
-      getMessage(language, 'background.saveTabs.skippedSummary', undefined, {
-        count: String(skipped.count),
-      }),
+      getMessage(
+        language,
+        scope === 'selectedTabs'
+          ? 'background.saveTabs.selectedSkippedSummary'
+          : 'background.saveTabs.skippedSummary',
+        undefined,
+        { count: String(skipped.count) },
+      ),
     )
   }
   if (postSaveAction === 'saveOnly') {
@@ -313,64 +388,76 @@ const closeCaptureTabs = async (
   plan: CapturePlan,
   savedTabs: CaptureSavedTab[],
   savedTabsPageId: number | undefined,
-): Promise<void> => {
+): Promise<number> => {
   const closeTargetIds = new Set(plan.closeTargetIds)
-  await Promise.all(
-    savedTabs.map(async ({ id, url }) => {
+  const failures = await Promise.all(
+    savedTabs.map(async ({ id, url, windowId }) => {
       if (
         id === undefined ||
         id === savedTabsPageId ||
         !closeTargetIds.delete(id)
       ) {
-        return
+        return false
       }
       // A source tab can disappear, navigate, or be pinned while saving.
       const current = await browser.tabs.get(id).catch(() => undefined)
       if (
         current?.id !== id ||
+        (plan.scope === 'selectedTabs' && current.windowId !== windowId) ||
         current.pinned ||
         current.status === 'loading' ||
         current.url !== url ||
         (current.pendingUrl !== undefined && current.pendingUrl !== url)
       ) {
-        return
+        return true
       }
       try {
         await browser.tabs.remove(id)
+        return false
       } catch (error) {
         console.error('タブを閉じる際にエラー:', error)
+        return true
       }
     }),
   )
+  return failures.filter(Boolean).length
 }
 
 const runTabCapture = async (
-  action?: CaptureAction,
-  clickedTab?: chrome.tabs.Tab,
-  postSaveAction: PostSaveAction = 'saveAndClose',
+  action?: CaptureScope,
+  {
+    clickedTab,
+    postSaveAction = 'saveAndClose',
+    selectedWindowId,
+  }: {
+    clickedTab?: chrome.tabs.Tab | undefined
+    postSaveAction?: PostSaveAction
+    selectedWindowId?: number | undefined
+  } = {},
 ): Promise<CaptureResult> => {
   let language: AppLanguage = 'ja'
   try {
     // A toolbar click can select any scope. Start its browser snapshot before
     // waiting for storage so tabs created during that read stay out of capture.
-    const readTabs = action
-      ? beginTabQuery(queryCaptureTabs(action))
-      : queryToolbarTabs(clickedTab)
+    const readTabs = beginCaptureTabQuery(action, clickedTab, selectedWindowId)
     const settings = await requireOperationalUserSettings()
     language = resolveCaptureLanguage(settings.language)
     const scope = action ?? settings.clickBehavior
-    const plan = createCapturePlan(scope, await readTabs(scope), settings, {
+    const tabs = await readTabs(scope)
+    if (!tabs) {
+      await notifyNoneSaved(
+        language,
+        'background.saveTabs.selectionUnavailable',
+      )
+      return []
+    }
+    const plan = createCapturePlan(scope, tabs, settings, {
       closeAfterSave: postSaveAction === 'saveAndClose',
       ...(clickedTab ? { sameDomainAnchor: clickedTab } : {}),
     })
     const skipped = summarizeSkippedTabs(plan)
     if (plan.includedTabs.length === 0) {
-      if (skipped) {
-        await notifyNoneSaved(
-          language,
-          noneSavedMessageKeys[skipped.primaryReason],
-        )
-      }
+      await notifyEmptyCapture(language, scope, skipped)
       return []
     }
 
@@ -400,7 +487,14 @@ const runTabCapture = async (
       }),
     )
     if (savedTabsPageId !== null) {
-      await closeCaptureTabs(plan, savedTabs, savedTabsPageId)
+      const unclosedCount = await closeCaptureTabs(
+        plan,
+        savedTabs,
+        savedTabsPageId,
+      )
+      if (scope === 'selectedTabs') {
+        await notifyUnclosedSelectedTabs(language, unclosedCount)
+      }
     }
     return savedTabs.map(({ title, url }) => ({
       title: title ?? '',
@@ -418,7 +512,7 @@ export const handleExtensionActionClick = async (
   tab?: chrome.tabs.Tab,
 ): Promise<void> => {
   try {
-    await runTabCapture(undefined, tab)
+    await runTabCapture(undefined, { clickedTab: tab })
   } catch (error: unknown) {
     console.error(
       'エラーが発生しました:',
@@ -513,19 +607,32 @@ export const handleSaveAllWindowsTabs = async (): Promise<CaptureResult> =>
 export const handleSaveWindowTabs = async (): Promise<CaptureResult> =>
   runTabCapture('saveWindowTabs')
 
+export const handleSaveSelectedTabs = async (
+  windowId?: number,
+): Promise<CaptureResult> =>
+  runTabCapture('selectedTabs', { selectedWindowId: windowId })
+
 /**
  * 保存のみ (issue #1011): 保存対象の選択は既存ハンドラと共通で、
  * 保存後にタブを閉じない導線。永続化に失敗した場合は保存自体が
  * 完了しないため、既存導線と同様にタブは閉じられない。
  */
 export const handleSaveCurrentTabOnly = async (): Promise<CaptureResult> =>
-  runTabCapture('saveCurrentTab', undefined, 'saveOnly')
+  runTabCapture('saveCurrentTab', { postSaveAction: 'saveOnly' })
 
 export const handleSaveSameDomainTabsOnly = async (): Promise<CaptureResult> =>
-  runTabCapture('saveSameDomainTabs', undefined, 'saveOnly')
+  runTabCapture('saveSameDomainTabs', { postSaveAction: 'saveOnly' })
 
 export const handleSaveAllWindowsTabsOnly = async (): Promise<CaptureResult> =>
-  runTabCapture('saveAllWindowsTabs', undefined, 'saveOnly')
+  runTabCapture('saveAllWindowsTabs', { postSaveAction: 'saveOnly' })
 
 export const handleSaveWindowTabsOnly = async (): Promise<CaptureResult> =>
-  runTabCapture('saveWindowTabs', undefined, 'saveOnly')
+  runTabCapture('saveWindowTabs', { postSaveAction: 'saveOnly' })
+
+export const handleSaveSelectedTabsOnly = async (
+  windowId?: number,
+): Promise<CaptureResult> =>
+  runTabCapture('selectedTabs', {
+    postSaveAction: 'saveOnly',
+    selectedWindowId: windowId,
+  })
