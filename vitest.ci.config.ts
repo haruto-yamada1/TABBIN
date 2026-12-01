@@ -135,6 +135,30 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/ai-chat/domain/conversation.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/services/ConversationHistoryService.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/ai-chat/**': {
           statements: 95,
           branches: 90,

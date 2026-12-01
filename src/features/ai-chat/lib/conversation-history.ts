@@ -1,15 +1,10 @@
 import { getAiConversationHistoryDataPlane } from '@/app/composition/aiConversationHistoryDataPlane'
-import type {
-  AiChatConversation,
-  AiChatConversationMessage,
-} from '@/features/ai-chat/types'
+import { buildConversationTitle as buildTitle, createConversationRecord as createRecord, createConversationHistoryService } from '@/contexts/ai-chat/public-api'
+import type { ConversationHistoryState as HistoryState } from '@/contexts/ai-chat/public-api'
+import type { AiChatConversation, AiChatConversationMessage } from '@/features/ai-chat/types'
 import { getMessage } from '@/features/i18n/lib/language'
 
-export type ConversationHistoryState = {
-  activeConversationId: string
-  conversations: AiChatConversation[]
-}
-
+export type ConversationHistoryState = HistoryState<AiChatConversationMessage>
 const DEFAULT_CONVERSATION_TITLE = getMessage('ja', 'aiChat.newConversation')
 const DEFAULT_INTERRUPTED_RESPONSE_MESSAGE = getMessage(
   'en',
@@ -17,182 +12,32 @@ const DEFAULT_INTERRUPTED_RESPONSE_MESSAGE = getMessage(
 )
 
 const HEX_RADIX = 16
-const MAX_TITLE_PREVIEW_LENGTH = 40
 
 const createConversationId = (): string =>
   `conversation-${Date.now()}-${Math.random().toString(HEX_RADIX).slice(2)}`
 
-const buildConversationTitle = (
-  messages: AiChatConversationMessage[],
-  defaultTitle = DEFAULT_CONVERSATION_TITLE,
-): string => {
-  const firstUserMessage = messages.find(
-    (message) => message.role === 'user' && message.content.trim().length > 0,
-  )
 
-  if (!firstUserMessage) {
-    return defaultTitle
-  }
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
-  return firstUserMessage.content.trim().slice(0, MAX_TITLE_PREVIEW_LENGTH)
-}
+const isConversation = (value: unknown): value is AiChatConversation =>
+  isRecord(value) && typeof value.id === 'string' && typeof value.title === 'string' &&
+  typeof value.createdAt === 'number' && typeof value.updatedAt === 'number' &&
+  Array.isArray(value.messages) && value.messages.every((message: unknown) =>
+    isRecord(message) && typeof message.id === 'string' && typeof message.content === 'string' &&
+    (message.role === 'user' || message.role === 'assistant'))
 
-const createConversationRecord = ({
-  defaultTitle = DEFAULT_CONVERSATION_TITLE,
-  id = createConversationId(),
-  messages = [],
-  now = Date.now(),
-}: {
-  defaultTitle?: string
-  id?: string
-  messages?: AiChatConversationMessage[]
-  now?: number
-} = {}): AiChatConversation => ({
-  createdAt: now,
-  id,
-  messages,
-  title: buildConversationTitle(messages, defaultTitle),
-  updatedAt: now,
+export const buildConversationTitle = (messages: AiChatConversationMessage[], defaultTitle = DEFAULT_CONVERSATION_TITLE): string => buildTitle(messages, defaultTitle)
+export const createConversationRecord = ({ defaultTitle = DEFAULT_CONVERSATION_TITLE, id = createConversationId(), messages = [], now = Date.now() }: {
+  defaultTitle?: string; id?: string; messages?: AiChatConversationMessage[]; now?: number
+} = {}): AiChatConversation => createRecord({ defaultTitle, id, messages, now })
+
+const createService = () => createConversationHistoryService<AiChatConversationMessage>({
+  repository: getAiConversationHistoryDataPlane(),
+  now: () => Date.now(),
+  newId: createConversationId,
+  parseConversation: isConversation,
 })
 
-const createDefaultConversationHistory = (
-  defaultTitle = DEFAULT_CONVERSATION_TITLE,
-): ConversationHistoryState => {
-  const conversation = createConversationRecord({ defaultTitle })
-
-  return {
-    activeConversationId: conversation.id,
-    conversations: [conversation],
-  }
-}
-
-const normalizeInterruptedMessageContent = (
-  content: string,
-  interruptedMessage: string,
-): string => {
-  const trimmedContent = content.trim()
-
-  if (trimmedContent.length === 0) {
-    return interruptedMessage
-  }
-
-  if (trimmedContent.includes(interruptedMessage)) {
-    return content
-  }
-
-  return `${trimmedContent}\n\n${interruptedMessage}`
-}
-
-const normalizeConversationHistory = ({
-  conversations,
-  interruptedMessage,
-}: {
-  conversations: AiChatConversation[]
-  interruptedMessage: string
-}): {
-  conversations: AiChatConversation[]
-  hasChanges: boolean
-} => {
-  let hasChanges = false
-
-  const normalizedConversations = conversations.map((conversation) => {
-    const messages = conversation.messages.map((message) => {
-      if (message.role !== 'assistant' || message.isStreaming !== true) {
-        return message
-      }
-
-      return {
-        ...message,
-        content: normalizeInterruptedMessageContent(
-          message.content,
-          interruptedMessage,
-        ),
-        isStreaming: false,
-      }
-    })
-    const conversationChanged = messages.some(
-      (message, index) => message !== conversation.messages[index],
-    )
-
-    if (!conversationChanged) {
-      return conversation
-    }
-    hasChanges = true
-
-    return {
-      ...conversation,
-      messages,
-    }
-  })
-
-  return {
-    conversations: normalizedConversations,
-    hasChanges,
-  }
-}
-
-const loadConversationHistory = async (
-  defaultTitle = DEFAULT_CONVERSATION_TITLE,
-  interruptedMessage = DEFAULT_INTERRUPTED_RESPONSE_MESSAGE,
-): Promise<ConversationHistoryState> => {
-  const dataPlane = getAiConversationHistoryDataPlane()
-  const stored = await dataPlane.read()
-  const rawConversations = stored.conversations
-  const conversations: AiChatConversation[] = Array.isArray(rawConversations)
-    ? rawConversations.filter(
-        (item): item is AiChatConversation =>
-          typeof item === 'object' && item !== null && 'id' in item,
-      )
-    : []
-
-  if (conversations.length === 0) {
-    return createDefaultConversationHistory(defaultTitle)
-  }
-
-  const normalizedHistory = normalizeConversationHistory({
-    conversations,
-    interruptedMessage,
-  })
-
-  const firstConversation = normalizedHistory.conversations[0]
-  if (!firstConversation) {
-    throw new Error('Normalized conversation history must not be empty')
-  }
-
-  const activeConversationId =
-    typeof stored.activeConversationId === 'string' &&
-    normalizedHistory.conversations.some(
-      (conversation) => conversation.id === stored.activeConversationId,
-    )
-      ? stored.activeConversationId
-      : firstConversation.id
-  if (normalizedHistory.hasChanges) {
-    await dataPlane.replace({
-      activeConversationId,
-      conversations: normalizedHistory.conversations,
-    })
-  }
-
-  return {
-    activeConversationId,
-    conversations: normalizedHistory.conversations,
-  }
-}
-
-const saveConversationHistory = async ({
-  activeConversationId,
-  conversations,
-}: ConversationHistoryState): Promise<void> => {
-  const dataPlane = getAiConversationHistoryDataPlane()
-  await dataPlane.replace({
-    activeConversationId,
-    conversations,
-  })
-}
-
-export {
-  buildConversationTitle,
-  createConversationRecord,
-  loadConversationHistory,
-  saveConversationHistory,
-}
+export const loadConversationHistory = (defaultTitle = DEFAULT_CONVERSATION_TITLE, interruptedMessage = DEFAULT_INTERRUPTED_RESPONSE_MESSAGE): Promise<ConversationHistoryState> => createService().load(defaultTitle, interruptedMessage)
+export const saveConversationHistory = (state: ConversationHistoryState): Promise<void> => createService().save(state)

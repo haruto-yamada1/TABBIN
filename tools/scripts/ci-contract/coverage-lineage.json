@@ -11,7 +11,11 @@
       "src/lib/storage/zod-storage.ts"
     ],
     "background": [
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
       "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
@@ -49,6 +53,12 @@
       "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts"
     ],
     "ai-chat": [
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/public-api.ts",
       "src/features/ai-chat/lib/attachments.ts",
       "src/features/ai-chat/lib/buildAiContext.ts",
       "src/features/ai-chat/lib/conversation-history.ts",
@@ -569,6 +579,13 @@
     ],
     "src/features/ai-chat/lib/conversation-search.ts": [
       "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-history.ts": [
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/public-api.ts"
     ]
   }

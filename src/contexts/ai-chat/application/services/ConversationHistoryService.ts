@@ -1,0 +1,42 @@
+import { createConversationRecord, normalizeConversationHistory } from '../../domain/conversation'
+import type { ConversationMessage, ConversationRecord } from '../../domain/conversation'
+import type { AiConversationHistoryDataPlane } from '../ports/ConversationHistoryRepository'
+
+export type ConversationHistoryState<Message extends ConversationMessage> = {
+  activeConversationId: string
+  conversations: ConversationRecord<Message>[]
+}
+
+type ConversationHistoryDeps<Message extends ConversationMessage> = {
+  readonly repository: AiConversationHistoryDataPlane
+  readonly now: () => number
+  readonly newId: () => string
+  readonly parseConversation: (value: unknown) => value is ConversationRecord<Message>
+}
+
+/** 入力・時計・ID・repositoryを注入した履歴UseCase。中断されたstreamだけを正規化する。 */
+export const createConversationHistoryService = <Message extends ConversationMessage>(deps: ConversationHistoryDeps<Message>) => {
+  const load = async (defaultTitle: string, interruptedMessage: string): Promise<ConversationHistoryState<Message>> => {
+    const stored = await deps.repository.read()
+    const conversations = stored.conversations.filter(deps.parseConversation)
+    if (conversations.length === 0) {
+      const conversation = createConversationRecord<Message>({
+        defaultTitle, id: deps.newId(), messages: [], now: deps.now(),
+      })
+      return { activeConversationId: conversation.id, conversations: [conversation] }
+    }
+    const normalized = normalizeConversationHistory({ conversations, interruptedMessage })
+    const first = normalized.conversations[0]
+    if (!first) throw new Error('Normalized conversation history must not be empty')
+    const activeConversationId = typeof stored.activeConversationId === 'string' &&
+      normalized.conversations.some((conversation) => conversation.id === stored.activeConversationId)
+      ? stored.activeConversationId : first.id
+    if (normalized.hasChanges) {
+      await deps.repository.replace({ activeConversationId, conversations: normalized.conversations })
+    }
+    return { activeConversationId, conversations: normalized.conversations }
+  }
+  const save = async (state: ConversationHistoryState<Message>): Promise<void> =>
+    deps.repository.replace(state)
+  return { load, save }
+}
