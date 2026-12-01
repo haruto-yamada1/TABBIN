@@ -2,6 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import {
+  lineagePath,
+  parseLineage,
+  resolveLineage,
+} from './coverage-lineage.ts'
 import { validateCoverage } from './coverage.ts'
 import { isTestFile, validateDiscovery } from './discovery.ts'
 import { gateFiles, validateFixedGates } from './fixed-gates.ts'
@@ -115,6 +120,14 @@ export const verifyRepository = async (root: string): Promise<Verification> => {
   const inventory = collectInventory(root)
   const tests = inventory.filter(isUnitTest)
   const production = inventory.filter(isProduction)
+  const lineageValue: unknown = JSON.parse(
+    readFileSync(path.join(root, lineagePath), 'utf8'),
+  )
+  const lineage = resolveLineage(
+    parseLineage(lineageValue),
+    production,
+    config.coverage.exclude,
+  )
   const mutation = readFileSync(
     path.join(root, 'vitest.mutation.config.ts'),
     'utf8',
@@ -127,7 +140,13 @@ export const verifyRepository = async (root: string): Promise<Verification> => {
         config.projects,
         mutation,
       ),
-      ...validateCoverage(config.coverage, production, inventory),
+      ...lineage.diagnostics,
+      ...validateCoverage(
+        config.coverage,
+        production,
+        inventory,
+        lineage.policies,
+      ),
       ...validateFixedGates(readGateFiles(root)),
     ],
     testCount: tests.length,

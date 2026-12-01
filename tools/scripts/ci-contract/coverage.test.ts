@@ -103,14 +103,17 @@ describe('coverage policy diagnostics', () => {
     expect(floorDiagnostics(baseline)).toEqual([])
   })
 
-  it('detects missing per-glob floors and empty globs', () => {
+  it('detects missing per-glob floors and empty policies', () => {
     const coverage = { ...baseline, thresholds: globalThresholds }
-    expect(codes(coverage, [domainFile])).toEqual(
-      expect.arrayContaining(['coverage-floor', 'coverage-empty-glob']),
+    expect(codes(coverage, [domainFile, 'src/lib/storage/a.ts'])).toEqual(
+      expect.arrayContaining([
+        'coverage-policy-uncovered',
+        'coverage-policy-empty',
+      ]),
     )
   })
 
-  it('rejects a threshold with an unknown owner prefix', () => {
+  it('rejects a threshold glob that belongs to no policy', () => {
     expect(
       codes(
         {
@@ -122,7 +125,22 @@ describe('coverage policy diagnostics', () => {
         },
         [domainFile],
       ),
-    ).toContain('coverage-owner')
+    ).toContain('coverage-policy-unknown-glob')
+  })
+
+  it('rejects a threshold glob without a slash that belongs to no policy', () => {
+    expect(
+      codes(
+        {
+          ...baseline,
+          thresholds: {
+            ...baseline.thresholds,
+            '**': { statements: 90 },
+          },
+        },
+        [domainFile],
+      ),
+    ).toContain('coverage-policy-unknown-glob')
   })
 
   it('rejects the disappearance of the explicit denominator', () => {
