@@ -3,6 +3,12 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { PersistenceRecoveryNotice } from '@/app/composition/PersistenceRecoveryNotice'
+import {
+  inspectBackupV2,
+  createExportBackupV2UseCase,
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import { createIndexedDbSavedTabsUseCases } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
 import { createPersistenceBootstrapRuntime } from '@/contexts/saved-tabs/infrastructure/composition/persistenceBootstrapRuntime'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
@@ -10,10 +16,6 @@ import { IndexedDbPersistenceRecoverySnapshotRepository } from '@/contexts/saved
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { I18nProvider } from '@/features/i18n/context/I18nProvider'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import { defaultSettings } from '@/lib/storage/settings'
 
 export type StorageFailureOperation =

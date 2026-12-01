@@ -1,4 +1,7 @@
-import type { PersistenceV2CollectionCategory, PersistenceV2CollectionMembership } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import type {
+  PersistenceV2CollectionCategory,
+  PersistenceV2CollectionMembership,
+} from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 import { createCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
@@ -40,8 +43,14 @@ export const normalizeCollectionMemberships = <Id extends string>(
       )
     }
     seen.add(urlId)
-    if (!Number.isSafeInteger(membership.sortOrder) || createSavedAt(membership.addedAt) > createSavedAt(membership.updatedAt)) {
-      throw new SavedTabsDomainError('membership の順序または時刻が不正です', code)
+    if (
+      !Number.isSafeInteger(membership.sortOrder) ||
+      createSavedAt(membership.addedAt) > createSavedAt(membership.updatedAt)
+    ) {
+      throw new SavedTabsDomainError(
+        'membership の順序または時刻が不正です',
+        code,
+      )
     }
     const { addedAtProvenance, categoryId, notes, ...requiredMembership } =
       membership
@@ -63,24 +72,49 @@ export const normalizeCollectionCategories = (
   categories: readonly PersistenceV2CollectionCategory[],
   memberships: readonly PersistenceV2CollectionMembership[],
 ): PersistenceV2CollectionCategory[] => {
-  const code = kind === 'TabGroup' ? 'INVALID_TAB_GROUP' : 'INVALID_CUSTOM_PROJECT'
+  const code =
+    kind === 'TabGroup' ? 'INVALID_TAB_GROUP' : 'INVALID_CUSTOM_PROJECT'
   const ids = new Set<string>()
   const result = categories.map((category) => {
     if (category.collectionId !== id) {
-      throw new SavedTabsDomainError(`${kind} の category が別の collection を参照しています`, code)
+      throw new SavedTabsDomainError(
+        `${kind} の category が別の collection を参照しています`,
+        code,
+      )
     }
     if (category.id.trim().length === 0 || ids.has(category.id)) {
-      throw new SavedTabsDomainError(`${kind} の categories に不正な ID または重複があります`, code)
+      throw new SavedTabsDomainError(
+        `${kind} の categories に不正な ID または重複があります`,
+        code,
+      )
     }
-    if (!Number.isSafeInteger(category.sortOrder) || createSavedAt(category.createdAt) > createSavedAt(category.updatedAt)) {
-      throw new SavedTabsDomainError('category の順序または時刻が不正です', code)
+    if (
+      !Number.isSafeInteger(category.sortOrder) ||
+      createSavedAt(category.createdAt) > createSavedAt(category.updatedAt)
+    ) {
+      throw new SavedTabsDomainError(
+        'category の順序または時刻が不正です',
+        code,
+      )
     }
     ids.add(category.id)
-    return { ...category, collectionId: id, keywords: [...category.keywords], name: createCategoryName(category.name) }
+    return {
+      ...category,
+      collectionId: id,
+      keywords: [...category.keywords],
+      name: createCategoryName(category.name),
+    }
   })
   for (const membership of memberships) {
-    if (membership.categoryId !== undefined && membership.categoryId !== '' && !ids.has(membership.categoryId)) {
-      throw new SavedTabsDomainError('membership が存在しない category を参照しています', code)
+    if (
+      membership.categoryId !== undefined &&
+      membership.categoryId !== '' &&
+      !ids.has(membership.categoryId)
+    ) {
+      throw new SavedTabsDomainError(
+        'membership が存在しない category を参照しています',
+        code,
+      )
     }
   }
   return result

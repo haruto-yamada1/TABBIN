@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BackupEnvelopeV2Schema } from '@/features/options/lib/import-export/v2/BackupV2Schema'
+import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
 
 import { exportRenderRecoveryBackup } from './renderRecoveryExport'
 

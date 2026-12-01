@@ -5,13 +5,16 @@ import type {
   PersistenceV2CollectionMembership,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import {
+  normalizeCollectionCategories,
+  normalizeCollectionMemberships,
+} from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import { createCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import type { CategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import type { CustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
-import { normalizeCollectionCategories, normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -85,8 +88,14 @@ export const createCustomProject = (
   const name = createCategoryName(input.collection.name)
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
-  if (!Number.isSafeInteger(input.collection.sortOrder) || createdAt > updatedAt) {
-    throw new SavedTabsDomainError('CustomProject の順序または時刻が不正です', 'INVALID_CUSTOM_PROJECT')
+  if (
+    !Number.isSafeInteger(input.collection.sortOrder) ||
+    createdAt > updatedAt
+  ) {
+    throw new SavedTabsDomainError(
+      'CustomProject の順序または時刻が不正です',
+      'INVALID_CUSTOM_PROJECT',
+    )
   }
   const { groupId, ...inputCollection } = input.collection
   const memberships = normalizeCollectionMemberships(
@@ -94,7 +103,12 @@ export const createCustomProject = (
     id,
     input.memberships,
   )
-  const collectionCategories = normalizeCollectionCategories('CustomProject', id, input.collectionCategories, memberships)
+  const collectionCategories = normalizeCollectionCategories(
+    'CustomProject',
+    id,
+    input.collectionCategories,
+    memberships,
+  )
   return {
     collection: {
       ...inputCollection,

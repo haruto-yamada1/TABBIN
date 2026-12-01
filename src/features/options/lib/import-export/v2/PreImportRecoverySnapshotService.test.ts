@@ -2,6 +2,18 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import {
+  BackupMapper,
+  inspectBackupV2,
+  BackupDataV2Schema,
+  PreImportRecoverySnapshotError,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
+import type {
+  BackupDataV2,
+  PreImportRecoverySnapshotServiceDeps,
+  RecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import type {
   PersistenceChangeEvent,
   PersistenceRecoverySnapshotRecord,
@@ -13,19 +25,6 @@ import {
   BACKUP_RESOURCE_LIMITS,
 } from '@/lib/persistence/backupResourcePolicy'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
-
-import { BackupMapper } from './BackupMapper'
-import { inspectBackupV2 } from './BackupV2Inspector'
-import { BackupDataV2Schema } from './BackupV2Schema'
-import type { BackupDataV2 } from './BackupV2Schema'
-import {
-  PreImportRecoverySnapshotError,
-  createPreImportRecoverySnapshotService,
-} from './PreImportRecoverySnapshotService'
-import type {
-  PreImportRecoverySnapshotServiceDeps,
-  RecoverySnapshotService,
-} from './PreImportRecoverySnapshotService'
 
 const inspection = inspectBackupV2(
   readFileSync(

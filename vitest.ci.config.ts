@@ -102,6 +102,26 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/settings/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        // Background service logic — alarms, notifications, expired tabs.
+        'src/lib/background/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        // Import/export flows — user data round-trip integrity.
+        'src/contexts/backup/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/backup/application/BackupMapper.ts': {
           statements: 95,
           branches: 90,
@@ -156,32 +176,6 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
-        'src/contexts/settings/**': {
-          statements: 95,
-          branches: 88,
-          functions: 90,
-          lines: 95,
-        },
-        'src/contexts/settings/application/readSettings.ts': {
-          statements: 95,
-          branches: 88,
-          functions: 90,
-          lines: 95,
-        },
-        'src/contexts/settings/public-api.ts': {
-          statements: 95,
-          branches: 88,
-          functions: 90,
-          lines: 95,
-        },
-        // Background service logic — alarms, notifications, expired tabs.
-        'src/lib/background/**': {
-          statements: 95,
-          branches: 90,
-          functions: 95,
-          lines: 95,
-        },
-        // Import/export flows — user data round-trip integrity.
         'src/features/options/lib/import-export/**': {
           statements: 95,
           branches: 90,

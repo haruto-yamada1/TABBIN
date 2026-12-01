@@ -13,9 +13,15 @@ import { createIndexedDbAiConversationHistoryDataPlane } from '@/contexts/ai-cha
 const createProductionIndexedDbDataPlane =
   (): AiConversationHistoryDataPlane => {
     const runtime = getPersistenceBootstrapRuntime()
-    const snapshotReader = new IndexedDbPersistenceSnapshotReader(runtime.connectionManager, runtime.operationGate)
+    const snapshotReader = new IndexedDbPersistenceSnapshotReader(
+      runtime.connectionManager,
+      runtime.operationGate,
+    )
     return createIndexedDbAiConversationHistoryDataPlane({
-      reader: { readConsistentSnapshot: () => snapshotReader.readAiConversationSnapshot() },
+      reader: {
+        readConsistentSnapshot: async () =>
+          snapshotReader.readAiConversationSnapshot(),
+      },
       selectionStorage: {
         get: async (keys) =>
           getChromeStorageLocal()?.get(
@@ -23,20 +29,23 @@ const createProductionIndexedDbDataPlane =
           ) ?? {},
         set: async (values) => getChromeStorageLocal()?.set(values),
       },
-      unitOfWork: restrictPersistenceUnitOfWork(createNotifyingPersistenceV2UnitOfWork({
-        changePort: createBroadcastChannelPersistenceChangeAdapter(),
-        idGenerator: createSystemIdGenerator(),
-        onNotificationFailure: (diagnostic) => {
-          logger.error(
-            'persistence_notification_failed_after_commit',
-            diagnostic,
-          )
-        },
-        unitOfWork: new IndexedDbPersistenceUnitOfWork(
-          runtime.connectionManager,
-          runtime.operationGate,
-        ),
-      }), ['conversations', 'messages']),
+      unitOfWork: restrictPersistenceUnitOfWork(
+        createNotifyingPersistenceV2UnitOfWork({
+          changePort: createBroadcastChannelPersistenceChangeAdapter(),
+          idGenerator: createSystemIdGenerator(),
+          onNotificationFailure: (diagnostic) => {
+            logger.error(
+              'persistence_notification_failed_after_commit',
+              diagnostic,
+            )
+          },
+          unitOfWork: new IndexedDbPersistenceUnitOfWork(
+            runtime.connectionManager,
+            runtime.operationGate,
+          ),
+        }),
+        ['conversations', 'messages'],
+      ),
     })
   }
 
