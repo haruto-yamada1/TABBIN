@@ -1050,6 +1050,36 @@
             "message": "domain 層は chrome.runtime を直接利用できません"
           },
           {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "chrome",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "browser",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "sessionStorage",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "indexedDB",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
             "object": "Date",
             "property": "now",
             "message": "domain 層は Date.now() を直接利用できません。ClockPort 経由で時刻を注入してください"
@@ -1168,6 +1198,36 @@
             "object": "chrome",
             "property": "runtime",
             "message": "application 層は chrome.runtime を直接利用できません（MessagingPort 経由）"
+          },
+          {
+            "object": "globalThis",
+            "property": "fetch",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "chrome",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "browser",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "localStorage",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "sessionStorage",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "indexedDB",
+            "message": "内層の技術依存は port 経由で注入してください"
           },
           {
             "object": "Date",

@@ -387,6 +387,12 @@ const storageRestrictions = [
 const coreRestrictions = [
   ['fetch("/example")', 'globals'],
   ['Date.now()', 'properties'],
+  ['globalThis.fetch("/example")', 'properties'],
+  ['globalThis.chrome', 'properties'],
+  ['globalThis.browser', 'properties'],
+  ['globalThis.localStorage', 'properties'],
+  ['globalThis.sessionStorage', 'properties'],
+  ['globalThis.indexedDB', 'properties'],
 ] as const
 const restrictions = [
   ...sharedRestrictions,
