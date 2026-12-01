@@ -1,8 +1,11 @@
 import { parse } from 'yaml'
 
 import { validatePerformanceBaseline, validatePerformanceSources } from './performance-contract.ts'
+import {
+  validateRequiredWorkflow,
+  validateWorkflowTriggers,
+} from './required-workflow.ts'
 import { diagnostic, isRecord, requireRecord } from './types.ts'
-import { validateRequiredWorkflow, validateWorkflowTriggers } from './required-workflow.ts'
 import type { Diagnostic } from './types.ts'
 
 const workflowPath = '.github/workflows/ci.yml'
@@ -196,9 +199,17 @@ export const validateFixedGates = (
   ...verifyScripts(files),
   ...verifyWorkflow(files),
   ...verifyArchitecture(files),
-  ...(readText(files, '.storybook/main.ts').includes('../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)')
+  ...(readText(files, '.storybook/main.ts').includes(
+    '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+  )
     ? []
-    : [diagnostic('gate-storybook', '.storybook/main.ts', 'Context story glob missing')]),
+    : [
+        diagnostic(
+          'gate-storybook',
+          '.storybook/main.ts',
+          'Context story glob missing',
+        ),
+      ]),
   ...playwrightConfigs
     .filter((file) => !readText(files, file).includes("testDir: './e2e"))
     .map((file) =>

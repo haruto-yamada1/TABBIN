@@ -190,21 +190,100 @@ void describe('independent Vitest CI contract', () => {
 
   void it('rejects disabled or replaced required CI commands at the actual CLI', () => {
     const file = '.github/workflows/ci.yml'
+    const rejectReplacement = (replacement: string): void => {
+      editFile(
+        root,
+        file,
+        (source) => source.replace('run: bun run test:coverage', replacement),
+        () => assertFailure(runContract(root), '[gate-required-step]'),
+      )
+    }
     for (const replacement of [
       'run: bun run test:coverage || true',
       'if: false\n        run: bun run test:coverage',
       'continue-on-error: true\n        run: bun run test:coverage',
     ]) {
-      editFile(root, file, (source) =>
-        source.replace('run: bun run test:coverage', replacement),
-      () => assertFailure(runContract(root), '[gate-required-step]'))
+      rejectReplacement(replacement)
     }
-    editFile(root, file, (source) =>
-      source.replace('needs: [build-artifacts, firefox-native-release]', 'needs: [build-artifacts]'),
-    () => assertFailure(runContract(root), '[gate-job-condition]'))
-    editFile(root, '.storybook/main.ts', (source) =>
-      source.replace('../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)', '../src/old/**/*.stories.@(js|jsx|mjs|ts|tsx)'),
-    () => assertFailure(runContract(root), '[gate-storybook]'))
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          'needs: [build-artifacts, firefox-native-release]',
+          'needs: [build-artifacts]',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-condition]'),
+    )
+    editFile(
+      root,
+      '.storybook/main.ts',
+      (source) =>
+        source.replace(
+          '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+          '../src/old/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+        ),
+      () => assertFailure(runContract(root), '[gate-storybook]'),
+    )
+  })
+
+  void it('rejects deleted steps, job-level tolerance and broken aggregation at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    // G1: job名を残したまま必須step自体を削除する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '      - name: Run coverage with thresholds\n        run: bun run test:coverage\n',
+          '',
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+    // G3: jobレベルの continue-on-error で必須jobの失敗を握りつぶす。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '  coverage:\n    name: Coverage Thresholds\n',
+          '  coverage:\n    name: Coverage Thresholds\n    continue-on-error: true\n',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-condition]'),
+    )
+    // G4: 合流jobの結果照合stepを無害なコマンドへ置換する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          'run: test "$COVERAGE_RESULT" = success',
+          'run: echo ok',
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+  })
+
+  void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
+    // G7: writer inventory の配線が quality:check から外れる。
+    editFile(
+      root,
+      'package.json',
+      (source) =>
+        source.replace('bun run verify:storage-writer-inventory && ', ''),
+      () => assertFailure(runContract(root), '[gate-script]'),
+    )
+    // G7: Knip の Context 対象 glob が移行で消える。
+    editFile(
+      root,
+      'knip.json',
+      (source) =>
+        source.replace(
+          'src/contexts/**/*.{ts,tsx}',
+          'src/features/**/*.{ts,tsx}',
+        ),
+      () => assertFailure(runContract(root), '[gate-knip]'),
+    )
   })
 
   const withFixtureFiles = (
