@@ -90,11 +90,14 @@ export const defaultSettings: UserSettings = {
   ],
 }
 
-export type UserSettingsReadResult =
+type StoredUserSettings =
   | { readonly status: 'available'; readonly settings: UserSettings }
   | { readonly status: 'missing'; readonly settings: UserSettings }
-  | { readonly status: 'unavailable' }
   | { readonly status: 'invalid' }
+
+export type UserSettingsReadResult =
+  | StoredUserSettings
+  | { readonly status: 'unavailable' }
 
 export class UserSettingsReadError extends Error {
   public readonly status: 'unavailable' | 'invalid'
@@ -115,6 +118,16 @@ const normalizeStoredSettings = (stored: unknown): UserSettings =>
     ),
   )
 
+const classifyStoredUserSettings = (stored: unknown): StoredUserSettings => {
+  if (stored === undefined) {
+    return { status: 'missing', settings: normalizeStoredSettings({}) }
+  }
+  if (!strictStoredUserSettingsSchema.safeParse(stored).success) {
+    return { status: 'invalid' }
+  }
+  return { status: 'available', settings: normalizeStoredSettings(stored) }
+}
+
 /** Reads policy without repair writes. Missing legacy fields retain their defaults. */
 export const readUserSettingsStrict =
   async (): Promise<UserSettingsReadResult> => {
@@ -126,31 +139,24 @@ export const readUserSettingsStrict =
       const data: { readonly userSettings?: unknown } = await storageLocal.get([
         'userSettings',
       ])
-      if (data.userSettings === undefined) {
-        return { status: 'missing', settings: normalizeStoredSettings({}) }
-      }
-      if (
-        !strictStoredUserSettingsSchema.safeParse(data.userSettings).success
-      ) {
-        return { status: 'invalid' }
-      }
-      return {
-        status: 'available',
-        settings: normalizeStoredSettings(data.userSettings),
-      }
+      return classifyStoredUserSettings(data.userSettings)
     } catch {
       return { status: 'unavailable' }
     }
   }
 
-/** Use at mutation boundaries; never treat a display fallback as policy. */
-export const requireUserSettings = async (): Promise<UserSettings> => {
-  const result = await readUserSettingsStrict()
+const getVerifiedUserSettings = (
+  result: UserSettingsReadResult,
+): UserSettings => {
   if (result.status === 'invalid' || result.status === 'unavailable') {
     throw new UserSettingsReadError(result.status)
   }
   return result.settings
 }
+
+/** Use at mutation boundaries; never treat a display fallback as policy. */
+export const requireUserSettings = async (): Promise<UserSettings> =>
+  getVerifiedUserSettings(await readUserSettingsStrict())
 
 // Display-only tolerant read. Repair cannot authorize a mutation or replace a valid read.
 export const getUserSettings = async (
@@ -212,16 +218,58 @@ export const saveUserSettings = async (
   await storageLocal.set({ userSettings: normalizedSettings })
 }
 
-export const initializeUserSettingsForInstall = async (): Promise<void> => {
-  const result = await readUserSettingsStrict()
-  if (result.status === 'missing') {
-    await saveUserSettings({
-      ...result.settings,
-      startupPageMode: 'off',
-      pinStartupPage: false,
-    })
+const finishUserSettingsInstall = async (
+  storageLocal: NonNullable<ReturnType<typeof getChromeStorageLocal>>,
+  result: StoredUserSettings,
+): Promise<StoredUserSettings> => {
+  if (result.status !== 'missing') {
+    await storageLocal.set({ userSettingsInstallPending: false })
+    return result
   }
+
+  const settings = {
+    ...result.settings,
+    startupPageMode: 'off',
+    pinStartupPage: false,
+  } satisfies UserSettings
+  await storageLocal.set({
+    userSettings: settings,
+    userSettingsInstallPending: false,
+  })
+  return { status: 'available', settings }
 }
+
+export const initializeUserSettingsForInstall = async (): Promise<void> => {
+  const storageLocal = getChromeStorageLocal()
+  if (!storageLocal) {
+    throw new UserSettingsReadError('unavailable')
+  }
+  // Keep the install intent across browser restarts if the following read or
+  // write fails. The defaults and completion flag are committed together.
+  await storageLocal.set({ userSettingsInstallPending: true })
+  const { userSettings } = await storageLocal.get('userSettings')
+  await finishUserSettingsInstall(
+    storageLocal,
+    classifyStoredUserSettings(userSettings),
+  )
+}
+
+export const requireUserSettingsForStartup =
+  async (): Promise<UserSettings> => {
+    const storageLocal = getChromeStorageLocal()
+    if (!storageLocal) {
+      throw new UserSettingsReadError('unavailable')
+    }
+    const { userSettings, userSettingsInstallPending } = await storageLocal.get(
+      ['userSettings', 'userSettingsInstallPending'],
+    )
+    const current = classifyStoredUserSettings(userSettings)
+    const result =
+      userSettingsInstallPending === true
+        ? await finishUserSettingsInstall(storageLocal, current)
+        : current
+    return getVerifiedUserSettings(result)
+  }
 
 /** Explicit recovery action. Never reset settings automatically after a read failure. */
 export const resetInvalidUserSettings = async (): Promise<void> => {

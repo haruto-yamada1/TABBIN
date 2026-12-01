@@ -83,7 +83,9 @@ type ChromeHarness = {
   onInstalledListeners: InstalledListener[]
   onStartupListeners: StartupListener[]
   storageSet: ReturnType<typeof vi.fn>
-  storageGet: ReturnType<typeof vi.fn>
+  storageGet: ReturnType<
+    typeof vi.fn<(keys?: unknown) => Promise<Record<string, unknown>>>
+  >
   tabsCreate: ReturnType<typeof vi.fn>
   actionAddListener: ReturnType<typeof vi.fn>
   tabsOnCreatedAddListener: ReturnType<typeof vi.fn>
@@ -348,6 +350,7 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
         startupPageMode: 'off',
         pinStartupPage: false,
       }),
+      userSettingsInstallPending: false,
     })
     expect(harness.storageSet).toHaveBeenCalledWith({
       seenVersion: '9.9.9',
@@ -402,6 +405,81 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
     await triggerStartup(harness)
     expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
   })
+
+  it('初回読み取りが失敗しても、再起動後の回復時に自動表示をオフのまま初期化する', async () => {
+    const install = await loadBackground()
+    install.storageGet.mockRejectedValueOnce(
+      new Error('temporarily unavailable'),
+    )
+    await triggerInstalled(install, 'install')
+    expect(mocked.openSavedTabsPage).toHaveBeenCalledOnce()
+    expect(mocked.logger.error).toHaveBeenCalledWith(
+      'background_initial_settings_failed',
+      expect.any(Error),
+    )
+    const persisted = await install.storageGet()
+    expect(persisted).not.toHaveProperty('userSettings')
+
+    const restarted = await loadBackground({ initialStorage: persisted })
+    restarted.storageGet.mockRejectedValueOnce(new Error('still unavailable'))
+    await triggerStartup(restarted)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+    expect(await restarted.storageGet()).not.toHaveProperty('userSettings')
+
+    restarted.storageSet.mockRejectedValueOnce(new Error('write unavailable'))
+    await triggerStartup(restarted)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+    expect(await restarted.storageGet()).not.toHaveProperty('userSettings')
+
+    await triggerStartup(restarted)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+    expect(await restarted.storageGet()).toMatchObject({
+      userSettings: { startupPageMode: 'off', pinStartupPage: false },
+    })
+    restarted.storageSet.mockClear()
+    await triggerStartup(restarted)
+    expect(restarted.storageSet).not.toHaveBeenCalled()
+  })
+
+  it('初回の保留情報を保存できない場合も、後続のインストール状態の保存で再試行を予約する', async () => {
+    const install = await loadBackground()
+    install.storageSet.mockRejectedValueOnce(new Error('write unavailable'))
+    await triggerInstalled(install, 'install')
+    expect(mocked.openSavedTabsPage).toHaveBeenCalledOnce()
+
+    const restarted = await loadBackground({
+      initialStorage: await install.storageGet(),
+    })
+    await triggerStartup(restarted)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+    expect(await restarted.storageGet()).toMatchObject({
+      userSettings: { startupPageMode: 'off', pinStartupPage: false },
+    })
+  })
+
+  it.each([
+    { startupPageMode: 'background', pinStartupPage: false },
+    { startupPageMode: 'invalid-mode' },
+  ])(
+    '初回初期化の再試行で、回復後に見つかった保存値を保持する: %j',
+    async (userSettings) => {
+      const install = await loadBackground()
+      install.storageGet.mockRejectedValueOnce(
+        new Error('temporarily unavailable'),
+      )
+      await triggerInstalled(install, 'install')
+      const restarted = await loadBackground({
+        initialStorage: { ...(await install.storageGet()), userSettings },
+      })
+
+      await triggerStartup(restarted)
+      expect(await restarted.storageGet()).toMatchObject({ userSettings })
+      expect(restarted.storageSet).toHaveBeenCalledOnce()
+      expect(restarted.storageSet.mock.calls[0]?.[0]).not.toHaveProperty(
+        'userSettings',
+      )
+    },
+  )
 
   it.each([{}, { userSettings: { language: 'ja' } }])(
     '起動時に旧設定の前面表示とピンを引き継ぐ: %j',

@@ -149,10 +149,15 @@ changes use `saveUserSettings` rather than a separate Chrome Storage writer.
 Strict reads never perform normalization writes; display repair is limited to
 valid stored settings and cannot authorize mutations.
 
-The first-install handler seeds the startup preferences via `SETTINGS-SAVE`.
-New installs open the welcome page once and default to `off` with startup
-pinning disabled. Existing profiles and older Backup V2 files with missing
-fields keep `foreground` and pin-on-create defaults. Startup reuses existing
+The first-install handler sets `userSettingsInstallPending` in local storage
+before reading `userSettings`. If initialization fails, the install handler
+records the pending flag again when it saves the changelog state. The install
+handler or a later startup seeds the preferences if settings are missing and
+clears the pending flag in
+the same write. Existing valid or invalid settings are preserved. New installs
+open the welcome page once and default to `off` with startup pinning disabled.
+Existing profiles and older Backup V2 files with missing fields keep
+`foreground` and pin-on-create defaults. Startup reuses existing
 Saved Tabs pages with their current pin state. An update may open the changelog
 in a background tab when the release notice is due.
 

@@ -33,7 +33,7 @@ import { logger } from '@/lib/logging/logger'
 import {
   initializeUserSettingsForInstall,
   legacyStartupSettings,
-  requireUserSettings,
+  requireUserSettingsForStartup,
 } from '@/lib/storage/settings'
 
 const MANIFEST_V2 = 2
@@ -66,15 +66,20 @@ export default defineBackground(() => {
         throw new Error('Extension storage is unavailable')
       }
       if (details.reason === 'install') {
-        await initializeUserSettingsForInstall().catch((error: unknown) => {
+        let userSettingsInstallPending = false
+        try {
+          await initializeUserSettingsForInstall()
+        } catch (error) {
+          userSettingsInstallPending = true
           logger.error('background_initial_settings_failed', error)
-        })
+        }
         await openSavedTabsPage({
           automatic: { active: true, pinned: false },
         })
         await storageLocal.set({
           changelogShown: true,
           seenVersion: manifestVersion,
+          ...(userSettingsInstallPending ? { userSettingsInstallPending } : {}),
         })
       } else {
         // バージョンアップ時に変更点を表示（一度だけ）
@@ -113,7 +118,7 @@ export default defineBackground(() => {
       const {
         startupPageMode = legacyStartupSettings.startupPageMode,
         pinStartupPage = legacyStartupSettings.pinStartupPage,
-      } = await requireUserSettings()
+      } = await requireUserSettingsForStartup()
       if (startupPageMode !== 'off') {
         logger.debug('background_saved_tabs_open_started')
         await openSavedTabsPage({
