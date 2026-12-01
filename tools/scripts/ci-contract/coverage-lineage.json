@@ -2,8 +2,13 @@
   "version": 1,
   "origins": {
     "storage": [
+      "src/contexts/analytics/application/ports/AnalyticsReadPorts.ts",
+      "src/contexts/analytics/application/queries/loadAnalyticsRecords.ts",
+      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
+      "src/contexts/analytics/domain/analytics.ts",
       "src/contexts/analytics/domain/analyticsHealth.ts",
       "src/contexts/analytics/domain/analyticsRecords.ts",
+      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
       "src/contexts/analytics/public-api.ts",
       "src/lib/storage/analytics.ts",
       "src/lib/storage/link-capture-settings.ts",
@@ -563,14 +568,6 @@
       "src/contexts/saved-tabs/presentation/view-models/DomainModeViewModel.ts",
       "src/contexts/saved-tabs/presentation/view-models/SavedTabsViewModel.ts",
       "src/contexts/saved-tabs/presentation/view-models/TabGroupViewModel.ts"
-    ],
-    "analytics-context": [
-      "src/contexts/analytics/application/ports/AnalyticsReadPorts.ts",
-      "src/contexts/analytics/application/queries/loadAnalyticsRecords.ts",
-      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
-      "src/contexts/analytics/domain/analytics.ts",
-      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
-      "src/types/chart-spec.ts"
     ]
   },
   "successors": {
@@ -581,6 +578,12 @@
     "src/features/ai-chat/lib/conversation-search.ts": [
       "src/contexts/ai-chat/domain/conversationSearch.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/storage/analytics.ts": [
+      "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
+      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
+      "src/contexts/analytics/public-api.ts"
     ]
   }
 }

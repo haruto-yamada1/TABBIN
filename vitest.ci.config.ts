@@ -114,6 +114,30 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/analytics/domain/analytics.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/public-api.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         'src/contexts/analytics/**': {
           statements: 95,
           branches: 88,
