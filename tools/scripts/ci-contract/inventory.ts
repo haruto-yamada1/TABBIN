@@ -2,12 +2,12 @@ import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import {
-  ignoredLocalDirectories,
-  ignoredOutputDirectories,
+  ignoredNestedDirectories,
+  ignoredRootDirectories,
 } from './discovery-directories.ts'
 
-const outputDirectories = new Set<string>(ignoredOutputDirectories)
-const localDirectories = new Set<string>(ignoredLocalDirectories)
+const nestedDirectories = new Set<string>(ignoredNestedDirectories)
+const rootDirectories = new Set<string>(ignoredRootDirectories)
 
 const collectFiles = (root: string, dir: string): string[] =>
   readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(
@@ -16,7 +16,7 @@ const collectFiles = (root: string, dir: string): string[] =>
       if (!entry.isDirectory()) {
         return [relative]
       }
-      return outputDirectories.has(entry.name) || localDirectories.has(relative)
+      return nestedDirectories.has(entry.name) || rootDirectories.has(relative)
         ? []
         : collectFiles(root, relative)
     },

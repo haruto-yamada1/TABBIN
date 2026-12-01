@@ -3,8 +3,8 @@ import path from 'node:path'
 import { defineConfig } from 'vitest/config'
 
 import {
-  ignoredLocalDirectories,
-  ignoredOutputDirectories,
+  ignoredNestedDirectories,
+  ignoredRootDirectories,
 } from './tools/scripts/ci-contract/discovery-directories.ts'
 
 const dirname = import.meta.dirname
@@ -14,8 +14,8 @@ const alias = {
 }
 
 const sharedExclude = [
-  ...ignoredOutputDirectories.map((dir) => `**/${dir}/**`),
-  ...ignoredLocalDirectories.map((dir) => `${dir}/**`),
+  ...ignoredNestedDirectories.map((dir) => `**/${dir}/**`),
+  ...ignoredRootDirectories.map((dir) => `${dir}/**`),
   '**/e2e/**',
   '**/*.spec.ts',
   '**/*.spec.tsx',

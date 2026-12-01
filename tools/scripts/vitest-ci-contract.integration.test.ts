@@ -220,9 +220,23 @@ void describe('independent Vitest CI contract', () => {
       'recordings/academy/generated.test.ts': '',
       'reports/mutation/generated.test.tsx': '',
       '.worktrees/other/src/worktree.test.ts': '',
-      'nested/storybook-static/output.test.ts': '',
+      'blob-report/output.test.ts': '',
+      'coverage/output.test.ts': '',
+      'dist/output.test.ts': '',
+      'playwright-report/output.test.ts': '',
+      'storybook-static/output.test.ts': '',
+      'test-results/output.test.ts': '',
     }
-    withFixtureFiles(localFiles, () => assertSuccess(runContract(root)))
+    withFixtureFiles(localFiles, () => {
+      const inventory = new Set(collectInventory(root))
+      const { ci } = discoverTests(root)
+      const detected = new Set(ci.files.map(({ file }) => file))
+      for (const file of Object.keys(localFiles)) {
+        assert.equal(inventory.has(file), false, file)
+        assert.equal(detected.has(file), false, file)
+      }
+      assertSuccess(runContract(root))
+    })
   })
 
   void it('honors the official Vitest process environment when loading the config', () => {
@@ -260,6 +274,12 @@ void describe('independent Vitest CI contract', () => {
       'src/contexts/saved-tabs/presentation/app/format.test.ts': 'node',
       'modules/example/widget.test.ts': 'node',
       'modules/example/widget.node.test.tsx': 'node',
+      'modules/blob-report/probe.test.ts': 'node',
+      'modules/coverage/probe.test.ts': 'node',
+      'modules/dist/probe.test.ts': 'node',
+      'modules/playwright-report/probe.test.ts': 'node',
+      'modules/storybook-static/probe.dom.test.ts': 'dom',
+      'src/contexts/saved-tabs/domain/test-results/probe.test.ts': 'node',
     }
     const sources = Object.fromEntries(
       Object.keys(fixtures).map((file) => [
@@ -268,6 +288,7 @@ void describe('independent Vitest CI contract', () => {
       ]),
     )
     withFixtureFiles(sources, () => {
+      const inventory = new Set(collectInventory(root))
       const { ci } = discoverTests(root)
       const result = spawnSync(
         process.execPath,
@@ -294,6 +315,7 @@ void describe('independent Vitest CI contract', () => {
         left.file.localeCompare(right.file)
       assert.deepEqual(pairs.toSorted(order), official.toSorted(order))
       for (const [file, project] of Object.entries(fixtures)) {
+        assert.ok(inventory.has(file), file)
         assert.deepEqual(
           ci.files
             .filter((spec) => spec.file === file)
@@ -309,6 +331,7 @@ void describe('independent Vitest CI contract', () => {
     'tools/scripts/ci-contract/discovery.test.ts',
     'wxt.config.test.ts',
     'modules/example/fresh.test.ts',
+    'modules/test-results/probe.test.ts',
   ]
   const registerExclusionProbe = (file: string): void => {
     void it(`fails when ${file} is excluded`, () => {

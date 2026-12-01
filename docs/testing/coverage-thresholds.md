@@ -258,9 +258,13 @@ retained demo under `tests-examples` to manual Playwright use, stories to
 Storybook, external `__snapshots__/*.snap` files to Vitest as supporting
 artifacts, the profiler under `tests/profile` to `harness:profile`, CI-audit and contract integration
 tests to `node:test`, and the hidden Codex evaluation test templates to
-their evaluation harness. The inventory and Vitest share the list of dependency, local, generated
-output and worktree directories they skip. Stryker's mutation config selects a subset
-of the CI inventory and has its own runner and output directory.
+their evaluation harness. The inventory and Vitest share the list of ignored
+directories. Dependencies, internal caches and worktrees can be ignored at any
+depth, but named generated output directories (such as `test-results`,
+`playwright-report`, `coverage` and `dist`) are ignored only at the repository
+root. Tests in nested directories with the same names remain part of CI.
+Stryker's mutation config selects a subset of the CI inventory and has its own
+runner and output directory.
 
 - Context `domain` and `application` tests require Node. A Chrome API mock
   alone does not imply a DOM requirement.
