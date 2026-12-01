@@ -238,10 +238,18 @@ const createCustomProjectRepository = (
       removeCollections(state, new Set(ids))
     },
     restoreAllRaw: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects.map(createCustomProject))
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveAll: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects.map(createCustomProject))
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveOrder: async (order) => {
       const indexById = new Map<string, number>(
