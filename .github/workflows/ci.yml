@@ -43,14 +43,6 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Temporary draft diagnostic: generate the real Bun lockfile diff.
-      - name: Generate targeted cross-spawn security update
-        run: |
-          npm view cross-spawn@7.1.0 version dist.integrity dependencies --json
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.overrides=Object.fromEntries(Object.entries({...p.overrides,"cross-spawn":"7.1.0"}).sort(([a],[b])=>a.localeCompare(b))); fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
-          bun install --lockfile-only --ignore-scripts
-          git diff -- package.json bun.lock
-
       - name: Audit dependencies
         run: bun run security:audit
 
