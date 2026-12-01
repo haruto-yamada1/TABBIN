@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { savedTabsOperationPolicy } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { PersistenceV2UnitOfWorkPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
@@ -374,5 +375,14 @@ describe('IndexedDbSavedTabsSessionService', () => {
       snapshotReaderPort.readVerifiedSavedTabsSnapshot,
     ).toHaveBeenCalledOnce()
     expect(unitOfWork.commit).toHaveBeenCalledOnce()
+  })
+})
+
+describe('saved tabs operation policy', () => {
+  it('classifies all read operations and nonrollbackable browser effects', () => {
+    expect(Object.entries(savedTabsOperationPolicy).filter(([, policy]) => policy === 'query').map(([name]) => name).toSorted()).toStrictEqual(["buildSavedTabsSnapshot","findUrlRecordByUrl","getCustomProjectOrder","getCustomProjectRaws","getCustomProjectUndoSnapshot","getCustomProjects","getProjectSearchUrls","getProjectUrls","getSavedTabs","getSavedTabsPageData","loadTabGroupUrls","loadTabGroupsWithUrls"])
+    expect(savedTabsOperationPolicy.openSavedUrl).toBe('external-effect')
+    expect(savedTabsOperationPolicy.openAllSavedUrls).toBe('external-effect')
+    expect(savedTabsOperationPolicy.moveUrlBetweenCustomProjects).toBe('undoable-command')
   })
 })
