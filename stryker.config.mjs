@@ -1,6 +1,9 @@
 export default {
   mutate: [
     'src/contexts/saved-tabs/domain/value-objects/Url.ts',
+    'src/contexts/saved-tabs/domain/services/UrlIdentityPolicy.ts',
+    'src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.ts',
+    'src/lib/background/capture-plan.ts',
     'src/lib/persistence/jsonValue.ts',
     // Pilot the executable timestamp refinement and lossless transforms.
     // Mutating Zod discriminator constructors can prevent test collection;

@@ -211,6 +211,37 @@ describe('capture plan', () => {
     ])
   })
 
+  // レビュー時は遷移中・匿名・無効な ID のタブを閉じない。
+  it('excludes unstable tabs from reviewed close targets', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [
+        tab(0, 'https://example.test/', { windowId: 0 }),
+        tab(1, 'https://example.test/', {
+          windowId: 0,
+          incognito: true,
+        }),
+        tab(2, 'https://example.test/', {
+          windowId: 0,
+          pendingUrl: 'https://other.test/',
+        }),
+        tab(3, 'https://example.test/', { windowId: -1 }),
+        tab(-1, 'https://example.test/', { windowId: 0 }),
+      ],
+      policy,
+      { review: true },
+    )
+
+    expect(plan.includedTabIds).toStrictEqual([0])
+    expect(plan.closeTargetIds).toStrictEqual([0])
+    expect(plan.excludedReasons).toStrictEqual([
+      { tabId: 1, reason: 'changing' },
+      { tabId: 2, reason: 'changing' },
+      { tabId: 3, reason: 'changing' },
+      { tabId: -1, reason: 'changing' },
+    ])
+  })
+
   it('fails closed on malformed exclusion patterns', () => {
     const settings = { ...policy, excludePatterns: [42] as unknown as string[] }
     expect(() => createCapturePlan('saveWindowTabs', [], settings)).toThrow(

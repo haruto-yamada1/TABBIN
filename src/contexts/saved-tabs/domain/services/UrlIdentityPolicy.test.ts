@@ -46,6 +46,17 @@ describe('URL identity policy', () => {
     },
   )
 
+  // 比較の左右いずれも検証し、不正な URL 同士を同一視しない。
+  it.each([
+    ['not a URL', 'https://example.com'],
+    ['https://example.com', 'not a URL'],
+    ['not a URL', 'not a URL'],
+  ])('rejects invalid identity operands: %s / %s', (left, right) => {
+    expect(() => hasSameUrlIdentity(left, right)).toThrow(
+      'URL の形式が不正です',
+    )
+  })
+
   it('rejects a value that is not a valid URL without logging the input', () => {
     expect(() => createUrlIdentityKey('not a URL')).toThrow(
       'URL の形式が不正です',

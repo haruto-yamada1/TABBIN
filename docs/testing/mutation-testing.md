@@ -55,7 +55,8 @@ TypeScript checker plugin は使わない。通常の `bun run compile` が引�
 
 ## 対象と設定
 
-source of truth は `stryker.config.mjs`。3 production files を対象にする。
+source of truth は `stryker.config.mjs`。初回 pilot の3ファイルに、
+Issue #1208 の先行計測対象3ファイルを追加する。
 
 | 対象                                                          | 計測する契約                                                                |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -80,7 +81,7 @@ mutator の種類は default を維持し、種類による除外はない。今
 ArrowFunction、BlockStatement、BooleanLiteral、CallExpression、ConditionalExpression、
 EqualityOperator、LogicalOperator、MethodExpression、ObjectLiteral、OptionalChaining、
 Regex、StringLiteral、UnaryOperator。対象外は test / fixture、他の production files、
-上記 schema 構築宣言。対象テストは config の4ファイルだけで、通常の project は変更しない。
+上記 schema 構築宣言。対象テストは config の6ファイルだけで、通常の project は変更しない。
 
 ## 初回計測と改善（2026-10-12）
 
@@ -158,3 +159,23 @@ worktree で通常コマンドを実行すれば改善後を再計測できる�
 
 導入後の必須 gate は通常どおり quality / coverage。計測を週次や PR gate に広げる判断は、
 対象追加後の時間、残る survivor、runner の安定性を評価してから行う。
+
+## Issue #1208: 先行計測対象
+
+既存 pilot の範囲を維持し、以下の純粋な判定を追加する。
+
+| 対象 | 確認する契約 |
+| --- | --- |
+| `UrlIdentityPolicy.ts` | URL の左右の検証、原文 identity の比較 |
+| `OpenedUrlRemovalPolicy.ts` | 自動削除設定、お気に入り保護、無関係な membership の保持 |
+| `capture-plan.ts` | 保存対象の scope、遷移中・匿名・無効 ID のタブを閉じない判定 |
+
+追加対象の mutation baseline は未計測。上記の初回 pilot の値と
+異なる対象集合の score を直接比較しない。後続の Context 移行に合わせ、
+対象 path・テストを見直す。
+
+`bun run test:mutation` で有効な report を得た後、ファイル別の
+Killed / Survived / NoCoverage / Timeout と所要時間を確認する。
+代表変異の kill を確認するまでは baseline や最低 score を確定しない。
+membership の不変条件、Undo、revision conflict、定期 gate、
+残存 mutant の分析は後続作業とする。

@@ -11,6 +11,8 @@ export default defineConfig({
     include: [
       'src/contexts/saved-tabs/domain/value-objects/Url.test.ts',
       'src/contexts/saved-tabs/domain/services/UrlIdentityPolicy.test.ts',
+      'src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.test.ts',
+      'src/lib/background/capture-plan.test.ts',
       'src/lib/persistence/jsonValue.test.ts',
       'src/features/options/lib/import-export/v2/BackupV2Schema.test.ts',
     ],
