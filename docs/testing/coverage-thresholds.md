@@ -130,9 +130,9 @@ globs in `vitest.ci.config.ts` are only how a policy is currently realised.
 | Policy ID               | Floor (S/B/F/L) | Patterns (legacy and migration target)                       |
 | ----------------------- | --------------- | ------------------------------------------------------------ |
 | global                  | 90/85/90/90     | all production files                                         |
-| storage                 | 95/88/90/95     | `src/lib/storage/**`                                         |
-| background              | 95/90/95/95     | `src/lib/background/**`, `src/contexts/extension-runtime/**` |
-| import-export           | 95/90/95/95     | `src/features/options/lib/import-export/**`                  |
+| storage                 | 95/88/90/95     | `src/lib/storage/**`, `src/contexts/settings/**`, `src/contexts/analytics/**`                                         |
+| background              | 95/90/95/95     | `src/lib/background/**`, `src/contexts/extension-runtime/**`, `src/contexts/ai-chat/**` |
+| import-export           | 95/90/95/95     | `src/features/options/lib/import-export/**`, `src/contexts/backup/**`                  |
 | ai-chat                 | 95/85/95/95     | `src/features/ai-chat/lib/**`, `src/contexts/ai-chat/**`     |
 | i18n                    | 90/75/95/90     | `src/features/i18n/**`, `src/contexts/i18n/**`               |
 | saved-tabs-domain       | 92/85/95/92     | `src/contexts/saved-tabs/domain/**`                          |
@@ -189,12 +189,39 @@ manifest diff and the reason), because CI configuration and its contract
 can be edited in the same PR — the trust boundary for that case is code
 review and branch protection, not this CLI.
 
+### Protected source lineage
+
+`tools/scripts/ci-contract/coverage-lineage.json` records the existing
+non-fixture sources of each protected policy. New production files covered
+by a policy must be enrolled in its origins, or already be its declared
+successor. When an origin is removed, list its current replacement paths
+in `successors` (also record extracted files when the original remains).
+For split/merge/rename, enumerate all current successors; update the
+original entry when a successor moves again. The CLI rejects missing,
+unknown, excluded or non-source successors and unenrolled protected files.
+Every declared successor needs an exact-file threshold at the original
+policy floor, even if covered by a broader destination glob. This is
+deliberately stricter than a shared aggregate: unrelated new files cannot
+hide a migrated file's coverage regression. If multiple policies share
+a successor, all four metrics must satisfy each applicable floor.
+
+The origin list is initialized from the PR head before this change.
+Removal of an origin (including actual deletion without replacement)
+requires explicit review of its reason and the base-revision diff;
+never remove an entry to avoid recording a move. The CLI cannot infer
+semantic extraction when the original file remains, nor prevent a
+reviewer from approving simultaneous weakening of the manifest and CI.
+Review of source changes and branch protection remain the trust boundary.
+`#1192` will refine the shared Context/layer vocabulary; coverage rejects
+unknown Context layers now and keeps ownership distinct from lineage.
+
 ### Migration procedure
 
 When moving production files between paths: (1) decide the policy ID for
 the target path and add the pattern to the manifest if it is new;
 (2) register the target glob in `vitest.ci.config.ts` at or above the
-policy floor in the same PR; (3) run `bun run verify:vitest-ci-contract`
+policy floor in the same PR, and update the lineage entries and exact-file
+thresholds for moved or extracted sources; (3) run `bun run verify:vitest-ci-contract`
 and `bun run test:coverage`; (4) remove the legacy glob only after no
 files remain under it.
 

@@ -46,19 +46,30 @@ export const COVERAGE_POLICIES: readonly CoveragePolicy[] = [
   {
     id: 'storage',
     floor: { statements: 95, branches: 88, functions: 90, lines: 95 },
-    patterns: ['src/lib/storage/**'],
+    patterns: [
+      'src/lib/storage/**',
+      'src/contexts/settings/**',
+      'src/contexts/analytics/**',
+    ],
   },
   {
     // #1199 で src/lib/background/** は extension-runtime Context へ移行する。
     // 移行先 pattern を同じ policy に束ね、移行先 glob 未登録なら失敗させる。
     id: 'background',
     floor: { statements: 95, branches: 90, functions: 95, lines: 95 },
-    patterns: ['src/lib/background/**', 'src/contexts/extension-runtime/**'],
+    patterns: [
+      'src/lib/background/**',
+      'src/contexts/extension-runtime/**',
+      'src/contexts/ai-chat/**',
+    ],
   },
   {
     id: 'import-export',
     floor: { statements: 95, branches: 90, functions: 95, lines: 95 },
-    patterns: ['src/features/options/lib/import-export/**'],
+    patterns: [
+      'src/features/options/lib/import-export/**',
+      'src/contexts/backup/**',
+    ],
   },
   {
     // #1212 の再現例: conversation-history.ts だけを Context へ移しても、
@@ -84,8 +95,8 @@ export const COVERAGE_POLICIES: readonly CoveragePolicy[] = [
   },
   {
     // #1207 で計測ベースラインに基づき承認された永続化層の floor。
-    // storage policy の後継として本 policy が適用される領域であり、
-    // #1212 で引き上げはしない（受入条件は旧 floor の維持）。
+    // 旧 storage から今後移行する file は lineage で元の floor も継承する。
+    // 既存の persistence floor 自体は変更しない。
     id: 'saved-tabs-persistence',
     floor: { statements: 87, branches: 86, functions: 89, lines: 87 },
     patterns: ['src/contexts/saved-tabs/infrastructure/persistence/**'],
@@ -108,6 +119,7 @@ export const KNOWN_CONTEXTS: readonly string[] = [
   'academy',
   'analytics',
   'settings',
+  'backup',
   'extension-runtime',
   'i18n',
 ]
@@ -126,6 +138,12 @@ const contextClassification = (file: string): Classification | undefined => {
   }
   const context = match[1] ?? ''
   const rest = match[2] ?? ''
+  if (
+    rest !== 'public-api.ts' &&
+    !/^(domain|application|infrastructure|presentation|testing)\//.test(rest)
+  ) {
+    return undefined
+  }
   if (context === 'saved-tabs') {
     if (rest.startsWith('domain/')) {
       return {
@@ -163,11 +181,13 @@ const contextClassification = (file: string): Classification | undefined => {
     // #1199 の移行先。旧 src/lib/background/** の background policy を継承する。
     return { owner: 'context:extension-runtime', policyId: 'background' }
   }
-  if (
-    context === 'academy' ||
-    context === 'analytics' ||
-    context === 'settings'
-  ) {
+  if (context === 'settings' || context === 'analytics') {
+    return { owner: `context:${context}`, policyId: 'storage' }
+  }
+  if (context === 'backup') {
+    return { owner: 'context:backup', policyId: 'import-export' }
+  }
+  if (context === 'academy') {
     // 旧 per-glob floor を持たない Context。global の適用は暗黙の fallback
     // ではなく、この明示的な分類を根拠とする。
     return { owner: `context:${context}`, policyId: 'global' }
@@ -189,12 +209,14 @@ const prefixClassification: readonly (readonly [string, Classification])[] = [
     { owner: 'feature:ai-chat', policyId: 'ai-chat' },
   ],
   ['src/features/i18n/', { owner: 'feature:i18n', policyId: 'i18n' }],
-  ['src/app/', { owner: 'app:composition', policyId: 'global' }],
+  ['src/app/composition/', { owner: 'app:composition', policyId: 'global' }],
   ['src/components/', { owner: 'shared:ui-components', policyId: 'global' }],
   ['src/constants/', { owner: 'shared:constants', policyId: 'global' }],
   ['src/entrypoints/', { owner: 'platform:entrypoints', policyId: 'global' }],
   ['src/hooks/', { owner: 'shared:ui-hooks', policyId: 'global' }],
   ['src/lib/', { owner: 'platform:lib', policyId: 'global' }],
+  ['src/platform/', { owner: 'platform', policyId: 'global' }],
+  ['src/shared/', { owner: 'shared', policyId: 'global' }],
   ['src/test/', { owner: 'test-support', policyId: 'global' }],
   ['src/types/', { owner: 'shared:types', policyId: 'global' }],
   ['src/utils/', { owner: 'shared:utils', policyId: 'global' }],

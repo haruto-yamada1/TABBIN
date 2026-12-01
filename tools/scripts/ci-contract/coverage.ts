@@ -6,7 +6,7 @@ import {
   classifyProductionFile,
   contextNameOf,
 } from './coverage-policy.ts'
-import type { CoverageFloor } from './coverage-policy.ts'
+import type { CoverageFloor, CoveragePolicy } from './coverage-policy.ts'
 import { matchesAny, matchesGlob } from './discovery.ts'
 import { diagnostic, isRecord } from './types.ts'
 import type { CoverageShape, Diagnostic } from './types.ts'
@@ -75,30 +75,17 @@ const validateFloor = (
  *   弱い glob の新設で基準を逃れる経路を塞ぐ。
  * - 同一 glob が複数 policy に属する場合は最も高い floor を要求する。
  */
-const validatePolicies = (
+export const validatePolicies = (
   thresholds: Readonly<Record<string, unknown>>,
   production: readonly string[],
+  policies: readonly CoveragePolicy[],
 ): Diagnostic[] => {
-  const required = new Map<string, { policyId: string; floor: CoverageFloor }>()
-  for (const policy of COVERAGE_POLICIES) {
-    for (const pattern of policy.patterns) {
-      const current = required.get(pattern)
-      if (
-        !current ||
-        floorEntries(policy.floor).some(
-          ([metric, value]) =>
-            value >
-            (floorEntries(current.floor).find(([m]) => m === metric)?.[1] ?? 0),
-        )
-      ) {
-        required.set(pattern, { policyId: policy.id, floor: policy.floor })
-      }
-    }
-  }
+  // 同じ glob の各 policy を個別に検証することで metric ごとの最大値を要求する。
+  const required = new Set(policies.flatMap((policy) => policy.patterns))
   const diagnostics: Diagnostic[] = [
     ...validateFloor(thresholds, GLOBAL_FLOOR, 'global'),
   ]
-  for (const policy of COVERAGE_POLICIES) {
+  for (const policy of policies) {
     const union = production.filter((file) => matchesAny(file, policy.patterns))
     if (union.length === 0) {
       diagnostics.push(
@@ -283,8 +270,9 @@ export const validateCoverage = (
   coverage: CoverageShape,
   production: readonly string[],
   allFiles: readonly string[],
+  policies: readonly CoveragePolicy[] = COVERAGE_POLICIES,
 ): Diagnostic[] => [
-  ...validatePolicies(coverage.thresholds, production),
+  ...validatePolicies(coverage.thresholds, production, policies),
   ...validateClassification(production),
   ...validateExclusions(coverage.exclude, allFiles),
   ...validateContextCoverage(production, coverage.exclude),

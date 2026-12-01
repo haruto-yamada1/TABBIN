@@ -135,6 +135,12 @@ describe('coverage policy inheritance (#1212)', () => {
         code: 'coverage-policy-uncovered',
         path: 'vitest.ci.config.ts',
         message:
+          'policy background pattern src/contexts/ai-chat/** has files but no threshold entry',
+      },
+      {
+        code: 'coverage-policy-uncovered',
+        path: 'vitest.ci.config.ts',
+        message:
           'policy ai-chat pattern src/contexts/ai-chat/** has files but no threshold entry',
       },
     ])
@@ -151,7 +157,7 @@ describe('coverage policy inheritance (#1212)', () => {
         ...thresholds,
         'src/contexts/ai-chat/**': {
           statements: 95,
-          branches: 85,
+          branches: 90,
           functions: 95,
           lines: 95,
         },
@@ -174,7 +180,7 @@ describe('coverage policy inheritance (#1212)', () => {
         ...rest,
         'src/contexts/ai-chat/**': {
           statements: 95,
-          branches: 85,
+          branches: 90,
           functions: 95,
           lines: 95,
         },
@@ -221,6 +227,66 @@ describe('coverage policy inheritance (#1212)', () => {
     expect(diagnosticsFor(shape, production)).toEqual([])
   })
 
+  it.each([
+    ['settings', 'storage'],
+    ['analytics', 'storage'],
+    ['backup', 'import-export'],
+  ])('requires the inherited policy in %s', (context, id) => {
+    const pattern = `src/contexts/${context}/**`
+    const production = [
+      ...baseProduction,
+      `src/contexts/${context}/application/a.ts`,
+    ]
+    const missing = diagnosticsFor(coverage, production)
+    expect(missing).toEqual([
+      {
+        code: 'coverage-policy-uncovered',
+        path: 'vitest.ci.config.ts',
+        message: `policy ${id} pattern ${pattern} has files but no threshold entry`,
+      },
+    ])
+    const floor = { statements: 95, branches: 90, functions: 95, lines: 95 }
+    expect(
+      diagnosticsFor(
+        { ...coverage, thresholds: { ...thresholds, [pattern]: floor } },
+        production,
+      ),
+    ).toEqual([])
+  })
+
+  it('requires the background branch floor in the overlapping AI Chat glob', () => {
+    const pattern = 'src/contexts/ai-chat/**'
+    const production = [
+      ...baseProduction,
+      'src/contexts/ai-chat/application/a.ts',
+    ]
+    const shape = {
+      ...coverage,
+      thresholds: {
+        ...thresholds,
+        [pattern]: { statements: 95, branches: 85, functions: 95, lines: 95 },
+      },
+    }
+    expect(diagnosticsFor(shape, production)).toEqual([
+      {
+        code: 'coverage-floor',
+        path: 'vitest.ci.config.ts',
+        message: `${pattern} branches must be at least 90`,
+      },
+    ])
+  })
+
+  it('rejects unknown layers even in registered Contexts', () => {
+    const file = 'src/contexts/saved-tabs/unknown/a.ts'
+    expect(diagnosticsFor(coverage, [...baseProduction, file])).toEqual([
+      {
+        code: 'coverage-policy-unclassified',
+        path: file,
+        message: 'production file has no owner/policy classification',
+      },
+    ])
+  })
+
   it('fails when a migrated glob is registered one point below the policy floor', () => {
     const production = [
       ...baseProduction,
@@ -232,7 +298,7 @@ describe('coverage policy inheritance (#1212)', () => {
         ...thresholds,
         'src/contexts/ai-chat/**': {
           statements: 94,
-          branches: 85,
+          branches: 90,
           functions: 95,
           lines: 95,
         },
