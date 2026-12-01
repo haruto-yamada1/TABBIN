@@ -291,6 +291,31 @@ describe('useTabData', () => {
     })
   })
 
+  it('後から開始したrefreshの結果を古い応答で上書きしない', async () => {
+    const { result } = renderUseTabData()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const oldGroup: TabGroup = { id: 'old', domain: 'old.example.com' }
+    const newGroup: TabGroup = { id: 'new', domain: 'new.example.com' }
+    const delayed = Promise.withResolvers<{
+      tabGroups: ReturnType<typeof toCurrentTabGroups>
+    }>()
+    loadTabGroupsWithUrlsUseCaseMock
+      .mockReturnValueOnce(delayed.promise)
+      .mockResolvedValueOnce({ tabGroups: toCurrentTabGroups([newGroup]) })
+
+    await act(async () => {
+      const older = result.current.refreshTabGroupsWithUrls([oldGroup])
+      await result.current.refreshTabGroupsWithUrls([newGroup])
+      delayed.resolve({ tabGroups: toCurrentTabGroups([oldGroup]) })
+      await older
+    })
+
+    expect(result.current.tabGroups).toStrictEqual([newGroup])
+    expect(result.current.tabGroupsWithUrls).toStrictEqual([
+      toPresentedTabGroup(newGroup),
+    ])
+  })
+
   it('refreshTabGroupsWithUrls は引数ありの場合は storage 取得をスキップする', async () => {
     const group: TabGroup = {
       id: 'group-1',
