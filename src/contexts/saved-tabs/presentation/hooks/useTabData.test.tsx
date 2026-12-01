@@ -316,6 +316,48 @@ describe('useTabData', () => {
     ])
   })
 
+  it('初回ロード完了前にunmountした場合は通知も状態更新も行わない', async () => {
+    const delayed = Promise.withResolvers<ReturnType<typeof buildPageData>>()
+    getSavedTabsPageDataQueryMock.mockReturnValueOnce(delayed.promise)
+    const onCategoriesLoaded = vi.fn()
+    const onSettingsLoaded = vi.fn()
+    const { result, unmount } = renderUseTabData(
+      onCategoriesLoaded,
+      onSettingsLoaded,
+    )
+
+    unmount()
+    await act(async () => {
+      delayed.resolve(buildPageData({}))
+      await delayed.promise
+    })
+
+    expect(onCategoriesLoaded).not.toHaveBeenCalled()
+    expect(onSettingsLoaded).not.toHaveBeenCalled()
+    expect(result.current.isLoading).toBe(true)
+    expect(result.current.tabGroups).toStrictEqual([])
+  })
+
+  it('refresh実行中にunmountした場合は古い応答で状態を更新しない', async () => {
+    const { result, unmount } = renderUseTabData()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const group: TabGroup = { id: 'late', domain: 'late.example.com' }
+    const delayed = Promise.withResolvers<{
+      tabGroups: ReturnType<typeof toCurrentTabGroups>
+    }>()
+    loadTabGroupsWithUrlsUseCaseMock.mockReturnValueOnce(delayed.promise)
+
+    await act(async () => {
+      const pending = result.current.refreshTabGroupsWithUrls([group])
+      unmount()
+      delayed.resolve({ tabGroups: toCurrentTabGroups([group]) })
+      await pending
+    })
+
+    expect(result.current.tabGroups).toStrictEqual([])
+    expect(result.current.tabGroupsWithUrls).toStrictEqual([])
+  })
+
   it('refreshTabGroupsWithUrls は引数ありの場合は storage 取得をスキップする', async () => {
     const group: TabGroup = {
       id: 'group-1',

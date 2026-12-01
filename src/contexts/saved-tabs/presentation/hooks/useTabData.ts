@@ -236,11 +236,13 @@ const useTabData = ({
   // ページ読み込み時に IndexedDB の初回データをロードする
   useEffect(() => {
     let cancelled = false
+    // cleanup 後の代入は型 narrowing で追跡できないため、関数経由で判定する。
+    const isCancelled = () => cancelled
     const loadSavedTabs = async () => {
       try {
         // データ読み込み: page data query 経由 (issue #510)
         const pageData = await getSavedTabsPageDataQueryRef.current()
-        if (cancelled) {
+        if (isCancelled()) {
           return
         }
         const savedTabs = toPresentationTabGroups(pageData.tabGroups)
@@ -265,7 +267,7 @@ const useTabData = ({
         }
         const { tabGroups: repairedTabGroups } =
           await repairTabGroupParentCategoryIdsUseCaseRef.current(repairCommand)
-        if (cancelled) {
+        if (isCancelled()) {
           return
         }
         // application DTO → presentation 投影は mapper 内に閉じる。
@@ -276,7 +278,7 @@ const useTabData = ({
           tabGroups: finalTabGroups,
         }))
       } catch (error) {
-        if (cancelled) {
+        if (isCancelled()) {
           return
         }
         console.error('保存されたタブの読み込みエラー:', error)
