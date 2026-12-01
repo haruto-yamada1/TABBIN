@@ -42,25 +42,28 @@ describe('fixed gate diagnostics', () => {
 })
 
 describe('required workflow execution', () => {
-  it.each([
-    'if: false',
-    'continue-on-error: true',
-  ])('rejects a disabled coverage step: %s', (condition) => {
-    const files = fixture()
-    files.set('.github/workflows/ci.yml', [
-      'jobs:',
-      '  coverage:',
-      '    name: Coverage Thresholds',
-      '    steps:',
-      '      - run: bun run test:coverage',
-      '        ' + condition,
-    ].join('\n'))
-    expect(validateFixedGates(files)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: 'gate-required-step' }),
-      ]),
-    )
-  })
+  it.each(['if: false', 'continue-on-error: true'])(
+    'rejects a disabled coverage step: %s',
+    (condition) => {
+      const files = fixture()
+      files.set(
+        '.github/workflows/ci.yml',
+        [
+          'jobs:',
+          '  coverage:',
+          '    name: Coverage Thresholds',
+          '    steps:',
+          '      - run: bun run test:coverage',
+          `        ${condition}`,
+        ].join('\n'),
+      )
+      expect(validateFixedGates(files)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'gate-required-step' }),
+        ]),
+      )
+    },
+  )
 
   it('rejects a run-tests job that does not depend on coverage', () => {
     const files = fixture()
