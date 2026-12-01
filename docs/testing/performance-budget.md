@@ -84,6 +84,12 @@ operation contract. Counts cover this extension page, not background-worker work
 | Failed requests in successful bulk sample            | —          | 0                        |
 | Pending operations after measured work               | 0          | 0                        |
 
+The search warm-up uses the same input probe and read-settlement condition as
+the measured inputs, but is not included in the 12 warm observations. This
+prevents starting the measured sequence merely because the first result rows
+are visible while observable read work is still pending. All reads during
+each measured input still count, including concurrent page-local reads.
+
 Each sample requires all scenario metrics, finite nonnegative duration and integer
 nonnegative counts. Missing cases, mismatched environments, unknown identities,
 duplicate case/repeat IDs, noncontiguous or unequal repeats and malformed evidence
@@ -94,7 +100,8 @@ The test timeout is a hung-work watchdog, not a latency budget.
 CI runs an unconditional `Saved Tabs Performance Budget` job on existing PR/push
 triggers with the full three-repeat matrix. Even if a test fails, the report step
 runs, rejects partial evidence and uploads the raw synthetic samples plus JSON
-and Markdown report for 30 days. No baseline history is fetched with secrets or
+and Markdown report for 30 days. The CLI also prints each failure code and
+message, including the repeat index for per-sample budget violations, to stderr. No baseline history is fetched with secrets or
 write permissions. The CLI reports work deltas against the supplied baseline.
 Duration ratios are advisory and require the same reported platform/architecture and exact browser,
 Node and Bun versions; incompatible environments explicitly have no time ratio. Matching metadata does

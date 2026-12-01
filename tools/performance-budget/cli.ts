@@ -429,6 +429,14 @@ export async function runCli(args: string[]): Promise<number> {
     console.error('Performance budget reports could not be written.')
     return 1
   }
+  // Artifact を開かなくても CI ログから違反した case と metric を特定できる。
+  for (const failure of failures) {
+    console.error(
+      `[${failure.code}] ${failure.message}${
+        failure.repeat === undefined ? '' : ` (repeat=${failure.repeat})`
+      }`,
+    )
+  }
   return failures.length === 0 ? 0 : 1
 }
 

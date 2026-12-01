@@ -314,7 +314,11 @@ describe('performance budget CLI', () => {
     const values = samples()
     firstSample(values).work.pageQueries = 3
     await writeSamples(values)
-    expect(spawnSync('bun', args, { encoding: 'utf8' }).status).toBe(1)
+    const failed = spawnSync('bun', args, { encoding: 'utf8' })
+    expect(failed.status).toBe(1)
+    expect(failed.stderr).toContain(
+      '[budget] initial/1000/domain: pageQueries must be <= 2; observed 3. (repeat=0)',
+    )
     expect((await report()).failures).toContainEqual(
       expect.objectContaining({
         code: 'budget',

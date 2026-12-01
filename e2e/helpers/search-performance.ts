@@ -451,10 +451,11 @@ export const benchmarkSavedTabsSearch = async (
       },
     )
   }
-  await assertBrowseRows()
-  await search.fill('琥珀夜空')
-  await waitForRows(page, [href(0)])
+  // 初回検索も probe で計測し、描画と readonly work の完了を待つ。
+  // ウォームアップは従来どおり12件の本計測に含めない。
   await installInputProbe(page)
+  await assertBrowseRows()
+  await measureQuery(page, search, '琥珀夜空', [href(0)])
 
   const { samples, heapAllocationProfile } = await measureWarmSearch(
     page,
