@@ -2,6 +2,9 @@
   "version": 1,
   "origins": {
     "storage": [
+      "src/contexts/analytics/domain/analyticsHealth.ts",
+      "src/contexts/analytics/domain/analyticsRecords.ts",
+      "src/contexts/analytics/public-api.ts",
       "src/lib/storage/analytics.ts",
       "src/lib/storage/link-capture-settings.ts",
       "src/lib/storage/local-storage-adapter.ts",

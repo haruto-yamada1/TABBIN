@@ -114,6 +114,12 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/analytics/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         // Background service logic — alarms, notifications, expired tabs.
         'src/lib/background/**': {
           statements: 95,
