@@ -5,7 +5,10 @@ import { createGetCustomProjectsQuery } from './queries/GetCustomProjectsQuery'
 import { createGetCustomProjectUndoSnapshotQuery } from './queries/GetCustomProjectUndoSnapshotQuery'
 import { createGetSavedTabsPageDataQuery } from './queries/GetSavedTabsPageDataQuery'
 import { createGetSavedTabsQuery } from './queries/GetSavedTabsQuery'
-import type { SavedTabsQueryCapability, SavedTabsUseCases } from './SavedTabsUseCases'
+import type {
+  SavedTabsQueryCapability,
+  SavedTabsUseCases,
+} from './SavedTabsUseCases'
 import type { SavedTabsUseCasesDeps } from './SavedTabsUseCasesDeps'
 import { createAddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import { createAddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
@@ -321,16 +324,33 @@ export const createSavedTabsUseCases = (
 })
 
 export type SavedTabsQueryDeps = {
-  readonly customProjectRepository: Pick<SavedTabsUseCasesDeps['customProjectRepository'], 'findAll' | 'findOrder' | 'findAllRaw'>
-  readonly parentCategoryRepository: Pick<SavedTabsUseCasesDeps['parentCategoryRepository'], 'findAll'>
-  readonly tabGroupRepository: Pick<SavedTabsUseCasesDeps['tabGroupRepository'], 'findAll'>
-  readonly urlRecordRepository: Pick<SavedTabsUseCasesDeps['urlRecordRepository'], 'findAll' | 'findAllRaw'>
-  readonly userSettingsRepository: Pick<SavedTabsUseCasesDeps['userSettingsRepository'], 'findAll'>
+  readonly customProjectRepository: Pick<
+    SavedTabsUseCasesDeps['customProjectRepository'],
+    'findAll' | 'findOrder' | 'findAllRaw'
+  >
+  readonly parentCategoryRepository: Pick<
+    SavedTabsUseCasesDeps['parentCategoryRepository'],
+    'findAll'
+  >
+  readonly tabGroupRepository: Pick<
+    SavedTabsUseCasesDeps['tabGroupRepository'],
+    'findAll'
+  >
+  readonly urlRecordRepository: Pick<
+    SavedTabsUseCasesDeps['urlRecordRepository'],
+    'findAll' | 'findAllRaw'
+  >
+  readonly userSettingsRepository: Pick<
+    SavedTabsUseCasesDeps['userSettingsRepository'],
+    'findAll'
+  >
   readonly savedTabsTabGroupReadPort?: SavedTabsUseCasesDeps['savedTabsTabGroupReadPort']
 }
 
 /** Query factory には読み取りポートだけを注入する。 */
-export const createSavedTabsQueries = (deps: SavedTabsQueryDeps): SavedTabsQueryCapability => ({
+export const createSavedTabsQueries = (
+  deps: SavedTabsQueryDeps,
+): SavedTabsQueryCapability => ({
   loadTabGroupsWithUrls: createLoadTabGroupsWithUrlsUseCase({
     urlRecordRepository: deps.urlRecordRepository,
   }),

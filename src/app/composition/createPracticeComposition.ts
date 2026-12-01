@@ -86,6 +86,291 @@ const waitForPracticeWork = async (work: Promise<unknown>): Promise<void> => {
  * The only dependencies are memory and the existing saved-tabs domain/use cases.
  * There is deliberately no production factory or browser-global fallback.
  */
+/** Practice 用 operation の実行器。session の直列化と差し替えを担う。 */
+type PracticeOperationRunner = <Result>(
+  operation: (
+    session: PracticeSession,
+    repositories: SavedTabsUseCasesDeps,
+  ) => Promise<Result> | Result,
+) => Promise<Result>
+
+// 明示的な operation map。必須 operation の追加漏れは型検査で失敗する。
+// 各関数は生成時に一度だけ作られ、hook が依存する同一性を保つ。
+const createPracticeUseCases = (
+  run: PracticeOperationRunner,
+): SavedTabsUseCases => ({
+  openSavedUrl: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).openSavedUrl(...args),
+    ),
+  openAllSavedUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).openAllSavedUrls(...args),
+    ),
+  moveUrlBetweenCustomProjects: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).moveUrlBetweenCustomProjects(
+        ...args,
+      ),
+    ),
+  setSavedUrlFavorite: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).setSavedUrlFavorite(...args),
+    ),
+  deleteTabGroup: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteTabGroup(...args),
+    ),
+  deleteTabGroups: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteTabGroups(...args),
+    ),
+  prepareTabGroupDeletion: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).prepareTabGroupDeletion(...args),
+    ),
+  prepareTabGroupsDeletion: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).prepareTabGroupsDeletion(...args),
+    ),
+  deleteSavedUrl: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteSavedUrl(...args),
+    ),
+  deleteSavedUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteSavedUrls(...args),
+    ),
+  deleteSelectedSavedUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteSelectedSavedUrls(...args),
+    ),
+  restoreOpenedUrlsSnapshot: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).restoreOpenedUrlsSnapshot(...args),
+    ),
+  restoreOpenedUrlsSnapshotView: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).restoreOpenedUrlsSnapshotView(
+        ...args,
+      ),
+    ),
+  syncCategoryAssignments: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).syncCategoryAssignments(...args),
+    ),
+  removeUnreferencedUrlRecords: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeUnreferencedUrlRecords(
+        ...args,
+      ),
+    ),
+  removeUrlsFromCustomProjects: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeUrlsFromCustomProjects(
+        ...args,
+      ),
+    ),
+  buildSavedTabsSnapshot: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).buildSavedTabsSnapshot(...args),
+    ),
+  reorderTabGroups: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).reorderTabGroups(...args),
+    ),
+  reorderParentCategories: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).reorderParentCategories(...args),
+    ),
+  removeSubCategoryFromTabGroups: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeSubCategoryFromTabGroups(
+        ...args,
+      ),
+    ),
+  reorderTabGroupUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).reorderTabGroupUrls(...args),
+    ),
+  loadTabGroupsWithUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).loadTabGroupsWithUrls(...args),
+    ),
+  loadTabGroupUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).loadTabGroupUrls(...args),
+    ),
+  findUrlRecordByUrl: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).findUrlRecordByUrl(...args),
+    ),
+  setCategoryKeywords: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).setCategoryKeywords(...args),
+    ),
+  renameParentCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).renameParentCategory(...args),
+    ),
+  addDomainToParentCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).addDomainToParentCategory(...args),
+    ),
+  removeDomainFromParentCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeDomainFromParentCategory(
+        ...args,
+      ),
+    ),
+  moveDomainBetweenCategories: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).moveDomainBetweenCategories(
+        ...args,
+      ),
+    ),
+  reorderDomainsInCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).reorderDomainsInCategory(...args),
+    ),
+  removeDomainsFromParentCategories: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeDomainsFromParentCategories(
+        ...args,
+      ),
+    ),
+  createParentCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).createParentCategory(...args),
+    ),
+  deleteParentCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteParentCategory(...args),
+    ),
+  assignDomainToCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).assignDomainToCategory(...args),
+    ),
+  createCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).createCustomProject(...args),
+    ),
+  deleteCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteCustomProject(...args),
+    ),
+  updateCustomProjectName: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).updateCustomProjectName(...args),
+    ),
+  addUrlToCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).addUrlToCustomProject(...args),
+    ),
+  removeUrlFromCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeUrlFromCustomProject(...args),
+    ),
+  removeUrlsFromCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeUrlsFromCustomProject(
+        ...args,
+      ),
+    ),
+  setCustomProjectUrlCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).setCustomProjectUrlCategory(
+        ...args,
+      ),
+    ),
+  updateCustomProjectCategoryOrder: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).updateCustomProjectCategoryOrder(
+        ...args,
+      ),
+    ),
+  reorderCustomProjectUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).reorderCustomProjectUrls(...args),
+    ),
+  renameCustomProjectCategory: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).renameCustomProjectCategory(
+        ...args,
+      ),
+    ),
+  updateCustomProjectKeywords: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).updateCustomProjectKeywords(
+        ...args,
+      ),
+    ),
+  addCategoryToCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).addCategoryToCustomProject(...args),
+    ),
+  removeCategoryFromCustomProject: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).removeCategoryFromCustomProject(
+        ...args,
+      ),
+    ),
+  getCustomProjects: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getCustomProjects(...args),
+    ),
+  getCustomProjectOrder: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getCustomProjectOrder(...args),
+    ),
+  getCustomProjectUndoSnapshot: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getCustomProjectUndoSnapshot(
+        ...args,
+      ),
+    ),
+  getCustomProjectRaws: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getCustomProjectRaws(...args),
+    ),
+  saveCustomProjectOrder: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).saveCustomProjectOrder(...args),
+    ),
+  saveCustomProjects: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).saveCustomProjects(...args),
+    ),
+  restoreCustomProjectsSnapshot: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).restoreCustomProjectsSnapshot(
+        ...args,
+      ),
+    ),
+  getProjectSearchUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getProjectSearchUrls(...args),
+    ),
+  getProjectUrls: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getProjectUrls(...args),
+    ),
+  getSavedTabsPageData: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getSavedTabsPageData(...args),
+    ),
+  getSavedTabs: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).getSavedTabs(...args),
+    ),
+  repairTabGroupParentCategoryIds: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).repairTabGroupParentCategoryIds(
+        ...args,
+      ),
+    ),
+})
+
 export const createPracticeComposition = (
   initialSeed: PracticeSeed = 'saved',
 ): PracticeComposition => {
@@ -238,44 +523,7 @@ export const createPracticeComposition = (
     source.queue = waitForPracticeWork(work)
     return work
   }
-  // A typed real use-case object supplies the operation table. Only dispatch is
-  // decorated: algorithms and domain rules remain the production implementations.
-  const target = createSavedTabsUseCases(
-    createNativeSavedTabsPersistenceAdapters(
-      current.state,
-      externalFor(current),
-    ),
-  )
-  // Hooks subscribe using these identities; a fresh function per access would
-  // reload modal state on every parent render and discard the user's selection.
-  const boundOperations = new Map<
-    PropertyKey,
-    (...args: readonly unknown[]) => Promise<unknown>
-  >()
-  const useCases = new Proxy(target, {
-    get: (operations, property): unknown => {
-      const operation: unknown = Reflect.get(operations, property)
-      if (typeof operation !== 'function') {
-        return operation
-      }
-      const cached = boundOperations.get(property)
-      if (cached) {
-        return cached
-      }
-      const boundOperation = async (...args: readonly unknown[]) =>
-        run(async (_session, repositories) => {
-          const bound = createSavedTabsUseCases(repositories)
-          const selected: unknown = Reflect.get(bound, property)
-          if (typeof selected !== 'function') {
-            throw new TypeError('Unknown Academy practice operation')
-          }
-          const result: unknown = Reflect.apply(selected, bound, args)
-          return result
-        })
-      boundOperations.set(property, boundOperation)
-      return boundOperation
-    },
-  })
+  const useCases = createPracticeUseCases(run)
   const recordHistory = async (query: string): Promise<string[]> => {
     ensureActive()
     const term = query.trim()

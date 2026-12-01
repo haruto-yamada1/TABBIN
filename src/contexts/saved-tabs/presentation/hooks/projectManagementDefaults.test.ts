@@ -28,18 +28,12 @@ const clickToastAction = async (): Promise<void> => {
 }
 
 describe('projectManagementDefaults', () => {
-  it('未注入use-case/queryはfail-fastする', () => {
-    const noops = Object.entries(defaults).filter(
-      ([name, value]) =>
-        name.startsWith('asyncNoop') && typeof value === 'function',
+  it('未注入で落ちる production default を公開しない (#1203)', () => {
+    const noops = Object.keys(defaults).filter((name) =>
+      name.startsWith('asyncNoop'),
     )
 
-    expect(noops).toHaveLength(19)
-    for (const [, noop] of noops) {
-      expect(() => Reflect.apply(noop, undefined, [])).toThrow(
-        /is not provided/,
-      )
-    }
+    expect(noops).toEqual([])
   })
 
   it('undo対象entityが無ければ復元しない', async () => {

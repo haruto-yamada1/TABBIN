@@ -298,7 +298,8 @@ export type SavedTabsUseCases = {
 }
 
 /** 読み取り操作は mutation capability と区別して注入する。 */
-export type SavedTabsQueryCapability = Pick<SavedTabsUseCases,
+export type SavedTabsQueryCapability = Pick<
+  SavedTabsUseCases,
   | 'buildSavedTabsSnapshot'
   | 'findUrlRecordByUrl'
   | 'getProjectSearchUrls'
@@ -313,7 +314,78 @@ export type SavedTabsQueryCapability = Pick<SavedTabsUseCases,
   | 'loadTabGroupsWithUrls'
 >
 
-type OperationPolicy = 'query' | 'atomic-command' | 'external-effect' | 'undoable-command' | 'optional-search'
+/** カテゴリ操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsCategoryCapability = Pick<
+  SavedTabsUseCases,
+  | 'addDomainToParentCategory'
+  | 'assignDomainToCategory'
+  | 'createParentCategory'
+  | 'deleteParentCategory'
+  | 'moveDomainBetweenCategories'
+  | 'removeDomainFromParentCategory'
+  | 'removeDomainsFromParentCategories'
+  | 'removeSubCategoryFromTabGroups'
+  | 'renameParentCategory'
+  | 'reorderDomainsInCategory'
+  | 'reorderParentCategories'
+  | 'setCategoryKeywords'
+  | 'syncCategoryAssignments'
+>
+
+/** プロジェクト操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsProjectCapability = Pick<
+  SavedTabsUseCases,
+  | 'addCategoryToCustomProject'
+  | 'addUrlToCustomProject'
+  | 'createCustomProject'
+  | 'deleteCustomProject'
+  | 'getCustomProjectOrder'
+  | 'getCustomProjectRaws'
+  | 'getCustomProjectUndoSnapshot'
+  | 'getCustomProjects'
+  | 'getProjectSearchUrls'
+  | 'getProjectUrls'
+  | 'moveUrlBetweenCustomProjects'
+  | 'removeCategoryFromCustomProject'
+  | 'removeUrlFromCustomProject'
+  | 'removeUrlsFromCustomProject'
+  | 'renameCustomProjectCategory'
+  | 'reorderCustomProjectUrls'
+  | 'restoreCustomProjectsSnapshot'
+  | 'saveCustomProjectOrder'
+  | 'saveCustomProjects'
+  | 'setCustomProjectUrlCategory'
+  | 'updateCustomProjectCategoryOrder'
+  | 'updateCustomProjectKeywords'
+  | 'updateCustomProjectName'
+>
+
+/** 保存 URL の開閉と復元だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsOpeningCapability = Pick<
+  SavedTabsUseCases,
+  | 'openAllSavedUrls'
+  | 'openSavedUrl'
+  | 'restoreOpenedUrlsSnapshot'
+  | 'restoreOpenedUrlsSnapshotView'
+>
+
+/**
+ * 検索 capability。`semanticSearch` は optional feature として明示し、
+ * 未提供時は呼び出し側が可用性を判定する。
+ */
+export type SavedTabsSearchCapability = Pick<
+  SavedTabsUseCases,
+  'getProjectSearchUrls'
+> & {
+  readonly semanticSearch?: SavedTabsUseCases['semanticSearch']
+}
+
+type OperationPolicy =
+  | 'query'
+  | 'atomic-command'
+  | 'external-effect'
+  | 'undoable-command'
+  | 'optional-search'
 
 /** 全 operation の分類をコンパイラで網羅する。 */
 export const savedTabsOperationPolicy = {
@@ -379,5 +451,9 @@ export const savedTabsOperationPolicy = {
   repairTabGroupParentCategoryIds: 'atomic-command',
 } as const satisfies Record<keyof SavedTabsUseCases, OperationPolicy>
 
-export const isSavedTabsQuery = (name: string): name is keyof SavedTabsQueryCapability =>
-  Object.entries(savedTabsOperationPolicy).some(([key, policy]) => key === name && policy === 'query')
+export const isSavedTabsQuery = (
+  name: string,
+): name is keyof SavedTabsQueryCapability =>
+  Object.entries(savedTabsOperationPolicy).some(
+    ([key, policy]) => key === name && policy === 'query',
+  )
