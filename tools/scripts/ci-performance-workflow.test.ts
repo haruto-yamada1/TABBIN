@@ -20,6 +20,7 @@ describe('CI performance quality and scheduling contract', () => {
     }[]
     const commands = jobs.flatMap((job) => job.steps.map((step) => step.run))
     expect(commands.filter((run) => run?.startsWith('bun run test'))).toEqual([
+      'bun run test:vitest-ci-contract',
       'bun run test:production-artifact-upgrade',
       'bun run test:coverage',
       'bun run test:indexeddb:browsers',

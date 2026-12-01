@@ -1,3 +1,4 @@
+// @tabbin-test-environment dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 type ProfilerGlobal = typeof globalThis & {
