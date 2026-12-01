@@ -119,8 +119,135 @@ describe('dependency-cruiser architecture rules', () => {
       name: 'legacy Academy domain to infrastructure',
       rule: 'no-academy-domain-to-outer-layer',
       files: {
-        'src/features/academy/domain/policy.ts': "import '../infrastructure/adapter'\n",
-        'src/features/academy/infrastructure/adapter.ts': 'export const adapter = 1\n',
+        'src/features/academy/domain/policy.ts':
+          "import '../infrastructure/adapter'\n",
+        'src/features/academy/infrastructure/adapter.ts':
+          'export const adapter = 1\n',
+      },
+    },
+    {
+      name: 'domain dependencies on storage runtime outside the allowlist',
+      rule: 'no-foo-domain-outside-allowlist',
+      files: {
+        'src/lib/storage/zod-storage.ts': 'export const schema = 1\n',
+        'src/contexts/foo/domain/entity.ts':
+          "import '../../../lib/storage/zod-storage'\n",
+      },
+    },
+    {
+      name: 'domain dependencies on a legacy feature outside the allowlist',
+      rule: 'no-foo-domain-outside-allowlist',
+      files: {
+        'src/features/ai-chat/lib/presets.ts': 'export const presets = 1\n',
+        'src/contexts/foo/domain/entity.ts':
+          "import '../../../features/ai-chat/lib/presets'\n",
+      },
+    },
+    {
+      name: 'application dependencies on a legacy feature outside the allowlist',
+      rule: 'no-foo-application-outside-allowlist',
+      files: {
+        'src/features/bar/baz.ts': 'export const baz = 1\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import '../../../features/bar/baz'\n",
+      },
+    },
+    {
+      name: 'new context domain dependencies on shared UI (auto-applied allowlist)',
+      rule: 'no-analytics-domain-outside-allowlist',
+      files: {
+        'src/components/Button.ts': 'export const Button = 1\n',
+        'src/contexts/analytics/domain/entity.ts':
+          "import '../../../components/Button'\n",
+      },
+    },
+    {
+      name: 'type-only inner layer dependencies on entrypoints',
+      rule: 'no-inner-layer-to-composition-or-entrypoints',
+      files: {
+        'src/entrypoints/background.ts': 'export interface Root {}\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import type { Root } from '../../../entrypoints/background'\nexport type UseCaseRoot = Root\n",
+      },
+    },
+    {
+      name: 'dynamic import of infrastructure from domain',
+      rule: 'no-infrastructure-construction-outside-composition',
+      files: {
+        'src/contexts/foo/infrastructure/repository.ts':
+          'export const repository = 1\n',
+        'src/contexts/foo/domain/entity.ts':
+          "export const load = () => import('../infrastructure/repository')\n",
+      },
+    },
+    {
+      name: 'public-api re-export of an infrastructure implementation',
+      rule: 'no-public-api-to-outer-layer',
+      files: {
+        'src/contexts/foo/infrastructure/repository.ts':
+          'export const repository = 1\n',
+        'src/contexts/foo/public-api.ts':
+          "export { repository } from './infrastructure/repository'\n",
+      },
+    },
+    {
+      name: 'public-api re-export of another context internal',
+      rule: 'no-foo-to-other-context-internal',
+      files: {
+        'src/contexts/bar/domain/entity.ts': 'export const entity = 1\n',
+        'src/contexts/foo/public-api.ts':
+          "export { entity } from '../bar/domain/entity'\n",
+      },
+    },
+    {
+      name: 'pure shared utility dependencies on a business context',
+      rule: 'no-pure-shared-to-business',
+      files: {
+        'src/contexts/foo/domain/entity.ts': 'export const entity = 1\n',
+        'src/utils/helper.ts': "import '../contexts/foo/domain/entity'\n",
+      },
+    },
+    {
+      name: 'baselined aiChatTools dependencies on a feature outside i18n',
+      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      files: {
+        'src/features/other/thing.ts': 'export const thing = 1\n',
+        'src/constants/aiChatTools.ts': "import '../features/other/thing'\n",
+      },
+    },
+    {
+      name: 'academy domain dependencies on composition',
+      rule: 'no-academy-domain-outside-allowlist',
+      files: {
+        'src/app/composition/root.ts': 'export const root = 1\n',
+        'src/features/academy/domain/policy.ts':
+          "import '../../../app/composition/root'\n",
+      },
+    },
+    {
+      name: 'academy application dependencies on infrastructure',
+      rule: 'no-academy-application-outside-allowlist',
+      files: {
+        'src/features/academy/infrastructure/adapter.ts':
+          'export const adapter = 1\n',
+        'src/features/academy/application/useCase.ts':
+          "import '../infrastructure/adapter'\n",
+      },
+    },
+    {
+      name: 'production dependencies on a context testing fixture',
+      rule: 'no-production-to-test-fixtures',
+      files: {
+        'src/contexts/foo/testing/fixture.ts': 'export const fixture = 1\n',
+        'src/lib/prod.ts': "import '../contexts/foo/testing/fixture'\n",
+      },
+    },
+    {
+      name: 'production dependencies on a test file',
+      rule: 'no-production-to-test-fixtures',
+      files: {
+        'src/lib/helper.test.ts': 'export const helperTest = 1\n',
+        'src/lib/prod.ts': "import './helper.test'\n",
       },
     },
     {
@@ -555,6 +682,47 @@ describe('dependency-cruiser architecture rules', () => {
       'src/contexts/foo/infrastructure/repository.ts':
         'export const repository = 1\n',
       'src/contexts/foo/infrastructure/adapter.ts': "import './repository'\n",
+    })
+
+    expect(result).toEqual({ status: 0, output: '' })
+  })
+
+  it('allows domain dependencies on approved pure shared types', () => {
+    const result = cruise({
+      'src/lib/persistence/jsonValue.ts': 'export type JsonValue = string\n',
+      'src/contexts/foo/domain/entity.ts':
+        "import type { JsonValue } from '../../../lib/persistence/jsonValue'\nexport type EntityValue = JsonValue\n",
+    })
+
+    expect(result).toEqual({ status: 0, output: '' })
+  })
+
+  it('allows application dependencies on approved pure shared utilities', () => {
+    const result = cruise({
+      'src/utils/handlePromiseSettlement.ts':
+        'export const settle = (): void => {}\n',
+      'src/contexts/foo/application/useCase.ts':
+        "import '../../../utils/handlePromiseSettlement'\n",
+    })
+
+    expect(result).toEqual({ status: 0, output: '' })
+  })
+
+  it('allows academy application dependencies on a context public API', () => {
+    const result = cruise({
+      'src/contexts/saved-tabs/public-api.ts':
+        'export interface SavedTabsApi {}\n',
+      'src/features/academy/application/dto.ts':
+        "import type { SavedTabsApi } from '../../../contexts/saved-tabs/public-api'\nexport type AcademyDto = SavedTabsApi\n",
+    })
+
+    expect(result).toEqual({ status: 0, output: '' })
+  })
+
+  it('allows test files to depend on testing fixtures', () => {
+    const result = cruise({
+      'src/contexts/foo/testing/fixture.ts': 'export const fixture = 1\n',
+      'src/lib/prod.test.ts': "import '../contexts/foo/testing/fixture'\n",
     })
 
     expect(result).toEqual({ status: 0, output: '' })
