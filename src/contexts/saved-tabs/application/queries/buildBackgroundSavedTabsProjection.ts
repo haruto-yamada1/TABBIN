@@ -1,8 +1,21 @@
-import type { PersistenceV2CollectionMembership, PersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import type {
+  SavedTabsAnalyticsRecord,
+  SavedTabsInsightRecord,
+} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
+import type {
+  PersistenceV2CollectionMembership,
+  PersistenceV2Snapshot,
+} from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { toHostname } from '@/utils/domain-normalize'
-import type { SavedTabsAnalyticsRecord, SavedTabsInsightRecord } from '../ports/BackgroundSavedTabsDataPlane'
 
 const unique = (values: readonly string[]): string[] => [...new Set(values)]
+
+/** 空文字・未設定のIDは未解決として、IDから対象を引く。 */
+const resolveByOptionalId = <Value>(
+  map: ReadonlyMap<string, Value>,
+  id: string | undefined,
+): Value | undefined =>
+  id !== undefined && id !== '' ? map.get(id) : undefined
 
 export const buildInsightRecords = (
   snapshot: PersistenceV2Snapshot,
@@ -41,13 +54,13 @@ export const buildInsightRecords = (
         parentCategories: unique(
           domainMemberships.flatMap(({ collectionId }) => {
             const groupId = collections.get(collectionId)?.groupId
-            const group = groupId ? groups.get(groupId) : undefined
+            const group = resolveByOptionalId(groups, groupId)
             return group ? [group.name] : []
           }),
         ),
         projectCategories: unique(
           customMemberships.flatMap(({ categoryId }) => {
-            const category = categoryId ? categories.get(categoryId) : undefined
+            const category = resolveByOptionalId(categories, categoryId)
             return category ? [category.name] : []
           }),
         ),
@@ -68,7 +81,7 @@ export const buildInsightRecords = (
         ),
         subCategories: unique(
           domainMemberships.flatMap(({ categoryId }) => {
-            const category = categoryId ? categories.get(categoryId) : undefined
+            const category = resolveByOptionalId(categories, categoryId)
             return category ? [category.name] : []
           }),
         ),
@@ -129,12 +142,8 @@ export const buildAnalyticsRecords = (
       if (!collection || !url) {
         return []
       }
-      const category = membership.categoryId
-        ? categories.get(membership.categoryId)
-        : undefined
-      const group = collection.groupId
-        ? groups.get(collection.groupId)
-        : undefined
+      const category = resolveByOptionalId(categories, membership.categoryId)
+      const group = resolveByOptionalId(groups, collection.groupId)
       const isDomain = collection.definition.type === 'domain'
       return [
         {
@@ -161,4 +170,3 @@ export const buildAnalyticsRecords = (
       left.savedAt - right.savedAt || left.eventId.localeCompare(right.eventId),
   )
 }
-

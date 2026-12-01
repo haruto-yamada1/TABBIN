@@ -1,14 +1,31 @@
 import type { ExpiredUrlRecoveryDto } from '@/contexts/saved-tabs/application/dto/ExpiredUrlRecoveryDto'
+import type {
+  BackgroundSavedTabInput,
+  BackgroundSavedTabsDataPlane,
+} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
+import type { NativeSession } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSession'
 import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
+import {
+  buildAnalyticsRecords,
+  buildInsightRecords,
+} from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjection'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
-import { discardExpiredUrls, expireSavedUrls, isRecoverableExpiredUrl, getRecoverableExpiredUrls, restoreExpiredUrls } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
+import {
+  discardExpiredUrls,
+  expireSavedUrls,
+  isRecoverableExpiredUrl,
+  getRecoverableExpiredUrls,
+  restoreExpiredUrls,
+} from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
 import type { ExpiredUrlRecoveryState } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
 import { BACKUP_RESOURCE_LIMITS } from '@/lib/persistence/backupResourcePolicy'
 
-import type { BackgroundSavedTabInput, BackgroundSavedTabsDataPlane } from '../ports/BackgroundSavedTabsDataPlane'
-import type { NativeSession } from '../ports/BackgroundSavedTabsSession'
-import { buildAnalyticsRecords, buildInsightRecords } from '../queries/buildBackgroundSavedTabsProjection'
-import { ensureUncategorizedCollection, removeSelectedUrls, saveTabs, validUrlIdentityKey } from './BackgroundSavedTabsMutations'
+import {
+  ensureUncategorizedCollection,
+  removeSelectedUrls,
+  saveTabs,
+  validUrlIdentityKey,
+} from './BackgroundSavedTabsMutations'
 
 export type CreateBackgroundSavedTabsIndexedDbDataPlaneOptions = {
   readonly idGenerator: () => string
@@ -64,7 +81,7 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
   discardExpiredUrls: async (ids) =>
     session.runWithExpiredUrls((state) => {
       const outcome = discardExpiredUrls(state.expiredUrls, new Set(ids), now())
-      state.expiredUrls = outcome.expiredUrls
+      Object.assign(state, { expiredUrls: outcome.expiredUrls })
       return outcome.removedCount
     }),
   listExpiredUrls: async () => {
@@ -85,7 +102,9 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       records.some((record) => !isRecoverableExpiredUrl(record, currentTime))
     ) {
       await session.runWithExpiredUrls((state) => {
-        state.expiredUrls = getRecoverableExpiredUrls(state.expiredUrls, now())
+        Object.assign(state, {
+          expiredUrls: getRecoverableExpiredUrls(state.expiredUrls, now()),
+        })
       })
     }
   },
@@ -111,7 +130,7 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
     }),
   removeUrl: async (url, urlRecordId, options = {}) => {
     const identity = validUrlIdentityKey(url)
-    if (!identity) {
+    if (identity === null || identity === '') {
       return 0
     }
     return session.run((state) => {
@@ -144,22 +163,24 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
     ),
   restoreUndoSnapshot: async (snapshot) =>
     session.run((state) => {
-      state.categories = [...structuredClone(snapshot.savedTabs.categories)]
-      state.collections = [...structuredClone(snapshot.savedTabs.collections)]
-      state.groups = [...structuredClone(snapshot.savedTabs.groups)]
-      state.memberships = [...structuredClone(snapshot.savedTabs.memberships)]
-      state.urls = [...structuredClone(snapshot.savedTabs.urls)]
+      Object.assign(state, {
+        categories: [...structuredClone(snapshot.savedTabs.categories)],
+        collections: [...structuredClone(snapshot.savedTabs.collections)],
+        groups: [...structuredClone(snapshot.savedTabs.groups)],
+        memberships: [...structuredClone(snapshot.savedTabs.memberships)],
+        urls: [...structuredClone(snapshot.savedTabs.urls)],
+      })
     }),
   saveTabs: async (tabs, options = {}) =>
     session.run((state) => {
-      if (options.preserveExisting) {
+      if (options.preserveExisting === true) {
         const existingIdentities = new Set(
           state.urls.map(({ normalizedUrl }) => normalizedUrl),
         )
         const distinctTabs = new Map<string, BackgroundSavedTabInput>()
         for (const tab of tabs) {
           const identity = validUrlIdentityKey(tab.url ?? '')
-          if (identity) {
+          if (identity !== null && identity !== '') {
             distinctTabs.set(identity, tab)
           }
         }
@@ -202,16 +223,18 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       if (urlIds.size === 0) {
         return { success: false }
       }
-      state.urls = state.urls.map((url) =>
-        urlIds.has(url.id)
-          ? {
-              ...url,
-              lastSavedAt: timestamp,
-              lastSavedAtProvenance: 'exact',
-              updatedAt: timestamp,
-            }
-          : url,
-      )
+      Object.assign(state, {
+        urls: state.urls.map((url) =>
+          urlIds.has(url.id)
+            ? {
+                ...url,
+                lastSavedAt: timestamp,
+                lastSavedAtProvenance: 'exact',
+                updatedAt: timestamp,
+              }
+            : url,
+        ),
+      })
       return { success: true }
     }),
 })

@@ -1,10 +1,18 @@
-import type { PersistenceV2Collection, PersistenceV2CollectionMembership, PersistenceV2Snapshot, PersistenceV2Url } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import type { BackgroundSavedTabInput } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
+import type { SavedTabsMutableState } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSession'
+import type {
+  PersistenceV2Collection,
+  PersistenceV2CollectionMembership,
+  PersistenceV2Snapshot,
+  PersistenceV2Url,
+} from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { PERSISTENCE_V2_ORDERING_POLICY } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
-import { includesKeyword, projectMatches } from '@/contexts/saved-tabs/domain/services/ProjectKeywordMatchingPolicy'
+import {
+  includesKeyword,
+  projectMatches,
+} from '@/contexts/saved-tabs/domain/services/ProjectKeywordMatchingPolicy'
 import { createUrlIdentityKey } from '@/contexts/saved-tabs/domain/services/UrlIdentityPolicy'
 import { toHostname } from '@/utils/domain-normalize'
-import type { BackgroundSavedTabInput } from '../ports/BackgroundSavedTabsDataPlane'
-import type { SavedTabsMutableState } from '../ports/BackgroundSavedTabsSession'
 
 export const validUrlIdentityKey = (rawUrl: string): string | null => {
   try {
@@ -42,12 +50,14 @@ const removeEmptyDomainCollections = (
   if (removedCollectionIds.size === 0) {
     return
   }
-  state.collections = state.collections.filter(
-    ({ id }) => !removedCollectionIds.has(id),
-  )
-  state.categories = state.categories.filter(
-    ({ collectionId }) => !removedCollectionIds.has(collectionId),
-  )
+  Object.assign(state, {
+    categories: state.categories.filter(
+      ({ collectionId }) => !removedCollectionIds.has(collectionId),
+    ),
+    collections: state.collections.filter(
+      ({ id }) => !removedCollectionIds.has(id),
+    ),
+  })
 }
 
 export const removeSelectedUrls = (
@@ -60,14 +70,17 @@ export const removeSelectedUrls = (
   if (removedIds.size === 0) {
     return 0
   }
-  state.urls = state.urls.filter(({ id }) => !removedIds.has(id))
   const affectedCollectionIds = new Set<string>()
-  state.memberships = state.memberships.filter(({ collectionId, urlId }) => {
+  const memberships = state.memberships.filter(({ collectionId, urlId }) => {
     if (!removedIds.has(urlId)) {
       return true
     }
     affectedCollectionIds.add(collectionId)
     return false
+  })
+  Object.assign(state, {
+    memberships,
+    urls: state.urls.filter(({ id }) => !removedIds.has(id)),
   })
   removeEmptyDomainCollections(state, affectedCollectionIds)
   return removedIds.size
@@ -127,7 +140,7 @@ const ensureUrl = (
 ): PersistenceV2Url => {
   const { idGenerator, preserveExistingTitle, timestamp } = options
   const normalizedUrl = validUrlIdentityKey(input.url)
-  if (!normalizedUrl) {
+  if (normalizedUrl === null || normalizedUrl === '') {
     throw new TypeError('A valid normalized URL is required.')
   }
   const existing = state.urls.find((url) => url.normalizedUrl === normalizedUrl)
@@ -142,9 +155,9 @@ const ensureUrl = (
       updatedAt: timestamp,
       url: normalizedUrl,
     }
-    state.urls = state.urls.map((url) =>
-      url.id === existing.id ? updated : url,
-    )
+    Object.assign(state, {
+      urls: state.urls.map((url) => (url.id === existing.id ? updated : url)),
+    })
     return updated
   }
   const created: PersistenceV2Url = {
@@ -204,19 +217,25 @@ const upsertMembership = (
       membership.collectionId === collection.id && membership.urlId === url.id,
   )
   if (current) {
-    if (categoryId && current.categoryId !== categoryId) {
-      state.memberships = state.memberships.map((membership) =>
-        membership === current
-          ? { ...membership, categoryId, updatedAt: timestamp }
-          : membership,
-      )
+    if (
+      categoryId !== undefined &&
+      categoryId !== '' &&
+      current.categoryId !== categoryId
+    ) {
+      Object.assign(state, {
+        memberships: state.memberships.map((membership) =>
+          membership === current
+            ? { ...membership, categoryId, updatedAt: timestamp }
+            : membership,
+        ),
+      })
     }
     return
   }
   state.memberships.push({
     addedAt: timestamp,
     addedAtProvenance: 'exact',
-    ...(categoryId ? { categoryId } : {}),
+    ...(categoryId !== undefined && categoryId !== '' ? { categoryId } : {}),
     collectionId: collection.id,
     sortOrder: nextSortOrder(collectionMemberships(state, collection.id)),
     updatedAt: timestamp,
@@ -241,7 +260,7 @@ export const saveTabs = (
   const uniqueTabs = new Map<string, Required<BackgroundSavedTabInput>>()
   for (const tab of tabs) {
     const url = validUrlIdentityKey(tab.url ?? '')
-    if (url) {
+    if (url !== null && url !== '') {
       uniqueTabs.set(url, { title: tab.title ?? '', url })
     }
   }
@@ -298,20 +317,26 @@ export const saveTabs = (
           return collection?.definition.type === 'custom'
         })?.collectionId
       : undefined
-    state.memberships = state.memberships.filter(({ collectionId, urlId }) => {
-      const collection = state.collections.find(({ id }) => id === collectionId)
-      return urlId !== url.id || collection?.definition.type !== 'custom'
+    Object.assign(state, {
+      memberships: state.memberships.filter(({ collectionId, urlId }) => {
+        const collection = state.collections.find(
+          ({ id }) => id === collectionId,
+        )
+        return urlId !== url.id || collection?.definition.type !== 'custom'
+      }),
     })
     const project =
       customCollections.find((collection) =>
         projectMatches(collection, url.title, url.url, toHostname(url.url)),
       ) ?? uncategorized
     upsertMembership(state, project, url, { timestamp })
-    state.collections = state.collections.map((collection) =>
-      collection.id === project.id
-        ? { ...collection, updatedAt: timestamp }
-        : collection,
-    )
+    Object.assign(state, {
+      collections: state.collections.map((collection) =>
+        collection.id === project.id
+          ? { ...collection, updatedAt: timestamp }
+          : collection,
+      ),
+    })
     if (isExisting) {
       if (previousProjectId === project.id) {
         resavedRefreshedCount += 1
@@ -326,4 +351,3 @@ export const saveTabs = (
     savedUrls: [...uniqueTabs.keys()],
   }
 }
-
