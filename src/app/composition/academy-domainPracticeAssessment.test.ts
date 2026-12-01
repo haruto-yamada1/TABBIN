@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { createPracticeComposition } from '@/app/composition/createPracticeComposition'
-import type { PracticeSnapshotDto } from '@/features/academy/application/dto/PracticeSessionDto'
-import { isDomainPracticeStepComplete } from '@/features/academy/application/services/DomainPracticeAssessmentService'
-import { getDomainPracticeSteps } from '@/features/academy/domain/domainPracticeLessons'
-import { createPracticeSeed } from '@/features/academy/infrastructure/practice/practiceSeed'
+import type { PracticeSnapshotDto } from '@/contexts/academy/application/dto/PracticeSessionDto'
+import { isDomainPracticeStepComplete } from '@/contexts/academy/application/services/DomainPracticeAssessmentService'
+import { getDomainPracticeSteps } from '@/contexts/academy/domain/domainPracticeLessons'
+import { createPracticeSeed } from '@/contexts/academy/infrastructure/practice/practiceSeed'
 
 const snapshot = () => createPracticeSeed('saved')
 const complete = (

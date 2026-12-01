@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
+import { emptyAcademyState } from '@/contexts/academy/domain/AcademyProgressRepository'
 import type {
   AcademyProgressRepository,
   AcademyState,
-} from '@/features/academy/domain/AcademyProgressRepository'
+} from '@/contexts/academy/domain/AcademyProgressRepository'
 import {
   lessonProgressSchema,
   videoEvidenceSchema,
-} from '@/features/academy/domain/academySchemas'
+} from '@/contexts/academy/domain/academySchemas'
 import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
 
 export const ACADEMY_PROGRESS_KEY = 'academyProgressV1'

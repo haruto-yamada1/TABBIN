@@ -13,7 +13,7 @@ import type {
   PracticeSeed,
   PracticeSnapshotDto,
 } from '@/features/academy/application/dto/PracticeSessionDto'
-import { createPracticeSeed } from '@/features/academy/infrastructure/practice/practiceSeed'
+import { createPracticeSeed } from '@/contexts/academy/infrastructure/practice/practiceSeed'
 
 const PRACTICE_TIME = 1_700_000_000_000
 const PRACTICE_HISTORY_LIMIT = 50

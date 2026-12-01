@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   AcademyPorts,
   LessonAttempt,
-} from '@/features/academy/application/ports/AcademyPorts'
-import { createGetAcademyProgressUseCase } from '@/features/academy/application/use-cases/GetAcademyProgressUseCase'
-import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { createChromeAcademyProgressRepository } from '@/features/academy/infrastructure/ChromeAcademyProgressRepository'
+} from '@/contexts/academy/application/ports/AcademyPorts'
+import { createGetAcademyProgressUseCase } from '@/contexts/academy/application/use-cases/GetAcademyProgressUseCase'
+import { createRecordVideoProgressUseCase } from '@/contexts/academy/application/use-cases/RecordVideoProgressUseCase'
+import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
+import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
+import { createChromeAcademyProgressRepository } from '@/contexts/academy/infrastructure/ChromeAcademyProgressRepository'
 
 const setup = (japaneseDuration = 60, initial?: unknown) => {
   const base = ACADEMY_LESSONS.find(

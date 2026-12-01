@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import type { LessonProgress } from '@/features/academy/domain/academySchemas'
+import { emptyAcademyState } from '@/contexts/academy/domain/AcademyProgressRepository'
+import type { LessonProgress } from '@/contexts/academy/domain/academySchemas'
 import {
   ACADEMY_PROGRESS_KEY,
   ACADEMY_PROGRESS_LOCK,
   ACADEMY_PROGRESS_MAX_BYTES,
   AcademyPersistenceError,
   createChromeAcademyProgressRepository,
-} from '@/features/academy/infrastructure/ChromeAcademyProgressRepository'
+} from '@/contexts/academy/infrastructure/ChromeAcademyProgressRepository'
 import { handlePromiseSettlement } from '@/utils/handlePromiseSettlement'
 
 const chromeStorage = vi.hoisted(() => ({

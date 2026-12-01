@@ -6,7 +6,7 @@ import { createResetProgressUseCase } from '@/contexts/academy/application/use-c
 import { createSkipLessonUseCase } from '@/contexts/academy/application/use-cases/SkipLessonUseCase'
 import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
 import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
-import { createChromeAcademyProgressRepository } from '@/features/academy/infrastructure/ChromeAcademyProgressRepository'
+import { createChromeAcademyProgressRepository } from '@/contexts/academy/infrastructure/ChromeAcademyProgressRepository'
 
 export const createAcademyUseCases = () => {
   const ports = {

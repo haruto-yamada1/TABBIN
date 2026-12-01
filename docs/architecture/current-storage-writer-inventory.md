@@ -128,7 +128,7 @@ returns to the default order; preferences for absent IDs remain inert.
 
 | REVIEW-REMINDER-SCHEDULE | reviewReminderAlarmTimeZone | scheduled maintenance | background | saveReviewReminderAlarmTimeZone | `src/lib/storage/review-reminders.ts` | alarm timezone | alarm timezone | No | Serialized background flow | None | One timezone string | Settings independent | None | Chrome control state |
 
-| ACADEMY-PROGRESS | academyProgressV1 | explicit mutation | Academy pages | Academy application commands | `src/features/academy/infrastructure/ChromeAcademyProgressRepository.ts` | Academy progress key | Academy progress key | Yes | Exclusive Web Lock + validated RMW | None | 256 lessons / 512 KiB | Strict schema; raw rescue; explicit migration/reset | Read on demand; no domain invalidation | Chrome device-local learning state; outside Backup V2 |
+| ACADEMY-PROGRESS | academyProgressV1 | explicit mutation | Academy pages | Academy application commands | `src/contexts/academy/infrastructure/ChromeAcademyProgressRepository.ts` | Academy progress key | Academy progress key | Yes | Exclusive Web Lock + validated RMW | None | 256 lessons / 512 KiB | Strict schema; raw rescue; explicit migration/reset | Read on demand; no domain invalidation | Chrome device-local learning state; outside Backup V2 |
 
 | UI-SAVED-TAB-TITLE | savedTabTitleIndicatorEnabled | ui sync | options/background | setSavedTabTitleEnabled | `src/lib/storage/saved-tab-title-indicator.ts` | One boolean preference | One boolean preference | No | Single-key write | UI state | One boolean | Device-local; explicit user grant before enabling; permission revocation disables | Chrome onChanged | Chrome UI preference; excluded from userSettings, Backup V2 and recovery |
 
@@ -163,7 +163,7 @@ in a background tab when the release notice is due.
 
 ## Mutation files
 
-- `src/features/academy/infrastructure/ChromeAcademyProgressRepository.ts`
+- `src/contexts/academy/infrastructure/ChromeAcademyProgressRepository.ts`
 - `src/app/composition/aiConversationHistoryDataPlane.ts`
 - `src/components/ThemeProvider.tsx`
 - `src/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsExternalDeps.ts`

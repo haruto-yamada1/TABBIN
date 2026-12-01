@@ -3,7 +3,7 @@ import { createGetAcademyProgressUseCase } from '@/features/academy/application/
 import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
 import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
 import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { createChromeAcademyProgressRepository } from '@/features/academy/infrastructure/ChromeAcademyProgressRepository'
+import { createChromeAcademyProgressRepository } from '@/contexts/academy/infrastructure/ChromeAcademyProgressRepository'
 
 const useCases = createAcademyUseCases()
 const firstLessonId = 'pin-extension'
