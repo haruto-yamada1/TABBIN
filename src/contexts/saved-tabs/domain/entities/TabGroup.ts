@@ -12,7 +12,7 @@ import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedA
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import { createTabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
 import type { TabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
-import { normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
+import { normalizeCollectionCategories, normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -82,6 +82,9 @@ export const createTabGroup = (input: CreateTabGroupInput): TabGroup => {
   const domain = createDomainName(input.collection.definition.domain)
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
+  if (!Number.isSafeInteger(input.collection.sortOrder) || createdAt > updatedAt) {
+    throw new SavedTabsDomainError('TabGroup の順序または時刻が不正です', 'INVALID_TAB_GROUP')
+  }
   const { groupId: inputGroupId, ...inputCollection } = input.collection
   const groupId =
     inputGroupId === undefined
@@ -102,12 +105,7 @@ export const createTabGroup = (input: CreateTabGroupInput): TabGroup => {
       name: createCategoryName(input.collection.name),
       updatedAt,
     },
-    collectionCategories: input.collectionCategories.map((category) => ({
-      ...category,
-      collectionId: id,
-      keywords: [...category.keywords],
-      name: createCategoryName(category.name),
-    })),
+    collectionCategories: normalizeCollectionCategories('TabGroup', id, input.collectionCategories, memberships),
     id,
     memberships,
     savedAt: createdAt,
@@ -136,7 +134,7 @@ export const assignTabGroupToCollectionGroup = (
     ...group,
     collection: {
       ...collection,
-      ...(nextGroupId === undefined ? {} : { groupId: nextGroupId }),
+      ...(nextGroupId === undefined ? {} : { groupId: createParentCategoryId(nextGroupId) }),
     },
   }
 }

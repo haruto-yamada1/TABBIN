@@ -11,7 +11,7 @@ import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-object
 import type { CustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
-import { normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
+import { normalizeCollectionCategories, normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -85,34 +85,16 @@ export const createCustomProject = (
   const name = createCategoryName(input.collection.name)
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
+  if (!Number.isSafeInteger(input.collection.sortOrder) || createdAt > updatedAt) {
+    throw new SavedTabsDomainError('CustomProject の順序または時刻が不正です', 'INVALID_CUSTOM_PROJECT')
+  }
   const { groupId, ...inputCollection } = input.collection
   const memberships = normalizeCollectionMemberships(
     'CustomProject',
     id,
     input.memberships,
   )
-  const seenCategoryIds = new Set<string>()
-  const collectionCategories = input.collectionCategories.map((category) => {
-    if (category.collectionId !== id) {
-      throw new SavedTabsDomainError(
-        'CustomProject の category が別の collection を参照しています',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    if (seenCategoryIds.has(category.id)) {
-      throw new SavedTabsDomainError(
-        'CustomProject の categories に重複があります',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    seenCategoryIds.add(category.id)
-    return {
-      ...category,
-      collectionId: id,
-      keywords: [...category.keywords],
-      name: createCategoryName(category.name),
-    }
-  })
+  const collectionCategories = normalizeCollectionCategories('CustomProject', id, input.collectionCategories, memberships)
   return {
     collection: {
       ...inputCollection,

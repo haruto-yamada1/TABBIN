@@ -203,7 +203,7 @@ const createTabGroupRepository = (
       removeCollections(state, new Set(ids))
     },
     saveAll: async (groups) => {
-      replaceCollectionAggregates(state, 'domain', groups)
+      replaceCollectionAggregates(state, 'domain', groups.map(createTabGroup))
     },
   }
 }
@@ -238,10 +238,10 @@ const createCustomProjectRepository = (
       removeCollections(state, new Set(ids))
     },
     restoreAllRaw: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(state, 'custom', projects.map(createCustomProject))
     },
     saveAll: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(state, 'custom', projects.map(createCustomProject))
     },
     saveOrder: async (order) => {
       const indexById = new Map<string, number>(
