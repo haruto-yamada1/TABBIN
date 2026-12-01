@@ -16,7 +16,7 @@ import {
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
 } from '@/features/academy/domain/academyCatalog'
-import * as lessonGuides from '@/features/academy/presentation/academyLessonGuide'
+import * as lessonGuides from '@/contexts/academy/presentation/academyLessonGuide'
 
 import { captionsVtt } from './pipeline/artifacts'
 import { parseScenario } from './pipeline/scenario'
@@ -59,7 +59,7 @@ const fixture = () => {
     'export const Controls = () => <button data-tour="academy-restore-tabs" />',
   )
   write(
-    'src/features/academy/presentation/useScreenGuideController.ts',
+    'src/contexts/academy/presentation/useScreenGuideController.ts',
     'export const selector = \'[data-tour="academy-restore-tabs"]\'',
   )
   const video = strToU8('0000ftypminimal-test-video')
@@ -143,7 +143,7 @@ describe('Academy integrated quality contracts', () => {
   it('checks read-only guide targets independently from practice step targets', () => {
     const context = fixture()
     context.write(
-      'src/features/academy/presentation/useScreenGuideController.ts',
+      'src/contexts/academy/presentation/useScreenGuideController.ts',
       'export const selector = \'[data-tour="removed-live-target"]\'',
     )
     expect(() => verifyAcademyQuality(context.options)).toThrow(

@@ -12,8 +12,8 @@ import { useSavedTabsController } from '@/contexts/saved-tabs/presentation/contr
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
 import { canPracticeWithSamples } from '@/features/academy/application/services/AcademyPracticeService'
 import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { PracticeLessonGuide } from '@/features/academy/presentation/PracticeLessonGuide'
-import { practiceMessages } from '@/features/academy/presentation/practiceMessages'
+import { PracticeLessonGuide } from '@/contexts/academy/presentation/PracticeLessonGuide'
+import { practiceMessages } from '@/contexts/academy/presentation/practiceMessages'
 import { useI18n } from '@/features/i18n/context/I18nContext'
 import { RenderErrorBoundary } from '@/lib/react/RenderErrorBoundary'
 

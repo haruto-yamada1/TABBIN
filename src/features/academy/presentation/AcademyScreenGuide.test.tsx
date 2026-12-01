@@ -6,7 +6,7 @@ import { ACTIONS, EVENTS } from 'react-joyride'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AcademyScreenGuide } from './AcademyScreenGuide'
-import type { useScreenGuideController } from './useScreenGuideController'
+import type { useScreenGuideController } from '@/contexts/academy/presentation/useScreenGuideController'
 
 type Controller = ReturnType<typeof useScreenGuideController>
 type TooltipViewProps = {
@@ -26,7 +26,7 @@ let joyride: JoyrideViewProps | null
 let reducedMotion = false
 let language: 'ja' | 'en' = 'en'
 
-vi.mock('./useScreenGuideController', () => ({
+vi.mock('@/contexts/academy/presentation/useScreenGuideController', () => ({
   useScreenGuideController: () => controller,
 }))
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
