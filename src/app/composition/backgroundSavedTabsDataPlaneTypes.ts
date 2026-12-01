@@ -1,10 +1,9 @@
-import type { ExpiredUrlRecoveryDto } from '@/contexts/saved-tabs/application/dto/ExpiredUrlRecoveryDto'
-import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
-
 import type {
   SavedTabsAnalyticsRecord,
   SavedTabsInsightRecord,
 } from '@/contexts/analytics/public-api'
+import type { ExpiredUrlRecoveryDto } from '@/contexts/saved-tabs/application/dto/ExpiredUrlRecoveryDto'
+import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 
 export type {
   SavedTabsAnalyticsMetric,

@@ -3,6 +3,7 @@ import { createLoadAnalyticsRecordsQuery } from '@/contexts/analytics/public-api
 import { getUserSettings } from '@/lib/storage/settings'
 
 export const loadAnalyticsRecords = createLoadAnalyticsRecordsQuery({
-  readRecords: () => getBackgroundSavedTabsDataPlane().readAnalyticsRecords(),
+  readRecords: async () =>
+    getBackgroundSavedTabsDataPlane().readAnalyticsRecords(),
   readSettings: getUserSettings,
 })

@@ -92,3 +92,21 @@ position cannot obscure the candidate toolbar after navigation. Other charts
 retain their sticky behavior. Organization links
 use the existing Saved Tabs route; there are no dedicated Cleanup or Inbox
 routes in the current app.
+
+## Context ownership and privacy
+
+The Analytics Context (`src/contexts/analytics`) owns the metric definitions,
+aggregation, period/timezone rules, the read query, and the saved-view
+repository. Saved Tabs data is consumed only through the read-only analytics
+projection (`AnalyticsReadPorts`); the read side receives no write port and
+never touches the raw Saved Tabs snapshot or store. Saved views are owned by
+Analytics and persisted through its own IndexedDB data plane, preserving the
+existing record IDs, timestamps, and change notifications.
+
+The current time, timezone, and view IDs are injected at the composition/UI
+boundary (`GenerateAnalyticsResultOptions`, `createSavedAnalyticsViewWithIdentity`);
+domain and application code do not read the system clock or generate IDs
+themselves. Aggregation runs locally only: no external analytics service is
+contacted and no telemetry is added. The empty-state ghost preview uses
+display-only sample records on reserved example domains and is never mixed
+with production records.

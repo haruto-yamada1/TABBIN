@@ -1,6 +1,9 @@
-import { normalizeAnalyticsQuery, parseAnalyticsQuery } from '../../domain/analytics'
-import type { AnalyticsQuery } from '../../domain/analytics'
-import type { AnalyticsViewsDataPlane } from '../ports/AnalyticsReadPorts'
+import type { AnalyticsViewsDataPlane } from '@/contexts/analytics/application/ports/AnalyticsReadPorts'
+import {
+  normalizeAnalyticsQuery,
+  parseAnalyticsQuery,
+} from '@/contexts/analytics/domain/analytics'
+import type { AnalyticsQuery } from '@/contexts/analytics/domain/analytics'
 
 export type SavedAnalyticsView = {
   createdAt: number
@@ -35,20 +38,28 @@ const parseSavedAnalyticsView = (value: unknown): SavedAnalyticsView | null => {
     : null
 }
 
-
 /** clockとIDを境界で生成し、業務モデルに注入する。 */
 export const createSavedAnalyticsViewWithIdentity = ({
-  name, now, query, id,
+  name,
+  now,
+  query,
+  id,
 }: {
   name: string
   now: number
   query: AnalyticsQuery
   id: string
 }): SavedAnalyticsView => ({
-  createdAt: now, id, name, query: normalizeAnalyticsQuery(query), updatedAt: now,
+  createdAt: now,
+  id,
+  name,
+  query: normalizeAnalyticsQuery(query),
+  updatedAt: now,
 })
 
-export const createSavedAnalyticsViewsService = (dataPlane: AnalyticsViewsDataPlane) => {
+export const createSavedAnalyticsViewsService = (
+  dataPlane: AnalyticsViewsDataPlane,
+) => {
   const load = async (): Promise<SavedAnalyticsView[]> => {
     const rawViews = await dataPlane.readValues()
     return rawViews.flatMap((item): SavedAnalyticsView[] => {
@@ -57,7 +68,12 @@ export const createSavedAnalyticsViewsService = (dataPlane: AnalyticsViewsDataPl
     })
   }
   const save = async (views: SavedAnalyticsView[]): Promise<void> => {
-    await dataPlane.replaceValues(views.map((view) => ({ ...view, query: normalizeAnalyticsQuery(view.query) })))
+    await dataPlane.replaceValues(
+      views.map((view) => ({
+        ...view,
+        query: normalizeAnalyticsQuery(view.query),
+      })),
+    )
   }
   const remove = async (viewId: string): Promise<void> => {
     const currentViews = await load()

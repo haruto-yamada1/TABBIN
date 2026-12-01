@@ -30,7 +30,13 @@ export type AiChatAttachment = {
 
 // --- AI chart ---
 
-export type { AiChartType, AiChartAxisFormat, AiChartSeries, AiChartDatum, AiChartSpec } from './chart-spec'
+export type {
+  AiChartType,
+  AiChartAxisFormat,
+  AiChartSeries,
+  AiChartDatum,
+  AiChartSpec,
+} from './chart-spec'
 
 // --- AI chat tool trace ---
 

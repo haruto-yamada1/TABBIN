@@ -1,11 +1,16 @@
 import type { AiChartSpec, AiChartType } from '@/types/chart-spec'
-import type { SavedTabsAnalyticsMetric, SavedTabsAnalyticsRecord, SavedTabsInsightRecord as AiSavedUrlRecord } from './analyticsRecords'
 import {
   getLocalDateKey,
   getLocalMonthKey,
   getLocalWeekStartKey,
   isTimestampInLocalDateRange,
 } from '@/utils/localDateTime'
+
+import type {
+  SavedTabsAnalyticsMetric,
+  SavedTabsAnalyticsRecord,
+  SavedTabsInsightRecord as AiSavedUrlRecord,
+} from './analyticsRecords'
 
 type AnalyticsMode = 'both' | 'custom' | 'domain'
 type AnalyticsGroupBy =
@@ -1019,9 +1024,7 @@ const filterAnalyticsRecords = (
         customDateRange: normalizedQuery.customDateRange,
         now,
         timeRange: normalizedQuery.timeRange,
-        ...(options.timeZone !== undefined
-          ? { timeZone: options.timeZone }
-          : {}),
+        timeZone: options.timeZone,
       }) &&
       matchesFilters(
         record,

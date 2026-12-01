@@ -1,12 +1,23 @@
+import type { AnalyticsViewsDataPlane } from '@/contexts/analytics/application/ports/AnalyticsReadPorts'
 import type { PersistenceJsonRecord } from '@/contexts/saved-tabs/public-api'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
-import type { AnalyticsViewsDataPlane } from '../application/ports/AnalyticsReadPorts'
 
 type AnalyticsSnapshotReader = {
-  readonly readConsistentSnapshot: () => Promise<{ readonly analyticsViews: readonly PersistenceJsonRecord[]; readonly revision: number }>
+  readonly readConsistentSnapshot: () => Promise<{
+    readonly analyticsViews: readonly PersistenceJsonRecord[]
+    readonly revision: number
+  }>
 }
 type AnalyticsWriter = {
-  readonly commit: (plan: { readonly analyticsViews: { readonly put?: readonly PersistenceJsonRecord[]; readonly delete?: readonly string[] } }, options: { readonly expectedRevision: number }) => Promise<unknown>
+  readonly commit: (
+    plan: {
+      readonly analyticsViews: {
+        readonly put?: readonly PersistenceJsonRecord[]
+        readonly delete?: readonly string[]
+      }
+    },
+    options: { readonly expectedRevision: number },
+  ) => Promise<unknown>
 }
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -76,4 +87,3 @@ export const createIndexedDbAnalyticsViewsDataPlane = ({
     )
   },
 })
-

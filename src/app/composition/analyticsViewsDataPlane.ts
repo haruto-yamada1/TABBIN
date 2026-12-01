@@ -1,3 +1,5 @@
+import { createIndexedDbAnalyticsViewsDataPlane } from '@/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository'
+import type { AnalyticsViewsDataPlane } from '@/contexts/analytics/public-api'
 import { restrictPersistenceUnitOfWork } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
@@ -6,8 +8,6 @@ import { getPersistenceBootstrapRuntime } from '@/contexts/saved-tabs/infrastruc
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { logger } from '@/lib/logging/logger'
-import type { AnalyticsViewsDataPlane } from '@/contexts/analytics/public-api'
-import { createIndexedDbAnalyticsViewsDataPlane } from '@/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository'
 
 const createProductionIndexedDbDataPlane = (): AnalyticsViewsDataPlane => {
   const runtime = getPersistenceBootstrapRuntime()

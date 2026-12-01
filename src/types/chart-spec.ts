@@ -23,4 +23,3 @@ export type AiChartSpec = {
   valueFormat?: AiChartAxisFormat
   xKey?: string
 }
-
