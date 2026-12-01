@@ -15,8 +15,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
-} from '@/features/academy/domain/academyCatalog'
-import * as lessonGuides from '@/contexts/academy/presentation/academyLessonGuide'
+} from '@/contexts/academy/public-api'
+import * as lessonGuides from '@/contexts/academy/public-api'
 
 import { captionsVtt } from './pipeline/artifacts'
 import { parseScenario } from './pipeline/scenario'

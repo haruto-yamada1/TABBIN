@@ -1,3 +1,4 @@
+import type { AcademyPorts } from '@/contexts/academy/application/ports/AcademyPorts'
 import { createCompletePracticeStepUseCase } from '@/contexts/academy/application/use-cases/CompletePracticeStepUseCase'
 import { createGetAcademyProgressUseCase } from '@/contexts/academy/application/use-cases/GetAcademyProgressUseCase'
 import { createRecordGuideViewedUseCase } from '@/contexts/academy/application/use-cases/RecordGuideViewedUseCase'
@@ -8,12 +9,19 @@ import { createStartLessonUseCase } from '@/contexts/academy/application/use-cas
 import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
 import { createChromeAcademyProgressRepository } from '@/contexts/academy/infrastructure/ChromeAcademyProgressRepository'
 
-export const createAcademyUseCases = () => {
-  const ports = {
+/**
+ * Academy UseCase 群の本番配線。ports の一部差し替えは E2E harness が
+ * 合成教材で検証する場合に限る（repository は本番 adapter が既定）。
+ */
+export const createAcademyUseCases = (
+  overrides: Partial<AcademyPorts> = {},
+) => {
+  const ports: AcademyPorts = {
     repository: createChromeAcademyProgressRepository(),
     lessons: ACADEMY_LESSONS,
     now: () => Date.now(),
     newId: () => crypto.randomUUID(),
+    ...overrides,
   }
   return {
     startLesson: createStartLessonUseCase(ports),

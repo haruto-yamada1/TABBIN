@@ -11,12 +11,14 @@ import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createRecordGuideViewedUseCase } from '@/features/academy/application/use-cases/RecordGuideViewedUseCase'
-import { createSkipLessonUseCase } from '@/features/academy/application/use-cases/SkipLessonUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import type { AcademyState } from '@/features/academy/domain/AcademyProgressRepository'
+import { createRecordGuideViewedUseCase } from '@/contexts/academy/application/use-cases/RecordGuideViewedUseCase'
+import { createSkipLessonUseCase } from '@/contexts/academy/application/use-cases/SkipLessonUseCase'
+import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
+import {
+  ACADEMY_LESSONS,
+  emptyAcademyState,
+} from '@/contexts/academy/public-api'
+import type { AcademyState } from '@/contexts/academy/public-api'
 
 import { useScreenGuideController } from './useScreenGuideController'
 import type { ScreenGuideUseCases } from './useScreenGuideController'

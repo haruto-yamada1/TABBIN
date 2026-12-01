@@ -18,12 +18,17 @@ export const createStartLessonUseCase =
         throw new AcademyCommandError('RELEARNING_REQUIRED')
       }
       const progress = previous ?? createLessonProgress(lesson, ports.newId())
-      state.lessons[lessonId] = {
-        ...progress,
-        contentVersion: lesson.contentVersion,
-        startedAt: progress.startedAt ?? ports.now(),
+      return {
+        ...state,
+        lessons: {
+          ...state.lessons,
+          [lessonId]: {
+            ...progress,
+            contentVersion: lesson.contentVersion,
+            startedAt: progress.startedAt ?? ports.now(),
+          },
+        },
       }
-      return state
     })
     const progress = state.lessons[lessonId]
     if (!progress) {

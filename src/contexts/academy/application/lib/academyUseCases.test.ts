@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AcademyPorts } from '@/features/academy/application/ports/AcademyPorts'
-import { createCompletePracticeStepUseCase } from '@/features/academy/application/use-cases/CompletePracticeStepUseCase'
-import { createGetAcademyProgressUseCase } from '@/features/academy/application/use-cases/GetAcademyProgressUseCase'
-import { createRecordGuideViewedUseCase } from '@/features/academy/application/use-cases/RecordGuideViewedUseCase'
-import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
-import { createResetProgressUseCase } from '@/features/academy/application/use-cases/ResetProgressUseCase'
-import { createSkipLessonUseCase } from '@/features/academy/application/use-cases/SkipLessonUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import type { AcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import type { Lesson } from '@/features/academy/domain/academySchemas'
+import type { AcademyPorts } from '@/contexts/academy/application/ports/AcademyPorts'
+import { createCompletePracticeStepUseCase } from '@/contexts/academy/application/use-cases/CompletePracticeStepUseCase'
+import { createGetAcademyProgressUseCase } from '@/contexts/academy/application/use-cases/GetAcademyProgressUseCase'
+import { createRecordGuideViewedUseCase } from '@/contexts/academy/application/use-cases/RecordGuideViewedUseCase'
+import { createRecordVideoProgressUseCase } from '@/contexts/academy/application/use-cases/RecordVideoProgressUseCase'
+import { createResetProgressUseCase } from '@/contexts/academy/application/use-cases/ResetProgressUseCase'
+import { createSkipLessonUseCase } from '@/contexts/academy/application/use-cases/SkipLessonUseCase'
+import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
+import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
+import type { AcademyState } from '@/contexts/academy/domain/AcademyProgressRepository'
+import { emptyAcademyState } from '@/contexts/academy/domain/AcademyProgressRepository'
+import type { Lesson } from '@/contexts/academy/domain/academySchemas'
 
 const setup = () => {
   let state: AcademyState = emptyAcademyState()
@@ -380,10 +380,10 @@ describe('Academy application use-cases', () => {
 
   it('explicit reset invalidates old tokens and keeps intro state', async () => {
     const { ports, read } = setup()
-    await ports.repository.update((state) => {
-      state.intro.skippedAt = 1000
-      return state
-    })
+    await ports.repository.update((state) => ({
+      ...state,
+      intro: { ...state.intro, skippedAt: 1000 },
+    }))
     const attempt = await createStartLessonUseCase(ports)('test-lesson')
     await createResetProgressUseCase(ports)('test-lesson')
     await expect(createSkipLessonUseCase(ports)(attempt)).rejects.toThrow(
@@ -456,10 +456,10 @@ describe('Academy application use-cases', () => {
   it('returns independent facts through a DTO and resets all lessons explicitly', async () => {
     const { ports } = setup()
     await createStartLessonUseCase(ports)('test-lesson')
-    await ports.repository.update((state) => {
-      state.intro.dismissedAt = 1000
-      return state
-    })
+    await ports.repository.update((state) => ({
+      ...state,
+      intro: { ...state.intro, dismissedAt: 1000 },
+    }))
     const get = createGetAcademyProgressUseCase(ports)
     const before = await get()
     expect(before.summary.total).toBe(1)

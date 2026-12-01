@@ -67,7 +67,8 @@ const replacedByRename = (
       removed.length !== 1 ||
       added.length !== 1 ||
       !source ||
-      !target?.name.trim() ||
+      target === undefined ||
+      target.name.trim() === '' ||
       source.name === target.name ||
       source.sortOrder !== target.sortOrder ||
       !sameStrings(source.keywords, target.keywords)
@@ -133,7 +134,8 @@ const regroupedUrl = (
     return (
       previous !== undefined &&
       previous.categoryId !== membership.categoryId &&
-      (!previous.categoryId ||
+      (previous.categoryId === undefined ||
+        previous.categoryId === '' ||
         renames.get(previous.categoryId) !== membership.categoryId) &&
       before.urls.some(({ id }) => id === membership.urlId) &&
       after.urls.some(({ id }) => id === membership.urlId)

@@ -5,12 +5,15 @@ import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  getAcademyGuide,
+  getAcademyRelatedRoute,
+} from '@/contexts/academy/application/academyLessonGuide'
+import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
 import { hasAcademyScreenGuide } from '@/contexts/academy/application/use-cases/RecordGuideViewedUseCase'
-import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 
 import { AcademyLessonFacts } from './AcademyLessonFacts'
-import { getAcademyGuide, getAcademyRelatedRoute } from './academyLessonGuide'
 import {
   AcademyEvidenceStatus,
   AcademyProgressStatus,

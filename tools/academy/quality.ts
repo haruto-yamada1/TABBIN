@@ -10,10 +10,10 @@ import {
   ACADEMY_COURSES,
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
+  getAcademyGuide,
   validateCatalog,
-} from '@/features/academy/domain/academyCatalog'
-import type { Course, Lesson } from '@/features/academy/domain/academySchemas'
-import { getAcademyGuide } from '@/contexts/academy/presentation/academyLessonGuide'
+} from '@/contexts/academy/public-api'
+import type { Course, Lesson } from '@/contexts/academy/public-api'
 
 import { captionsVtt } from './pipeline/artifacts'
 import { parseScenario } from './pipeline/scenario'

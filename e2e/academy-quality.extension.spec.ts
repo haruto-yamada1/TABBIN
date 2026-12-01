@@ -2,12 +2,12 @@ import { ok } from 'node:assert/strict'
 
 import type { Page } from '@playwright/test'
 
-import { canPracticeWithSamples } from '@/features/academy/application/services/AcademyPracticeService'
 import {
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
-} from '@/features/academy/domain/academyCatalog'
-import type { Lesson } from '@/features/academy/domain/academySchemas'
+  canPracticeWithSamples,
+} from '@/contexts/academy/public-api'
+import type { Lesson } from '@/contexts/academy/public-api'
 import { createExamplePersistenceFixture } from '@/test/fixtures/persistenceBrowserFixtures'
 
 import { assertNoAxeViolations } from './helpers/axe'

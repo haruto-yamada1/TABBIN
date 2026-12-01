@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ACTIONS, EVENTS, Joyride } from 'react-joyride'
 import type { EventData, TooltipRenderProps } from 'react-joyride'
 
-import type { PracticeSessionPort } from '@/contexts/academy/application/ports/PracticeSessionPort'
-import { usePracticeLesson } from './usePracticeLesson'
-import type { PracticeProgressUseCases } from './usePracticeLesson'
 import { Button } from '@/components/ui/button'
 import type { DomainPracticeStep } from '@/contexts/academy/application/dto/AcademyPracticeView'
+import type { PracticeSessionPort } from '@/contexts/academy/application/ports/PracticeSessionPort'
 import { useI18n } from '@/features/i18n/context/I18nContext'
 
 import { findVisibleGuideTarget } from './screenGuideTarget'
+import { usePracticeLesson } from './usePracticeLesson'
+import type { PracticeProgressUseCases } from './usePracticeLesson'
 
 const TARGET_POLL_MS = 100
 const SCROLL_DURATION_MS = 200

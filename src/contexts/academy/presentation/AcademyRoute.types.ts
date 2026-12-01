@@ -1,5 +1,8 @@
+import type {
+  Course,
+  Lesson,
+} from '@/contexts/academy/application/dto/AcademyCatalogView'
 import type { AcademyUseCases } from '@/contexts/academy/application/ports/AcademyUseCases'
-import type { Course, Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 
 export type AcademyUiUseCases = Pick<
   AcademyUseCases,

@@ -18,7 +18,9 @@ export const AcademyRoute = ({
   useCases,
   lessons = ACADEMY_LESSONS,
   courses = ACADEMY_COURSES,
-}: AcademyRouteProps & { useCases: NonNullable<AcademyRouteProps['useCases']> }) => {
+}: AcademyRouteProps & {
+  useCases: NonNullable<AcademyRouteProps['useCases']>
+}) => {
   const { text } = useAcademyText()
   const { lessonId } = useParams<{ lessonId: string }>()
   const state = useAcademyProgress(useCases)

@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { getDomainPracticeSteps } from '@/contexts/academy/application/dto/AcademyPracticeView'
 import type {
   PracticeBrowserAction,
   PracticeSnapshotDto,
 } from '@/contexts/academy/application/dto/PracticeSessionDto'
 import type { LessonAttempt } from '@/contexts/academy/application/ports/AcademyPorts'
-import { AcademyCommandError } from '@/contexts/academy/application/services/AcademyProgressService'
-import { isDomainPracticeStepComplete } from '@/contexts/academy/application/services/DomainPracticeAssessmentService'
-import { getDomainPracticeSteps } from '@/contexts/academy/application/dto/AcademyPracticeView'
-
 import type { AcademyUseCases } from '@/contexts/academy/application/ports/AcademyUseCases'
 import type { PracticeSessionPort } from '@/contexts/academy/application/ports/PracticeSessionPort'
+import { AcademyCommandError } from '@/contexts/academy/application/services/AcademyProgressService'
+import { isDomainPracticeStepComplete } from '@/contexts/academy/application/services/DomainPracticeAssessmentService'
 
 export type PracticeProgressUseCases = Pick<
   AcademyUseCases,

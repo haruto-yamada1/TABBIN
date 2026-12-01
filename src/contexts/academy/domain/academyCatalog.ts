@@ -282,8 +282,12 @@ export const validateCatalog = (
   courses: readonly Course[],
   lessons: readonly Lesson[],
 ): void => {
-  courses.forEach((course) => courseSchema.parse(course))
-  lessons.forEach((lesson) => lessonSchema.parse(lesson))
+  courses.forEach((course) => {
+    courseSchema.parse(course)
+  })
+  lessons.forEach((lesson) => {
+    lessonSchema.parse(lesson)
+  })
   assertUnique(courses.map((course) => course.courseId))
   assertUnique(lessons.map((lesson) => lesson.lessonId))
   assertUnique(
@@ -304,7 +308,7 @@ export const validateCatalog = (
     }
   }
   for (const lesson of lessons) {
-    if (!lessonIdsByCourse.get(lesson.courseId)?.has(lesson.lessonId)) {
+    if (lessonIdsByCourse.get(lesson.courseId)?.has(lesson.lessonId) !== true) {
       throw new Error('Academy lesson has no owning course')
     }
     assertUnique(lesson.prerequisiteLessonIds)

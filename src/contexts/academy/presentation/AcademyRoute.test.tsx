@@ -11,14 +11,16 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createGetAcademyProgressUseCase } from '@/features/academy/application/use-cases/GetAcademyProgressUseCase'
-import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
-import { createSkipLessonUseCase } from '@/features/academy/application/use-cases/SkipLessonUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { VIDEO_MAX_SAMPLE_GAP_SECONDS } from '@/features/academy/domain/academyProgress'
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import type { AcademyState } from '@/features/academy/domain/AcademyProgressRepository'
+import { createGetAcademyProgressUseCase } from '@/contexts/academy/application/use-cases/GetAcademyProgressUseCase'
+import { createRecordVideoProgressUseCase } from '@/contexts/academy/application/use-cases/RecordVideoProgressUseCase'
+import { createSkipLessonUseCase } from '@/contexts/academy/application/use-cases/SkipLessonUseCase'
+import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
+import {
+  ACADEMY_LESSONS,
+  VIDEO_MAX_SAMPLE_GAP_SECONDS,
+  emptyAcademyState,
+} from '@/contexts/academy/public-api'
+import type { AcademyState } from '@/contexts/academy/public-api'
 
 import { AcademyRoute } from './AcademyRoute'
 import type { AcademyRouteProps } from './AcademyRoute'
@@ -54,7 +56,10 @@ const createUseCases = (now?: () => number) => {
     recordVideoProgress: createRecordVideoProgressUseCase(ports),
   }
 }
-const renderRoute = (props: AcademyRouteProps, route = '/academy') => (
+type RequiredUseCasesProps = AcademyRouteProps & {
+  useCases: NonNullable<AcademyRouteProps['useCases']>
+}
+const renderRoute = (props: RequiredUseCasesProps, route = '/academy') => (
   <MemoryRouter initialEntries={[route]}>
     <Routes>
       <Route path='/academy' element={<AcademyRoute {...props} />} />
@@ -62,7 +67,7 @@ const renderRoute = (props: AcademyRouteProps, route = '/academy') => (
     </Routes>
   </MemoryRouter>
 )
-const show = (props: AcademyRouteProps, route = '/academy') =>
+const show = (props: RequiredUseCasesProps, route = '/academy') =>
   render(renderRoute(props, route))
 
 describe('Academy learning screen', () => {

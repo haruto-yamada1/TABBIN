@@ -2,9 +2,12 @@ import { BookOpen, ChevronRight, GraduationCap } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
+import type {
+  Course,
+  Lesson,
+} from '@/contexts/academy/application/dto/AcademyCatalogView'
 import type { AcademyProgressDto } from '@/contexts/academy/application/dto/AcademyProgressDto'
 import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
-import type { Course, Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 
 import {
   AcademyEvidenceStatus,

@@ -4,5 +4,10 @@ import type { ScreenGuideUseCases } from '@/contexts/academy/presentation/useScr
 
 const productionUseCases = createAcademyUseCases()
 /** 既存routeから利用する本番配線。Viewは依存を注入する。 */
-export const AcademyScreenGuide = ({ lessonId, useCases = productionUseCases }: { lessonId: string; useCases?: ScreenGuideUseCases }) =>
-  <ScreenGuideView lessonId={lessonId} useCases={useCases} />
+export const AcademyScreenGuide = ({
+  lessonId,
+  useCases = productionUseCases,
+}: {
+  lessonId: string
+  useCases?: ScreenGuideUseCases
+}) => <ScreenGuideView lessonId={lessonId} useCases={useCases} />

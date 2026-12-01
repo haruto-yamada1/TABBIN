@@ -2,11 +2,11 @@ import { useCallback, useRef, useState } from 'react'
 import type { ChangeEvent, SyntheticEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
+import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 import type {
   LessonAttempt,
   VideoProgressCommand,
 } from '@/contexts/academy/application/ports/AcademyPorts'
-import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
 
 import type { AcademyUiUseCases } from './AcademyRoute.types'
 import { useAcademyText } from './academyUiMessages'

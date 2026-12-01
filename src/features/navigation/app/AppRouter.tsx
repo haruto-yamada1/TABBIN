@@ -51,11 +51,9 @@ const getStorageLocalRemove = (): StorageLocalRemove | null => {
 }
 
 const AcademyRoutePage = lazy(async () =>
-  import('@/features/academy/presentation/AcademyRoute').then(
-    ({ AcademyRoute }) => ({
-      default: AcademyRoute,
-    }),
-  ),
+  import('@/app/composition/AcademyRoute').then(({ AcademyRoute }) => ({
+    default: AcademyRoute,
+  })),
 )
 
 const AiChatRoutePage = lazy(async () =>

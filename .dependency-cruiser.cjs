@@ -378,52 +378,9 @@ module.exports = {
         'Domain and application must not reach outer wiring or runtime entrypoints',
       severity: 'error',
       from: {
-        path: '^src/(contexts/[^/]+|features/academy)/(domain|application)/',
-        // Baselined exception (issue #1195): this Academy integration test
-        // intentionally wires the production practice composition. Recorded
-        // in src/lib/architecture/architecture-exception-baseline.ts.
-        pathNot: [
-          String.raw`^src/features/academy/application/lib/domainPracticeAssessment\.test\.ts$`,
-        ],
+        path: '^src/contexts/[^/]+/(domain|application)/',
       },
       to: { path: '^src/(app/composition|entrypoints)/' },
-    },
-    {
-      name: 'no-academy-domain-outside-allowlist',
-      comment:
-        'Legacy Academy domain may depend only on its own domain, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
-      severity: 'error',
-      from: {
-        path: '^src/features/academy/domain/',
-        pathNot: nonProductionPathNot,
-      },
-      to: {
-        path: '^src/',
-        pathNot: [
-          '^src/features/academy/domain/',
-          sharedKernelPattern,
-          ...approvedPureSharedPatterns,
-        ],
-      },
-    },
-    {
-      name: 'no-academy-application-outside-allowlist',
-      comment:
-        'Legacy Academy application may depend only on its own domain/application, context public APIs, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
-      severity: 'error',
-      from: {
-        path: '^src/features/academy/application/',
-        pathNot: nonProductionPathNot,
-      },
-      to: {
-        path: '^src/',
-        pathNot: [
-          '^src/features/academy/(domain|application)/',
-          publicApiPattern,
-          sharedKernelPattern,
-          ...approvedPureSharedPatterns,
-        ],
-      },
     },
     {
       name: 'no-public-api-to-outer-layer',
@@ -481,16 +438,6 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/contexts/shared/' },
       to: { path: '^src/contexts/(?!shared/)[^/]+/' },
-    },
-    {
-      name: 'no-academy-domain-to-outer-layer',
-      comment:
-        'Legacy Academy domain must remain independent of outer layers during migration',
-      severity: 'error',
-      from: { path: '^src/features/academy/domain/' },
-      to: {
-        path: '^src/features/academy/(application|infrastructure|presentation)/',
-      },
     },
     ...noCrossContextRules,
   ],

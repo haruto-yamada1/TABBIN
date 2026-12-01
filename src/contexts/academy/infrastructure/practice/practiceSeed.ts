@@ -1,6 +1,6 @@
+import type { PracticeSeed } from '@/contexts/academy/application/dto/PracticeSessionDto'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/public-api'
 import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/public-api'
-import type { PracticeSeed } from '@/contexts/academy/application/dto/PracticeSessionDto'
 
 const timestamp = 1_700_000_000_000
 const sites = [

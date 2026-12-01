@@ -2,14 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
-import { createGetAcademyProgressUseCase } from '@/features/academy/application/use-cases/GetAcademyProgressUseCase'
-import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
-import { createSkipLessonUseCase } from '@/features/academy/application/use-cases/SkipLessonUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { createLessonProgress } from '@/features/academy/domain/academyProgress'
-import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import type { AcademyState } from '@/features/academy/domain/AcademyProgressRepository'
+import { createGetAcademyProgressUseCase } from '@/contexts/academy/application/use-cases/GetAcademyProgressUseCase'
+import { createRecordVideoProgressUseCase } from '@/contexts/academy/application/use-cases/RecordVideoProgressUseCase'
+import { createSkipLessonUseCase } from '@/contexts/academy/application/use-cases/SkipLessonUseCase'
+import { createStartLessonUseCase } from '@/contexts/academy/application/use-cases/StartLessonUseCase'
+import {
+  ACADEMY_LESSONS,
+  createLessonProgress,
+  emptyAcademyState,
+} from '@/contexts/academy/public-api'
+import type { AcademyState } from '@/contexts/academy/public-api'
 import { I18nProvider } from '@/features/i18n/context/I18nProvider'
 
 import { AcademyRoute } from './AcademyRoute'

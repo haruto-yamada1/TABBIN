@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import type { AcademyUseCases } from '@/contexts/academy/application/ports/AcademyUseCases'
 import type { LessonAttempt } from '@/contexts/academy/application/ports/AcademyPorts'
+import type { AcademyUseCases } from '@/contexts/academy/application/ports/AcademyUseCases'
 
 import { findVisibleGuideTarget, waitForGuideTarget } from './screenGuideTarget'
 

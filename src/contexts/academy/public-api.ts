@@ -61,3 +61,11 @@ export { createRecordVideoProgressUseCase } from './application/use-cases/Record
 export { createResetProgressUseCase } from './application/use-cases/ResetProgressUseCase'
 export { createSkipLessonUseCase } from './application/use-cases/SkipLessonUseCase'
 export { createStartLessonUseCase } from './application/use-cases/StartLessonUseCase'
+export {
+  academyGuides,
+  getAcademyGuide,
+  getAcademyRelatedRoute,
+} from './application/academyLessonGuide'
+export { academyUiMessages } from './application/dto/academyUiMessages'
+export { practiceMessages } from './application/dto/practiceMessages'
+export { screenGuideMessages } from './application/dto/screenGuideMessages'

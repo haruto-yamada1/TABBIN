@@ -5,8 +5,12 @@ import type { ComponentType, ReactNode } from 'react'
 import { ACTIONS, EVENTS } from 'react-joyride'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type {
+  ScreenGuideUseCases,
+  useScreenGuideController,
+} from '@/contexts/academy/presentation/useScreenGuideController'
+
 import { AcademyScreenGuide } from './AcademyScreenGuide'
-import type { useScreenGuideController } from '@/contexts/academy/presentation/useScreenGuideController'
 
 type Controller = ReturnType<typeof useScreenGuideController>
 type TooltipViewProps = {
@@ -20,6 +24,18 @@ type JoyrideViewProps = {
   options: { scrollDuration: number; blockTargetInteraction: boolean }
   portalElement?: HTMLElement
   onEvent: (event: { action: string; type: string }) => void
+}
+/** controller が mock 済みのため呼ばれない、型を満たすための注入用 stub。 */
+const stubUseCases: ScreenGuideUseCases = {
+  startLesson: async () => {
+    throw new Error('stub')
+  },
+  recordGuideViewed: async () => {
+    throw new Error('stub')
+  },
+  skipLesson: async () => {
+    throw new Error('stub')
+  },
 }
 let controller: Controller
 let joyride: JoyrideViewProps | null
@@ -97,7 +113,9 @@ describe('Academy screen-guide presentation', () => {
     'shows a clear %s state with an escape route',
     (phase, status) => {
       controller.phase = phase
-      render(<AcademyScreenGuide lessonId='domain-mode' />)
+      render(
+        <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+      )
       expect(screen.getByRole('dialog', { name: 'Screen guide' })).toBeTruthy()
       expect(screen.getByText(status)).toBeTruthy()
       expect(
@@ -117,7 +135,9 @@ describe('Academy screen-guide presentation', () => {
 
   it('offers retry, skip and close for an unavailable target without claiming completion', async () => {
     const user = userEvent.setup()
-    render(<AcademyScreenGuide lessonId='domain-mode' />)
+    render(
+      <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+    )
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     await user.click(screen.getByRole('button', { name: 'Skip' }))
     await user.click(screen.getByRole('button', { name: 'Back to lesson' }))
@@ -131,7 +151,9 @@ describe('Academy screen-guide presentation', () => {
   it('closes the fallback dialog with Escape and permits replay after completion', async () => {
     const user = userEvent.setup()
     controller.phase = 'complete'
-    render(<AcademyScreenGuide lessonId='domain-mode' />)
+    render(
+      <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+    )
     await user.click(screen.getByRole('button', { name: 'Replay' }))
     expect(controller.handleReplay).toHaveBeenCalledTimes(1)
     await user.keyboard('{Escape}')
@@ -142,7 +164,9 @@ describe('Academy screen-guide presentation', () => {
     const user = userEvent.setup()
     controller.phase = 'showing'
     controller.target = document.body
-    const { rerender } = render(<AcademyScreenGuide lessonId='domain-mode' />)
+    const { rerender } = render(
+      <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+    )
     expect(screen.getByRole('dialog', { name: 'Screen guide' })).toBeTruthy()
     expect(screen.getByText('1 / 3')).toBeTruthy()
     expect(
@@ -157,7 +181,9 @@ describe('Academy screen-guide presentation', () => {
       index: 2,
       step: { ...controller.step, text: 'custom' },
     }
-    rerender(<AcademyScreenGuide lessonId='domain-mode' />)
+    rerender(
+      <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+    )
     expect(screen.getByText('3 / 3')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Back' }))
     await user.click(screen.getByRole('button', { name: 'Finish' }))
@@ -174,7 +200,12 @@ describe('Academy screen-guide presentation', () => {
     controller.target = document.body
     controller.portal = document.body
     reducedMotion = true
-    render(<AcademyScreenGuide lessonId='parent-categories' />)
+    render(
+      <AcademyScreenGuide
+        lessonId='parent-categories'
+        useCases={stubUseCases}
+      />,
+    )
     expect(joyride?.options.scrollDuration).toBe(0)
     expect(joyride?.options.blockTargetInteraction).toBe(true)
     expect(joyride?.portalElement).toBe(document.body)
@@ -190,7 +221,9 @@ describe('Academy screen-guide presentation', () => {
 
   it('uses Japanese guidance and keeps the unavailable-data explanation readable', () => {
     language = 'ja'
-    render(<AcademyScreenGuide lessonId='domain-mode' />)
+    render(
+      <AcademyScreenGuide lessonId='domain-mode' useCases={stubUseCases} />,
+    )
     expect(screen.getByRole('dialog', { name: '画面案内' })).toBeTruthy()
     expect(screen.getByText(/サンプルは追加しません/)).toBeTruthy()
     expect(screen.getByRole('button', { name: '再試行' })).toBeTruthy()

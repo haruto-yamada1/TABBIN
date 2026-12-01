@@ -5,22 +5,22 @@ import {
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
   validateCatalog,
-} from '@/features/academy/domain/academyCatalog'
+} from '@/contexts/academy/domain/academyCatalog'
 import {
   aggregateProgress,
   createLessonProgress,
   deriveLessonState,
-} from '@/features/academy/domain/academyProgress'
+} from '@/contexts/academy/domain/academyProgress'
 import {
   lessonAssetSchema,
   lessonProgressSchema,
   lessonSchema,
-} from '@/features/academy/domain/academySchemas'
+} from '@/contexts/academy/domain/academySchemas'
 import type {
   Course,
   Lesson,
   VideoEvidence,
-} from '@/features/academy/domain/academySchemas'
+} from '@/contexts/academy/domain/academySchemas'
 
 const practiceStep = {
   stepId: 'save-tabs-success',

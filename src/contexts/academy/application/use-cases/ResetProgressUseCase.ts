@@ -8,14 +8,13 @@ export const createResetProgressUseCase =
     if (lessonId !== undefined) {
       findLesson(ports, lessonId)
     }
-    await ports.repository.update((state) => {
-      if (lessonId === undefined) {
-        state.lessons = {}
-      } else {
-        state.lessons = Object.fromEntries(
-          Object.entries(state.lessons).filter(([id]) => id !== lessonId),
-        )
-      }
-      return state
-    })
+    await ports.repository.update((state) => ({
+      ...state,
+      lessons:
+        lessonId === undefined
+          ? {}
+          : Object.fromEntries(
+              Object.entries(state.lessons).filter(([id]) => id !== lessonId),
+            ),
+    }))
   }
