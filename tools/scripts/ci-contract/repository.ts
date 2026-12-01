@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { lineagePath, parseLineage, resolveLineage } from './coverage-lineage.ts'
+import {
+  lineagePath,
+  parseLineage,
+  resolveLineage,
+} from './coverage-lineage.ts'
 import { validateCoverage } from './coverage.ts'
 import { isTestFile, validateDiscovery } from './discovery.ts'
 import { gateFiles, validateFixedGates } from './fixed-gates.ts'

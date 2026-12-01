@@ -67,14 +67,6 @@ jobs:
       - name: Run formatter check
         run: bun run format:check
 
-      # Temporary diagnostic; the failed formatter step remains a failure.
-      - name: Show formatter diff and lint diagnostics
-        if: ${{ failure() }}
-        run: |
-          bunx --no-install oxfmt docs/testing/coverage-thresholds.md tools/scripts/ci-contract tools/scripts/vitest-ci-contract.test.ts
-          git diff -- docs/testing/coverage-thresholds.md tools/scripts/ci-contract tools/scripts/vitest-ci-contract.test.ts
-          bun run lint
-
       - name: Run lint
         run: bun run lint
 

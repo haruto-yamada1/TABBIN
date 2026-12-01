@@ -129,7 +129,10 @@ const probeStorageMigration = (root: string) => {
     const missing = runContract(root)
     writeFileSync(
       configFile,
-      broad.replace(storageGlob, `'${target}': ${floor}\n        ${storageGlob}`),
+      broad.replace(
+        storageGlob,
+        `'${target}': ${floor}\n        ${storageGlob}`,
+      ),
     )
     return { missing, accepted: runContract(root) }
   } finally {

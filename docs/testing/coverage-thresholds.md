@@ -127,18 +127,18 @@ Floors are owned by stable policy IDs, not by paths. The manifest is
 `tools/scripts/ci-contract/coverage-policy.ts` (`COVERAGE_POLICIES`); the
 globs in `vitest.ci.config.ts` are only how a policy is currently realised.
 
-| Policy ID               | Floor (S/B/F/L) | Patterns (legacy and migration target)                       |
-| ----------------------- | --------------- | ------------------------------------------------------------ |
-| global                  | 90/85/90/90     | all production files                                         |
-| storage                 | 95/88/90/95     | `src/lib/storage/**`, `src/contexts/settings/**`, `src/contexts/analytics/**`                                         |
+| Policy ID               | Floor (S/B/F/L) | Patterns (legacy and migration target)                                                  |
+| ----------------------- | --------------- | --------------------------------------------------------------------------------------- |
+| global                  | 90/85/90/90     | all production files                                                                    |
+| storage                 | 95/88/90/95     | `src/lib/storage/**`, `src/contexts/settings/**`, `src/contexts/analytics/**`           |
 | background              | 95/90/95/95     | `src/lib/background/**`, `src/contexts/extension-runtime/**`, `src/contexts/ai-chat/**` |
-| import-export           | 95/90/95/95     | `src/features/options/lib/import-export/**`, `src/contexts/backup/**`                  |
-| ai-chat                 | 95/85/95/95     | `src/features/ai-chat/lib/**`, `src/contexts/ai-chat/**`     |
-| i18n                    | 90/75/95/90     | `src/features/i18n/**`, `src/contexts/i18n/**`               |
-| saved-tabs-domain       | 92/85/95/92     | `src/contexts/saved-tabs/domain/**`                          |
-| saved-tabs-application  | 93/86/94/93     | `src/contexts/saved-tabs/application/**`                     |
-| saved-tabs-persistence  | 87/86/89/87     | `src/contexts/saved-tabs/infrastructure/persistence/**`      |
-| saved-tabs-presentation | 87/79/87/87     | `src/contexts/saved-tabs/presentation/**`                    |
+| import-export           | 95/90/95/95     | `src/features/options/lib/import-export/**`, `src/contexts/backup/**`                   |
+| ai-chat                 | 95/85/95/95     | `src/features/ai-chat/lib/**`, `src/contexts/ai-chat/**`                                |
+| i18n                    | 90/75/95/90     | `src/features/i18n/**`, `src/contexts/i18n/**`                                          |
+| saved-tabs-domain       | 92/85/95/92     | `src/contexts/saved-tabs/domain/**`                                                     |
+| saved-tabs-application  | 93/86/94/93     | `src/contexts/saved-tabs/application/**`                                                |
+| saved-tabs-persistence  | 87/86/89/87     | `src/contexts/saved-tabs/infrastructure/persistence/**`                                 |
+| saved-tabs-presentation | 87/79/87/87     | `src/contexts/saved-tabs/presentation/**`                                               |
 
 Rules enforced by the independent CLI (`validateCoverage`):
 

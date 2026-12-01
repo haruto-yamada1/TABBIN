@@ -131,6 +131,35 @@ export type Classification = {
   readonly policyId: string
 }
 
+/** Saved Tabs のレイヤー固有 floor を他 Context の分類から分離する。 */
+const classifySavedTabs = (rest: string): Classification => {
+  if (rest.startsWith('domain/')) {
+    return {
+      owner: 'context:saved-tabs/domain',
+      policyId: 'saved-tabs-domain',
+    }
+  }
+  if (rest.startsWith('application/')) {
+    return {
+      owner: 'context:saved-tabs/application',
+      policyId: 'saved-tabs-application',
+    }
+  }
+  if (rest.startsWith('infrastructure/persistence/')) {
+    return {
+      owner: 'context:saved-tabs/infrastructure/persistence',
+      policyId: 'saved-tabs-persistence',
+    }
+  }
+  if (rest.startsWith('presentation/')) {
+    return {
+      owner: 'context:saved-tabs/presentation',
+      policyId: 'saved-tabs-presentation',
+    }
+  }
+  return { owner: 'context:saved-tabs', policyId: 'global' }
+}
+
 const contextClassification = (file: string): Classification | undefined => {
   const match = /^src\/contexts\/([^/]+)\/(.+)$/.exec(file)
   if (!match) {
@@ -145,31 +174,7 @@ const contextClassification = (file: string): Classification | undefined => {
     return undefined
   }
   if (context === 'saved-tabs') {
-    if (rest.startsWith('domain/')) {
-      return {
-        owner: 'context:saved-tabs/domain',
-        policyId: 'saved-tabs-domain',
-      }
-    }
-    if (rest.startsWith('application/')) {
-      return {
-        owner: 'context:saved-tabs/application',
-        policyId: 'saved-tabs-application',
-      }
-    }
-    if (rest.startsWith('infrastructure/persistence/')) {
-      return {
-        owner: 'context:saved-tabs/infrastructure/persistence',
-        policyId: 'saved-tabs-persistence',
-      }
-    }
-    if (rest.startsWith('presentation/')) {
-      return {
-        owner: 'context:saved-tabs/presentation',
-        policyId: 'saved-tabs-presentation',
-      }
-    }
-    return { owner: 'context:saved-tabs', policyId: 'global' }
+    return classifySavedTabs(rest)
   }
   if (context === 'ai-chat') {
     return { owner: 'context:ai-chat', policyId: 'ai-chat' }
