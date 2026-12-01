@@ -87,7 +87,7 @@ Since #1207 the denominator is explicit: `coverage.include` is
 imports it yet. A newly added or moved module therefore cannot silently
 escape coverage. Files leave the denominator only through
 `coverage.exclude`, and every exclusion is classified with a reason in
-`tools/scripts/vitest-ci-contract.test.ts`:
+`tools/scripts/ci-contract/coverage.ts`:
 
 - Path-shaped exclusions must match at least one file. A path pattern
   that matches nothing is dead — three exclusions
@@ -100,11 +100,31 @@ escape coverage. Files leave the denominator only through
 - Production code under `src/contexts/**` must stay in the denominator;
   only `*.fixture.*` test fixtures may leave it there.
 
-The same contract test guards test detection and the other fixed-path
-gates:
+The independent contract CLI guards test detection and the other fixed-path
+gates. Run it without starting the test suite:
+
+```sh
+bun run verify:vitest-ci-contract
+```
+
+The CLI is called by both the existing Lint & Type Check job and
+`quality:check`. It exits nonzero on diagnostics, including when the
+contract's own test is excluded from the node project. Its modules live
+under `tools/scripts/ci-contract/`: repository I/O loads the config
+and scans the inventory once; discovery, coverage and fixed-gate
+validators return typed diagnostics. Add future policy checks to the
+corresponding validator, not the Vitest runner. Diagnostics include a
+stable code and repository path, for example
+`[test-undetected] tools/scripts/vitest-ci-contract.test.ts`.
+Use `--root` with an isolated fixture to verify negative cases.
+The CLI prints its elapsed time on success. The stronger migration
+coverage, actual Vitest discovery and workflow/performance semantics
+remain tracked in #1212–#1215.
+
+The contract checks:
 
 - Every `*.test.ts(x)` file under `src/` and `tools/` (plus
-  `wxt.config.test.ts`) is detected by exactly one Vitest project
+  root-level test files) is detected by exactly one Vitest project
   (`node` or `dom`); duplicates, undetected files and `.test.tsx` files
   assigned to the node environment fail the contract. Fictional
   migration fixtures in the test prove the classifier flags each case.

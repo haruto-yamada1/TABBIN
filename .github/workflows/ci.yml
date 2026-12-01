@@ -55,6 +55,9 @@ jobs:
       - name: Verify storage writer inventory
         run: bun run verify:storage-writer-inventory
 
+      - name: Verify independent Vitest CI contract
+        run: bun run verify:vitest-ci-contract
+
       - name: Verify Academy curriculum contracts
         run: bun run academy:check
 

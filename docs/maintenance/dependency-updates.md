@@ -43,6 +43,22 @@ CI の `bun install --frozen-lockfile` は検証済みの lockfile をそのま�
 参照: [Bun minimum release age](https://bun.com/docs/pm/cli/install#minimum-release-age)、
 [npm-check-updates cooldown](https://github.com/raineorshine/npm-check-updates#cooldown)。
 
+### 緊急セキュリティ更新（2026-12-01、PR #1216）
+
+- [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
+  （Critical、CVE-2026-137199）により、ESLint / Execa の推移依存
+  `cross-spawn@7.0.6` が既存の監査で拒否された。
+- [修正版 7.1.0](https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.0)
+  は2026-11-28公開で7日待機期間内だが、Criticalの解消を優先する今回限りの
+  版限定の緊急採用とする。通常の待機設定、除外リスト、監査の閾値、
+  lifecycle script の信頼設定は変更しない。
+- CI上の npm registry exact-version metadata で integrity と3件の依存宣言が
+  従来と同一であることを確認。通常の Bun 新規解決は待機期間で拒否されたため、
+  override と該当 lock resolution のみを更新し、frozen install、
+  dependency review、security audit および通常の品質ゲートで検証する。
+- Windows の batch file 引数処理が変更されるため、Windows 開発環境での
+  lint / tooling の実動作も確認対象とする。今後の版に待機免除を継承しない。
+
 ## Renovate の責務
 
 - `bun` と `github-actions` の version / lockfile update と PR 作成
