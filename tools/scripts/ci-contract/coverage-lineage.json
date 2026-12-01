@@ -157,6 +157,7 @@
       "src/contexts/saved-tabs/domain/services/UrlReferenceService.ts",
       "src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts",
       "src/contexts/saved-tabs/domain/services/ensureStringArray.ts",
+      "src/contexts/saved-tabs/domain/services/normalizeCollectionMemberships.ts",
       "src/contexts/saved-tabs/domain/services/urlIdentityCorpus.ts",
       "src/contexts/saved-tabs/domain/services/userSettingsDefaultsMerge.ts",
       "src/contexts/saved-tabs/domain/testing/persistenceV2IntegrityFixtures.ts",
