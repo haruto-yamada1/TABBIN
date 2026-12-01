@@ -29,8 +29,12 @@ const main = async (): Promise<void> => {
     process.exitCode = 1
     return
   }
+  const projects = [...result.projectCounts]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([name, count]) => `${name}=${count}`)
+    .join(', ')
   console.log(
-    `CI contract verified (${result.testCount} tests, ${result.productionCount} production files, ${elapsed} ms)`,
+    `CI contract verified (${result.testCount} unit test files: ${projects}, ${result.productionCount} production files, ${elapsed} ms)`,
   )
 }
 

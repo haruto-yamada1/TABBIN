@@ -1,3 +1,4 @@
+import { matchesAny, matchesGlob } from './coverage-glob.ts'
 import {
   COVERAGE_POLICIES,
   GLOBAL_FLOOR,
@@ -7,7 +8,6 @@ import {
   contextNameOf,
 } from './coverage-policy.ts'
 import type { CoverageFloor, CoveragePolicy } from './coverage-policy.ts'
-import { matchesAny, matchesGlob } from './discovery.ts'
 import { diagnostic, isRecord } from './types.ts'
 import type { CoverageShape, Diagnostic } from './types.ts'
 

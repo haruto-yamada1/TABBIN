@@ -58,6 +58,9 @@ jobs:
       - name: Verify independent Vitest CI contract
         run: bun run verify:vitest-ci-contract
 
+      - name: Test Vitest CI discovery contract
+        run: bun run test:vitest-ci-contract
+
       - name: Verify Academy curriculum contracts
         run: bun run academy:check
 

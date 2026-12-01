@@ -1,6 +1,6 @@
+import { matchesAny } from './coverage-glob.ts'
 import { COVERAGE_POLICIES } from './coverage-policy.ts'
 import type { CoveragePolicy } from './coverage-policy.ts'
-import { matchesAny } from './discovery.ts'
 import { diagnostic, requireRecord, requireStringList } from './types.ts'
 import type { Diagnostic } from './types.ts'
 

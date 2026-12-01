@@ -1,3 +1,4 @@
+// @tabbin-test-environment dom
 import { describe, expect, it } from 'vitest'
 
 import { getSavedTabTitlePermissions } from '@/lib/browser/saved-tab-title-permissions'

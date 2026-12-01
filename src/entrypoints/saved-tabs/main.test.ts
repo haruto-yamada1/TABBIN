@@ -1,3 +1,4 @@
+// @tabbin-test-environment dom
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 
