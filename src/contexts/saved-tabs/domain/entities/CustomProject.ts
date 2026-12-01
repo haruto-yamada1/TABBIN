@@ -11,7 +11,7 @@ import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-object
 import type { CustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
-import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
+import { normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -86,36 +86,11 @@ export const createCustomProject = (
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
   const { groupId, ...inputCollection } = input.collection
-  const seenUrlIds = new Set<string>()
-  const memberships: CustomProjectMembership[] = []
-  const inputMemberships: readonly PersistenceV2CollectionMembership[] =
-    input.memberships
-  for (const membership of inputMemberships) {
-    if (membership.collectionId !== id) {
-      throw new SavedTabsDomainError(
-        'CustomProject の membership が別の collection を参照しています',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    const urlId = createUrlRecordId(membership.urlId)
-    if (seenUrlIds.has(urlId)) {
-      throw new SavedTabsDomainError(
-        'CustomProject の memberships に重複した URL ID があります',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    seenUrlIds.add(urlId)
-    const { addedAtProvenance, categoryId, notes, ...requiredMembership } =
-      membership
-    memberships.push({
-      ...requiredMembership,
-      ...(addedAtProvenance === undefined ? {} : { addedAtProvenance }),
-      ...(categoryId === undefined ? {} : { categoryId }),
-      collectionId: id,
-      ...(notes === undefined ? {} : { notes }),
-      urlId,
-    })
-  }
+  const memberships = normalizeCollectionMemberships(
+    'CustomProject',
+    id,
+    input.memberships,
+  )
   const seenCategoryIds = new Set<string>()
   const collectionCategories = input.collectionCategories.map((category) => {
     if (category.collectionId !== id) {

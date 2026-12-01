@@ -12,7 +12,7 @@ import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedA
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import { createTabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
 import type { TabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
-import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
+import { normalizeCollectionMemberships } from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -87,36 +87,10 @@ export const createTabGroup = (input: CreateTabGroupInput): TabGroup => {
     inputGroupId === undefined
       ? undefined
       : createParentCategoryId(inputGroupId)
-  const seen = new Set<string>()
-  const inputMemberships: readonly PersistenceV2CollectionMembership[] =
-    input.memberships
-  const memberships: TabGroupMembership[] = inputMemberships.map(
-    (membership) => {
-      if (membership.collectionId !== id) {
-        throw new SavedTabsDomainError(
-          'TabGroup の membership が別の collection を参照しています',
-          'INVALID_TAB_GROUP',
-        )
-      }
-      const urlId = createUrlRecordId(membership.urlId)
-      if (seen.has(urlId)) {
-        throw new SavedTabsDomainError(
-          'TabGroup の memberships に重複した URL ID があります',
-          'INVALID_TAB_GROUP',
-        )
-      }
-      seen.add(urlId)
-      const { addedAtProvenance, categoryId, notes, ...requiredMembership } =
-        membership
-      return {
-        ...requiredMembership,
-        ...(addedAtProvenance === undefined ? {} : { addedAtProvenance }),
-        ...(categoryId === undefined ? {} : { categoryId }),
-        collectionId: id,
-        ...(notes === undefined ? {} : { notes }),
-        urlId,
-      }
-    },
+  const memberships = normalizeCollectionMemberships(
+    'TabGroup',
+    id,
+    input.memberships,
   )
   return {
     collection: {
