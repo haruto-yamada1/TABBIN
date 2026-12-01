@@ -1,4 +1,7 @@
-export { isConversationSearchActive, searchConversations } from '@/contexts/ai-chat/public-api'
+export {
+  isConversationSearchActive,
+  searchConversations,
+} from '@/contexts/ai-chat/public-api'
 export type {
   AiChatHistorySearchExcerpt,
   AiChatHistorySearchResult,

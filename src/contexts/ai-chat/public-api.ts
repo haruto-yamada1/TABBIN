@@ -1,12 +1,110 @@
-export { isConversationSearchActive, searchConversations } from './domain/conversationSearch'
+export {
+  isConversationSearchActive,
+  searchConversations,
+} from './domain/conversationSearch'
 export type {
   AiChatHistorySearchExcerpt,
   AiChatHistorySearchResult,
   AiChatHistorySearchSegment,
   AiChatHistorySearchSource,
 } from './domain/conversationSearch'
-export { buildConversationTitle, createConversationRecord, normalizeConversationHistory } from './domain/conversation'
-export type { ConversationMessage, ConversationRecord } from './domain/conversation'
+export {
+  buildConversationTitle,
+  createConversationRecord,
+  normalizeConversationHistory,
+} from './domain/conversation'
+export type {
+  ConversationMessage,
+  ConversationRecord,
+} from './domain/conversation'
 export { createConversationHistoryService } from './application/services/ConversationHistoryService'
 export type { ConversationHistoryState } from './application/services/ConversationHistoryService'
-export type { AiConversationHistoryData, AiConversationHistoryDataPlane } from './application/ports/ConversationHistoryRepository'
+export type {
+  AiConversationHistoryData,
+  AiConversationHistoryDataPlane,
+} from './application/ports/ConversationHistoryRepository'
+
+export {
+  DEFAULT_SAVED_URL_PAGE,
+  DEFAULT_SAVED_URL_PAGE_SIZE,
+  MAX_SAVED_URL_PAGE_SIZE,
+  findSavedUrlsAddedInMonthPage,
+  findUrlsAddedInMonth,
+  listSavedUrlPage,
+  normalizeSavedUrlPageOptions,
+  paginateSavedUrlRecords,
+  paginateValues,
+  searchSavedUrls,
+  searchSavedUrlsPage,
+  sortSavedUrlRecords,
+} from './domain/savedUrlQuery'
+export type {
+  SavedUrlPage,
+  SavedUrlPageOptions,
+  SavedUrlRecord,
+  SavedUrlSortDirection,
+} from './domain/savedUrlQuery'
+export {
+  MAX_UNTRUSTED_SAVED_URL_FIELD_LENGTH,
+  RECENT_SAVED_URL_CONTEXT_LIMIT,
+  UNTRUSTED_SAVED_URL_DATA_CLOSE,
+  UNTRUSTED_SAVED_URL_DATA_OPEN,
+  buildSavedUrlContextSummary,
+  sanitizeUntrustedSavedUrlText,
+} from './domain/untrustedSavedUrlData'
+export type { SavedUrlContextMessages } from './domain/untrustedSavedUrlData'
+export {
+  createToolTraces,
+  createToolTracesFromParts,
+  mergeToolTraces,
+} from './domain/toolTrace'
+export type {
+  AiChatToolTraceLike,
+  ToolCallLike,
+  ToolExecutionResultLike,
+  ToolResultLike,
+} from './domain/toolTrace'
+export {
+  getChartsFromToolTraces,
+  isChartSpec,
+  shouldFallbackToInterestCharts,
+} from './domain/chartSpec'
+export type {
+  AiChartAxisFormat,
+  AiChartDatum,
+  AiChartSeries,
+  AiChartSpec,
+  AiChartType,
+} from './domain/chartSpec'
+export {
+  AiChatProviderError,
+  classifyAiChatError,
+  isAbortError,
+  isConnectionError,
+  isForbiddenError,
+} from './domain/aiChatError'
+export type { AiChatErrorKind } from './domain/aiChatError'
+export { validateOrganizationProposal } from './domain/organizationProposal'
+export { createRunAiChatService } from './application/services/RunAiChatService'
+export type {
+  AiChatStepUpdate,
+  RunAiChatDeps,
+  RunAiChatInput,
+  RunAiChatResult,
+} from './application/services/RunAiChatService'
+export type {
+  LlmGenerateRequest,
+  LlmGenerateResult,
+  LlmModelCatalogPort,
+  LlmModelOption,
+  LlmProviderMessage,
+  LlmProviderMessagePart,
+  LlmProviderPort,
+  LlmProviderStep,
+} from './application/ports/LlmProviderPort'
+export type {
+  AiChatToolCallStart,
+  AiChatToolCallStartHandler,
+  AiChatToolSet,
+} from './application/ports/AiChatToolPort'
+export type { SavedUrlReadPort } from './application/ports/SavedUrlReadPort'

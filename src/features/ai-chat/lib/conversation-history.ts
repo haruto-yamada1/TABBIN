@@ -1,7 +1,14 @@
 import { getAiConversationHistoryDataPlane } from '@/app/composition/aiConversationHistoryDataPlane'
-import { buildConversationTitle as buildTitle, createConversationRecord as createRecord, createConversationHistoryService } from '@/contexts/ai-chat/public-api'
+import {
+  buildConversationTitle as buildTitle,
+  createConversationRecord as createRecord,
+  createConversationHistoryService,
+} from '@/contexts/ai-chat/public-api'
 import type { ConversationHistoryState as HistoryState } from '@/contexts/ai-chat/public-api'
-import type { AiChatConversation, AiChatConversationMessage } from '@/features/ai-chat/types'
+import type {
+  AiChatConversation,
+  AiChatConversationMessage,
+} from '@/features/ai-chat/types'
 import { getMessage } from '@/features/i18n/lib/language'
 
 export type ConversationHistoryState = HistoryState<AiChatConversationMessage>
@@ -16,28 +23,53 @@ const HEX_RADIX = 16
 const createConversationId = (): string =>
   `conversation-${Date.now()}-${Math.random().toString(HEX_RADIX).slice(2)}`
 
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isConversation = (value: unknown): value is AiChatConversation =>
-  isRecord(value) && typeof value.id === 'string' && typeof value.title === 'string' &&
-  typeof value.createdAt === 'number' && typeof value.updatedAt === 'number' &&
-  Array.isArray(value.messages) && value.messages.every((message: unknown) =>
-    isRecord(message) && typeof message.id === 'string' && typeof message.content === 'string' &&
-    (message.role === 'user' || message.role === 'assistant'))
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  typeof value.title === 'string' &&
+  typeof value.createdAt === 'number' &&
+  typeof value.updatedAt === 'number' &&
+  Array.isArray(value.messages) &&
+  value.messages.every(
+    (message: unknown) =>
+      isRecord(message) &&
+      typeof message.id === 'string' &&
+      typeof message.content === 'string' &&
+      (message.role === 'user' || message.role === 'assistant'),
+  )
 
-export const buildConversationTitle = (messages: AiChatConversationMessage[], defaultTitle = DEFAULT_CONVERSATION_TITLE): string => buildTitle(messages, defaultTitle)
-export const createConversationRecord = ({ defaultTitle = DEFAULT_CONVERSATION_TITLE, id = createConversationId(), messages = [], now = Date.now() }: {
-  defaultTitle?: string; id?: string; messages?: AiChatConversationMessage[]; now?: number
+export const buildConversationTitle = (
+  messages: AiChatConversationMessage[],
+  defaultTitle = DEFAULT_CONVERSATION_TITLE,
+): string => buildTitle(messages, defaultTitle)
+export const createConversationRecord = ({
+  defaultTitle = DEFAULT_CONVERSATION_TITLE,
+  id = createConversationId(),
+  messages = [],
+  now = Date.now(),
+}: {
+  defaultTitle?: string
+  id?: string
+  messages?: AiChatConversationMessage[]
+  now?: number
 } = {}): AiChatConversation => createRecord({ defaultTitle, id, messages, now })
 
-const createService = () => createConversationHistoryService<AiChatConversationMessage>({
-  repository: getAiConversationHistoryDataPlane(),
-  now: () => Date.now(),
-  newId: createConversationId,
-  parseConversation: isConversation,
-})
+const createService = () =>
+  createConversationHistoryService<AiChatConversationMessage>({
+    repository: getAiConversationHistoryDataPlane(),
+    now: () => Date.now(),
+    newId: createConversationId,
+    parseConversation: isConversation,
+  })
 
-export const loadConversationHistory = (defaultTitle = DEFAULT_CONVERSATION_TITLE, interruptedMessage = DEFAULT_INTERRUPTED_RESPONSE_MESSAGE): Promise<ConversationHistoryState> => createService().load(defaultTitle, interruptedMessage)
-export const saveConversationHistory = (state: ConversationHistoryState): Promise<void> => createService().save(state)
+export const loadConversationHistory = async (
+  defaultTitle = DEFAULT_CONVERSATION_TITLE,
+  interruptedMessage = DEFAULT_INTERRUPTED_RESPONSE_MESSAGE,
+): Promise<ConversationHistoryState> =>
+  createService().load(defaultTitle, interruptedMessage)
+export const saveConversationHistory = async (
+  state: ConversationHistoryState,
+): Promise<void> => createService().save(state)

@@ -108,6 +108,18 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/settings/application/readSettings.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/settings/public-api.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         // Background service logic — alarms, notifications, expired tabs.
         'src/lib/background/**': {
           statements: 95,
@@ -195,24 +207,27 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
-        'src/contexts/ai-chat/application/services/ConversationHistoryService.ts': {
-          statements: 95,
-          branches: 90,
-          functions: 95,
-          lines: 95,
-        },
-        'src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts': {
-          statements: 95,
-          branches: 90,
-          functions: 95,
-          lines: 95,
-        },
-        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts': {
-          statements: 95,
-          branches: 90,
-          functions: 95,
-          lines: 95,
-        },
+        'src/contexts/ai-chat/application/services/ConversationHistoryService.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
         'src/contexts/ai-chat/**': {
           statements: 95,
           branches: 90,
@@ -226,6 +241,78 @@ export default defineConfig({
           lines: 95,
         },
         'src/contexts/ai-chat/public-api.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/AiChatToolPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/LlmProviderPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/services/RunAiChatService.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/aiChatError.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/chartSpec.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/organizationProposal.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/savedUrlQuery.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/toolTrace.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/untrustedSavedUrlData.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/infrastructure/AiChatToolSet.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts': {
           statements: 95,
           branches: 90,
           functions: 95,
