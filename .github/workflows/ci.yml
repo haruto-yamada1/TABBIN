@@ -67,6 +67,14 @@ jobs:
       - name: Run formatter check
         run: bun run format:check
 
+      # Temporary draft-only diagnostic: preserve the failed format gate.
+      - name: Show contract formatter diff and lint diagnostics
+        if: ${{ failure() }}
+        run: |
+          bunx --no-install oxfmt tools/scripts/ci-contract tools/scripts/vitest-ci-contract.test.ts tools/scripts/verify-vitest-ci-contract.ts
+          git diff -- tools/scripts/ci-contract tools/scripts/vitest-ci-contract.test.ts tools/scripts/verify-vitest-ci-contract.ts
+          bun run lint
+
       - name: Run lint
         run: bun run lint
 
