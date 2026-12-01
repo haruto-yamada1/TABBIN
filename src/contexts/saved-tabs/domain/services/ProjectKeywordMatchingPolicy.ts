@@ -1,6 +1,6 @@
 import type { PersistenceV2Collection } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 
-const includesKeyword = (
+export const includesKeyword = (
   target: string,
   keywords: readonly string[],
 ): boolean =>
