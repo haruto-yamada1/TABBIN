@@ -92,3 +92,15 @@ export type PersistenceV2UnitOfWorkPort = {
   ) => Promise<PersistenceCommitResult>
   readonly readRevision: () => Promise<number>
 }
+
+/** Context 所有の store 以外は commit の入力型に含めない。 */
+export type OwnedPersistenceUnitOfWork<
+  Key extends keyof PersistenceV2WritePlan,
+> = {
+  readonly commit: (
+    plan: Pick<PersistenceV2WritePlan, Key> & {
+      readonly [Other in Exclude<keyof PersistenceV2WritePlan, Key>]?: never
+    },
+    options?: PersistenceCommitOptions,
+  ) => Promise<PersistenceCommitResult>
+}
