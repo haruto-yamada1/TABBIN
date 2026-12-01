@@ -105,7 +105,9 @@ const createProductionIndexedDbDataPlane = (): AnalyticsViewsDataPlane => {
     ),
   })
   return createIndexedDbAnalyticsViewsDataPlane({
-    reader: { readConsistentSnapshot: () => reader.readAnalyticsViewsSnapshot() },
+    reader: {
+      readConsistentSnapshot: async () => reader.readAnalyticsViewsSnapshot(),
+    },
     unitOfWork: restrictPersistenceUnitOfWork(unitOfWork, ['analyticsViews']),
   })
 }
