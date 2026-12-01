@@ -1,10 +1,4 @@
-import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/public-api'
-
-export type PracticeSeed = 'saved' | 'empty'
-
-export type PracticeBrowserAction = {
-  readonly type: 'open' | 'window'
-  readonly urls: readonly string[]
-}
-
-export type PracticeSnapshotDto = PersistenceV2Snapshot
+// 移行中の互換入口。実装はAcademy Contextが所有する。
+export type { PracticeSeed } from '@/contexts/academy/public-api'
+export type { PracticeBrowserAction } from '@/contexts/academy/public-api'
+export type { PracticeSnapshotDto } from '@/contexts/academy/public-api'
