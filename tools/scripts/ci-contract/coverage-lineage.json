@@ -42,6 +42,8 @@
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts",
+      "src/contexts/extension-runtime/domain/capturePlan.ts",
+      "src/contexts/extension-runtime/domain/dragPolicy.ts",
       "src/contexts/extension-runtime/domain/reviewSchedule.ts",
       "src/contexts/extension-runtime/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
@@ -715,6 +717,12 @@
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/capture-plan.ts": [
+      "src/contexts/extension-runtime/domain/capturePlan.ts"
+    ],
+    "src/lib/background/url-storage.ts": [
+      "src/contexts/extension-runtime/domain/dragPolicy.ts"
     ]
   }
 }

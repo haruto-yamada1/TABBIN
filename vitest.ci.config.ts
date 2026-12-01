@@ -253,6 +253,31 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        // Background service logic — alarms, notifications, expired tabs.
+        'src/contexts/extension-runtime/domain/capturePlan.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/dragPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/lib/background/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         // Import/export flows — user data round-trip integrity.
         'src/features/options/lib/import-export/**': {
           statements: 95,
