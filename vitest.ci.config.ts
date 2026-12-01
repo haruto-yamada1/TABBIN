@@ -96,6 +96,12 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/settings/domain/UserSettingsSchema.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         'src/contexts/settings/**': {
           statements: 95,
           branches: 88,

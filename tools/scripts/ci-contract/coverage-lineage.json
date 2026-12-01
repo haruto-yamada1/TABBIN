@@ -2,6 +2,9 @@
   "version": 1,
   "origins": {
     "storage": [
+      "src/contexts/settings/application/SettingsEditorPort.ts",
+      "src/contexts/settings/domain/UserSettingsSchema.ts",
+      "src/contexts/settings/presentation/useSettings.ts",
       "src/lib/storage/analytics.ts",
       "src/lib/storage/link-capture-settings.ts",
       "src/lib/storage/local-storage-adapter.ts",
@@ -564,6 +567,9 @@
     "src/lib/storage/settings.ts": [
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/public-api.ts"
+    ],
+    "src/lib/storage/zod-storage.ts": [
+      "src/contexts/settings/domain/UserSettingsSchema.ts"
     ]
   }
 }
