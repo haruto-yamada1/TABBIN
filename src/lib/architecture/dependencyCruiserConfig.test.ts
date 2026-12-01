@@ -23,6 +23,17 @@ const depcruisePath = path.join(
 )
 const fixtureDirectories: string[] = []
 
+/**
+ * cruise() はケースごとに dependency-cruiser の子プロセスを起動する。
+ * コールドスタート（SWC native binding と設定評価）に加え、coverage
+ * 実行時は並列 worker と CPU を奪い合うため、単発の起動が global の
+ * testTimeout（15 秒）を超えることがある（#1192 の CI 失敗の再現値:
+ * 16〜21 秒）。プロセス起動を伴うケースだけ既存の流儀
+ * （persistenceStateMachine.test.ts の第 3 引数 timeout）に倣って
+ * 個別に上限を広げる。
+ */
+const CRUISE_TEST_TIMEOUT_MS = 60_000
+
 type FixtureFiles = Readonly<Record<string, string>>
 
 const createFixture = (files: FixtureFiles) => {
@@ -587,146 +598,203 @@ describe('dependency-cruiser architecture rules', () => {
           "import '../../contexts/saved-tabs/infrastructure/repo'\n",
       },
     },
-  ])('rejects $name with $rule', ({ files, rule }) => {
-    const result = cruise(removeUndefinedFiles(files))
+  ])(
+    'rejects $name with $rule',
+    ({ files, rule }) => {
+      const result = cruise(removeUndefinedFiles(files))
 
-    expect(result.status).not.toBe(0)
-    expect(result.output).toContain(rule)
-  })
+      expect(result.status).not.toBe(0)
+      expect(result.output).toContain(rule)
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows dependencies that point inward from application to domain', () => {
-    const result = cruise({
-      'src/contexts/foo/application/useCase.ts': "import '../domain/entity'\n",
-      'src/contexts/foo/domain/entity.ts': 'export const entity = 1\n',
-    })
+  it(
+    'allows dependencies that point inward from application to domain',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/application/useCase.ts':
+          "import '../domain/entity'\n",
+        'src/contexts/foo/domain/entity.ts': 'export const entity = 1\n',
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows cross-context import through public-api.ts', () => {
-    const result = cruise({
-      'src/contexts/bar/public-api.ts': 'export const barApi = 1\n',
-      'src/contexts/foo/application/useCase.ts':
-        "import '../../bar/public-api'\n",
-    })
+  it(
+    'allows cross-context import through public-api.ts',
+    () => {
+      const result = cruise({
+        'src/contexts/bar/public-api.ts': 'export const barApi = 1\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import '../../bar/public-api'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows legacy feature dependencies on context public API', () => {
-    const result = cruise({
-      'src/contexts/saved-tabs/public-api.ts':
-        'export const savedTabsApi = 1\n',
-      'src/features/foo/bar.ts':
-        "import '../../contexts/saved-tabs/public-api'\n",
-    })
+  it(
+    'allows legacy feature dependencies on context public API',
+    () => {
+      const result = cruise({
+        'src/contexts/saved-tabs/public-api.ts':
+          'export const savedTabsApi = 1\n',
+        'src/features/foo/bar.ts':
+          "import '../../contexts/saved-tabs/public-api'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows legacy feature dependencies on context presentation entry point', () => {
-    const result = cruise({
-      'src/contexts/saved-tabs/presentation/route.tsx':
-        'export const SavedTabsRoute = 1\n',
-      'src/features/foo/bar.ts':
-        "import '../../contexts/saved-tabs/presentation/route'\n",
-    })
+  it(
+    'allows legacy feature dependencies on context presentation entry point',
+    () => {
+      const result = cruise({
+        'src/contexts/saved-tabs/presentation/route.tsx':
+          'export const SavedTabsRoute = 1\n',
+        'src/features/foo/bar.ts':
+          "import '../../contexts/saved-tabs/presentation/route'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows composition layer to wire infrastructure implementations', () => {
-    const result = cruise({
-      'src/contexts/foo/infrastructure/repository.ts':
-        'export const repository = 1\n',
-      'src/app/composition/wireRepositories.ts':
-        "import '../../contexts/foo/infrastructure/repository'\n",
-    })
+  it(
+    'allows composition layer to wire infrastructure implementations',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/infrastructure/repository.ts':
+          'export const repository = 1\n',
+        'src/app/composition/wireRepositories.ts':
+          "import '../../contexts/foo/infrastructure/repository'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows type-only cross-context import through public-api.ts', () => {
-    const result = cruise({
-      'src/contexts/bar/public-api.ts': 'export interface BarApi {}\n',
-      'src/contexts/foo/application/useCase.ts':
-        "import type { BarApi } from '../../bar/public-api'\nexport type FooApi = BarApi\n",
-    })
+  it(
+    'allows type-only cross-context import through public-api.ts',
+    () => {
+      const result = cruise({
+        'src/contexts/bar/public-api.ts': 'export interface BarApi {}\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import type { BarApi } from '../../bar/public-api'\nexport type FooApi = BarApi\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows entrypoints to wire infrastructure implementations', () => {
-    const result = cruise({
-      'src/contexts/foo/infrastructure/repository.ts':
-        'export const repository = 1\n',
-      'src/entrypoints/background.ts':
-        "import '../contexts/foo/infrastructure/repository'\n",
-    })
+  it(
+    'allows entrypoints to wire infrastructure implementations',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/infrastructure/repository.ts':
+          'export const repository = 1\n',
+        'src/entrypoints/background.ts':
+          "import '../contexts/foo/infrastructure/repository'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows cross-context import to shared kernel', () => {
-    const result = cruise({
-      'src/contexts/shared/kernel.ts': 'export const sharedKernel = 1\n',
-      'src/contexts/foo/application/useCase.ts':
-        "import '../../shared/kernel'\n",
-    })
+  it(
+    'allows cross-context import to shared kernel',
+    () => {
+      const result = cruise({
+        'src/contexts/shared/kernel.ts': 'export const sharedKernel = 1\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import '../../shared/kernel'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows infrastructure to import from other infrastructure', () => {
-    const result = cruise({
-      'src/contexts/foo/infrastructure/repository.ts':
-        'export const repository = 1\n',
-      'src/contexts/foo/infrastructure/adapter.ts': "import './repository'\n",
-    })
+  it(
+    'allows infrastructure to import from other infrastructure',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/infrastructure/repository.ts':
+          'export const repository = 1\n',
+        'src/contexts/foo/infrastructure/adapter.ts': "import './repository'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows domain dependencies on approved pure shared types', () => {
-    const result = cruise({
-      'src/lib/persistence/jsonValue.ts': 'export type JsonValue = string\n',
-      'src/contexts/foo/domain/entity.ts':
-        "import type { JsonValue } from '../../../lib/persistence/jsonValue'\nexport type EntityValue = JsonValue\n",
-    })
+  it(
+    'allows domain dependencies on approved pure shared types',
+    () => {
+      const result = cruise({
+        'src/lib/persistence/jsonValue.ts': 'export type JsonValue = string\n',
+        'src/contexts/foo/domain/entity.ts':
+          "import type { JsonValue } from '../../../lib/persistence/jsonValue'\nexport type EntityValue = JsonValue\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows application dependencies on approved pure shared utilities', () => {
-    const result = cruise({
-      'src/utils/handlePromiseSettlement.ts':
-        'export const settle = (): void => {}\n',
-      'src/contexts/foo/application/useCase.ts':
-        "import '../../../utils/handlePromiseSettlement'\n",
-    })
+  it(
+    'allows application dependencies on approved pure shared utilities',
+    () => {
+      const result = cruise({
+        'src/utils/handlePromiseSettlement.ts':
+          'export const settle = (): void => {}\n',
+        'src/contexts/foo/application/useCase.ts':
+          "import '../../../utils/handlePromiseSettlement'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows academy application dependencies on a context public API', () => {
-    const result = cruise({
-      'src/contexts/saved-tabs/public-api.ts':
-        'export interface SavedTabsApi {}\n',
-      'src/features/academy/application/dto.ts':
-        "import type { SavedTabsApi } from '../../../contexts/saved-tabs/public-api'\nexport type AcademyDto = SavedTabsApi\n",
-    })
+  it(
+    'allows academy application dependencies on a context public API',
+    () => {
+      const result = cruise({
+        'src/contexts/saved-tabs/public-api.ts':
+          'export interface SavedTabsApi {}\n',
+        'src/features/academy/application/dto.ts':
+          "import type { SavedTabsApi } from '../../../contexts/saved-tabs/public-api'\nexport type AcademyDto = SavedTabsApi\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
-  it('allows test files to depend on testing fixtures', () => {
-    const result = cruise({
-      'src/contexts/foo/testing/fixture.ts': 'export const fixture = 1\n',
-      'src/lib/prod.test.ts': "import '../contexts/foo/testing/fixture'\n",
-    })
+  it(
+    'allows test files to depend on testing fixtures',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/testing/fixture.ts': 'export const fixture = 1\n',
+        'src/lib/prod.test.ts': "import '../contexts/foo/testing/fixture'\n",
+      })
 
-    expect(result).toEqual({ status: 0, output: '' })
-  })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
 
   it('keeps the configuration CommonJS-compatible', () => {
     expect(readFileSync(configPath, 'utf8')).toContain('module.exports')
