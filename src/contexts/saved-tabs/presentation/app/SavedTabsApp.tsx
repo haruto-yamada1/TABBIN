@@ -146,34 +146,10 @@ const useSavedTabsAppView = ({
     onCategoriesLoaded: categoryState.setCategories,
     onSettingsLoaded: setSettings,
   })
-  const projectState = useProjectManagement(
-    savedTabsUseCases.getCustomProjects,
-    savedTabsUseCases.getCustomProjectOrder,
-    savedTabsUseCases.getCustomProjectUndoSnapshot,
-    savedTabsUseCases.getCustomProjectRaws,
-    tabDataState.tabGroups,
-    settings,
-    initialViewMode,
-    // issue #540 範囲: `customProjectsCommandService` パラメータ
-    // を撤去し、`addCategoryToProject` /
-    // `removeCategoryFromProject` を含むすべての操作を
-    // SavedTabsUseCases 経由の use-case 関数として渡す形へ統一。
-    savedTabsUseCases.createCustomProject,
-    savedTabsUseCases.deleteCustomProject,
-    savedTabsUseCases.updateCustomProjectName,
-    savedTabsUseCases.saveCustomProjectOrder,
-    savedTabsUseCases.restoreCustomProjectsSnapshot,
-    savedTabsUseCases.addUrlToCustomProject,
-    savedTabsUseCases.removeUrlFromCustomProject,
-    savedTabsUseCases.removeUrlsFromCustomProject,
-    savedTabsUseCases.setCustomProjectUrlCategory,
-    savedTabsUseCases.updateCustomProjectCategoryOrder,
-    savedTabsUseCases.reorderCustomProjectUrls,
-    savedTabsUseCases.renameCustomProjectCategory,
-    savedTabsUseCases.updateCustomProjectKeywords,
-    savedTabsUseCases.addCategoryToCustomProject,
-    savedTabsUseCases.removeCategoryFromCustomProject,
-  )
+  const projectState = useProjectManagement({
+    ...(initialViewMode !== undefined ? { initialViewMode } : {}),
+    useCases: savedTabsUseCases,
+  })
   const {
     categories,
     setCategories,
