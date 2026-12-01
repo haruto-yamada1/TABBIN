@@ -42,6 +42,8 @@
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts",
+      "src/contexts/extension-runtime/domain/reviewSchedule.ts",
+      "src/contexts/extension-runtime/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
       "src/lib/background/alarm-notification.ts",

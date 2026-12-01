@@ -127,6 +127,12 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/extension-runtime/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         // Import/export flows — user data round-trip integrity.
         'src/contexts/backup/**': {
           statements: 95,
