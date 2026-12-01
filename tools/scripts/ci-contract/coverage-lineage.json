@@ -563,6 +563,14 @@
       "src/contexts/saved-tabs/presentation/view-models/DomainModeViewModel.ts",
       "src/contexts/saved-tabs/presentation/view-models/SavedTabsViewModel.ts",
       "src/contexts/saved-tabs/presentation/view-models/TabGroupViewModel.ts"
+    ],
+    "analytics-context": [
+      "src/contexts/analytics/application/ports/AnalyticsReadPorts.ts",
+      "src/contexts/analytics/application/queries/loadAnalyticsRecords.ts",
+      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
+      "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
+      "src/types/chart-spec.ts"
     ]
   },
   "successors": {
