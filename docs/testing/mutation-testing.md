@@ -1,6 +1,6 @@
 # Mutation testing pilot
 
-Issue #933 のローカル手動計測。通常の `test`、`test:coverage`、build と
+Issue #933 のローカル手動計測を Issue #1208 で拡張する。通常の `test`、`test:coverage`、build と
 `vitest.ci.config.ts` の閾値は変更しない。全 PR の必須 gate には含めない。
 
 ## 実行と生成物
@@ -82,7 +82,7 @@ mutator の種類は default を維持し、種類による除外はない。初
 ArrowFunction、BlockStatement、BooleanLiteral、CallExpression、ConditionalExpression、
 EqualityOperator、LogicalOperator、MethodExpression、ObjectLiteral、OptionalChaining、
 Regex、StringLiteral、UnaryOperator。対象外は test / fixture、他の production files、
-上記 schema 構築宣言。対象テストは config の6ファイルだけで、通常の project は変更しない。
+上記 schema 構築宣言。対象テストは独立 config に列挙し、通常の project は変更しない。
 
 ## 初回計測と改善（2026-10-12）
 
@@ -180,5 +180,8 @@ Issue #1208 の拡張範囲の計測は現行 revision で別に行う。
 `bun run test:mutation` で有効な report を得た後、ファイル別の
 Killed / Survived / NoCoverage / Timeout と所要時間を確認する。
 代表変異の kill を確認するまでは baseline や最低 score を確定しない。
-membership の不変条件、Undo、revision conflict、定期 gate、
-残存 mutant の分析は後続作業とする。
+TabGroup / CustomProject の membership 不変条件、session の Undo・revision conflict、
+commit 後通知の失敗契約も mutation 対象に追加した。
+`Mutation Quality` は週次・手動実行専用で、通常 PR の必須 gate には加えない。
+CI は source/replacement を含む raw output を公開せず、検証済みの集計のみを出力する。
+拡張対象の実測 baseline と survivor 分析、閾値の校正は未実施。測定値を捏造しない。

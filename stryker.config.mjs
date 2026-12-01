@@ -4,6 +4,10 @@ export default {
     'src/contexts/saved-tabs/domain/services/UrlIdentityPolicy.ts',
     'src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.ts',
     'src/lib/background/capture-plan.ts',
+    'src/contexts/saved-tabs/domain/entities/TabGroup.ts',
+    'src/contexts/saved-tabs/domain/entities/CustomProject.ts',
+    'src/contexts/saved-tabs/infrastructure/composition/IndexedDbSavedTabsSessionService.ts',
+    'src/contexts/saved-tabs/infrastructure/composition/createNotifyingPersistenceV2UnitOfWork.ts',
     'src/lib/persistence/jsonValue.ts',
     // Pilot the executable timestamp refinement and lossless transforms.
     // Mutating Zod discriminator constructors can prevent test collection;
