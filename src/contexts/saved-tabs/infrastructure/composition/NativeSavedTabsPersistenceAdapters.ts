@@ -13,6 +13,11 @@ import type {
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import {
+  normalizeParentCategories,
+  normalizePersistenceUrls,
+  normalizeUrlRecords,
+} from '@/contexts/saved-tabs/domain/services/normalizeAggregateRecords'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { preserveCategoryProjectionMetadata } from './preserveCategoryProjectionMetadata'
@@ -337,9 +342,10 @@ const createParentCategoryRepository = (
   const saveAll = async (
     categories: readonly ParentCategory[],
   ): Promise<void> => {
+    const normalizedCategories = normalizeParentCategories(categories)
     const now = Date.now()
     const currentById = new Map(state.groups.map((group) => [group.id, group]))
-    state.groups = categories.map((category, sortOrder) => {
+    state.groups = normalizedCategories.map((category, sortOrder) => {
       const current = currentById.get(category.id)
       return {
         createdAt: current?.createdAt ?? now,
@@ -350,7 +356,7 @@ const createParentCategoryRepository = (
       }
     })
     const groupIdByCollection = new Map<string, string>(
-      categories.flatMap((category) =>
+      normalizedCategories.flatMap((category) =>
         category.collections.map(
           ({ id }) => [String(id), String(category.id)] as const,
         ),
@@ -369,7 +375,7 @@ const createParentCategoryRepository = (
         updatedAt: now,
       }
     })
-    syncDomainCollectionOrder(categories)
+    syncDomainCollectionOrder(normalizedCategories)
   }
   return {
     findAll,
@@ -409,11 +415,12 @@ const createUrlRecordRepository = (
       state.urls = state.urls.filter(({ id }) => !removed.has(id))
     },
     restoreAllRaw: async (records) => {
-      state.urls = structuredClone([...records])
+      state.urls = structuredClone(normalizePersistenceUrls(records))
     },
     saveAll: async (records) => {
+      const normalizedRecords = normalizeUrlRecords(records)
       const existingById = new Map(state.urls.map((url) => [url.id, url]))
-      state.urls = records.map((record): PersistenceV2Url => {
+      state.urls = normalizedRecords.map((record): PersistenceV2Url => {
         const existing = existingById.get(record.id)
         return {
           ...(record.favIconUrl ? { favIconUrl: record.favIconUrl } : {}),

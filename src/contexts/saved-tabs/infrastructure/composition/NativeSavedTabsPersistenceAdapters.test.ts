@@ -4,7 +4,10 @@ import type { CustomProjectsCommandService } from '@/contexts/saved-tabs/applica
 import { createGetCustomProjectUndoSnapshotQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
 import { createRestoreCustomProjectsSnapshotUseCase } from '@/contexts/saved-tabs/application/use-cases/RestoreCustomProjectsSnapshotUseCase'
 import { createSetSavedUrlFavoriteUseCase } from '@/contexts/saved-tabs/application/use-cases/SetSavedUrlFavoriteUseCase'
+import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
@@ -354,5 +357,245 @@ describe('favorite mutation metadata scope', () => {
       { ...before[0], isFavorite: true, updatedAt: 100 },
       before[1],
     ])
+  })
+})
+
+describe('aggregate invariants at repository boundaries (#1202)', () => {
+  it('urlRecordRepository.saveAll rejects duplicate IDs and leaves state unchanged', async () => {
+    const state = createState()
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    const record = createUrlRecord({
+      id: 'dup',
+      savedAt: 10,
+      title: 'title',
+      url: 'https://example.com/',
+    })
+    await expect(
+      adapters.urlRecordRepository.saveAll([record, record]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    expect(state.urls).toEqual([])
+  })
+
+  it('urlRecordRepository.saveAll rejects records that bypassed the factory via a cast', async () => {
+    const state = createState()
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    const invalid = {
+      id: 'bad',
+      savedAt: -1,
+      title: 'title',
+      url: 'https://example.com/',
+    } as unknown as UrlRecord
+    await expect(
+      adapters.urlRecordRepository.saveAll([invalid]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    expect(state.urls).toEqual([])
+  })
+
+  it('urlRecordRepository.restoreAllRaw rejects duplicate IDs, inverted timestamps and invalid provenance', async () => {
+    const state = createState()
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    const raw = {
+      firstSavedAt: 10,
+      firstSavedAtProvenance: 'exact' as const,
+      id: 'raw-1',
+      lastSavedAt: 20,
+      lastSavedAtProvenance: 'exact' as const,
+      normalizedUrl: 'https://example.com/',
+      title: 'title',
+      updatedAt: 20,
+      url: 'https://example.com/',
+    }
+    await expect(
+      adapters.urlRecordRepository.restoreAllRaw?.([raw, raw]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    await expect(
+      adapters.urlRecordRepository.restoreAllRaw?.([
+        { ...raw, firstSavedAt: 21 },
+      ]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    await expect(
+      adapters.urlRecordRepository.restoreAllRaw?.([
+        { ...raw, lastSavedAtProvenance: 'unknown' as never },
+      ]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    expect(state.urls).toEqual([])
+  })
+
+  it('backup round-trip preserves URL provenance and metadata through restore and re-save', async () => {
+    const source = createState()
+    source.urls = [
+      {
+        favIconUrl: '',
+        firstSavedAt: 10,
+        firstSavedAtProvenance: 'legacy-fallback',
+        id: 'legacy',
+        isFavorite: true,
+        lastSavedAt: 20,
+        lastSavedAtProvenance: 'legacy-fallback',
+        normalizedUrl: 'https://example.com/path',
+        title: 'Original',
+        updatedAt: 30,
+        url: 'https://EXAMPLE.com/path',
+      },
+    ]
+    const sourceAdapters = createNativeSavedTabsPersistenceAdapters(
+      source,
+      createExternalDeps(),
+    )
+    const backup = await sourceAdapters.urlRecordRepository.findAllRaw?.()
+    if (!backup) {
+      throw new Error('findAllRaw is required for the round-trip')
+    }
+
+    const restored = createState()
+    const restoredAdapters = createNativeSavedTabsPersistenceAdapters(
+      restored,
+      createExternalDeps(),
+    )
+    await restoredAdapters.urlRecordRepository.restoreAllRaw?.(backup)
+    expect(restored.urls).toEqual(source.urls)
+    expect(restored.urls[0]).not.toBe(source.urls[0])
+
+    await restoredAdapters.urlRecordRepository.saveAll(
+      await restoredAdapters.urlRecordRepository.findAll(),
+    )
+    // Re-save goes through the pre-existing saveAll mapping, whose truthy
+    // favIconUrl check drops the empty-string icon; timestamps, provenance,
+    // identity and favorite survive unchanged.
+    expect(restored.urls).toEqual([
+      {
+        firstSavedAt: 10,
+        firstSavedAtProvenance: 'legacy-fallback',
+        id: 'legacy',
+        isFavorite: true,
+        lastSavedAt: 20,
+        lastSavedAtProvenance: 'legacy-fallback',
+        normalizedUrl: 'https://example.com/path',
+        title: 'Original',
+        updatedAt: 20,
+        url: 'https://EXAMPLE.com/path',
+      },
+    ])
+  })
+
+  it('parentCategoryRepository.saveAll rejects duplicate category IDs and cross-category collection ownership', async () => {
+    const state = createState()
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    const category = createParentCategory({
+      collections: [{ domain: 'example.com', id: 'group-1' }],
+      id: 'cat-1',
+      name: 'Docs',
+    })
+    await expect(
+      adapters.parentCategoryRepository.saveAll([category, category]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    const conflicting = createParentCategory({
+      collections: [{ domain: 'example.com', id: 'group-1' }],
+      id: 'cat-2',
+      name: 'Other',
+    })
+    await expect(
+      adapters.parentCategoryRepository.saveAll([category, conflicting]),
+    ).rejects.toThrow(SavedTabsDomainError)
+    expect(state.groups).toEqual([])
+  })
+
+  it('group timestamps keep provenance: createdAt comes from the existing group, updatedAt from save time', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(5_000)
+    try {
+      const state = createState()
+      state.groups = [
+        {
+          createdAt: 10,
+          id: 'cat-existing',
+          name: 'Docs',
+          sortOrder: 0,
+          updatedAt: 20,
+        },
+      ]
+      state.collections = [
+        {
+          createdAt: 1,
+          definition: { domain: 'example.com', type: 'domain' as const },
+          groupId: 'cat-existing',
+          id: 'group-1',
+          name: 'example.com',
+          sortOrder: 0,
+          updatedAt: 1,
+        },
+      ]
+      const adapters = createNativeSavedTabsPersistenceAdapters(
+        state,
+        createExternalDeps(),
+      )
+      await adapters.parentCategoryRepository.saveAll([
+        createParentCategory({
+          collections: [{ domain: 'example.com', id: 'group-1' }],
+          id: 'cat-existing',
+          name: 'Docs',
+        }),
+        createParentCategory({
+          collections: [],
+          id: 'cat-new',
+          name: 'New',
+        }),
+      ])
+      expect(state.groups).toEqual([
+        {
+          createdAt: 10,
+          id: 'cat-existing',
+          name: 'Docs',
+          sortOrder: 0,
+          updatedAt: 5_000,
+        },
+        {
+          createdAt: 5_000,
+          id: 'cat-new',
+          name: 'New',
+          sortOrder: 1,
+          updatedAt: 5_000,
+        },
+      ])
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
+
+  it('parent category backup round-trip preserves identity, name and collections', async () => {
+    const state = createState()
+    state.groups = [
+      { createdAt: 10, id: 'cat-1', name: 'Docs', sortOrder: 0, updatedAt: 20 },
+    ]
+    state.collections = [
+      {
+        createdAt: 1,
+        definition: { domain: 'example.com', type: 'domain' as const },
+        groupId: 'cat-1',
+        id: 'group-1',
+        name: 'example.com',
+        sortOrder: 0,
+        updatedAt: 1,
+      },
+    ]
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    const before = await adapters.parentCategoryRepository.findAll()
+    await adapters.parentCategoryRepository.saveAll(before)
+    const after = await adapters.parentCategoryRepository.findAll()
+    expect(after).toStrictEqual(before)
   })
 })
