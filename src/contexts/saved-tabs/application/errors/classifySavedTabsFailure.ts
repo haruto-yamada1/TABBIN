@@ -105,7 +105,10 @@ export const classifySavedTabsFailure = (
   // 未信頼の例外値（Proxy 等）でも分類失敗を成功に変えない。
   let kind: FailureKind = 'unknown'
   try {
-    kind = classifyKind(error)
+    const candidate = classifyKind(error)
+    if (typeof candidate === 'string' && Object.hasOwn(retryPolicies, candidate)) {
+      kind = candidate
+    }
   } catch {
     return { kind, retry: retryPolicies[kind] }
   }
