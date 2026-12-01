@@ -211,7 +211,7 @@ describe('capture plan', () => {
     ])
   })
 
-  // レビュー時は遷移中・匿名・無効な ID のタブを閉じない。
+  // レビュー時は遷移中・シークレット・無効な ID のタブを閉じない。
   it('excludes unstable tabs from reviewed close targets', () => {
     const plan = createCapturePlan(
       'saveWindowTabs',
@@ -227,18 +227,27 @@ describe('capture plan', () => {
         }),
         tab(3, 'https://example.test/', { windowId: -1 }),
         tab(-1, 'https://example.test/', { windowId: 0 }),
+        tab(4, 'https://example.test/', { windowId: 0.5 }),
+        tab(0.5, 'https://example.test/', { windowId: 0 }),
+        tab(5, 'https://example.test/', {
+          windowId: 0,
+          pendingUrl: 'https://example.test/',
+        }),
       ],
       policy,
       { review: true },
     )
 
-    expect(plan.includedTabIds).toStrictEqual([0])
-    expect(plan.closeTargetIds).toStrictEqual([0])
+    // pendingUrl が現在の URL と同じ場合は遷移中とは見なさない。
+    expect(plan.includedTabIds).toStrictEqual([0, 5])
+    expect(plan.closeTargetIds).toStrictEqual([0, 5])
     expect(plan.excludedReasons).toStrictEqual([
       { tabId: 1, reason: 'changing' },
       { tabId: 2, reason: 'changing' },
       { tabId: 3, reason: 'changing' },
       { tabId: -1, reason: 'changing' },
+      { tabId: 4, reason: 'changing' },
+      { tabId: 0.5, reason: 'changing' },
     ])
   })
 

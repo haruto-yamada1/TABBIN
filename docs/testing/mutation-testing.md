@@ -56,7 +56,8 @@ TypeScript checker plugin は使わない。通常の `bun run compile` が引�
 ## 対象と設定
 
 source of truth は `stryker.config.mjs`。初回 pilot の3ファイルに、
-Issue #1208 の先行計測対象3ファイルを追加する。
+Issue #1208 の先行計測対象3ファイルを追加する。以下の表は初回 pilot の対象で、
+追加対象は末尾の Issue #1208 の節に記載する。
 
 | 対象                                                          | 計測する契約                                                                |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -77,7 +78,7 @@ timeout は通常実行時間 × 1.5 + 5,000 ms + runner overhead、dry run は2
 `.stryker-tmp` でコピー上を変異させ、`cleanTempDir: always` で成功・失敗時とも
 今回の sandbox を片付ける。中断・強制終了後の残りも共有しない。
 
-mutator の種類は default を維持し、種類による除外はない。今回発生した種類は
+mutator の種類は default を維持し、種類による除外はない。初回 pilot で発生した種類は
 ArrowFunction、BlockStatement、BooleanLiteral、CallExpression、ConditionalExpression、
 EqualityOperator、LogicalOperator、MethodExpression、ObjectLiteral、OptionalChaining、
 Regex、StringLiteral、UnaryOperator。対象外は test / fixture、他の production files、
@@ -122,11 +123,14 @@ assertion による killed の割合は169/183（92.35%）。高い score を正
 replacement の組と status を比較する。baseline と改善後でこの組が一致することも
 確認した。HTML / JSON を git に追加せず、件数と調査結果だけこの文書に記録する。
 
-改善前も再現する場合は、この PR の revision から専用の disposable worktree を作り、
-3つの改善対象 test だけを起点の版へ戻して計測する。
+初回 pilot（PR #952）の改善前を再現する場合は、計測済みの最終 revision から
+専用の disposable worktree を作り、3つの改善対象 test だけを起点の版へ戻す。
+これにより当時の production、mutation 設定、lockfile、runner patch を維持する。
+現在の HEAD から作ると Issue #1208 の追加対象が残るため使用しない。
+当時の Node 24.17.0 / Bun 1.3.14 を選択してから実行する。
 
 ```sh
-git worktree add --detach .worktrees/mutation-baseline HEAD
+git worktree add --detach .worktrees/mutation-baseline c03639ddb6acc535d950a3a803e348730f5a141a
 cd .worktrees/mutation-baseline
 git restore --source=ae97b493 -- \
   src/contexts/saved-tabs/domain/value-objects/Url.test.ts \
@@ -136,8 +140,9 @@ bun install --frozen-lockfile
 bun run test:mutation
 ```
 
-元の作業 checkout で test を戻さない。baseline を再現したあと元の revision の
-worktree で通常コマンドを実行すれば改善後を再計測できる。
+元の作業 checkout で test を戻さない。改善後の初回 pilot を再計測する場合は、
+別の disposable worktree を同じ `c03639dd` から作り、test を戻さず通常コマンドを実行する。
+Issue #1208 の拡張範囲の計測は現行 revision で別に行う。
 
 ## 解釈とトラブルシュート
 
@@ -164,11 +169,9 @@ worktree で通常コマンドを実行すれば改善後を再計測できる�
 
 既存 pilot の範囲を維持し、以下の純粋な判定を追加する。
 
-| 対象 | 確認する契約 |
-| --- | --- |
-| `UrlIdentityPolicy.ts` | URL の左右の検証、原文 identity の比較 |
-| `OpenedUrlRemovalPolicy.ts` | 自動削除設定、お気に入り保護、無関係な membership の保持 |
-| `capture-plan.ts` | 保存対象の scope、遷移中・匿名・無効 ID のタブを閉じない判定 |
+- `UrlIdentityPolicy.ts`: URL の左右の検証、原文 identity の比較
+- `OpenedUrlRemovalPolicy.ts`: 自動削除設定、お気に入り保護、無関係な membership の保持
+- `capture-plan.ts`: 保存対象の scope、遷移中・シークレット・無効 ID のタブを閉じない判定
 
 追加対象の mutation baseline は未計測。上記の初回 pilot の値と
 異なる対象集合の score を直接比較しない。後続の Context 移行に合わせ、
