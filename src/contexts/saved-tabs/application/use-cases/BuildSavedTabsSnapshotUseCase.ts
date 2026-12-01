@@ -22,9 +22,15 @@ import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositor
  */
 export type BuildSavedTabsSnapshotUseCaseDeps = {
   readonly tabGroupRepository: Pick<TabGroupRepository, 'findAll'>
-  readonly customProjectRepository: Pick<CustomProjectRepository, 'findAll' | 'findOrder' | 'findAllRaw'>
+  readonly customProjectRepository: Pick<
+    CustomProjectRepository,
+    'findAll' | 'findOrder' | 'findAllRaw'
+  >
   readonly parentCategoryRepository: Pick<ParentCategoryRepository, 'findAll'>
-  readonly urlRecordRepository: Pick<UrlRecordRepository, 'findAll' | 'findAllRaw'>
+  readonly urlRecordRepository: Pick<
+    UrlRecordRepository,
+    'findAll' | 'findAllRaw'
+  >
 }
 
 /**

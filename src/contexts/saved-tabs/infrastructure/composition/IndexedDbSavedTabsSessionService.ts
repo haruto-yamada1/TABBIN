@@ -171,7 +171,9 @@ export class IndexedDbSavedTabsSessionService {
 
   /** 読み取り用 snapshot 上で実行し、意図しない更新を commit せず拒否する。 */
   async runQuery<Result>(
-    operation: (state: IndexedDbSavedTabsMutableState) => Promise<Result> | Result,
+    operation: (
+      state: IndexedDbSavedTabsMutableState,
+    ) => Promise<Result> | Result,
   ): Promise<Result> {
     const { savedTabs } =
       await this.deps.snapshotReaderPort.readVerifiedSavedTabsSnapshot()

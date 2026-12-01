@@ -1,4 +1,7 @@
-import { createSavedTabsQueries, createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
+import {
+  createSavedTabsQueries,
+  createSavedTabsUseCases as createApplicationSavedTabsUseCases,
+} from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { IndexedDbSavedTabsDataPlaneDeps } from '@/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
@@ -18,7 +21,10 @@ import type { CreateSavedTabsUseCasesDepsOptions } from './createIndexedDbSavedT
 import { createNotifyingPersistenceV2UnitOfWork } from './createNotifyingPersistenceV2UnitOfWork'
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
-import { createNativeSavedTabsPersistenceAdapters, createNativeSavedTabsQueryAdapters } from './NativeSavedTabsPersistenceAdapters'
+import {
+  createNativeSavedTabsPersistenceAdapters,
+  createNativeSavedTabsQueryAdapters,
+} from './NativeSavedTabsPersistenceAdapters'
 
 export type CreateIndexedDbSavedTabsUseCasesOptions = {
   readonly connectionManager: IndexedDbConnectionManager
@@ -128,10 +134,17 @@ export const createIndexedDbSavedTabsUseCases = (
         }
         if (isSavedTabsQuery(property)) {
           return async (...args: readonly unknown[]): Promise<unknown> =>
-            runtime.session.runQuery((state) => {
-              const query = createSavedTabsQueries(createNativeSavedTabsQueryAdapters(state, runtime.deps.userSettingsRepository))[property]
-              const result: unknown = Reflect.apply(query, undefined, args)
-              return Promise.resolve(result)
+            runtime.session.runQuery(async (state) => {
+              const query = createSavedTabsQueries(
+                createNativeSavedTabsQueryAdapters(
+                  state,
+                  runtime.deps.userSettingsRepository,
+                ),
+              )[property]
+              const result: unknown = await Promise.resolve(
+                Reflect.apply(query, undefined, args),
+              )
+              return result
             })
         }
         return async (...args: readonly unknown[]): Promise<unknown> =>
