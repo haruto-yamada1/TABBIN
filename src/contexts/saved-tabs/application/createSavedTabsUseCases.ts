@@ -5,7 +5,7 @@ import { createGetCustomProjectsQuery } from './queries/GetCustomProjectsQuery'
 import { createGetCustomProjectUndoSnapshotQuery } from './queries/GetCustomProjectUndoSnapshotQuery'
 import { createGetSavedTabsPageDataQuery } from './queries/GetSavedTabsPageDataQuery'
 import { createGetSavedTabsQuery } from './queries/GetSavedTabsQuery'
-import type { SavedTabsUseCases } from './SavedTabsUseCases'
+import type { SavedTabsQueryCapability, SavedTabsUseCases } from './SavedTabsUseCases'
 import type { SavedTabsUseCasesDeps } from './SavedTabsUseCasesDeps'
 import { createAddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import { createAddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
@@ -91,6 +91,7 @@ export type { SavedTabsUseCases }
 export const createSavedTabsUseCases = (
   deps: SavedTabsUseCasesDeps,
 ): SavedTabsUseCases => ({
+  ...createSavedTabsQueries(deps),
   setSavedUrlFavorite: createSetSavedUrlFavoriteUseCase({
     setSavedUrlFavoritePort: deps.setSavedUrlFavoritePort,
   }),
@@ -101,12 +102,6 @@ export const createSavedTabsUseCases = (
     domainCategoryMappingRepository: deps.domainCategoryMappingRepository,
     parentCategoryRepository: deps.parentCategoryRepository,
     tabGroupRepository: deps.tabGroupRepository,
-  }),
-  buildSavedTabsSnapshot: createBuildSavedTabsSnapshotUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
   }),
   createCustomProject: createCreateCustomProjectUseCase({
     clock: deps.clock,
@@ -155,31 +150,6 @@ export const createSavedTabsUseCases = (
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
   }),
-  findUrlRecordByUrl: createFindUrlRecordByUrlUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getProjectSearchUrls: createGetProjectSearchUrlsUseCase(
-    deps.urlRecordRepository,
-  ),
-  getProjectUrls: createGetProjectUrlsUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getCustomProjects: createGetCustomProjectsQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
-  getCustomProjectOrder: createGetCustomProjectOrderQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
-  getCustomProjectUndoSnapshot: createGetCustomProjectUndoSnapshotQuery({
-    customProjectRepository: deps.customProjectRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getCustomProjectRaws: createGetCustomProjectRawsQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
   saveCustomProjectOrder: createSaveCustomProjectOrderUseCase({
     customProjectRepository: deps.customProjectRepository,
   }),
@@ -192,31 +162,12 @@ export const createSavedTabsUseCases = (
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
   }),
-  getSavedTabsPageData: createGetSavedTabsPageDataQuery({
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupReadPort: deps.savedTabsTabGroupReadPort ?? {
-      findAll: async () =>
-        (await deps.tabGroupRepository.findAll()).map(
-          toSavedTabsDisplayTabGroupDto,
-        ),
-    },
-    userSettingsRepository: deps.userSettingsRepository,
-  }),
-  getSavedTabs: createGetSavedTabsQuery({
-    tabGroupRepository: deps.tabGroupRepository,
-  }),
   repairTabGroupParentCategoryIds: createRepairTabGroupParentCategoryIdsUseCase(
     {
       parentCategoryRepository: deps.parentCategoryRepository,
       tabGroupRepository: deps.tabGroupRepository,
     },
   ),
-  loadTabGroupUrls: createLoadTabGroupUrlsUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  loadTabGroupsWithUrls: createLoadTabGroupsWithUrlsUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
   openAllSavedUrls: createOpenAllSavedUrlsUseCase({
     browserTabPort: deps.browserTabPort,
     browserWindowPort: deps.browserWindowPort,
@@ -366,5 +317,68 @@ export const createSavedTabsUseCases = (
   updateCustomProjectName: createUpdateCustomProjectNameUseCase({
     clock: deps.clock,
     customProjectRepository: deps.customProjectRepository,
+  }),
+})
+
+export type SavedTabsQueryDeps = {
+  readonly customProjectRepository: Pick<SavedTabsUseCasesDeps['customProjectRepository'], 'findAll' | 'findOrder' | 'findAllRaw'>
+  readonly parentCategoryRepository: Pick<SavedTabsUseCasesDeps['parentCategoryRepository'], 'findAll'>
+  readonly tabGroupRepository: Pick<SavedTabsUseCasesDeps['tabGroupRepository'], 'findAll'>
+  readonly urlRecordRepository: Pick<SavedTabsUseCasesDeps['urlRecordRepository'], 'findAll' | 'findAllRaw'>
+  readonly userSettingsRepository: Pick<SavedTabsUseCasesDeps['userSettingsRepository'], 'findAll'>
+  readonly savedTabsTabGroupReadPort?: SavedTabsUseCasesDeps['savedTabsTabGroupReadPort']
+}
+
+/** Query factory には読み取りポートだけを注入する。 */
+export const createSavedTabsQueries = (deps: SavedTabsQueryDeps): SavedTabsQueryCapability => ({
+  loadTabGroupsWithUrls: createLoadTabGroupsWithUrlsUseCase({
+    urlRecordRepository: deps.urlRecordRepository,
+  }),
+  loadTabGroupUrls: createLoadTabGroupUrlsUseCase({
+    urlRecordRepository: deps.urlRecordRepository,
+  }),
+  getSavedTabs: createGetSavedTabsQuery({
+    tabGroupRepository: deps.tabGroupRepository,
+  }),
+  getSavedTabsPageData: createGetSavedTabsPageDataQuery({
+    parentCategoryRepository: deps.parentCategoryRepository,
+    tabGroupReadPort: deps.savedTabsTabGroupReadPort ?? {
+      findAll: async () =>
+        (await deps.tabGroupRepository.findAll()).map(
+          toSavedTabsDisplayTabGroupDto,
+        ),
+    },
+    userSettingsRepository: deps.userSettingsRepository,
+  }),
+  getCustomProjectRaws: createGetCustomProjectRawsQuery({
+    customProjectRepository: deps.customProjectRepository,
+  }),
+  getCustomProjectUndoSnapshot: createGetCustomProjectUndoSnapshotQuery({
+    customProjectRepository: deps.customProjectRepository,
+    parentCategoryRepository: deps.parentCategoryRepository,
+    tabGroupRepository: deps.tabGroupRepository,
+    urlRecordRepository: deps.urlRecordRepository,
+  }),
+  getCustomProjectOrder: createGetCustomProjectOrderQuery({
+    customProjectRepository: deps.customProjectRepository,
+  }),
+  getCustomProjects: createGetCustomProjectsQuery({
+    customProjectRepository: deps.customProjectRepository,
+  }),
+  getProjectUrls: createGetProjectUrlsUseCase({
+    customProjectRepository: deps.customProjectRepository,
+    urlRecordRepository: deps.urlRecordRepository,
+  }),
+  getProjectSearchUrls: createGetProjectSearchUrlsUseCase(
+    deps.urlRecordRepository,
+  ),
+  findUrlRecordByUrl: createFindUrlRecordByUrlUseCase({
+    urlRecordRepository: deps.urlRecordRepository,
+  }),
+  buildSavedTabsSnapshot: createBuildSavedTabsSnapshotUseCase({
+    customProjectRepository: deps.customProjectRepository,
+    parentCategoryRepository: deps.parentCategoryRepository,
+    tabGroupRepository: deps.tabGroupRepository,
+    urlRecordRepository: deps.urlRecordRepository,
   }),
 })

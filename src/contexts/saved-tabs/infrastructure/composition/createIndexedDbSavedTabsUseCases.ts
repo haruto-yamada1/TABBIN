@@ -1,7 +1,8 @@
-import { createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
+import { createSavedTabsQueries, createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { IndexedDbSavedTabsDataPlaneDeps } from '@/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
+import { isSavedTabsQuery } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createPersistenceChangeStorageAdapter } from '@/contexts/saved-tabs/infrastructure/browser/PersistenceChangeStorageAdapter'
@@ -17,7 +18,7 @@ import type { CreateSavedTabsUseCasesDepsOptions } from './createIndexedDbSavedT
 import { createNotifyingPersistenceV2UnitOfWork } from './createNotifyingPersistenceV2UnitOfWork'
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
-import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
+import { createNativeSavedTabsPersistenceAdapters, createNativeSavedTabsQueryAdapters } from './NativeSavedTabsPersistenceAdapters'
 
 export type CreateIndexedDbSavedTabsUseCasesOptions = {
   readonly connectionManager: IndexedDbConnectionManager
@@ -122,21 +123,16 @@ export const createIndexedDbSavedTabsUseCases = (
         if (property === 'moveUrlBetweenCustomProjects') {
           return moveUrlBetweenCustomProjects
         }
-        if (property === 'getSavedTabs') {
-          return () =>
-            runtime.session.runQuery((state) =>
-              createSessionUseCases(state).getSavedTabs(),
-            )
-        }
-        if (property === 'findUrlRecordByUrl') {
-          const find: SavedTabsUseCases['findUrlRecordByUrl'] = (command) =>
-            runtime.session.runQuery((state) =>
-              createSessionUseCases(state).findUrlRecordByUrl(command),
-            )
-          return find
-        }
         if (typeof property !== 'string') {
           return undefined
+        }
+        if (isSavedTabsQuery(property)) {
+          return async (...args: readonly unknown[]): Promise<unknown> =>
+            runtime.session.runQuery((state) => {
+              const query = createSavedTabsQueries(createNativeSavedTabsQueryAdapters(state, runtime.deps.userSettingsRepository))[property]
+              const result: unknown = Reflect.apply(query, undefined, args)
+              return Promise.resolve(result)
+            })
         }
         return async (...args: readonly unknown[]): Promise<unknown> =>
           runtime.session.run(async (state) => {

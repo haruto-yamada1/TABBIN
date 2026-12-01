@@ -40,8 +40,8 @@ export type GetSavedTabsPageDataQuery = () => Promise<SavedTabsPageDataDto>
  */
 export type GetSavedTabsPageDataQueryDeps = {
   readonly tabGroupReadPort: SavedTabsTabGroupReadPort
-  readonly parentCategoryRepository: ParentCategoryRepository
-  readonly userSettingsRepository: UserSettingsRepository
+  readonly parentCategoryRepository: Pick<ParentCategoryRepository, 'findAll'>
+  readonly userSettingsRepository: Pick<UserSettingsRepository, 'findAll'>
 }
 
 /**

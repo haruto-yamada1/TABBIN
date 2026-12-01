@@ -104,3 +104,24 @@ export type OwnedPersistenceUnitOfWork<
     options?: PersistenceCommitOptions,
   ) => Promise<PersistenceCommitResult>
 }
+
+/**
+ * 所有権で制限した writer。型を迂回した呼出も実行前に拒否する。
+ * @example restrictPersistenceUnitOfWork(unitOfWork, ['analyticsViews'])
+ */
+export const restrictPersistenceUnitOfWork = <
+  Key extends keyof PersistenceV2WritePlan,
+>(
+  unitOfWork: Pick<PersistenceV2UnitOfWorkPort, 'commit'>,
+  keys: readonly Key[],
+): OwnedPersistenceUnitOfWork<Key> => {
+  const allowed = new Set<PropertyKey>(keys)
+  return {
+    commit: async (plan, options) => {
+      if (Reflect.ownKeys(plan).some((key) => !allowed.has(key))) {
+        throw new TypeError('Persistence write outside the owned stores.')
+      }
+      return unitOfWork.commit(plan, options)
+    },
+  }
+}
