@@ -9,6 +9,7 @@ const fixture = (): Map<string, string> =>
     ['.github/workflows/ci.yml', 'jobs: {}'],
     ['knip.json', JSON.stringify({ workspaces: { '.': {} } })],
     ['.dependency-cruiser.cjs', ''],
+    ['.storybook/main.ts', ''],
     ['docs/testing/performance-budget-baseline.json', '{"cases":[]}'],
     ...playwrightConfigs.map((file): [string, string] => [
       file,

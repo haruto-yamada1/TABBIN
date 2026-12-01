@@ -1,7 +1,7 @@
 import { parse } from 'yaml'
 
 import { diagnostic, isRecord, requireRecord } from './types.ts'
-import { validateRequiredWorkflow } from './required-workflow.ts'
+import { validateRequiredWorkflow, validateWorkflowTriggers } from './required-workflow.ts'
 import type { Diagnostic } from './types.ts'
 
 const workflowPath = '.github/workflows/ci.yml'
@@ -23,6 +23,7 @@ export const gateFiles = [
   workflowPath,
   'knip.json',
   '.dependency-cruiser.cjs',
+  '.storybook/main.ts',
   'docs/testing/performance-budget-baseline.json',
   ...playwrightConfigs,
 ] as const
@@ -121,11 +122,13 @@ const isIndependentStep = (step: unknown): boolean =>
 
 const verifyWorkflow = (files: ReadonlyMap<string, string>): Diagnostic[] => {
   const value: unknown = parse(readText(files, workflowPath))
-  const jobs = requireRecord(requireRecord(value, workflowPath).jobs, 'jobs')
+  const workflow = requireRecord(value, workflowPath)
+  const jobs = requireRecord(workflow.jobs, 'jobs')
   const lint = jobs['lint-typecheck']
   const steps = isRecord(lint) ? lint.steps : undefined
   const independent = Array.isArray(steps) && steps.some(isIndependentStep)
   return [
+    ...validateWorkflowTriggers(workflow),
     ...validateRequiredWorkflow(jobs),
     ...requiredJobs
       .filter((name) => !isRecord(jobs[name]))
@@ -190,6 +193,9 @@ export const validateFixedGates = (
   ...verifyScripts(files),
   ...verifyWorkflow(files),
   ...verifyArchitecture(files),
+  ...(readText(files, '.storybook/main.ts').includes('../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)')
+    ? []
+    : [diagnostic('gate-storybook', '.storybook/main.ts', 'Context story glob missing')]),
   ...playwrightConfigs
     .filter((file) => !readText(files, file).includes("testDir: './e2e"))
     .map((file) =>

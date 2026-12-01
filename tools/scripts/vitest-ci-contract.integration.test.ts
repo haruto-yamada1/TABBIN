@@ -188,6 +188,25 @@ void describe('independent Vitest CI contract', () => {
   void it('passes against the isolated tree', () =>
     assertSuccess(runContract(root)))
 
+  void it('rejects disabled or replaced required CI commands at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    for (const replacement of [
+      'run: bun run test:coverage || true',
+      'if: false\n        run: bun run test:coverage',
+      'continue-on-error: true\n        run: bun run test:coverage',
+    ]) {
+      editFile(root, file, (source) =>
+        source.replace('run: bun run test:coverage', replacement),
+      () => assertFailure(runContract(root), '[gate-required-step]'))
+    }
+    editFile(root, file, (source) =>
+      source.replace('needs: [build-artifacts, firefox-native-release]', 'needs: [build-artifacts]'),
+    () => assertFailure(runContract(root), '[gate-job-condition]'))
+    editFile(root, '.storybook/main.ts', (source) =>
+      source.replace('../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)', '../src/old/**/*.stories.@(js|jsx|mjs|ts|tsx)'),
+    () => assertFailure(runContract(root), '[gate-storybook]'))
+  })
+
   const withFixtureFiles = (
     files: Record<string, string>,
     verify: () => void,
