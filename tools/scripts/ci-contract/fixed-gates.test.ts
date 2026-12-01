@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { playwrightConfigs, validateFixedGates } from './fixed-gates.ts'
+import {
+  academyTargets,
+  playwrightConfigs,
+  releaseTargets,
+  validateFixedGates,
+} from './fixed-gates.ts'
 
 // 最小fixture。実際の全設定は独立CLIの統合テストで検証する。
 const fixture = (): Map<string, string> =>
@@ -64,6 +69,150 @@ describe('required workflow execution', () => {
       )
     },
   )
+
+  it('accepts a story glob registered in the stories array', () => {
+    const files = fixture()
+    files.set(
+      '.storybook/main.ts',
+      "export default { stories: ['../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)'] }",
+    )
+    expect(validateFixedGates(files)).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-storybook' }),
+      ]),
+    )
+  })
+
+  it('rejects a story glob that only remains inside a comment', () => {
+    const files = fixture()
+    files.set(
+      '.storybook/main.ts',
+      [
+        'export default { stories: [',
+        "  // '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+        "  '../src/app/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+        '] }',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-storybook' }),
+      ]),
+    )
+  })
+
+  it('rejects aggregate env split across separate steps', () => {
+    const files = fixture()
+    files.set(
+      '.github/workflows/ci.yml',
+      [
+        'jobs:',
+        '  run-tests:',
+        '    name: Run Vitest Tests',
+        '    needs: [coverage]',
+        `    if: \${{ !cancelled() }}`,
+        '    steps:',
+        '      - env: { COVERAGE_RESULT: success }',
+        '        run: test "$COVERAGE_RESULT" = success',
+        '      - if: false',
+        `        env: { COVERAGE_RESULT: "\${{ needs.coverage.result }}" }`,
+        '        run: test "$COVERAGE_RESULT" = success',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'gate-required-step',
+          message: 'run-tests: test "$COVERAGE_RESULT" = success',
+        }),
+      ]),
+    )
+  })
+
+  it('accepts aggregate env on the single executing step', () => {
+    const files = fixture()
+    files.set(
+      '.github/workflows/ci.yml',
+      [
+        'jobs:',
+        '  run-tests:',
+        '    name: Run Vitest Tests',
+        '    needs: [coverage]',
+        `    if: \${{ !cancelled() }}`,
+        '    steps:',
+        `      - env: { COVERAGE_RESULT: "\${{ needs.coverage.result }}" }`,
+        '        run: test "$COVERAGE_RESULT" = success',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'gate-required-step',
+          message: 'run-tests: test "$COVERAGE_RESULT" = success',
+        }),
+      ]),
+    )
+  })
+
+  it('rejects a job-level permission grant on a required job', () => {
+    const files = fixture()
+    files.set(
+      '.github/workflows/ci.yml',
+      [
+        'jobs:',
+        '  flake-diagnostics:',
+        '    name: Flaky Test Diagnostics',
+        '    continue-on-error: true',
+        '    permissions: { contents: write }',
+        '    steps: []',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-job-permissions' }),
+      ]),
+    )
+  })
+
+  it('rejects Academy and release targets missing from the inventory', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      "export default { testDir: './e2e', testMatch: '**/academy-*.extension.spec.ts' }",
+    )
+    files.set(
+      'playwright.release.config.ts',
+      [
+        "export default { testDir: './e2e', testMatch: [",
+        "  '**/release.extension.spec.ts',",
+        "  '**/options.extension.spec.ts',",
+        "  '**/expired-tabs-alarm-lifecycle.extension.spec.ts',",
+        '] }',
+      ].join('\n'),
+    )
+    const inventory = [...academyTargets, ...releaseTargets].filter(
+      (file) =>
+        file !== 'e2e/academy-ui.extension.spec.ts' &&
+        file !== 'e2e/options.extension.spec.ts',
+    )
+    const issues = validateFixedGates(files, inventory)
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-playwright-academy' }),
+        expect.objectContaining({ code: 'gate-playwright-release' }),
+      ]),
+    )
+    const complete = validateFixedGates(files, [
+      ...academyTargets,
+      ...releaseTargets,
+    ])
+    expect(complete).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-playwright-academy' }),
+        expect.objectContaining({ code: 'gate-playwright-release' }),
+      ]),
+    )
+  })
 
   it('rejects a run-tests job that does not depend on coverage', () => {
     const files = fixture()

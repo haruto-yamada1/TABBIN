@@ -264,6 +264,74 @@ void describe('independent Vitest CI contract', () => {
     )
   })
 
+  void it('rejects a story glob that only remains in a comment at the actual CLI', () => {
+    editFile(
+      root,
+      '.storybook/main.ts',
+      (source) =>
+        source.replace(
+          "    '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+          "    // '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+        ),
+      () => assertFailure(runContract(root), '[gate-storybook]'),
+    )
+  })
+
+  void it('rejects aggregate env split across steps and job permission grants at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    // 実行 step の env を誤値にし、正しい env は if: false の別 step にだけ置く。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            '          COVERAGE_RESULT: success',
+            '        run: test "$COVERAGE_RESULT" = success',
+            '      - name: Decoy aggregation step',
+            '        if: false',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+    // 必須 job への job 単位の書込み権限付与を拒否する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '      contents: read\n      # Read only retained normalized artifacts',
+          '      contents: write\n      # Read only retained normalized artifacts',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-permissions]'),
+    )
+  })
+
+  void it('rejects Academy and release targets dropped from the inventory at the actual CLI', () => {
+    const drop = (file: string, diagnostic: string): void => {
+      const target = path.join(root, file)
+      rmSync(target)
+      try {
+        assertFailure(runContract(root), diagnostic)
+      } finally {
+        writeFileSync(target, '')
+      }
+    }
+    drop('e2e/academy-ui.extension.spec.ts', '[gate-playwright-academy]')
+    drop('e2e/options.extension.spec.ts', '[gate-playwright-release]')
+  })
+
   void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
     // G7: writer inventory の配線が quality:check から外れる。
     editFile(
