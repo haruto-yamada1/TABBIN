@@ -83,13 +83,15 @@ describe('performance baseline matrix', () => {
     files.set(
       'docs/testing/performance-budget-baseline.json',
       JSON.stringify({
-        cases: [{
-          id: 'initial/1000/domain',
-          scenario: 'initial',
-          size: 1000,
-          mode: 'domain',
-          count: 3,
-        }],
+        cases: [
+          {
+            id: 'initial/1000/domain',
+            scenario: 'initial',
+            size: 1000,
+            mode: 'domain',
+            count: 3,
+          },
+        ],
       }),
     )
     expect(validateFixedGates(files)).toEqual(

@@ -1,6 +1,9 @@
 import { parse } from 'yaml'
 
-import { validatePerformanceBaseline, validatePerformanceSources } from './performance-contract.ts'
+import {
+  validatePerformanceBaseline,
+  validatePerformanceSources,
+} from './performance-contract.ts'
 import {
   validateRequiredWorkflow,
   validateWorkflowTriggers,
@@ -188,7 +191,10 @@ const verifyPerformance = (
   const baseline = readJson(files, file)
   return [
     ...validatePerformanceBaseline(baseline),
-    ...validatePerformanceSources(readText(files, 'tools/performance-budget/report.ts'), readText(files, 'playwright.budget.config.ts')),
+    ...validatePerformanceSources(
+      readText(files, 'tools/performance-budget/report.ts'),
+      readText(files, 'playwright.budget.config.ts'),
+    ),
   ]
 }
 
