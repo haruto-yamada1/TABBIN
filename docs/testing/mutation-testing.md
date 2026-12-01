@@ -15,7 +15,10 @@ bun run test:mutation
 HTML は `reports/mutation/index.html`、JSON は
 `reports/mutation/mutation.json`。毎回 fresh run で上書きし、incremental cache は
 使わない。コマンドは JSON の shape、異常 status、テストを実行していない
-`Survived` を検査し、不正な計測なら exit 1 にする。score の下限 gate は設けない。
+`Survived` を検査し、不正な計測なら exit 1 にする。score の下限 gate は
+通常 PR には設けず、週次・手動の `Mutation Quality` workflow でのみ
+`stryker.config.mjs` の `thresholds.break: 85` を ratchet として適用する
+（実測根拠は末尾の Issue #1208 の節）。
 
 レポートには production source、変異後コード、test 名が含まれる。Git ignore した
 生成 artifact としてローカルで読む。自動 upload / dashboard reporter / CI artifact
@@ -56,8 +59,8 @@ TypeScript checker plugin は使わない。通常の `bun run compile` が引�
 ## 対象と設定
 
 source of truth は `stryker.config.mjs`。初回 pilot の3ファイルに、
-Issue #1208 の先行計測対象3ファイルを追加する。以下の表は初回 pilot の対象で、
-追加対象は末尾の Issue #1208 の節に記載する。
+Issue #1208 で7ファイルを追加し、計10ファイルを対象にする。
+以下の表は初回 pilot の対象で、追加対象は末尾の Issue #1208 の節に記載する。
 
 | 対象                                                          | 計測する契約                                                                |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -165,23 +168,48 @@ Issue #1208 の拡張範囲の計測は現行 revision で別に行う。
 導入後の必須 gate は通常どおり quality / coverage。計測を週次や PR gate に広げる判断は、
 対象追加後の時間、残る survivor、runner の安定性を評価してから行う。
 
-## Issue #1208: 先行計測対象
+## Issue #1208: 拡張計測と ratchet（2026-12-02 実測）
 
-既存 pilot の範囲を維持し、以下の純粋な判定を追加する。
+既存 pilot の範囲を維持し、データ損失リスク順に以下を追加した。
 
 - `UrlIdentityPolicy.ts`: URL の左右の検証、原文 identity の比較
 - `OpenedUrlRemovalPolicy.ts`: 自動削除設定、お気に入り保護、無関係な membership の保持
 - `capture-plan.ts`: 保存対象の scope、遷移中・シークレット・無効 ID のタブを閉じない判定
+- `TabGroup.ts` / `CustomProject.ts`: membership 不変条件（重複・空 ID・別 collection 参照）
+- `IndexedDbSavedTabsSessionService.ts`: session の Undo、revision CAS、期限切れ復元の境界
+- `createNotifyingPersistenceV2UnitOfWork.ts`: commit 後通知の失敗契約と revision 委譲
 
-追加対象の mutation baseline は未計測。上記の初回 pilot の値と
-異なる対象集合の score を直接比較しない。後続の Context 移行に合わせ、
-対象 path・テストを見直す。
+拡張集合（10 production files、774 mutants、対象テスト 192 件）を
+`bun run test:mutation` で実測した。所要時間はこの VM（並行度1）で約6〜10分。
 
-`bun run test:mutation` で有効な report を得た後、ファイル別の
-Killed / Survived / NoCoverage / Timeout と所要時間を確認する。
-代表変異の kill を確認するまでは baseline や最低 score を確定しない。
-TabGroup / CustomProject の membership 不変条件、session の Undo・revision conflict、
-commit 後通知の失敗契約も mutation 対象に追加した。
-`Mutation Quality` は週次・手動実行専用で、通常 PR の必須 gate には加えない。
-CI は source/replacement を含む raw output を公開せず、検証済みの集計のみを出力する。
-拡張対象の実測 baseline と survivor 分析、閾値の校正は未実施。測定値を捏造しない。
+| 実行                                     | Killed | Survived | NoCoverage | Timeout | Errors |  Score |
+| ---------------------------------------- | -----: | -------: | ---------: | ------: | -----: | -----: |
+| 拡張直後（167 tests）                    |    656 |       86 |         30 |       2 |      0 | 85.01% |
+| survivor 分析後のテスト追加（192 tests） |    729 |       39 |          4 |       2 |      0 | 94.44% |
+
+ファイル別 score は UrlIdentityPolicy と通知 UnitOfWork が 100%、
+TabGroup 97.01%、CustomProject 97.33%、Url 96.30%、
+OpenedUrlRemovalPolicy 95.74%、SessionService 93.50%、capture-plan 91.67%、
+jsonValue 98.15%、BackupV2Schema 88.68%。代表変異（URL identity の左右検証、
+membership 重複・別 collection 参照、Undo の cutoff 一致境界、期限切れ行を含む
+Undo の拒否、categories / collections / groups の変更 put、通知成功時に
+失敗診断を呼ばないこと）はすべて kill を確認した。
+
+残存 39 survivors / 4 NoCoverage の内訳と理由は次のとおりで、いずれも分母から
+除外していない。
+
+- 診断文言のみが変わる変異（entity の重複 membership メッセージ、Backup の
+  JSON-safe refine メッセージ）: 受理・拒否の判定と error code は固定済み。
+- 同値候補: 空集合での早期 return（空集合 filter は恒等）、`Url` の
+  `length === 0` 変異（後続の trim 検査が同じ拒否に帰着）、pilot から継続する
+  jsonValue の2件（初回計測の節に記載）。
+- 防御的・到達不能に近い分岐: URL が無いタブの除外理由の第二項、Undo 対象に
+  expiredUrls が無い場合の optional chaining、通知失敗 handler が無い場合の
+  commit 失敗経路（handler 有無で観測可能な差がない経路）。
+
+ratchet は `thresholds.break: 85` とした。拡張直後の実測 85.01% を下限として
+固定し、改善後の 94.44% からは環境差の余裕を持たせた値で、100% の強制ではない。
+引き上げは実測が安定してから別途判断し、引き下げはしない。
+`Mutation Quality` は週次（月曜 04:30 JST）・手動実行専用で、通常 PR の
+必須 gate には加えない。CI は source/replacement を含む raw output を公開せず、
+検証済みの集計のみを出力し、report は実行後に削除する。

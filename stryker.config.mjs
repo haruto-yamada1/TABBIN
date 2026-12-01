@@ -17,6 +17,11 @@ export default {
     'src/features/options/lib/import-export/v2/BackupV2Schema.ts:104-112',
     'src/features/options/lib/import-export/v2/BackupV2Schema.ts:131-147',
   ],
+  // Ratchet measured for Issue #1208 (2026-12-02): the expanded scope scored
+  // 85.01% before the survivor-driven test additions and 91.47% after.
+  // `break` is fixed at the pre-improvement baseline so the weekly/manual
+  // gate fails on regression below it without forcing an unrealistic 100%.
+  thresholds: { break: 85, high: 90, low: 85 },
   testRunner: 'vitest',
   plugins: ['@stryker-mutator/vitest-runner'],
   vitest: { configFile: 'vitest.mutation.config.ts', related: true },

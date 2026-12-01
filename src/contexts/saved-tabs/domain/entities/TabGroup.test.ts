@@ -9,7 +9,9 @@ import {
   assignTabGroupToCollectionGroup,
   createTabGroup as createNormalizedTabGroup,
   isSameTabGroup,
+  tabGroupCollectionGroupId,
   tabGroupContainsUrlRecord,
+  tabGroupDomainName,
   tabGroupUrlCount,
 } from './TabGroup'
 
@@ -155,5 +157,109 @@ describe('TabGroup entity', () => {
     const a = createTabGroup(baseInput)
     const b = createTabGroup({ ...baseInput, domain: 'other.com' })
     expect(isSameTabGroup(a, b)).toBe(true)
+    const c = createTabGroup({ ...baseInput, id: 'group-2' })
+    expect(isSameTabGroup(a, c)).toBe(false)
+  })
+
+  // 不変条件の negative 経路: 非配列 memberships と別 collection 参照を拒否する。
+  it('memberships が配列でないと INVALID_TAB_GROUP を投げる', () => {
+    const seed = createTabGroup(baseInput)
+    expect(() =>
+      createNormalizedTabGroup({
+        collection: seed.collection,
+        collectionCategories: seed.collectionCategories,
+        memberships:
+          'not-an-array' as unknown as PersistenceV2CollectionMembership[],
+      }),
+    ).toThrow('TabGroup の memberships は配列で指定してください')
+  })
+
+  it('membership が別の collection を参照すると INVALID_TAB_GROUP を投げる', () => {
+    const seed = createTabGroup(baseInput)
+    const membership = seed.memberships[0]
+    assert.isDefined(membership)
+    expect(() =>
+      createNormalizedTabGroup({
+        collection: seed.collection,
+        collectionCategories: seed.collectionCategories,
+        memberships: [{ ...membership, collectionId: 'other-collection' }],
+      }),
+    ).toThrow('TabGroup の membership が別の collection を参照しています')
+  })
+
+  it('collectionCategories の keywords を内容ごとコピーして保持する', () => {
+    const seed = createTabGroup({
+      ...baseInput,
+      categoryKeywords: [{ categoryName: 'Research', keywords: ['docs'] }],
+      subCategories: ['Research'],
+    })
+    const category = seed.collectionCategories[0]
+    assert.isDefined(category)
+    const group = createNormalizedTabGroup({
+      collection: seed.collection,
+      collectionCategories: seed.collectionCategories,
+      memberships: seed.memberships,
+    })
+    // seed 側も同じ変異を受けるため、期待値はリテラルで固定する。
+    expect(group.collectionCategories[0]?.keywords).toStrictEqual(['docs'])
+    expect(group.collectionCategories[0]?.keywords).not.toBe(category.keywords)
+  })
+
+  it('tabGroupDomainName と tabGroupCollectionGroupId は collection を返す', () => {
+    const grouped = createTabGroup({ ...baseInput, parentCategoryId: 'docs' })
+    expect(tabGroupDomainName(grouped)).toBe('example.com')
+    expect(tabGroupCollectionGroupId(grouped)).toBe('docs')
+    expect(tabGroupCollectionGroupId(createTabGroup(baseInput))).toBeUndefined()
+  })
+
+  // 機械可読な error code も契約として固定する。
+  it('不変条件違反の error code は INVALID_TAB_GROUP', () => {
+    const seed = createTabGroup(baseInput)
+    const membership = seed.memberships[0]
+    assert.isDefined(membership)
+    const collectCode = (operation: () => unknown): string | undefined => {
+      try {
+        operation()
+      } catch (error) {
+        return (error as SavedTabsDomainError).code
+      }
+      return undefined
+    }
+    expect(
+      collectCode(() =>
+        createNormalizedTabGroup({
+          collection: seed.collection,
+          collectionCategories: seed.collectionCategories,
+          memberships: 'x' as unknown as PersistenceV2CollectionMembership[],
+        }),
+      ),
+    ).toBe('INVALID_TAB_GROUP')
+    expect(
+      collectCode(() =>
+        createNormalizedTabGroup({
+          collection: seed.collection,
+          collectionCategories: seed.collectionCategories,
+          memberships: [{ ...membership, collectionId: 'other' }],
+        }),
+      ),
+    ).toBe('INVALID_TAB_GROUP')
+    expect(
+      collectCode(() =>
+        createNormalizedTabGroup({
+          collection: seed.collection,
+          collectionCategories: seed.collectionCategories,
+          memberships: [membership, membership],
+        }),
+      ),
+    ).toBe('INVALID_TAB_GROUP')
+  })
+
+  it('assignTabGroupToCollectionGroup は元の group を変えずに付け替える', () => {
+    const group = createTabGroup(baseInput)
+    const assigned = assignTabGroupToCollectionGroup(group, 'docs')
+    expect(assigned.collection.groupId).toBe('docs')
+    expect(assigned.collection.definition.domain).toBe('example.com')
+    expect(assigned.memberships).toStrictEqual(group.memberships)
+    expect(group.collection.groupId).toBeUndefined()
   })
 })
