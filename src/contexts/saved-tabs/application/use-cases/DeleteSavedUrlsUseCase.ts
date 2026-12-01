@@ -54,7 +54,7 @@ export const createDeleteSavedUrlsUseCase = (
   deps: DeleteSavedUrlsUseCaseDeps,
 ): DeleteSavedUrlsUseCase => {
   // TODO(#557): バリデーション・副作用・snapshot 構築の責務を分割して複雑度を削減する。
-  // eslint-disable-next-line eslint/complexity
+  // eslint-disable-next-line eslint/complexity -- TODO(#557) の責務分割で解消するまでの個別抑制（Issue #1200 台帳管理）
   return async (command) => {
     if (command.urls.length === 0) {
       return {

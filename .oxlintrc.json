@@ -1080,6 +1080,26 @@
             "message": "内層の技術依存は port 経由で注入してください"
           },
           {
+            "object": "globalThis",
+            "property": "eval",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "fetch",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "chrome",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "browser",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
             "object": "Date",
             "property": "now",
             "message": "domain 層は Date.now() を直接利用できません。ClockPort 経由で時刻を注入してください"
@@ -1227,6 +1247,26 @@
           {
             "object": "globalThis",
             "property": "indexedDB",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "globalThis",
+            "property": "eval",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "fetch",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "chrome",
+            "message": "内層の技術依存は port 経由で注入してください"
+          },
+          {
+            "object": "window",
+            "property": "browser",
             "message": "内層の技術依存は port 経由で注入してください"
           },
           {

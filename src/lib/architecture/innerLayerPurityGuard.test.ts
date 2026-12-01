@@ -1,0 +1,215 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { analyzeInnerLayerSources } from './inner-layer-purity'
+import type { InnerLayerSource } from './inner-layer-purity'
+import {
+  INNER_LAYER_MAX_FILE_LINES,
+  INNER_LAYER_OVERSIZED_FILES,
+  INNER_LAYER_PURITY_EXCEPTIONS,
+} from './inner-layer-purity-baseline'
+
+const repoRoot = resolve(import.meta.dirname, '../../..')
+const contextsRoot = resolve(repoRoot, 'src', 'contexts')
+
+/** 指定ディレクトリ配下の production ソースを再帰的に集める。 */
+const collectProductionSources = (dir: string): InnerLayerSource[] => {
+  const result: InnerLayerSource[] = []
+  for (const entry of readdirSync(dir)) {
+    const fullPath = resolve(dir, entry)
+    if (statSync(fullPath).isDirectory()) {
+      result.push(...collectProductionSources(fullPath))
+      continue
+    }
+    if (!entry.endsWith('.ts') && !entry.endsWith('.tsx')) {
+      continue
+    }
+    if (entry.includes('.test.') || entry.includes('.stories.')) {
+      continue
+    }
+    result.push({
+      path: relative(repoRoot, fullPath).split(sep).join('/'),
+      source: readFileSync(fullPath, 'utf8'),
+    })
+  }
+  return result
+}
+
+/** 全 Context の domain / application production ソースを集める。 */
+const collectInnerLayerSources = (): InnerLayerSource[] => {
+  const result: InnerLayerSource[] = []
+  for (const context of readdirSync(contextsRoot)) {
+    for (const layer of ['domain', 'application']) {
+      const layerRoot = resolve(contextsRoot, context, layer)
+      try {
+        if (statSync(layerRoot).isDirectory()) {
+          result.push(...collectProductionSources(layerRoot))
+        }
+      } catch {
+        // レイヤーを持たない Context は対象外
+      }
+    }
+  }
+  return result
+}
+
+describe('issue #1200: 内層純粋性ガード', () => {
+  const analysis = analyzeInnerLayerSources(collectInnerLayerSources())
+
+  it('走査対象の内層 production ファイルが存在する', () => {
+    expect(analysis.files.length).toBeGreaterThan(200)
+  })
+
+  it('実コードに純粋性違反が無い（迂回経路を含む）', () => {
+    expect(analysis.violations).toEqual([])
+  })
+
+  it('assertion は台帳と完全一致する（増加も未解消の残存も失敗）', () => {
+    const actual = new Map(
+      analysis.files
+        .filter((file) => file.assertionCount > 0)
+        .map((file) => [file.path, file.assertionCount]),
+    )
+    const expected = new Map(
+      INNER_LAYER_PURITY_EXCEPTIONS.filter(
+        (entry) => entry.kind === 'assertion',
+      ).map((entry) => [entry.file, entry.count]),
+    )
+    expect(actual).toEqual(expected)
+  })
+
+  it('suppression は台帳と完全一致し、全件に理由が付いている', () => {
+    const actual = new Map(
+      analysis.files
+        .filter((file) => file.suppressionCount > 0)
+        .map((file) => [file.path, file.suppressionCount]),
+    )
+    const expected = new Map(
+      INNER_LAYER_PURITY_EXCEPTIONS.filter(
+        (entry) => entry.kind === 'suppression',
+      ).map((entry) => [entry.file, entry.count]),
+    )
+    expect(actual).toEqual(expected)
+    const withoutReason = analysis.files.reduce(
+      (sum, file) => sum + file.suppressionWithoutReasonCount,
+      0,
+    )
+    expect(withoutReason).toBe(0)
+  })
+
+  it('400 行超ファイルは台帳の上限以内で、新規の巨大化が無い', () => {
+    const oversized = new Map(
+      INNER_LAYER_OVERSIZED_FILES.map((entry) => [entry.file, entry.maxLines]),
+    )
+    for (const file of analysis.files) {
+      const limit = oversized.get(file.path) ?? INNER_LAYER_MAX_FILE_LINES
+      expect(
+        file.lineCount,
+        `${file.path} が ${limit} 行の ratchet を超えています`,
+      ).toBeLessThanOrEqual(limit)
+    }
+    // 台帳に残るファイルは実在し、上限は実測以上であること
+    for (const entry of INNER_LAYER_OVERSIZED_FILES) {
+      const measured = analysis.files.find((file) => file.path === entry.file)
+      expect(measured, `台帳の ${entry.file} が実在しません`).toBeDefined()
+      expect(measured?.lineCount ?? 0).toBeGreaterThan(
+        INNER_LAYER_MAX_FILE_LINES,
+      )
+    }
+  })
+
+  it('台帳の期限が切れていない', () => {
+    const today = new Date().toISOString().slice(0, 10)
+    for (const entry of [
+      ...INNER_LAYER_PURITY_EXCEPTIONS,
+      ...INNER_LAYER_OVERSIZED_FILES,
+    ]) {
+      expect(
+        entry.expires >= today,
+        `${entry.file} の例外期限 ${entry.expires} が過ぎています`,
+      ).toBe(true)
+    }
+  })
+})
+
+describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
+  const fixturePath = 'src/contexts/fixture/domain/sample.ts'
+  const negativeCases: readonly (readonly [string, string])[] = [
+    ['Date.now()', 'current-time'],
+    ['new Date()', 'current-time'],
+    ['Math.random()', 'random'],
+    ['crypto.randomUUID()', 'id-generation'],
+    ['fetch("https://example.com")', 'restricted-global-property'],
+    ['globalThis.fetch("https://example.com")', 'restricted-global-property'],
+    [
+      "globalThis['fetch']('https://example.com')",
+      'restricted-global-property',
+    ],
+    ['window.localStorage.getItem("k")', 'restricted-global-property'],
+    ['globalThis.chrome.tabs', 'restricted-global-property'],
+    [
+      'const g = globalThis\ng.fetch("https://example.com")',
+      'restricted-global-property',
+    ],
+    [
+      'const { fetch: fetchFn } = globalThis\nfetchFn("https://example.com")',
+      'restricted-global-property',
+    ],
+    ["Reflect.get(globalThis, 'fetch')", 'reflect-bypass'],
+    ['eval("code")', 'dynamic-code'],
+    ['new Function("code")', 'dynamic-code'],
+    ['chrome.tabs.query({})', 'restricted-global-reference'],
+    ['localStorage.getItem("k")', 'restricted-global-reference'],
+  ]
+
+  it('負例はすべて検出される', () => {
+    const sources = negativeCases.map(([source], index) => ({
+      path: `src/contexts/fixture/domain/negative-${index}.ts`,
+      source: `${source}\n`,
+    }))
+    const { violations } = analyzeInnerLayerSources(sources)
+    for (const [index, [, expectedKind]] of negativeCases.entries()) {
+      const path = `src/contexts/fixture/domain/negative-${index}.ts`
+      expect(
+        violations.some(
+          (violation) =>
+            violation.path === path && violation.kind === expectedKind,
+        ),
+        `負例 ${index} (${expectedKind}) が検出されませんでした`,
+      ).toBe(true)
+    }
+  })
+
+  it('production から test fixture への import を検出する', () => {
+    const { violations } = analyzeInnerLayerSources([
+      {
+        path: fixturePath,
+        source:
+          "import { stub } from '@/contexts/saved-tabs/application/testing/stub'\nexport const value = stub\n",
+      },
+    ])
+    expect(violations.map((violation) => violation.kind)).toContain(
+      'test-fixture-import',
+    )
+  })
+
+  it('正例（純粋変換・注入された port・ローカル束縛）は検出されない', () => {
+    const { violations } = analyzeInnerLayerSources([
+      {
+        path: fixturePath,
+        source: [
+          'export const fromEpoch = (epoch: number): Date => new Date(epoch)',
+          'export const parsed = Date.parse("2026-01-01T00:00:00.000Z")',
+          'export const host = new URL("https://example.com/path").hostname',
+          'type Clock = { now: () => number }',
+          'export const nowViaPort = (clock: Clock): number => clock.now()',
+          'export const label = (document: { domain: string }): string => document.domain',
+          'export const literal = "example" as const',
+        ].join('\n'),
+      },
+    ])
+    expect(violations).toEqual([])
+  })
+})

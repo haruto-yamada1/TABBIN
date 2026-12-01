@@ -393,6 +393,10 @@ const coreRestrictions = [
   ['globalThis.localStorage', 'properties'],
   ['globalThis.sessionStorage', 'properties'],
   ['globalThis.indexedDB', 'properties'],
+  ['globalThis.eval("code")', 'properties'],
+  ['window.fetch("/example")', 'properties'],
+  ['window.chrome', 'properties'],
+  ['window.browser', 'properties'],
 ] as const
 const restrictions = [
   ...sharedRestrictions,
