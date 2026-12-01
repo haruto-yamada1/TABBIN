@@ -148,3 +148,7 @@ and existing persistence/opening tests; this profiling batch is Chromium-only.
 - `bun run ci:lint` (actionlint/ShellCheck) and `bun run ci:security` (zizmor)
   passed. The new job keeps read-only permissions, pinned actions and synthetic
   data. Normal Chrome artifacts contain none of the budget/profiling hooks.
+
+## Independent contract (#1215)
+
+The CI contract checks the committed baseline envelope, all 14 identities, 42 samples, three repeats, duration validity and approved work limits. Work budgets are independently compared against the reporter's static TypeScript declarations and tested against the exported runtime values. Playwright retains one worker, zero retries, forbidOnly and nonparallel execution. The CI workflow contract checks the exact measurement and report commands. The report's general-purpose aggregation still supports other sample counts outside the approved committed CI baseline. For intentional policy changes, obtain explicit design review and record the measured sourceRevision, environment, sample count and reason. No timing observation becomes a hard work limit. Actual CI duration and the full performance run must be recorded before closing #1215.

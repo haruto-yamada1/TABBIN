@@ -2,112 +2,479 @@ import { diagnostic, isRecord } from './types.ts'
 import type { Diagnostic } from './types.ts'
 
 const workflowPath = '.github/workflows/ci.yml'
-const requiredCommands: Readonly<Record<string, readonly string[]>> = {
-  'lint-typecheck': [
-    'bun run verify:storage-writer-inventory',
-    'bun run verify:vitest-ci-contract',
-    'bun run test:vitest-ci-contract',
-    'bun run academy:check',
-    'bun run compile',
-    'bun run format:check',
-    'bun run lint',
-    'bun run knip',
-    'bun run arch:check',
-    'bun run secretlint',
-  ],
-  coverage: ['bun run test:coverage'],
-  'build-artifacts': [
-    'bun run zip',
-    'bun run zip:firefox',
-    'bun run verify:production-network-policy',
-    'bun run verify:production-logging',
-    'bun run e2e:release',
-  ],
-  'indexeddb-browser-semantics': ['bun run test:indexeddb:browsers'],
-  'e2e-accessibility': ['bun run e2e:a11y'],
-  'firefox-native-release': ['bun run test:firefox:indexeddb-smoke'],
-  'storybook-visual': ['bun run test:visual --repeat-each=3'],
-  'run-tests': ['test "$COVERAGE_RESULT" = success'],
+type Command = { readonly run: string; readonly if?: string; readonly shell?: string }
+type JobContract = {
+  readonly id: string
+  readonly name: string
+  readonly condition: string | null
+  readonly needs: readonly string[]
+  readonly tolerated: boolean
+  readonly commands: readonly Command[]
 }
 
-const requiredNames: Readonly<Record<string, string>> = {
-  'lint-typecheck': 'Lint & Type Check',
-  coverage: 'Coverage Thresholds',
-  'run-tests': 'Run Vitest Tests',
-  'verify-build': 'Verify Build',
+/** 承認済みの必須実行入口。複数行の環境構築は既存CI auditに委ねる。 */
+const approvedJobs: readonly JobContract[] = [
+  {
+    "id": "lint-typecheck",
+    "name": "Lint & Type Check",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bun run security:audit"
+      },
+      {
+        "run": "bun run verify:firefox-source"
+      },
+      {
+        "run": "bun run verify:tooling-dependencies"
+      },
+      {
+        "run": "bun run verify:storage-writer-inventory"
+      },
+      {
+        "run": "bun run verify:vitest-ci-contract"
+      },
+      {
+        "run": "bun run test:vitest-ci-contract"
+      },
+      {
+        "run": "bun run academy:check"
+      },
+      {
+        "run": "bun run compile"
+      },
+      {
+        "run": "bun run format:check"
+      },
+      {
+        "run": "bun run lint"
+      },
+      {
+        "run": "bun run validate:html"
+      },
+      {
+        "run": "bun run knip"
+      },
+      {
+        "run": "bun run check:duplication"
+      },
+      {
+        "run": "bun run arch:check"
+      },
+      {
+        "run": "bun run secretlint"
+      }
+    ]
+  },
+  {
+    "id": "build-artifacts",
+    "name": "Build Extension Artifacts",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bun run zip"
+      },
+      {
+        "run": "bun run zip:firefox"
+      },
+      {
+        "run": "bun run academy:check .output/chrome-mv3 .output/firefox-mv2 .output/*-chrome.zip .output/*-firefox.zip"
+      },
+      {
+        "run": "bun run verify:third-party-license-zips"
+      },
+      {
+        "run": "bunx playwright install --with-deps chromium firefox"
+      },
+      {
+        "run": "bun run size:loads"
+      },
+      {
+        "run": "bun run size:report"
+      },
+      {
+        "run": "bun run verify:app-version"
+      },
+      {
+        "run": "bun run verify:persistence-release-compatibility"
+      },
+      {
+        "run": "bun run verify:production-network-policy"
+      },
+      {
+        "run": "bun run verify:production-logging"
+      },
+      {
+        "run": "bun run verify:firefox-artifact"
+      },
+      {
+        "run": "bun run e2e:release"
+      },
+      {
+        "run": "bun run test:production-artifact-upgrade"
+      }
+    ]
+  },
+  {
+    "id": "verify-build",
+    "name": "Verify Build",
+    "condition": "${{ !cancelled() }}",
+    "needs": [
+      "build-artifacts",
+      "firefox-native-release"
+    ],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "if [[ \"$BUILD_RESULT\" != success || \"$FIREFOX_RESULT\" != success ]]; then\n  printf '::error::Build, Chromium release checks (%s) and native Firefox release checks (%s) must pass.\\n' \"$BUILD_RESULT\" \"$FIREFOX_RESULT\"\n  exit 1\nfi\n"
+      }
+    ]
+  },
+  {
+    "id": "run-tests",
+    "name": "Run Vitest Tests",
+    "condition": "${{ !cancelled() }}",
+    "needs": [
+      "coverage"
+    ],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "test \"$COVERAGE_RESULT\" = success"
+      }
+    ]
+  },
+  {
+    "id": "coverage",
+    "name": "Coverage Thresholds",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bun run test:coverage"
+      }
+    ]
+  },
+  {
+    "id": "indexeddb-browser-semantics",
+    "name": "IndexedDB Browser Semantics",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bunx playwright install --with-deps chromium firefox"
+      },
+      {
+        "run": "bun run test:indexeddb:browsers"
+      },
+      {
+        "run": "bunx playwright test --project=extension e2e/persistence-worker-restart.extension.spec.ts --output=test-results/mv3-worker"
+      },
+      {
+        "run": "bun tools/testing/check-flake-evidence.ts test-results",
+        "if": "${{ !cancelled() }}"
+      }
+    ]
+  },
+  {
+    "id": "e2e-accessibility",
+    "name": "E2E Accessibility (axe)",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bunx playwright install --with-deps chromium"
+      },
+      {
+        "run": "bun run e2e:a11y"
+      },
+      {
+        "run": "bun tools/testing/check-flake-evidence.ts test-results",
+        "if": "${{ !cancelled() }}"
+      }
+    ]
+  },
+  {
+    "id": "firefox-extension-smoke",
+    "name": "Firefox Extension Smoke",
+    "condition": "github.event_name == 'workflow_dispatch'",
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bunx playwright install --with-deps firefox"
+      },
+      {
+        "run": "bun run build:firefox"
+      },
+      {
+        "run": "bun run verify:firefox-artifact"
+      },
+      {
+        "run": "bun run test:firefox:smoke"
+      },
+      {
+        "run": "bun tools/testing/check-flake-evidence.ts test-results",
+        "if": "${{ !cancelled() }}"
+      }
+    ]
+  },
+  {
+    "id": "firefox-native-release",
+    "name": "Firefox Native Release Smoke",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bunx playwright install --with-deps firefox"
+      },
+      {
+        "run": "bun run test:firefox:indexeddb-smoke"
+      },
+      {
+        "run": "bun tools/scripts/firefox-link-capture-smoke.ts"
+      }
+    ]
+  },
+  {
+    "id": "performance-budget",
+    "name": "Saved Tabs Performance Budget",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "bunx playwright install --with-deps chromium"
+      },
+      {
+        "run": "xvfb-run -a bun run perf:budget"
+      },
+      {
+        "run": "bun run perf:report --input test-results/budget --output reports/performance-budget --baseline docs/testing/performance-budget-baseline.json",
+        "if": "${{ !cancelled() }}"
+      }
+    ]
+  },
+  {
+    "id": "storybook-visual",
+    "name": "Storybook Visual Regression",
+    "condition": null,
+    "needs": [],
+    "tolerated": false,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile"
+      },
+      {
+        "run": "chown \"$(id -u):$(id -g)\" /github/home"
+      },
+      {
+        "run": "bun run test:visual --repeat-each=3"
+      }
+    ]
+  },
+  {
+    "id": "flake-diagnostics",
+    "name": "Flaky Test Diagnostics",
+    "condition": "${{ !cancelled() }}",
+    "needs": [
+      "coverage",
+      "indexeddb-browser-semantics",
+      "e2e-accessibility",
+      "firefox-extension-smoke"
+    ],
+    "tolerated": true,
+    "commands": [
+      {
+        "run": "bun run verify:toolchain-versions"
+      },
+      {
+        "run": "bun install --frozen-lockfile --ignore-scripts"
+      },
+      {
+        "run": "bun tools/testing/fetch-flake-history.ts reports/flakes/history"
+      },
+      {
+        "run": "bun tools/testing/report-flakes.ts --current reports/flakes/current --history reports/flakes/history --output reports/flakes",
+        "if": "${{ !cancelled() }}"
+      }
+    ]
+  }
+]
+
+const issue = (code: string, message: string): Diagnostic =>
+  diagnostic(code, workflowPath, message)
+
+const sameList = (actual: unknown, expected: readonly string[]): boolean => {
+  if (actual === undefined) {
+    return expected.length === 0
+  }
+  const list = typeof actual === 'string' ? [actual] : actual
+  return Array.isArray(list) &&
+    list.length === expected.length &&
+    expected.every((value) => list.includes(value))
 }
 
-const notCancelled = '${{ !cancelled() }}'
-
-const hasRequiredStep = (steps: unknown, command: string): boolean =>
-  Array.isArray(steps) &&
-  steps.some(
-    (step: unknown) =>
-      isRecord(step) &&
-      step.run === command &&
-      step.if === undefined &&
-      step['continue-on-error'] === undefined &&
-      step.shell === undefined,
-  )
-
-const verifyJob = (
-  name: string,
-  job: unknown,
-  commands: readonly string[],
+const checkCommands = (
+  id: string,
+  steps: unknown,
+  commands: readonly Command[],
 ): Diagnostic[] => {
-  if (!isRecord(job)) {
-    return []
-  }
+  const values: unknown[] = Array.isArray(steps) ? steps : []
+  let previous = -1
   const issues: Diagnostic[] = []
-  const expectedCondition = name === 'run-tests' ? notCancelled : undefined
-  if (
-    job.if !== expectedCondition ||
-    job['continue-on-error'] !== undefined
-  ) {
-    issues.push(diagnostic('gate-job-condition', workflowPath, name))
-  }
   for (const command of commands) {
-    if (!hasRequiredStep(job.steps, command)) {
-      issues.push(diagnostic('gate-required-step', workflowPath, name + ': ' + command))
+    const index = values.findIndex((step, i) =>
+      i > previous &&
+      isRecord(step) &&
+      step.run === command.run &&
+      step.if === command.if &&
+      step.shell === command.shell &&
+      step['continue-on-error'] === undefined,
+    )
+    if (index === -1) {
+      issues.push(issue('gate-required-step', id + ': ' + command.run))
+    } else {
+      previous = index
     }
   }
   return issues
 }
 
-/**
- * 必須 step の削除・条件付き実行と集約 job の失敗伝播を検出する。
- * GitHub 式は任意に評価せず、承認済みの条件とコマンドだけを許可する。
- */
+const verifyJob = (expected: JobContract, job: unknown): Diagnostic[] => {
+  if (!isRecord(job)) {
+    return [issue('gate-job', expected.id)]
+  }
+  const issues: Diagnostic[] = []
+  if (job.name !== expected.name) {
+    issues.push(issue('gate-job-name', expected.id))
+  }
+  if (
+    (job.if ?? null) !== expected.condition ||
+    job['continue-on-error'] !== (expected.tolerated ? true : undefined) ||
+    !sameList(job.needs, expected.needs) ||
+    job.defaults !== undefined
+  ) {
+    issues.push(issue('gate-job-condition', expected.id))
+  }
+  return [...issues, ...checkCommands(expected.id, job.steps, expected.commands)]
+}
+
+const aggregateEnv = (
+  job: unknown,
+  command: string,
+  expected: Readonly<Record<string, string>>,
+): boolean =>
+  isRecord(job) &&
+  Array.isArray(job.steps) &&
+  job.steps.some((step: unknown) =>
+    isRecord(step) &&
+    step.run === command &&
+    isRecord(step.env) &&
+    Object.entries(expected).every(([key, value]) =>
+      isRecord(step.env) && step.env[key] === value,
+    ),
+  )
+
+/** YAML の job/step を構造で照合し、required check の失敗伝播も検査する。 */
 export const validateRequiredWorkflow = (
   jobs: Readonly<Record<string, unknown>>,
 ): Diagnostic[] => {
-  const issues = Object.entries(requiredCommands).flatMap(([name, commands]) =>
-    verifyJob(name, jobs[name], commands),
+  const issues = approvedJobs.flatMap((expected) =>
+    verifyJob(expected, jobs[expected.id]),
   )
-  for (const [id, name] of Object.entries(requiredNames)) {
-    const job = jobs[id]
-    if (isRecord(job) && job.name !== name) {
-      issues.push(diagnostic('gate-job-name', workflowPath, id))
-    }
+  if (!aggregateEnv(jobs['run-tests'], 'test "$COVERAGE_RESULT" = success', {
+    COVERAGE_RESULT: '${{ needs.coverage.result }}',
+  }) || !sameList(isRecord(jobs['run-tests']) ? jobs['run-tests'].needs : undefined, ['coverage'])) {
+    issues.push(issue('gate-failure-propagation', 'run-tests'))
   }
-  const runTests = jobs['run-tests']
-  if (isRecord(runTests)) {
-    const validNeeds =
-      Array.isArray(runTests.needs) &&
-      runTests.needs.length === 1 &&
-      runTests.needs[0] === 'coverage'
-    const validEnv =
-      Array.isArray(runTests.steps) &&
-      runTests.steps.some(
-        (step: unknown) =>
-          isRecord(step) &&
-          step.run === 'test "$COVERAGE_RESULT" = success' &&
-          isRecord(step.env) &&
-          step.env.COVERAGE_RESULT === '${{ needs.coverage.result }}',
-      )
-    if (!validNeeds || !validEnv) {
-      issues.push(diagnostic('gate-failure-propagation', workflowPath, 'run-tests'))
-    }
+  const buildCommand = approvedJobs.find(({id}) => id === 'verify-build')?.commands[0]?.run
+  if (buildCommand === undefined || !aggregateEnv(jobs['verify-build'], buildCommand, {
+    BUILD_RESULT: '${{ needs.build-artifacts.result }}',
+    FIREFOX_RESULT: '${{ needs.firefox-native-release.result }}',
+  })) {
+    issues.push(issue('gate-failure-propagation', 'verify-build'))
   }
   return issues
+}
+
+export const validateWorkflowTriggers = (
+  workflow: Readonly<Record<string, unknown>>,
+): Diagnostic[] => {
+  const triggers = workflow.on
+  const permissions = workflow.permissions
+  if (
+    !isRecord(triggers) ||
+    !isRecord(triggers.push) ||
+    !sameList(triggers.push.branches, ['main', 'develop']) ||
+    Object.keys(triggers.push).length !== 1 ||
+    triggers.pull_request !== null ||
+    triggers.workflow_dispatch !== null ||
+    workflow.defaults !== undefined ||
+    !isRecord(permissions) ||
+    permissions.contents !== 'read' ||
+    Object.keys(permissions).length !== 1
+  ) {
+    return [issue('gate-workflow-trigger', 'CI triggers, defaults or permissions changed')]
+  }
+  return []
 }
