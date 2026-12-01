@@ -28,7 +28,10 @@ export type GetCustomProjectRawsQuery = () => Promise<
  * `GetCustomProjectRawsQuery` が依存する repository 群。
  */
 export type GetCustomProjectRawsQueryDeps = {
-  readonly customProjectRepository: Pick<CustomProjectRepository, 'findAll' | 'findAllRaw'>
+  readonly customProjectRepository: Pick<
+    CustomProjectRepository,
+    'findAll' | 'findAllRaw'
+  >
 }
 
 const entityToRawSnapshot = (
