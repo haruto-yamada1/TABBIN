@@ -10,6 +10,9 @@
       "src/contexts/analytics/domain/analyticsRecords.ts",
       "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
       "src/contexts/analytics/public-api.ts",
+      "src/contexts/settings/application/SettingsEditorPort.ts",
+      "src/contexts/settings/domain/UserSettingsSchema.ts",
+      "src/contexts/settings/presentation/useSettings.ts",
       "src/lib/storage/analytics.ts",
       "src/lib/storage/link-capture-settings.ts",
       "src/lib/storage/local-storage-adapter.ts",
@@ -19,7 +22,11 @@
       "src/lib/storage/zod-storage.ts"
     ],
     "background": [
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
       "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
@@ -43,6 +50,15 @@
       "src/lib/background/url-storage.ts"
     ],
     "import-export": [
+      "src/contexts/backup/application/BackupMapper.ts",
+      "src/contexts/backup/application/BackupV2ExportSelection.ts",
+      "src/contexts/backup/application/BackupV2ImportDiff.ts",
+      "src/contexts/backup/application/BackupV2Inspector.ts",
+      "src/contexts/backup/application/BackupV2ResourceUsage.ts",
+      "src/contexts/backup/application/BackupV2Schema.ts",
+      "src/contexts/backup/application/ExportBackupV2UseCase.ts",
+      "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
       "src/features/options/lib/import-export/flows.ts",
       "src/features/options/lib/import-export/index.ts",
       "src/features/options/lib/import-export/productionImportGate.ts",
@@ -57,6 +73,12 @@
       "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts"
     ],
     "ai-chat": [
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/public-api.ts",
       "src/features/ai-chat/lib/attachments.ts",
       "src/features/ai-chat/lib/buildAiContext.ts",
       "src/features/ai-chat/lib/conversation-history.ts",
@@ -584,6 +606,43 @@
       "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
       "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
       "src/contexts/analytics/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-history.ts": [
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/storage/zod-storage.ts": [
+      "src/contexts/settings/domain/UserSettingsSchema.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupMapper.ts": [
+      "src/contexts/backup/application/BackupMapper.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupV2ExportSelection.ts": [
+      "src/contexts/backup/application/BackupV2ExportSelection.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupV2ImportDiff.ts": [
+      "src/contexts/backup/application/BackupV2ImportDiff.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupV2Inspector.ts": [
+      "src/contexts/backup/application/BackupV2Inspector.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupV2ResourceUsage.ts": [
+      "src/contexts/backup/application/BackupV2ResourceUsage.ts"
+    ],
+    "src/features/options/lib/import-export/v2/BackupV2Schema.ts": [
+      "src/contexts/backup/application/BackupV2Schema.ts"
+    ],
+    "src/features/options/lib/import-export/v2/ExportBackupV2UseCase.ts": [
+      "src/contexts/backup/application/ExportBackupV2UseCase.ts"
+    ],
+    "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
+      "src/contexts/backup/application/ImportBackupV2UseCase.ts"
+    ],
+    "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
+      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
     ]
   }
 }
