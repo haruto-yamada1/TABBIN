@@ -16,6 +16,7 @@ import {
   restoreExpiredUrls,
 } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
 import type { ExpiredUrlRecoveryState } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
+import { projectMatches } from '@/contexts/saved-tabs/domain/services/ProjectKeywordMatchingPolicy'
 import { createUrlIdentityKey } from '@/contexts/saved-tabs/domain/services/UrlIdentityPolicy'
 import type {
   IndexedDbSavedTabsSessionService,
@@ -288,31 +289,6 @@ const nextSortOrder = (
     ...values.map(({ sortOrder }) => sortOrder),
   ) + PERSISTENCE_V2_ORDERING_POLICY.initialGap
 
-const includesKeyword = (
-  target: string,
-  keywords: readonly string[],
-): boolean =>
-  keywords.some((keyword) => {
-    const normalized = keyword.trim().toLowerCase()
-    return normalized.length > 0 && target.toLowerCase().includes(normalized)
-  })
-
-const projectMatches = (
-  collection: PersistenceV2Collection,
-  title: string,
-  url: string,
-): boolean => {
-  if (collection.definition.type !== 'custom') {
-    return false
-  }
-  const keywords = collection.definition.projectKeywords
-  return (
-    includesKeyword(title, keywords.titleKeywords) ||
-    includesKeyword(url, keywords.urlKeywords) ||
-    includesKeyword(toHostname(url), keywords.domainKeywords)
-  )
-}
-
 const ensureUncategorizedCollection = (
   state: IndexedDbSavedTabsMutableState,
   timestamp: number,
@@ -536,7 +512,7 @@ const saveTabs = (
     })
     const project =
       customCollections.find((collection) =>
-        projectMatches(collection, url.title, url.url),
+        projectMatches(collection, url.title, url.url, toHostname(url.url)),
       ) ?? uncategorized
     upsertMembership(state, project, url, { timestamp })
     state.collections = state.collections.map((collection) =>
