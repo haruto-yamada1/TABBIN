@@ -128,8 +128,13 @@ const validatePolicies = (
       diagnostics.push(...validateFloor(entry, policy.floor, pattern))
     }
   }
-  for (const glob of Object.keys(thresholds).filter((key) =>
-    key.includes('/'),
+  // global の閾値キーは floor の metric 名だけ。それ以外のキーはすべて
+  // glob として扱い、'/' を含まない glob でも未知 glob 検査を逃れない。
+  const globalMetricKeys = new Set(
+    floorEntries(GLOBAL_FLOOR).map(([key]) => key),
+  )
+  for (const glob of Object.keys(thresholds).filter(
+    (key) => !globalMetricKeys.has(key),
   )) {
     if (!required.has(glob)) {
       diagnostics.push(

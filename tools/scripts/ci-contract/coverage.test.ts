@@ -128,6 +128,21 @@ describe('coverage policy diagnostics', () => {
     ).toContain('coverage-policy-unknown-glob')
   })
 
+  it('rejects a threshold glob without a slash that belongs to no policy', () => {
+    expect(
+      codes(
+        {
+          ...baseline,
+          thresholds: {
+            ...baseline.thresholds,
+            '**': { statements: 90 },
+          },
+        },
+        [domainFile],
+      ),
+    ).toContain('coverage-policy-unknown-glob')
+  })
+
   it('rejects the disappearance of the explicit denominator', () => {
     expect(codes({ ...baseline, include: [] }, [domainFile])).toContain(
       'coverage-include',

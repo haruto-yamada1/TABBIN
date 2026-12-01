@@ -183,6 +183,44 @@ describe('coverage policy inheritance (#1212)', () => {
     expect(diagnosticsFor(shape, production)).toEqual([])
   })
 
+  it('fails when part of background moves to extension-runtime without its policy', () => {
+    const production = [
+      ...baseProduction,
+      'src/contexts/extension-runtime/application/a.ts',
+    ]
+    const found = diagnosticsFor(coverage, production).filter(
+      (issue) => issue.code === 'coverage-policy-uncovered',
+    )
+    expect(found).toEqual([
+      {
+        code: 'coverage-policy-uncovered',
+        path: 'vitest.ci.config.ts',
+        message:
+          'policy background pattern src/contexts/extension-runtime/** has files but no threshold entry',
+      },
+    ])
+  })
+
+  it('passes the background partial migration once extension-runtime inherits the floor', () => {
+    const production = [
+      ...baseProduction,
+      'src/contexts/extension-runtime/application/a.ts',
+    ]
+    const shape: CoverageShape = {
+      ...coverage,
+      thresholds: {
+        ...thresholds,
+        'src/contexts/extension-runtime/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+      },
+    }
+    expect(diagnosticsFor(shape, production)).toEqual([])
+  })
+
   it('fails when a migrated glob is registered one point below the policy floor', () => {
     const production = [
       ...baseProduction,
@@ -248,6 +286,16 @@ describe('coverage policy inheritance (#1212)', () => {
       owner: 'app:composition',
       policyId: 'global',
     })
+    expect(
+      classifyProductionFile('src/contexts/extension-runtime/application/a.ts'),
+    ).toEqual({ owner: 'context:extension-runtime', policyId: 'background' })
+    expect(classifyProductionFile('src/contexts/academy/domain/a.ts')).toEqual({
+      owner: 'context:academy',
+      policyId: 'global',
+    })
+    expect(
+      classifyProductionFile('src/contexts/unknown-x/domain/a.ts'),
+    ).toBeUndefined()
     expect(classifyProductionFile('src/new-area/a.ts')).toBeUndefined()
   })
 })
