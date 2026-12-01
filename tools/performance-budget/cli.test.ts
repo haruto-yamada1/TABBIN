@@ -177,60 +177,108 @@ describe('performance budget CLI', () => {
     const values = samples()
     firstSample(values).work.readonlyTransactions = 13
     await writeSamples(values)
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await run(baselinePath)).toBe(1)
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      '[budget] initial/1000/domain: readonlyTransactions must be <= 12; observed 13. (repeat=0)',
+    )
     expect((await report()).failures).toContainEqual(
       expect.objectContaining({ code: 'budget', actual: 13, expected: 12 }),
     )
   })
 
-  it.each([
-    ['no input files', 'empty'],
-    ['invalid json', 'json'],
-    ['wrong schema version', 'version'],
-    ['missing environment', 'environment'],
-    ['missing source revision', 'revision-missing'],
-    ['invalid source revision', 'revision-invalid'],
-    ['incomplete matrix', 'matrix'],
-    ['duplicate samples across files', 'duplicate'],
-    ['mismatched input environments', 'mismatch'],
-    ['mismatched input source revisions', 'revision-mismatch'],
-  ])('fails closed for %s and writes the failure', async (_name, kind) => {
-    if (kind === 'json') {
-      await writeFile(path.join(input, 'budget-samples.json'), '{')
-    } else if (kind === 'version') {
-      await writeFile(
-        path.join(input, 'budget-samples.json'),
-        JSON.stringify({ schemaVersion: 2, environment, samples: samples() }),
-      )
-    } else if (kind === 'environment') {
-      await writeSamples(samples(), null)
-    } else if (kind === 'revision-missing') {
-      await writeSamples(samples(), environment, '', null)
-    } else if (kind === 'revision-invalid') {
-      await writeSamples(samples(), environment, '', 'invalid')
-    } else if (kind === 'revision-mismatch') {
-      await writeSamples(samples().slice(0, 7))
-      await writeSamples(
-        samples().slice(7),
-        environment,
-        'more',
-        'b'.repeat(40),
-      )
-    } else if (kind === 'matrix') {
-      await writeSamples(samples().slice(1))
-    } else if (kind === 'duplicate' || kind === 'mismatch') {
-      await writeSamples()
-      await writeSamples(
-        samples(),
-        kind === 'mismatch'
-          ? { ...environment, browserVersion: 'other' }
-          : environment,
-        'more',
-      )
-    }
-    expect(await run()).toBe(1)
-    expect((await report()).failures.length).toBeGreaterThan(0)
-  })
+  const invalidInputs = [
+    ['no input files', 'empty', '[input] No budget-samples.json files found.'],
+    [
+      'invalid json',
+      'json',
+      '[input] Input file 1 is unreadable or invalid JSON.',
+    ],
+    [
+      'wrong schema version',
+      'version',
+      '[input] Input file 1 has an invalid sample envelope.',
+    ],
+    [
+      'missing environment',
+      'environment',
+      '[input] Input file 1 has an invalid sample envelope.',
+    ],
+    [
+      'missing source revision',
+      'revision-missing',
+      '[input] Input file 1 has an invalid sample envelope.',
+    ],
+    [
+      'invalid source revision',
+      'revision-invalid',
+      '[input] Input file 1 has an invalid sample envelope.',
+    ],
+    [
+      'incomplete matrix',
+      'matrix',
+      '[matrix] Missing required case initial/1000/domain.',
+    ],
+    [
+      'duplicate samples across files',
+      'duplicate',
+      '[matrix] initial/1000/domain: repeats must be unique and contiguous from 0.',
+    ],
+    [
+      'mismatched input environments',
+      'mismatch',
+      '[input] Input files have mismatched environments.',
+    ],
+    [
+      'mismatched input source revisions',
+      'revision-mismatch',
+      '[input] Input files have mismatched source revisions.',
+    ],
+  ] as const
+
+  it.each(invalidInputs)(
+    'fails closed for %s and writes the failure',
+    async (_name, kind, diagnostic) => {
+      if (kind === 'json') {
+        await writeFile(path.join(input, 'budget-samples.json'), '{')
+      } else if (kind === 'version') {
+        await writeFile(
+          path.join(input, 'budget-samples.json'),
+          JSON.stringify({ schemaVersion: 2, environment, samples: samples() }),
+        )
+      } else if (kind === 'environment') {
+        await writeSamples(samples(), null)
+      } else if (kind === 'revision-missing') {
+        await writeSamples(samples(), environment, '', null)
+      } else if (kind === 'revision-invalid') {
+        await writeSamples(samples(), environment, '', 'invalid')
+      } else if (kind === 'revision-mismatch') {
+        await writeSamples(samples().slice(0, 7))
+        await writeSamples(
+          samples().slice(7),
+          environment,
+          'more',
+          'b'.repeat(40),
+        )
+      } else if (kind === 'matrix') {
+        await writeSamples(samples().slice(1))
+      } else if (kind === 'duplicate' || kind === 'mismatch') {
+        await writeSamples()
+        await writeSamples(
+          samples(),
+          kind === 'mismatch'
+            ? { ...environment, browserVersion: 'other' }
+            : environment,
+          'more',
+        )
+      }
+      // 異常系の診断だけを捕捉し、共通の console guard は緩和しない。
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      expect(await run()).toBe(1)
+      expect(error).toHaveBeenCalledWith(diagnostic)
+      expect((await report()).failures.length).toBeGreaterThan(0)
+    },
+  )
 
   it.each([
     'missing',
@@ -272,7 +320,11 @@ describe('performance budget CLI', () => {
       }
       await writeFile(baselinePath, JSON.stringify(value))
     }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await run(baselinePath)).toBe(1)
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      '[baseline] Baseline report is invalid or unreadable.',
+    )
     expect((await report()).failures).toContainEqual(
       expect.objectContaining({ code: 'baseline' }),
     )
