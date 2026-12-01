@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { getMessages } from '@/features/i18n/messages'
@@ -13,6 +14,7 @@ const settingsMocks = vi.hoisted(() => ({
     loadError: null as 'invalid' | 'unavailable' | null,
     retryLoadSettings: async () => {},
     settings: null as unknown as typeof defaultSettings,
+    updateSetting: vi.fn(async () => true),
   },
 }))
 
@@ -24,6 +26,7 @@ const setSettingsState = (
     loadError: null,
     retryLoadSettings: async () => {},
     settings: defaultSettings,
+    updateSetting: vi.fn(async () => true),
     ...overrides,
   }
 }
@@ -72,6 +75,39 @@ describe('PageAccessSettings', () => {
     expect(screen.getByText(/Settings could not be read/)).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByText('Not shown (setting is off)')).toBeNull()
+  })
+
+  it('起動時の表示と新規タブのピン留めを個別に変更する', async () => {
+    const user = userEvent.setup()
+    setSettingsState({
+      settings: {
+        ...defaultSettings,
+        startupPageMode: 'off',
+        pinStartupPage: true,
+      },
+    })
+
+    render(<PageAccessSettings />)
+    const mode = screen.getByRole('combobox', {
+      name: 'When the browser starts',
+    })
+    const pin = screen.getByRole('checkbox', {
+      name: 'Pin tabs opened at startup',
+    })
+    expect(mode).toHaveValue('off')
+    expect(pin).toBeChecked()
+    await user.selectOptions(mode, 'background')
+    await user.click(pin)
+    expect(settingsMocks.state.updateSetting).toHaveBeenNthCalledWith(
+      1,
+      'startupPageMode',
+      'background',
+    )
+    expect(settingsMocks.state.updateSetting).toHaveBeenNthCalledWith(
+      2,
+      'pinStartupPage',
+      false,
+    )
   })
 
   it('読み込み完了後は保存済みの確認条件を表示する', () => {

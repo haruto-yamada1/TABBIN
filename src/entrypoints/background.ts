@@ -3,6 +3,7 @@
  * リファクタリング後のモジュラー構造
  */
 
+import { browser } from 'wxt/browser'
 import { defineBackground } from 'wxt/utils/define-background'
 
 import { getPersistenceBootstrapRuntime } from '@/app/composition/persistenceBootstrap'
@@ -27,7 +28,13 @@ import {
 } from '@/lib/background/review-reminders'
 import { registerSavedTabTitleIndicator } from '@/lib/background/saved-tab-title-indicator'
 import { openSavedTabsPage } from '@/lib/background/saved-tabs-page'
+import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
 import { logger } from '@/lib/logging/logger'
+import {
+  initializeUserSettingsForInstall,
+  legacyStartupSettings,
+  requireUserSettings,
+} from '@/lib/storage/settings'
 
 const MANIFEST_V2 = 2
 
@@ -51,25 +58,38 @@ export default defineBackground(() => {
     const manifestVersion = chrome.runtime.getManifest().version
 
     try {
+      if (details.reason !== 'install' && details.reason !== 'update') {
+        return
+      }
+      const storageLocal = getChromeStorageLocal()
+      if (!storageLocal) {
+        throw new Error('Extension storage is unavailable')
+      }
       if (details.reason === 'install') {
-        await openSavedTabsPage()
-        await chrome.storage.local.set({
+        await initializeUserSettingsForInstall().catch((error: unknown) => {
+          logger.error('background_initial_settings_failed', error)
+        })
+        await openSavedTabsPage({
+          automatic: { active: true, pinned: false },
+        })
+        await storageLocal.set({
           changelogShown: true,
           seenVersion: manifestVersion,
         })
-      } else if (details.reason === 'update') {
+      } else {
         // バージョンアップ時に変更点を表示（一度だけ）
-        const items = await chrome.storage.local.get({
+        const items = await storageLocal.get({
           changelogShown: false,
           seenVersion: '',
         })
 
         if (items.seenVersion !== manifestVersion && !items.changelogShown) {
           // まだ表示していない場合のみ開く
-          await chrome.tabs.create({
-            url: chrome.runtime.getURL('changelog.html'),
+          await browser.tabs.create({
+            url: browser.runtime.getURL('/changelog.html'),
+            active: false,
           })
-          await chrome.storage.local.set({
+          await storageLocal.set({
             changelogShown: true, // 表示したことをマークする
             seenVersion: manifestVersion,
           })
@@ -77,24 +97,32 @@ export default defineBackground(() => {
         }
         if (items.seenVersion !== manifestVersion && items.changelogShown) {
           // ただしバージョンは更新する
-          await chrome.storage.local.set({ seenVersion: manifestVersion })
+          await storageLocal.set({ seenVersion: manifestVersion })
           logger.debug('background_changelog_already_displayed')
         }
-
-        // 更新時も保存タブページを前面表示 + ピン留めする
-        await openSavedTabsPage()
       }
     } catch (error) {
       logger.error('background_install_update_failed', error)
     }
   })
 
-  // ブラウザ起動時にも保存タブページを自動で開く
+  // Read the latest stored policy on each browser startup.
   // eslint-disable-next-line typescript/no-misused-promises
   chrome.runtime.onStartup.addListener(async () => {
     try {
-      logger.debug('background_saved_tabs_open_started')
-      await openSavedTabsPage()
+      const {
+        startupPageMode = legacyStartupSettings.startupPageMode,
+        pinStartupPage = legacyStartupSettings.pinStartupPage,
+      } = await requireUserSettings()
+      if (startupPageMode !== 'off') {
+        logger.debug('background_saved_tabs_open_started')
+        await openSavedTabsPage({
+          automatic: {
+            active: startupPageMode === 'foreground',
+            pinned: pinStartupPage,
+          },
+        })
+      }
     } catch (error) {
       logger.error('background_saved_tabs_open_failed', error)
     }

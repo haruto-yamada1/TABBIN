@@ -128,6 +128,9 @@ const autoDeletePeriodField = z
   })
   .optional()
 
+export const STARTUP_PAGE_MODES = ['off', 'background', 'foreground'] as const
+const startupPageModeSchema = z.enum(STARTUP_PAGE_MODES)
+
 /**
  * `UserSettings` の canonical Zod schema。
  *
@@ -155,6 +158,8 @@ export const UserSettingsSchema = z.object({
   ]),
   excludePinnedTabs: z.boolean(),
   openUrlInBackground: z.boolean(),
+  startupPageMode: startupPageModeSchema.optional(),
+  pinStartupPage: z.boolean().optional(),
   openAllInNewWindow: z.boolean(),
   confirmDeleteAll: z.boolean(),
   confirmDeleteEach: z.boolean(),
@@ -209,6 +214,8 @@ export const storedUserSettingsSchema = z.object({
     .catch(undefined),
   excludePinnedTabs: z.boolean().optional().catch(undefined),
   openUrlInBackground: z.boolean().optional().catch(undefined),
+  startupPageMode: startupPageModeSchema.optional().catch(undefined),
+  pinStartupPage: z.boolean().optional().catch(undefined),
   openAllInNewWindow: z.boolean().optional().catch(undefined),
   confirmDeleteAll: z.boolean().optional().catch(undefined),
   confirmDeleteEach: z.boolean().optional().catch(undefined),

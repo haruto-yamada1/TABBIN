@@ -47,9 +47,17 @@ type GetUserSettingsOptions = {
   readonly repairStoredSettings?: boolean
 }
 
+// Missing fields in existing profiles and older Backup V2 files retain the
+// historical boot policy. Only a first install opts into the quieter defaults.
+export const legacyStartupSettings = {
+  startupPageMode: 'foreground',
+  pinStartupPage: true,
+} as const
+
 // デフォルト設定
 export const defaultSettings: UserSettings = {
   language: 'system',
+  ...legacyStartupSettings,
   ...savedTabsActionSettingsDefaults,
   excludePatterns: [...DEFAULT_EXCLUDE_PATTERNS],
   enableCategories: true,
@@ -202,6 +210,17 @@ export const saveUserSettings = async (
     throw new UserSettingsReadError('unavailable')
   }
   await storageLocal.set({ userSettings: normalizedSettings })
+}
+
+export const initializeUserSettingsForInstall = async (): Promise<void> => {
+  const result = await readUserSettingsStrict()
+  if (result.status === 'missing') {
+    await saveUserSettings({
+      ...result.settings,
+      startupPageMode: 'off',
+      pinStartupPage: false,
+    })
+  }
 }
 
 /** Explicit recovery action. Never reset settings automatically after a read failure. */

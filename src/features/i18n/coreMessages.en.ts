@@ -440,6 +440,14 @@ const coreMessagesEn = {
   'options.contact': 'Contact',
   'options.contactDescription':
     'Google Forms is used. A Google account is required because image uploads are enabled.',
+  'options.startupPage.title': 'Open TABBIN at startup',
+  'options.startupPage.modeLabel': 'When the browser starts',
+  'options.startupPage.off': 'Do not open TABBIN',
+  'options.startupPage.background': 'Open in the background',
+  'options.startupPage.foreground': 'Open in the foreground',
+  'options.startupPage.pinLabel': 'Pin tabs opened at startup',
+  'options.startupPage.pinDescription':
+    'Applies only when TABBIN opens a new tab at startup.',
   'options.deletePolicy.title': 'Deletion policy',
   'options.deletePolicy.description':
     'How each operation deletes data: whether it asks for confirmation first, and whether it can be undone and for how long.',

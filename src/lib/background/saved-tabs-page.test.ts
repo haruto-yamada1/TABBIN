@@ -17,7 +17,7 @@ const appSavedUrl = `${root}app.html#/saved-tabs`
 const firefoxRoot = 'moz-extension://firefox-uuid/'
 const firefoxSavedUrl = `${firefoxRoot}saved-tabs.html`
 const tab = (partial: Partial<chrome.tabs.Tab>): chrome.tabs.Tab =>
-  ({ pinned: false, ...partial }) as chrome.tabs.Tab
+  ({ active: false, pinned: false, windowId: 1, ...partial }) as chrome.tabs.Tab
 
 const createChromeHarness = (initialTabs: chrome.tabs.Tab[] = []) => {
   const tabs = [...initialTabs]
@@ -60,9 +60,23 @@ const createChromeHarness = (initialTabs: chrome.tabs.Tab[] = []) => {
     addListener: vi.fn<typeof chrome.tabs.onRemoved.addListener>(),
     removeListener: vi.fn<typeof chrome.tabs.onRemoved.removeListener>(),
   }
+  const updateWindow = vi.fn()
   vi.stubGlobal('chrome', {
+    windows: { update: updateWindow },
     runtime: { getURL },
-    tabs: { get, create, query, remove, update, onUpdated, onRemoved },
+    tabs: {
+      get,
+      create,
+      query: vi.fn(async (info: chrome.tabs.QueryInfo) =>
+        info.highlighted
+          ? tabs.filter((tab) => tab.active || tab.highlighted)
+          : query(),
+      ),
+      remove,
+      update,
+      onUpdated,
+      onRemoved,
+    },
   })
   return {
     tabs,
@@ -74,6 +88,7 @@ const createChromeHarness = (initialTabs: chrome.tabs.Tab[] = []) => {
     getURL,
     onUpdated,
     onRemoved,
+    updateWindow,
   }
 }
 
@@ -83,6 +98,100 @@ describe('saved-tabs-page', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     resetSavedTabsPageId()
+  })
+
+  it.each([false, true])(
+    'バックグラウンド起動では非アクティブで新規作成する (pin=%s)',
+    async (pinned) => {
+      const harness = createChromeHarness()
+      await expect(
+        openSavedTabsPage({ automatic: { active: false, pinned } }),
+      ).resolves.toBe(900)
+      expect(harness.create).toHaveBeenCalledExactlyOnceWith({
+        url: appSavedUrl,
+        active: false,
+        pinned,
+      })
+      expect(harness.updateWindow).not.toHaveBeenCalled()
+    },
+  )
+
+  it('バックグラウンド起動では別ウィンドウの未ピン留めタブをそのまま再利用する', async () => {
+    const harness = createChromeHarness([
+      tab({ id: 42, url: savedUrl, windowId: 2 }),
+      tab({ id: 43, url: savedUrl, windowId: 1, pinned: true }),
+    ])
+    await expect(
+      openSavedTabsPage({ automatic: { active: false, pinned: true } }),
+    ).resolves.toBe(42)
+    expect(harness.create).not.toHaveBeenCalled()
+    expect(harness.update).not.toHaveBeenCalled()
+    expect(harness.updateWindow).not.toHaveBeenCalled()
+    expect(harness.remove).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])(
+    '前面表示は再利用タブのピン状態を維持する (pinned=%s)',
+    async (pinned) => {
+      const harness = createChromeHarness([
+        tab({ id: 42, url: savedUrl, windowId: 2, pinned }),
+        tab({ id: 43, url: savedUrl, windowId: 1, active: true }),
+      ])
+      await expect(
+        openSavedTabsPage({ automatic: { active: true, pinned: !pinned } }),
+      ).resolves.toBe(42)
+      expect(harness.update).toHaveBeenCalledExactlyOnceWith(42, {
+        active: true,
+      })
+      expect(harness.updateWindow).toHaveBeenCalledExactlyOnceWith(2, {
+        focused: true,
+      })
+      expect(harness.remove).not.toHaveBeenCalled()
+    },
+  )
+
+  it('手動で開いても別ウィンドウ、選択中、ピン留めの重複は閉じない', async () => {
+    const harness = createChromeHarness([
+      tab({ id: 41, url: savedUrl, pinned: true }),
+      tab({ id: 42, url: savedUrl, windowId: 2 }),
+      tab({ id: 43, url: savedUrl, active: true }),
+      tab({ id: 44, url: savedUrl, pinned: true }),
+      tab({ id: 45, url: savedUrl }),
+      tab({ id: 46, url: savedUrl, highlighted: true }),
+    ])
+    const { update, tabs } = harness
+    const previous = tabs.find(({ id }) => id === 43)
+    const selected = tabs.find(({ id }) => id === 41)
+    assert.isDefined(previous)
+    assert.isDefined(selected)
+    const highlighted = tabs.find(({ id }) => id === 46)
+    assert.isDefined(highlighted)
+    update.mockImplementationOnce(async () => {
+      previous.active = false
+      highlighted.highlighted = false
+      selected.active = true
+      return selected
+    })
+    await expect(openSavedTabsPage()).resolves.toBe(41)
+    expect(harness.remove).toHaveBeenCalledExactlyOnceWith(45)
+  })
+
+  it('バックグラウンドで新規作成中の手動操作は同じページを前面化する', async () => {
+    const harness = createChromeHarness()
+    const creating = Promise.withResolvers<chrome.tabs.Tab>()
+    harness.create.mockReturnValueOnce(creating.promise)
+    const background = openSavedTabsPage({
+      automatic: { active: false, pinned: false },
+    })
+    await vi.waitFor(() => expect(harness.create).toHaveBeenCalledOnce())
+    const manual = openSavedTabsPage()
+    const created = tab({ id: 900, url: savedUrl })
+    harness.tabs.push(created)
+    creating.resolve(created)
+
+    await expect(Promise.all([background, manual])).resolves.toEqual([900, 900])
+    expect(harness.create).toHaveBeenCalledOnce()
+    expect(harness.update).toHaveBeenCalledWith(900, { active: true })
   })
 
   it.each(

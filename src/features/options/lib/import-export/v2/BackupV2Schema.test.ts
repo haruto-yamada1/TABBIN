@@ -671,6 +671,18 @@ describe('BackupMapper', () => {
     expect(() => BackupMapper.toLogicalSnapshot(data, -1)).toThrow('revision')
   })
 
+  it('preserves startup mode and pin preference independently through V2', () => {
+    const data = BackupMapper.toBackupData(createLogicalSnapshot(), {
+      ...userSettings,
+      startupPageMode: 'background',
+      pinStartupPage: false,
+    })
+    expect(data.userSettings).toMatchObject({
+      startupPageMode: 'background',
+      pinStartupPage: false,
+    })
+  })
+
   it('preserves the semantic order of AI system prompts', () => {
     const settingsWithPrompts = {
       ...userSettings,

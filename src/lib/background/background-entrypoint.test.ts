@@ -1,4 +1,4 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocked = vi.hoisted(() => ({
   ready: vi.fn(async () => {}),
@@ -31,6 +31,11 @@ vi.mock(
     }),
   }),
 )
+vi.mock('wxt/browser', () => ({
+  get browser() {
+    return globalThis.chrome
+  },
+}))
 vi.mock('wxt/utils/define-background', () => ({
   defineBackground: (setup: () => void) => {
     setup()
@@ -139,7 +144,10 @@ const createChromeHarness = (
         manifest_version: manifestVersion,
         version: '9.9.9',
       })),
-      getURL: vi.fn((path: string) => `chrome-extension://tabbin/${path}`),
+      getURL: vi.fn(
+        (path: string) =>
+          `chrome-extension://tabbin/${path.replace(/^\//, '')}`,
+      ),
       onInstalled: {
         addListener: vi.fn((listener: InstalledListener) => {
           onInstalledListeners.push(listener)
@@ -317,7 +325,7 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
     expect(harness.tabsOnCreatedAddListener).not.toHaveBeenCalled()
   })
 
-  it('インストール時に helper 経由で saved-tabs を開いてピン留めする', async () => {
+  it('インストール時は既定値を保存し初回案内を前面で開く', async () => {
     const harness = await loadBackground({
       clearAfterImport: false,
     })
@@ -331,40 +339,94 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
     expect(mocked.ready).toHaveBeenCalledOnce()
     await triggerInstalled(harness, 'install')
     expect(mocked.openSavedTabsPage).toHaveBeenCalledTimes(1)
+    expect(mocked.openSavedTabsPage).toHaveBeenCalledWith({
+      automatic: { active: true, pinned: false },
+    })
     expect(harness.tabsCreate).not.toHaveBeenCalled()
+    expect(harness.storageSet).toHaveBeenCalledWith({
+      userSettings: expect.objectContaining({
+        startupPageMode: 'off',
+        pinStartupPage: false,
+      }),
+    })
     expect(harness.storageSet).toHaveBeenCalledWith({
       seenVersion: '9.9.9',
       changelogShown: true,
     })
   })
 
-  it('更新時は最初に changelog を開き、その後 saved-tabs を開く', async () => {
+  it('更新時は変更履歴だけを非アクティブで開く', async () => {
     const harness = await loadBackground({
       initialStorage: {
         seenVersion: '9.9.8',
         changelogShown: false,
+        userSettings: { startupPageMode: 'foreground', pinStartupPage: true },
       },
     })
     await triggerInstalled(harness, 'update')
     expect(harness.tabsCreate).toHaveBeenCalledWith({
       url: 'chrome-extension://tabbin/changelog.html',
+      active: false,
     })
-    expect(mocked.openSavedTabsPage).toHaveBeenCalledTimes(1)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
     expect(harness.storageSet).toHaveBeenCalledWith({
       seenVersion: '9.9.9',
       changelogShown: true,
     })
-    assert.isDefined(mocked.openSavedTabsPage.mock.invocationCallOrder[0])
-    expect(harness.tabsCreate.mock.invocationCallOrder[0]).toBeLessThan(
-      mocked.openSavedTabsPage.mock.invocationCallOrder[0],
-    )
   })
 
-  it('ブラウザー起動時に saved-tabs を開く', async () => {
+  it.each([
+    ['background', false, true],
+    ['foreground', true, false],
+  ] as const)(
+    '起動時の %s モードとピン設定を個別に適用する',
+    async (mode, active, pinned) => {
+      const harness = await loadBackground({
+        manifestVersion: active ? 3 : 2,
+        initialStorage: {
+          userSettings: { startupPageMode: mode, pinStartupPage: pinned },
+        },
+      })
+      await triggerStartup(harness)
+      expect(mocked.openSavedTabsPage).toHaveBeenCalledExactlyOnceWith({
+        automatic: { active, pinned },
+      })
+      expect(harness.storageSet).not.toHaveBeenCalled()
+    },
+  )
+
+  it('初回インストール後の起動時はページを開かない', async () => {
     const harness = await loadBackground()
+    await triggerInstalled(harness, 'install')
+    mocked.openSavedTabsPage.mockClear()
     await triggerStartup(harness)
-    expect(mocked.openSavedTabsPage).toHaveBeenCalledTimes(1)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
   })
+
+  it.each([{}, { userSettings: { language: 'ja' } }])(
+    '起動時に旧設定の前面表示とピンを引き継ぐ: %j',
+    async (initialStorage) => {
+      const harness = await loadBackground({ initialStorage })
+      await triggerStartup(harness)
+      expect(mocked.openSavedTabsPage).toHaveBeenCalledExactlyOnceWith({
+        automatic: { active: true, pinned: true },
+      })
+    },
+  )
+
+  it.each(['off', 'invalid-mode'])(
+    '起動時に %s の保存値で自動表示しない',
+    async (mode) => {
+      const harness = await loadBackground({
+        initialStorage: {
+          userSettings: { startupPageMode: mode, pinStartupPage: true },
+        },
+      })
+      await triggerStartup(harness)
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+      expect(harness.storageSet).not.toHaveBeenCalled()
+    },
+  )
 
   it('changelog が既に表示済みのときだけ seenVersion を更新する', async () => {
     const harness = await loadBackground({
@@ -378,10 +440,10 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
     expect(harness.storageSet).toHaveBeenCalledWith({
       seenVersion: '9.9.9',
     })
-    expect(mocked.openSavedTabsPage).toHaveBeenCalledTimes(1)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
   })
 
-  it('バージョンが同じでも更新時には saved-tabs を開く', async () => {
+  it('バージョンが同じ更新ではタブも設定も変更しない', async () => {
     const harness = await loadBackground({
       initialStorage: {
         seenVersion: '9.9.9',
@@ -391,7 +453,7 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
     await triggerInstalled(harness, 'update')
     expect(harness.tabsCreate).not.toHaveBeenCalled()
     expect(harness.storageSet).not.toHaveBeenCalled()
-    expect(mocked.openSavedTabsPage).toHaveBeenCalledTimes(1)
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
   })
 
   it('chrome_update の onInstalled リスナーでは何もしない', async () => {

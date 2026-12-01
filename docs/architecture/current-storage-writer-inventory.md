@@ -149,6 +149,13 @@ changes use `saveUserSettings` rather than a separate Chrome Storage writer.
 Strict reads never perform normalization writes; display repair is limited to
 valid stored settings and cannot authorize mutations.
 
+The first-install handler seeds the startup preferences via `SETTINGS-SAVE`.
+New installs open the welcome page once and default to `off` with startup
+pinning disabled. Existing profiles and older Backup V2 files with missing
+fields keep `foreground` and pin-on-create defaults. Startup reuses existing
+Saved Tabs pages with their current pin state. An update may open the changelog
+in a background tab when the release notice is due.
+
 ## Mutation files
 
 - `src/features/academy/infrastructure/ChromeAcademyProgressRepository.ts`
