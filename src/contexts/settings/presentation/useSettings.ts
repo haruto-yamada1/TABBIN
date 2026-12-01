@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import type { UserSettings } from '../domain/UserSettingsSchema'
-import type { SettingsEditorPort } from '../application/SettingsEditorPort'
+import type {
+  SettingsEditorPort,
+  UserSettings,
+} from '@/contexts/settings/application/SettingsEditorPort'
 
 const normalizeExcludePattern = (pattern: string) => pattern.trim()
 const SETTINGS_SAVE_ERROR_MESSAGE = '設定の保存に失敗しました'
 
 export const useSettings = (editor: SettingsEditorPort) => {
-  const { defaults: defaultSettings, read: readUserSettingsStrict, save: saveUserSettings, resetInvalid: resetInvalidUserSettings } = editor
+  const {
+    defaults: defaultSettings,
+    read: readUserSettingsStrict,
+    save: saveUserSettings,
+    resetInvalid: resetInvalidUserSettings,
+  } = editor
   const [settingsState, setSettingsState] = useState({
     isLoading: true,
     settings: defaultSettings,
@@ -123,17 +130,21 @@ export const useSettings = (editor: SettingsEditorPort) => {
     void Promise.resolve().then(retryLoadSettings)
   }, [retryLoadSettings])
 
-  useEffect(() => editor.subscribe((result) => {
-    if (!('settings' in result)) {
-      void retryLoadSettings()
-      return
-    }
-    settingsReadyRef.current = true
-    loadErrorRef.current = null
-    setLoadError(null)
-    persistedSettingsRef.current = result.settings
-    setSettings(result.settings)
-  }), [editor, retryLoadSettings])
+  useEffect(
+    () =>
+      editor.subscribe((result) => {
+        if (!('settings' in result)) {
+          void retryLoadSettings()
+          return
+        }
+        settingsReadyRef.current = true
+        loadErrorRef.current = null
+        setLoadError(null)
+        persistedSettingsRef.current = result.settings
+        setSettings(result.settings)
+      }),
+    [editor, retryLoadSettings],
+  )
 
   const handleSaveSettings = async () => {
     if (!settingsReadyRef.current) {

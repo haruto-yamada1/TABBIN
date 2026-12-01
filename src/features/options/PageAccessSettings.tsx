@@ -3,9 +3,9 @@ import type { ChangeEvent, ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/ui/loading-state'
+import { STARTUP_PAGE_MODES } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { legacyStartupSettings } from '@/lib/storage/settings'
-import { STARTUP_PAGE_MODES } from '@/lib/storage/zod-storage'
 
 import { DeletePolicySettings } from './DeletePolicySettings'
 import { useSettings } from './hooks/useSettings'

@@ -1,6 +1,7 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
+import { BackupMapper } from '@/contexts/backup/public-api'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/public-api'
 import type {
   PersistenceV2CollectionMembership,
@@ -9,8 +10,6 @@ import type {
 import { canonicalUserSettings } from '@/test/arbitraries/persistence/backupArbitrary'
 import { fastCheckParameters } from '@/test/arbitraries/persistence/fastCheckParameters'
 import { validPersistenceV2SnapshotArbitrary } from '@/test/arbitraries/persistence/persistenceSnapshotArbitrary'
-
-import { BackupMapper } from './BackupMapper'
 
 const revisionArbitrary = fc.integer({ min: 0, max: 1_000_000 })
 

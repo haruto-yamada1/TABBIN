@@ -6,8 +6,8 @@ import path from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import type { BrowserContext, Page, Worker } from '@playwright/test'
 
+import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
 import { PERSISTENCE_DATABASE_VERSION } from '@/contexts/saved-tabs/public-api'
-import { BackupEnvelopeV2Schema } from '@/features/options/lib/import-export/v2/BackupV2Schema'
 import * as persistence from '@/test/fixtures/persistenceBrowserFixtures'
 
 /**

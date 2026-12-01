@@ -1,5 +1,3 @@
-import { classifyStoredSettings, requireVerifiedSettings } from '@/contexts/settings/public-api'
-import type { SettingsReadResult, StoredSettings } from '@/contexts/settings/public-api'
 import { DEFAULT_FONT_SIZE_PERCENT } from '@/constants/fontSize'
 import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
 import {
@@ -7,6 +5,14 @@ import {
   mergeStoredUserSettingsDefaults,
   savedTabsActionSettingsDefaults,
 } from '@/contexts/saved-tabs/public-api'
+import {
+  classifyStoredSettings,
+  requireVerifiedSettings,
+} from '@/contexts/settings/public-api'
+import type {
+  SettingsReadResult,
+  StoredSettings,
+} from '@/contexts/settings/public-api'
 import {
   DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
   DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,

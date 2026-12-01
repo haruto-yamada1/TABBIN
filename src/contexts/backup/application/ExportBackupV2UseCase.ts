@@ -1,5 +1,5 @@
-import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
 import type { UserSettings } from '@/contexts/settings/public-api'
+import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
 
 import { BackupMapper } from './BackupMapper'
 import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'

@@ -6,10 +6,10 @@ import type {
   PersistenceV2CollectionDefinition,
   PersistenceV2Snapshot,
 } from '@/contexts/saved-tabs/public-api'
-import type { JsonObject, JsonValue } from '@/lib/persistence/jsonValue'
-import { isJsonValue } from '@/lib/persistence/jsonValue'
 import { UserSettingsSchema } from '@/contexts/settings/public-api'
 import type { UserSettings } from '@/contexts/settings/public-api'
+import type { JsonObject, JsonValue } from '@/lib/persistence/jsonValue'
+import { isJsonValue } from '@/lib/persistence/jsonValue'
 
 import { BackupDataV2Schema } from './BackupV2Schema'
 import type { BackupDataV2 } from './BackupV2Schema'

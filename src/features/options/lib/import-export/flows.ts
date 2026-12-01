@@ -2,6 +2,15 @@ import {
   importBackupV2WithRecovery,
   readBackupImportCurrent,
 } from '@/app/composition/optionsBackupRecovery'
+import {
+  BackupMapper,
+  createBackupImportDiff,
+} from '@/contexts/backup/public-api'
+import type {
+  BackupImportChange,
+  BackupImportCurrent,
+  BackupImportOptions,
+} from '@/contexts/backup/public-api'
 import { logger } from '@/lib/logging/logger'
 import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
 import { normalizeUserSettingsForStorage } from '@/lib/storage/settings'
@@ -11,13 +20,6 @@ import {
   assertProductionImportAllowed,
   ProductionBackupImportError,
 } from './productionImportGate'
-import { BackupMapper } from './v2/BackupMapper'
-import { createBackupImportDiff } from './v2/BackupV2ImportDiff'
-import type {
-  BackupImportChange,
-  BackupImportCurrent,
-  BackupImportOptions,
-} from './v2/BackupV2ImportDiff'
 
 type ImportFailureStage = 'format-detection' | 'v2-overwrite'
 

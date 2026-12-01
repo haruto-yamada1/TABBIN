@@ -17,6 +17,7 @@ import {
   hasBlockingPersistenceIntegrityIssues,
   PERSISTENCE_NOTIFICATION_FAILED_AFTER_COMMIT_CODE,
 } from '@/contexts/saved-tabs/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   BACKUP_RECOVERY_RETENTION_POLICY,
   BACKUP_RESOURCE_LIMITS,
@@ -28,7 +29,6 @@ import {
 import type { PersistenceStorageEstimatePort } from '@/lib/persistence/capacity'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 import type { JsonValue } from '@/lib/persistence/jsonValue'
-import type { UserSettings } from '@/contexts/settings/public-api'
 
 import { BackupMapper } from './BackupMapper'
 import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
