@@ -98,9 +98,10 @@ export type OwnedPersistenceUnitOfWork<
   Key extends keyof PersistenceV2WritePlan,
 > = {
   readonly commit: (
-    plan: Pick<PersistenceV2WritePlan, Key> & {
-      readonly [Other in Exclude<keyof PersistenceV2WritePlan, Key>]?: never
-    },
+    plan: Pick<PersistenceV2WritePlan, Key> &
+      Readonly<
+        Partial<Record<Exclude<keyof PersistenceV2WritePlan, Key>, never>>
+      >,
     options?: PersistenceCommitOptions,
   ) => Promise<PersistenceCommitResult>
 }

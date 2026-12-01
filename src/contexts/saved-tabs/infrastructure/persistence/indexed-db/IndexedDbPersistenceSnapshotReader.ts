@@ -202,23 +202,44 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
 
   /** AI履歴は会話・メッセージ・revisionのみを同一transactionで読む。 */
   async readAiConversationSnapshot(): ReturnType<
-    OwnedPersistenceSnapshotReader<'conversations' | 'messages'>['readConsistentSnapshot']
+    OwnedPersistenceSnapshotReader<
+      'conversations' | 'messages'
+    >['readConsistentSnapshot']
   > {
     return this.operationGate.runIndexedDbRead(async () => {
       const database = await this.connectionManager.open()
-      const transaction = database.transaction([
-        PERSISTENCE_STORE_NAMES.conversations,
-        PERSISTENCE_STORE_NAMES.messages,
-        PERSISTENCE_STORE_NAMES.metadata,
-      ], 'readonly')
-      const conversations = transaction.objectStore(PERSISTENCE_STORE_NAMES.conversations).getAll()
-      const messages = transaction.objectStore(PERSISTENCE_STORE_NAMES.messages).getAll()
-      const revision = transaction.objectStore(PERSISTENCE_STORE_NAMES.metadata).get('revision')
+      const transaction = database.transaction(
+        [
+          PERSISTENCE_STORE_NAMES.conversations,
+          PERSISTENCE_STORE_NAMES.messages,
+          PERSISTENCE_STORE_NAMES.metadata,
+        ],
+        'readonly',
+      )
+      const conversations = transaction
+        .objectStore(PERSISTENCE_STORE_NAMES.conversations)
+        .getAll()
+      const messages = transaction
+        .objectStore(PERSISTENCE_STORE_NAMES.messages)
+        .getAll()
+      const revision = transaction
+        .objectStore(PERSISTENCE_STORE_NAMES.metadata)
+        .get('revision')
       await waitForIndexedDbTransaction(transaction)
       return {
-        conversations: decodePersistenceRecords(readIndexedDbRequestResult(conversations), isPersistenceJsonRecord, PERSISTENCE_STORE_NAMES.conversations),
-        messages: decodePersistenceRecords(readIndexedDbRequestResult(messages), isPersistenceMessageRecord, PERSISTENCE_STORE_NAMES.messages),
-        revision: decodePersistenceRevision(readIndexedDbRequestResult(revision)),
+        conversations: decodePersistenceRecords(
+          readIndexedDbRequestResult(conversations),
+          isPersistenceJsonRecord,
+          PERSISTENCE_STORE_NAMES.conversations,
+        ),
+        messages: decodePersistenceRecords(
+          readIndexedDbRequestResult(messages),
+          isPersistenceMessageRecord,
+          PERSISTENCE_STORE_NAMES.messages,
+        ),
+        revision: decodePersistenceRevision(
+          readIndexedDbRequestResult(revision),
+        ),
       }
     })
   }
@@ -229,16 +250,29 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
   > {
     return this.operationGate.runIndexedDbRead(async () => {
       const database = await this.connectionManager.open()
-      const transaction = database.transaction([
-        PERSISTENCE_STORE_NAMES.analyticsViews,
-        PERSISTENCE_STORE_NAMES.metadata,
-      ], 'readonly')
-      const views = transaction.objectStore(PERSISTENCE_STORE_NAMES.analyticsViews).getAll()
-      const revision = transaction.objectStore(PERSISTENCE_STORE_NAMES.metadata).get('revision')
+      const transaction = database.transaction(
+        [
+          PERSISTENCE_STORE_NAMES.analyticsViews,
+          PERSISTENCE_STORE_NAMES.metadata,
+        ],
+        'readonly',
+      )
+      const views = transaction
+        .objectStore(PERSISTENCE_STORE_NAMES.analyticsViews)
+        .getAll()
+      const revision = transaction
+        .objectStore(PERSISTENCE_STORE_NAMES.metadata)
+        .get('revision')
       await waitForIndexedDbTransaction(transaction)
       return {
-        analyticsViews: decodePersistenceRecords(readIndexedDbRequestResult(views), isPersistenceJsonRecord, PERSISTENCE_STORE_NAMES.analyticsViews),
-        revision: decodePersistenceRevision(readIndexedDbRequestResult(revision)),
+        analyticsViews: decodePersistenceRecords(
+          readIndexedDbRequestResult(views),
+          isPersistenceJsonRecord,
+          PERSISTENCE_STORE_NAMES.analyticsViews,
+        ),
+        revision: decodePersistenceRevision(
+          readIndexedDbRequestResult(revision),
+        ),
       }
     })
   }
