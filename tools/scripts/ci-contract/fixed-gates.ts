@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 
 import { diagnostic, isRecord, requireRecord } from './types.ts'
+import { validateRequiredWorkflow } from './required-workflow.ts'
 import type { Diagnostic } from './types.ts'
 
 const workflowPath = '.github/workflows/ci.yml'
@@ -125,6 +126,7 @@ const verifyWorkflow = (files: ReadonlyMap<string, string>): Diagnostic[] => {
   const steps = isRecord(lint) ? lint.steps : undefined
   const independent = Array.isArray(steps) && steps.some(isIndependentStep)
   return [
+    ...validateRequiredWorkflow(jobs),
     ...requiredJobs
       .filter((name) => !isRecord(jobs[name]))
       .map((name) => diagnostic('gate-job', workflowPath, name)),
