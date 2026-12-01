@@ -157,10 +157,12 @@ export default defineConfig({
         // blanket; kept out of coverage until they get dedicated tests.
         'src/components/ModeToggle.tsx',
         'src/components/ThemeProvider.tsx',
-        // These three patterns were previously written without the src/
-        // prefix and never matched, so the files stayed in the
-        // denominator despite the intent to exclude them (Issue #1207).
-        'src/constants/defaultColors.ts',
+        // Two of the three patterns previously written without the src/
+        // prefix (options/main.tsx, lib/storybook) stay excluded with an
+        // audited rationale in ci-contract/coverage-policy.ts. The third,
+        // src/constants/defaultColors.ts, returned to the denominator in
+        // Issue #1212: it contains logic and already has a dedicated test,
+        // so excluding it was not justified.
         'src/entrypoints/options/main.tsx',
         'src/lib/storybook/**',
       ],

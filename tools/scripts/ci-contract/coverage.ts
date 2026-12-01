@@ -1,76 +1,15 @@
+import {
+  COVERAGE_POLICIES,
+  GLOBAL_FLOOR,
+  KNOWN_CONTEXTS,
+  PRODUCTION_EXCLUSION_AUDIT,
+  classifyProductionFile,
+  contextNameOf,
+} from './coverage-policy.ts'
+import type { CoverageFloor } from './coverage-policy.ts'
 import { matchesAny, matchesGlob } from './discovery.ts'
 import { diagnostic, isRecord } from './types.ts'
 import type { CoverageShape, Diagnostic } from './types.ts'
-
-const globalFloor = {
-  statements: 90,
-  branches: 85,
-  functions: 90,
-  lines: 90,
-}
-
-// Per-glob floors recorded from vitest.ci.config.ts at Issue #1207
-// baseline (develop 557191d). Lowering or dropping an entry must fail
-// this contract; a path migration must move the entry, not delete it.
-const perGlobFloors: Record<
-  string,
-  { statements: number; branches: number; functions: number; lines: number }
-> = {
-  'src/lib/storage/**': {
-    statements: 95,
-    branches: 88,
-    functions: 90,
-    lines: 95,
-  },
-  'src/lib/background/**': {
-    statements: 95,
-    branches: 90,
-    functions: 95,
-    lines: 95,
-  },
-  'src/features/options/lib/import-export/**': {
-    statements: 95,
-    branches: 90,
-    functions: 95,
-    lines: 95,
-  },
-  'src/features/ai-chat/lib/**': {
-    statements: 95,
-    branches: 85,
-    functions: 95,
-    lines: 95,
-  },
-  'src/features/i18n/**': {
-    statements: 90,
-    branches: 75,
-    functions: 95,
-    lines: 90,
-  },
-  'src/contexts/saved-tabs/domain/**': {
-    statements: 92,
-    branches: 85,
-    functions: 95,
-    lines: 92,
-  },
-  'src/contexts/saved-tabs/application/**': {
-    statements: 93,
-    branches: 86,
-    functions: 94,
-    lines: 93,
-  },
-  'src/contexts/saved-tabs/infrastructure/persistence/**': {
-    statements: 87,
-    branches: 86,
-    functions: 89,
-    lines: 87,
-  },
-  'src/contexts/saved-tabs/presentation/**': {
-    statements: 87,
-    branches: 79,
-    functions: 87,
-    lines: 87,
-  },
-}
 
 const coverageExcludeReasons: Record<string, string> = {
   '**/.worktrees/**': 'nested worktree checkouts are not this tree',
@@ -90,8 +29,6 @@ const coverageExcludeReasons: Record<string, string> = {
     'theme primitive excluded until it gets dedicated tests',
   'src/components/ThemeProvider.tsx':
     'theme primitive excluded until it gets dedicated tests',
-  'src/constants/defaultColors.ts':
-    'constant table previously referenced by a non-src-relative pattern',
   'src/entrypoints/options/main.tsx':
     'entrypoint bootstrap previously referenced by a non-src-relative pattern',
   'src/lib/storybook/**':
@@ -100,12 +37,19 @@ const coverageExcludeReasons: Record<string, string> = {
 
 const coveragePath = 'vitest.ci.config.ts'
 
+const floorEntries = (floor: CoverageFloor): [string, number][] => [
+  ['statements', floor.statements],
+  ['branches', floor.branches],
+  ['functions', floor.functions],
+  ['lines', floor.lines],
+]
+
 const validateFloor = (
   actual: Readonly<Record<string, unknown>>,
-  floor: Readonly<Record<string, number>>,
+  floor: CoverageFloor,
   label: string,
 ): Diagnostic[] =>
-  Object.entries(floor).flatMap(([metric, minimum]) => {
+  floorEntries(floor).flatMap(([metric, minimum]) => {
     const value = actual[metric]
     return typeof value === 'number' &&
       Number.isFinite(value) &&
@@ -120,35 +64,145 @@ const validateFloor = (
         ]
   })
 
-const validateThresholds = (
+/**
+ * policy ID を正とする floor 継承検査（Issue #1212）。
+ * - policy の union（全 patterns の一致 file 合計）が空なら policy 消失。
+ * - file が存在する pattern は config に登録され、floor が policy 以上必須。
+ *   旧 path に file が残っていても、移行先 pattern 未登録なら失敗する。
+ * - file が存在しない pattern は config 登録を要求しない。全移行後に
+ *   旧 glob を撤去しても、移行先で policy ID と floor が維持されれば成功。
+ * - config の glob がどの policy にも属さなければ未知 glob として失敗し、
+ *   弱い glob の新設で基準を逃れる経路を塞ぐ。
+ * - 同一 glob が複数 policy に属する場合は最も高い floor を要求する。
+ */
+const validatePolicies = (
   thresholds: Readonly<Record<string, unknown>>,
   production: readonly string[],
 ): Diagnostic[] => {
-  const globs = Object.keys(thresholds).filter((key) => key.includes('/'))
-  const invalidOwners = globs
-    .filter((glob) => !/^src\/(lib|features|contexts)\//.test(glob))
-    .map((glob) =>
-      diagnostic('coverage-owner', coveragePath, `${glob} has no owner prefix`),
-    )
-  return [
-    ...validateFloor(thresholds, globalFloor, 'global'),
-    ...Object.entries(perGlobFloors).flatMap(([glob, floor]) => {
-      const entry = thresholds[glob]
-      return [
-        ...validateFloor(isRecord(entry) ? entry : {}, floor, glob),
-        ...(production.some((file) => matchesGlob(file, glob))
-          ? []
-          : [
-              diagnostic(
-                'coverage-empty-glob',
-                coveragePath,
-                `${glob} matches no production file`,
-              ),
-            ]),
-      ]
-    }),
-    ...invalidOwners,
+  const required = new Map<string, { policyId: string; floor: CoverageFloor }>()
+  for (const policy of COVERAGE_POLICIES) {
+    for (const pattern of policy.patterns) {
+      const current = required.get(pattern)
+      if (
+        !current ||
+        floorEntries(policy.floor).some(
+          ([metric, value]) =>
+            value >
+            (floorEntries(current.floor).find(([m]) => m === metric)?.[1] ?? 0),
+        )
+      ) {
+        required.set(pattern, { policyId: policy.id, floor: policy.floor })
+      }
+    }
+  }
+  const diagnostics: Diagnostic[] = [
+    ...validateFloor(thresholds, GLOBAL_FLOOR, 'global'),
   ]
+  for (const policy of COVERAGE_POLICIES) {
+    const union = production.filter((file) => matchesAny(file, policy.patterns))
+    if (union.length === 0) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-policy-empty',
+          coveragePath,
+          `policy ${policy.id} matches no production file`,
+        ),
+      )
+    }
+    for (const pattern of policy.patterns) {
+      const matched = production.some((file) => matchesGlob(file, pattern))
+      if (!matched) {
+        continue
+      }
+      const entry = thresholds[pattern]
+      if (!isRecord(entry)) {
+        diagnostics.push(
+          diagnostic(
+            'coverage-policy-uncovered',
+            coveragePath,
+            `policy ${policy.id} pattern ${pattern} has files but no threshold entry`,
+          ),
+        )
+        continue
+      }
+      diagnostics.push(...validateFloor(entry, policy.floor, pattern))
+    }
+  }
+  for (const glob of Object.keys(thresholds).filter((key) =>
+    key.includes('/'),
+  )) {
+    if (!required.has(glob)) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-policy-unknown-glob',
+          coveragePath,
+          `${glob} belongs to no coverage policy`,
+        ),
+      )
+      continue
+    }
+    // 登録済みだが file が存在しない glob は dead として失敗させる。
+    if (!production.some((file) => matchesGlob(file, glob))) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-empty-glob',
+          coveragePath,
+          `${glob} matches no production file`,
+        ),
+      )
+    }
+  }
+  return diagnostics
+}
+
+/**
+ * 全 production file の分類検査。未分類 file、未登録 Context、
+ * 分類 policy と pattern 適用の不一致（移行先で別 policy に落ちる等）を防ぐ。
+ */
+const validateClassification = (
+  production: readonly string[],
+): Diagnostic[] => {
+  const diagnostics: Diagnostic[] = []
+  for (const file of production) {
+    const context = contextNameOf(file)
+    if (context !== undefined && !KNOWN_CONTEXTS.includes(context)) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-policy-unknown-context',
+          file,
+          `unknown Context: ${context}`,
+        ),
+      )
+      continue
+    }
+    const classification = classifyProductionFile(file)
+    if (!classification) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-policy-unclassified',
+          file,
+          'production file has no owner/policy classification',
+        ),
+      )
+      continue
+    }
+    if (classification.policyId === 'global') {
+      continue
+    }
+    const policy = COVERAGE_POLICIES.find(
+      (entry) => entry.id === classification.policyId,
+    )
+    if (!policy || !matchesAny(file, policy.patterns)) {
+      diagnostics.push(
+        diagnostic(
+          'coverage-policy-mismatch',
+          file,
+          `classified as ${classification.policyId} but matches none of its patterns`,
+        ),
+      )
+    }
+  }
+  return diagnostics
 }
 
 const validateExclusions = (
@@ -179,7 +233,21 @@ const validateExclusions = (
     .map((pattern) =>
       diagnostic('coverage-dead-exclusion', coveragePath, pattern),
     )
-  return [...unknown, ...missing, ...dead]
+  // src 配下の本番コードを指す除外は個別監査への登録を必須とする。
+  const unaudited = exclude
+    .filter(
+      (pattern) =>
+        pattern.startsWith('src/') &&
+        !Object.hasOwn(PRODUCTION_EXCLUSION_AUDIT, pattern),
+    )
+    .map((pattern) =>
+      diagnostic(
+        'coverage-exclusion-unaudited',
+        coveragePath,
+        `${pattern} excludes production code without an audit entry`,
+      ),
+    )
+  return [...unknown, ...missing, ...dead, ...unaudited]
 }
 
 const validateContextCoverage = (
@@ -205,13 +273,14 @@ const validateContextCoverage = (
   ]
 }
 
-/** #1207の既存floorを維持する。所有権による継承は #1212 の責務。 */
+/** #1207のfloor維持に加え、#1212のpolicy継承・分類・除外監査を検証する。 */
 export const validateCoverage = (
   coverage: CoverageShape,
   production: readonly string[],
   allFiles: readonly string[],
 ): Diagnostic[] => [
-  ...validateThresholds(coverage.thresholds, production),
+  ...validatePolicies(coverage.thresholds, production),
+  ...validateClassification(production),
   ...validateExclusions(coverage.exclude, allFiles),
   ...validateContextCoverage(production, coverage.exclude),
   ...(coverage.include.includes('src/**/*.{ts,tsx}')

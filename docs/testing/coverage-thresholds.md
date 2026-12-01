@@ -121,6 +121,83 @@ The CLI prints its elapsed time on success. The stronger migration
 coverage, actual Vitest discovery and workflow/performance semantics
 remain tracked in #1212–#1215.
 
+## Policy inheritance (#1212)
+
+Floors are owned by stable policy IDs, not by paths. The manifest is
+`tools/scripts/ci-contract/coverage-policy.ts` (`COVERAGE_POLICIES`); the
+globs in `vitest.ci.config.ts` are only how a policy is currently realised.
+
+| Policy ID               | Floor (S/B/F/L) | Patterns (legacy and migration target)                   |
+| ----------------------- | --------------- | -------------------------------------------------------- |
+| global                  | 90/85/90/90     | all production files                                     |
+| storage                 | 95/88/90/95     | `src/lib/storage/**`                                     |
+| background              | 95/90/95/95     | `src/lib/background/**`                                  |
+| import-export           | 95/90/95/95     | `src/features/options/lib/import-export/**`              |
+| ai-chat                 | 95/85/95/95     | `src/features/ai-chat/lib/**`, `src/contexts/ai-chat/**` |
+| i18n                    | 90/75/95/90     | `src/features/i18n/**`, `src/contexts/i18n/**`           |
+| saved-tabs-domain       | 92/85/95/92     | `src/contexts/saved-tabs/domain/**`                      |
+| saved-tabs-application  | 93/86/94/93     | `src/contexts/saved-tabs/application/**`                 |
+| saved-tabs-persistence  | 87/86/89/87     | `src/contexts/saved-tabs/infrastructure/persistence/**`  |
+| saved-tabs-presentation | 87/79/87/87     | `src/contexts/saved-tabs/presentation/**`                |
+
+Rules enforced by the independent CLI (`validateCoverage`):
+
+- Every production file is classified to an owner and a policy ID
+  (`classifyProductionFile`). Unclassified files and unregistered Context
+  names fail closed; registering a new Context means adding it to
+  `KNOWN_CONTEXTS` with its classification in the same PR.
+- If any file matches a policy pattern, that glob must be registered in
+  `vitest.ci.config.ts` with a floor at or above the policy floor. Moving
+  only some files (for example one ai-chat file into
+  `src/contexts/ai-chat/`) therefore fails until the target glob inherits
+  the policy. A pattern with no files needs no entry, so after a full
+  migration the legacy glob may be removed as long as the policy ID and
+  floor survive on the target glob.
+- A config glob that belongs to no policy fails, and a registered glob
+  that matches no file is dead and fails.
+- Aggregation: Vitest evaluates each per-glob threshold over the union of
+  files matching that glob. Splitting one policy across several globs is
+  not a weakening: if every subset is at or above the floor, their
+  count-weighted union is too. Joining files into a glob with a lower
+  floor is what the policy check forbids. When two policies overlap, the
+  higher floor applies.
+
+### Exclusion audit (#1212)
+
+Path-shaped exclusions of production code must also appear in
+`PRODUCTION_EXCLUSION_AUDIT` (category and review condition):
+
+- `src/constants/defaultColors.ts` was returned to the denominator in
+  #1212: it contains logic (`getDefaultColor`) and already has a
+  dedicated test, so the exclusion was not justified.
+- `src/entrypoints/options/main.tsx` stays excluded as an entrypoint
+  bootstrap (initialisation and re-exports only; the logic lives in
+  `src/entrypoints/shared/` and is tested there).
+- `src/lib/storybook/**` stays excluded as Storybook support code, not
+  extension runtime code.
+- Generated UI primitives (`src/components/ui/**`), the vendored
+  ai-elements kit and the two theme primitives keep their existing
+  categories; each audit entry states when the exclusion must be removed.
+
+### Changing a policy floor
+
+The manifest is managed separately from `vitest.ci.config.ts`, and the CLI
+compares the config against it, so editing the config alone cannot lower
+a floor. Lowering a manifest floor itself is a policy change: it needs an
+explicit approval recorded in the PR (base-revision comparison of the
+manifest diff and the reason), because CI configuration and its contract
+can be edited in the same PR — the trust boundary for that case is code
+review and branch protection, not this CLI.
+
+### Migration procedure
+
+When moving production files between paths: (1) decide the policy ID for
+the target path and add the pattern to the manifest if it is new;
+(2) register the target glob in `vitest.ci.config.ts` at or above the
+policy floor in the same PR; (3) run `bun run verify:vitest-ci-contract`
+and `bun run test:coverage`; (4) remove the legacy glob only after no
+files remain under it.
+
 The contract checks:
 
 - Every `*.test.ts(x)` file under `src/` and `tools/` (plus
