@@ -271,16 +271,47 @@ test.describe('extension options', () => {
   test(
     'Backup V2のエクスポートファイルを実際のインポートUIで復元できる',
     { tag: '@release-backup-v2' },
-    async ({ extensionId, page, serviceWorker }) => {
+    async ({ extensionId, page, serviceWorker }, testInfo) => {
       await seedSavedTabsFixture(serviceWorker, createSeedWithUrls())
       await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
       await waitForPersistenceV2Ready(serviceWorker)
+      const startup = page.getByRole('region', {
+        name: 'Open TABBIN at startup',
+      })
+      const mode = startup.getByRole('combobox', {
+        name: 'When the browser starts',
+      })
+      const pin = startup.getByRole('checkbox', {
+        name: 'Pin tabs opened at startup',
+      })
+      await expect(mode).toHaveValue('foreground')
+      await expect(pin).toBeChecked()
+      await mode.selectOption('background')
+      await pin.uncheck()
+      await expect
+        .poll(async () => readStorage(serviceWorker, ['userSettings']))
+        .toMatchObject({
+          userSettings: {
+            startupPageMode: 'background',
+            pinStartupPage: false,
+          },
+        })
+      await page.reload()
+      await expect(mode).toHaveValue('background')
+      await expect(pin).not.toBeChecked()
+      await startup.screenshot({
+        path: testInfo.outputPath('startup-settings-en.png'),
+      })
       const downloadPromise = page.waitForEvent('download')
       await exportFullBackup(page)
       const downloadPath = await (await downloadPromise).path()
       expect(downloadPath).toBeTruthy()
       const fileContent = await readFile(downloadPath as string, 'utf8')
       const backup = BackupEnvelopeV2Schema.parse(JSON.parse(fileContent))
+      expect(backup.data.userSettings).toMatchObject({
+        startupPageMode: 'background',
+        pinStartupPage: false,
+      })
       expect(backup.data.savedTabs.urls).toHaveLength(2)
       expect(backup.data.savedTabs.collections).toHaveLength(1)
       const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'tabbin-import-v2-'))
@@ -291,6 +322,13 @@ test.describe('extension options', () => {
           serviceWorker,
           createEmptyPersistenceFixture(),
         )
+        await mode.selectOption('off')
+        await pin.check()
+        await expect
+          .poll(async () => readStorage(serviceWorker, ['userSettings']))
+          .toMatchObject({
+            userSettings: { startupPageMode: 'off', pinStartupPage: true },
+          })
         await page.getByRole('button', { name: /import/i }).click()
         await page
           .locator('[data-testid="hidden-file-input"]')
@@ -302,6 +340,8 @@ test.describe('extension options', () => {
         await expect(
           page.getByRole('button', { name: /confirm.*import/i }),
         ).toBeHidden()
+        await expect(mode).toHaveValue('background')
+        await expect(pin).not.toBeChecked()
         await page.goto(
           getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=domain'),
         )

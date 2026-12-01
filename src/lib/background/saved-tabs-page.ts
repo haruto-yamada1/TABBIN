@@ -5,8 +5,18 @@ import {
   getSavedTabsEntryRoute,
 } from '@/features/navigation/lib/pageNavigation'
 
+type AutomaticOpen = {
+  readonly active: boolean
+  readonly pinned: boolean
+}
+
+type OpenOptions =
+  | { readonly automatic: AutomaticOpen; readonly closeDuplicates?: never }
+  | { readonly automatic?: never; readonly closeDuplicates?: boolean }
+
 /** 保存画面の識別とタブの再利用を管理する。 */
 let openingSavedTabsPage: Promise<number | null> | null = null
+let openingAutomatic: AutomaticOpen | undefined
 let savedTabsPageId: number | null = null
 let duplicateCleanupRequested = false
 const NEW_PAGE_TIMEOUT_MS = 10_000
@@ -139,13 +149,18 @@ const getReadyExistingPage = async (
   return tab
 }
 
-const activateAndPinTabIfNeeded = async (tabId: number): Promise<boolean> => {
+const reuseSavedTabsPage = async (
+  tabId: number,
+  automatic: AutomaticOpen | undefined,
+): Promise<boolean> => {
   const tab = await getReadyExistingPage(tabId)
   if (!tab) {
     return false
   }
-  await browser.tabs.update(tabId, { active: true })
-  if (!tab.pinned) {
+  if (automatic?.active !== false) {
+    await browser.tabs.update(tabId, { active: true })
+  }
+  if (!automatic && !tab.pinned) {
     const current = await getReadyExistingPage(tabId)
     if (!current) {
       return false
@@ -167,13 +182,44 @@ const isValidTabId = (id: number | undefined): id is number =>
 const querySavedTabsPages = async (): Promise<chrome.tabs.Tab[]> =>
   (await browser.tabs.query({})).filter(isSavedTabsPage)
 
-const closeDuplicateTabs = async (mainTabId: number): Promise<void> => {
+const isDisposableDuplicate = (
+  tab: chrome.tabs.Tab,
+  mainTab: chrome.tabs.Tab,
+): boolean =>
+  tab.id !== mainTab.id &&
+  tab.windowId === mainTab.windowId &&
+  !tab.active &&
+  !tab.highlighted &&
+  !tab.pinned
+
+const getSelectedTabIds = async (): Promise<ReadonlySet<number> | null> => {
+  try {
+    return new Set(
+      (await browser.tabs.query({ highlighted: true }))
+        .map((tab) => tab.id)
+        .filter(isValidTabId),
+    )
+  } catch {
+    return null
+  }
+}
+
+const closeDuplicateTabs = async (
+  mainTab: chrome.tabs.Tab,
+  previouslySelected: ReadonlySet<number>,
+): Promise<void> => {
+  const mainTabId = mainTab.id
+  if (!isValidTabId(mainTabId)) {
+    return
+  }
   try {
     const candidates = await querySavedTabsPages()
     const duplicateIds = new Set(
       candidates
+        .filter((tab) => isDisposableDuplicate(tab, mainTab))
         .map((tab) => tab.id)
-        .filter((id): id is number => isValidTabId(id) && id !== mainTabId),
+        .filter(isValidTabId)
+        .filter((id) => !previouslySelected.has(id)),
     )
     const checked = await Promise.all(
       [...duplicateIds].map(async (id) =>
@@ -189,12 +235,16 @@ const closeDuplicateTabs = async (mainTabId: number): Promise<void> => {
 
     // Either tab can navigate during the individual checks. Confirm both
     // identities in one browser snapshot immediately before removing tabs.
-    const currentIds = new Set(
-      (await querySavedTabsPages()).map((tab) => tab.id),
-    )
-    if (!currentIds.has(mainTabId)) {
+    const currentTabs = await querySavedTabsPages()
+    const currentMain = currentTabs.find((tab) => tab.id === mainTabId)
+    if (!currentMain) {
       return
     }
+    const currentIds = new Set(
+      currentTabs
+        .filter((tab) => isDisposableDuplicate(tab, currentMain))
+        .map((tab) => tab.id),
+    )
     await Promise.all(
       verifiedIds
         .filter((id) => currentIds.has(id))
@@ -211,10 +261,12 @@ const closeDuplicateTabs = async (mainTabId: number): Promise<void> => {
   }
 }
 
-const findOrCreateSavedTabsPage = async (): Promise<number | null> => {
+const findOrCreateSavedTabsPage = async (
+  automatic: AutomaticOpen | undefined,
+): Promise<number | null> => {
   const cachedId = savedTabsPageId
   savedTabsPageId = null
-  if (cachedId !== null && (await activateAndPinTabIfNeeded(cachedId))) {
+  if (cachedId !== null && (await reuseSavedTabsPage(cachedId, automatic))) {
     return cachedId
   }
   const candidates = (await browser.tabs.query({})).filter(
@@ -222,7 +274,7 @@ const findOrCreateSavedTabsPage = async (): Promise<number | null> => {
   )
   for (const { id } of candidates) {
     // eslint-disable-next-line eslint/no-await-in-loop -- Only activate one validated candidate; parallel activation would touch every tab.
-    if (isValidTabId(id) && (await activateAndPinTabIfNeeded(id))) {
+    if (isValidTabId(id) && (await reuseSavedTabsPage(id, automatic))) {
       return id
     }
   }
@@ -232,7 +284,7 @@ const findOrCreateSavedTabsPage = async (): Promise<number | null> => {
       getAppEntryHref(getSavedTabsEntryRoute()),
       browser.runtime.getURL('/'),
     ).href,
-    pinned: true,
+    ...(automatic ?? { pinned: true }),
   })
   if (!isValidTabId(created.id)) {
     return null
@@ -243,15 +295,23 @@ const findOrCreateSavedTabsPage = async (): Promise<number | null> => {
   return created.id
 }
 
-const openSharedSavedTabsPage = async (): Promise<number | null> => {
+const openSharedSavedTabsPage = async (
+  automatic: AutomaticOpen | undefined,
+): Promise<number | null> => {
   try {
-    const id = await findOrCreateSavedTabsPage()
-    if (id === null || !(await getSavedTabsPage(id))) {
+    // Manual activation can clear the user’s selection before duplicate cleanup.
+    const previouslySelected = automatic ? null : await getSelectedTabIds()
+    const id = await findOrCreateSavedTabsPage(automatic)
+    const tab = id === null ? null : await getSavedTabsPage(id)
+    if (id === null || !tab) {
       return null
     }
+    if (automatic?.active) {
+      await browser.windows.update(tab.windowId, { focused: true })
+    }
     // An explicit open can join while locating or creating the main tab.
-    if (duplicateCleanupRequested) {
-      await closeDuplicateTabs(id)
+    if (duplicateCleanupRequested && previouslySelected) {
+      await closeDuplicateTabs(tab, previouslySelected)
       if (!(await getSavedTabsPage(id))) {
         return null
       }
@@ -263,16 +323,29 @@ const openSharedSavedTabsPage = async (): Promise<number | null> => {
     return null
   } finally {
     openingSavedTabsPage = null
+    openingAutomatic = undefined
     duplicateCleanupRequested = false
   }
 }
 
 /** 全呼び出し元が同じ確定済みID、または失敗時のnullを受け取る。 */
 const openSavedTabsPage = async ({
-  closeDuplicates = true,
-}: { readonly closeDuplicates?: boolean } = {}): Promise<number | null> => {
+  automatic,
+  closeDuplicates = !automatic,
+}: OpenOptions = {}): Promise<number | null> => {
+  // A manual request arriving during a background open must still activate
+  // the reused page. Requests with the same policy share the in-flight work.
+  if (
+    openingSavedTabsPage &&
+    (openingAutomatic?.active !== automatic?.active ||
+      openingAutomatic?.pinned !== automatic?.pinned)
+  ) {
+    await openingSavedTabsPage
+    return openSavedTabsPage(automatic ? { automatic } : { closeDuplicates })
+  }
   duplicateCleanupRequested ||= closeDuplicates
-  openingSavedTabsPage ??= openSharedSavedTabsPage()
+  openingAutomatic = automatic
+  openingSavedTabsPage ??= openSharedSavedTabsPage(automatic)
   return openingSavedTabsPage
 }
 
@@ -280,6 +353,7 @@ const openSavedTabsPage = async ({
 const resetSavedTabsPageId = (): void => {
   savedTabsPageId = null
   openingSavedTabsPage = null
+  openingAutomatic = undefined
   duplicateCleanupRequested = false
 }
 

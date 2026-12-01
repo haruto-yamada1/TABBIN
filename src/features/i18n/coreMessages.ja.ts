@@ -439,6 +439,14 @@ const coreMessagesJa = {
   'options.contact': 'お問い合わせ',
   'options.contactDescription':
     'Google Formsを使用します。※画像アップロード可能な設定ですので、Googleアカウントでのログインが必要です。',
+  'options.startupPage.title': '起動時の TABBIN 表示',
+  'options.startupPage.modeLabel': 'ブラウザ起動時',
+  'options.startupPage.off': 'TABBIN を開かない',
+  'options.startupPage.background': 'バックグラウンドで開く',
+  'options.startupPage.foreground': '前面に表示する',
+  'options.startupPage.pinLabel': '起動時に開くタブをピン留めする',
+  'options.startupPage.pinDescription':
+    '起動時に TABBIN が新しいタブを開く場合に適用されます。',
   'options.deletePolicy.title': '削除ポリシー',
   'options.deletePolicy.description':
     '操作ごとに、削除前に確認を表示するか、元に戻せるかどうかとその期間をまとめた一覧です。',
