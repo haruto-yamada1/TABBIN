@@ -135,6 +135,24 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/ai-chat/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/conversationSearch.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/public-api.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         // i18n — language detection, provider, translation utils.
         'src/features/i18n/**': {
           statements: 90,

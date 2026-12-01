@@ -11,6 +11,8 @@
       "src/lib/storage/zod-storage.ts"
     ],
     "background": [
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
       "src/lib/background/alarm-notification.ts",
@@ -563,6 +565,10 @@
     "src/lib/storage/settings.ts": [
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-search.ts": [
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/public-api.ts"
     ]
   }
 }
