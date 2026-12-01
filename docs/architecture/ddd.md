@@ -29,6 +29,13 @@ contexts/*/domain
 
 `○` = 依存可 / `×` = 依存不可。
 
+依存行列の全体（shared / composition / entrypoint を含む）と許可リスト化、
+例外 baseline の運用は [ADR 0006](../adr/0006-dependency-allowlist.md) と
+[Context 依存行列](context-dependency-matrix.md) を正とする。Domain /
+Application は許可リスト化され、許可集合外の依存は `arch:check`
+（dependency-cruiser）が error とする。Oxlint は API 使用制約と alias
+直接 import の早期検出を担う。
+
 ## `src/contexts/saved-tabs/` のレイヤ構成
 
 ```
