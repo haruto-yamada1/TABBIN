@@ -106,7 +106,10 @@ export const classifySavedTabsFailure = (
   let kind: FailureKind = 'unknown'
   try {
     const candidate = classifyKind(error)
-    if (typeof candidate === 'string' && Object.hasOwn(retryPolicies, candidate)) {
+    if (
+      typeof candidate === 'string' &&
+      Object.hasOwn(retryPolicies, candidate)
+    ) {
       kind = candidate
     }
   } catch {

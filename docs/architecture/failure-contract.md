@@ -9,17 +9,17 @@ Application で業務上の意味を表現する。Presentation / Runtime が翻
 `application/errors/classifySavedTabsFailure.ts` は既存の例外を安全な
 分類へ射影する。各 code / reason の網羅性は Record 型で検査する。
 
-| 分類 | 例 | 再試行 |
-| --- | --- | --- |
-| invalid-input | 不正 URL / proposal | 入力修正後 |
-| invariant | 不正 aggregate / integrity error | 状態確認・復旧後に判断 |
-| not-found | 削除済み URL / target | 最新状態の取得後 |
-| conflict | stale preview / Undo conflict | 再取得・再計画後 |
-| unavailable | storage recovery / tab limit | 原因解消後 |
-| permission | ブラウザー権限不足 | 権限解消後 |
-| rejected | NO_CHANGES | 同じ要求は再試行しない |
-| partial-success | URL open 後の保存更新失敗 | 実行済み効果を照合し、未実行分のみ |
-| unknown | 未分類例外 / commit failure | 実行結果と状態を照合してから判断 |
+| 分類            | 例                               | 再試行                             |
+| --------------- | -------------------------------- | ---------------------------------- |
+| invalid-input   | 不正 URL / proposal              | 入力修正後                         |
+| invariant       | 不正 aggregate / integrity error | 状態確認・復旧後に判断             |
+| not-found       | 削除済み URL / target            | 最新状態の取得後                   |
+| conflict        | stale preview / Undo conflict    | 再取得・再計画後                   |
+| unavailable     | storage recovery / tab limit     | 原因解消後                         |
+| permission      | ブラウザー権限不足               | 権限解消後                         |
+| rejected        | NO_CHANGES                       | 同じ要求は再試行しない             |
+| partial-success | URL open 後の保存更新失敗        | 実行済み効果を照合し、未実行分のみ |
+| unknown         | 未分類例外 / commit failure      | 実行結果と状態を照合してから判断   |
 
 `after-resolution` は原因解消後の再判断であり、自動 retry の許可ではない。
 `reconcile-first` は副作用の実行済み状態を照合するまで replay を禁止する。

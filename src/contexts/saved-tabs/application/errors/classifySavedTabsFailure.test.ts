@@ -24,7 +24,9 @@ describe('classifySavedTabsFailure', () => {
     ['PARENT_CATEGORY_NOT_FOUND', 'not-found'],
     ['PARENT_CATEGORY_NOT_EMPTY', 'conflict'],
   ] as const)('classifies domain code %s as %s', (code, kind) => {
-    expect(classifySavedTabsFailure(new SavedTabsDomainError('private', code))).toStrictEqual({
+    expect(
+      classifySavedTabsFailure(new SavedTabsDomainError('private', code)),
+    ).toStrictEqual({
       kind,
       retry: kind === 'invariant' ? 'reconcile-first' : 'after-resolution',
     })
@@ -55,7 +57,9 @@ describe('classifySavedTabsFailure', () => {
     ['unavailable', 'unavailable', 'after-resolution'],
     ['unknown', 'unknown', 'reconcile-first'],
   ] as const)('classifies browser reason %s', (reason, kind, retry) => {
-    expect(classifySavedTabsFailure(new BrowserOpenError(reason))).toStrictEqual({
+    expect(
+      classifySavedTabsFailure(new BrowserOpenError(reason)),
+    ).toStrictEqual({
       kind,
       retry,
     })
