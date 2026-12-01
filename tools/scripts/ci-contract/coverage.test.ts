@@ -84,32 +84,28 @@ const domainFile = 'src/contexts/example/domain/example.ts'
 const codes = (coverage: CoverageShape, files: readonly string[]) =>
   validateCoverage(coverage, files, files).map((issue) => issue.code)
 
+const floorDiagnostics = (coverage: CoverageShape) =>
+  validateCoverage(coverage, [domainFile], [domainFile]).filter(
+    (issue) => issue.code === 'coverage-floor',
+  )
+
 describe('coverage policy diagnostics', () => {
   it('detects only the global branch floor below the recorded value', () => {
-    const diagnostics = validateCoverage(
-      {
+    expect(
+      floorDiagnostics({
         ...baseline,
         thresholds: { ...baseline.thresholds, branches: 84 },
-      },
-      [domainFile],
-      [domainFile],
-    )
-    expect(
-      diagnostics.filter((issue) => issue.code === 'coverage-floor'),
+      }),
     ).toEqual([globalBranchesDiagnostic])
   })
 
   it('accepts the exact global branch floor', () => {
-    const diagnostics = validateCoverage(baseline, [domainFile], [domainFile])
-    expect(
-      diagnostics.filter((issue) => issue.code === 'coverage-floor'),
-    ).toEqual([])
+    expect(floorDiagnostics(baseline)).toEqual([])
   })
 
   it('detects missing per-glob floors and empty globs', () => {
-    expect(
-      codes({ ...baseline, thresholds: globalThresholds }, [domainFile]),
-    ).toEqual(
+    const coverage = { ...baseline, thresholds: globalThresholds }
+    expect(codes(coverage, [domainFile])).toEqual(
       expect.arrayContaining(['coverage-floor', 'coverage-empty-glob']),
     )
   })
