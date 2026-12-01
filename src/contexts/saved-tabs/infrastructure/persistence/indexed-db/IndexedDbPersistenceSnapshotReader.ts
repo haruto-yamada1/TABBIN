@@ -1,6 +1,7 @@
 import { PersistenceUnavailableError } from '@/contexts/saved-tabs/application/errors/PersistenceUnavailableError'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import type {
+  OwnedPersistenceSnapshotReader,
   PersistenceLogicalSnapshot,
   PersistenceVersionedExpiredUrlsSnapshot,
   PersistenceV2SnapshotReaderPort,
@@ -195,6 +196,49 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
           readIndexedDbRequestResult(savedTabsRequests.revision),
         ),
         savedTabs,
+      }
+    })
+  }
+
+  /** AI履歴は会話・メッセージ・revisionのみを同一transactionで読む。 */
+  async readAiConversationSnapshot(): ReturnType<
+    OwnedPersistenceSnapshotReader<'conversations' | 'messages'>['readConsistentSnapshot']
+  > {
+    return this.operationGate.runIndexedDbRead(async () => {
+      const database = await this.connectionManager.open()
+      const transaction = database.transaction([
+        PERSISTENCE_STORE_NAMES.conversations,
+        PERSISTENCE_STORE_NAMES.messages,
+        PERSISTENCE_STORE_NAMES.metadata,
+      ], 'readonly')
+      const conversations = transaction.objectStore(PERSISTENCE_STORE_NAMES.conversations).getAll()
+      const messages = transaction.objectStore(PERSISTENCE_STORE_NAMES.messages).getAll()
+      const revision = transaction.objectStore(PERSISTENCE_STORE_NAMES.metadata).get('revision')
+      await waitForIndexedDbTransaction(transaction)
+      return {
+        conversations: decodePersistenceRecords(readIndexedDbRequestResult(conversations), isPersistenceJsonRecord, PERSISTENCE_STORE_NAMES.conversations),
+        messages: decodePersistenceRecords(readIndexedDbRequestResult(messages), isPersistenceMessageRecord, PERSISTENCE_STORE_NAMES.messages),
+        revision: decodePersistenceRevision(readIndexedDbRequestResult(revision)),
+      }
+    })
+  }
+
+  /** 分析ビューは所有storeと共通revisionだけを読み、無関係なraw dataを露出しない。 */
+  async readAnalyticsViewsSnapshot(): ReturnType<
+    OwnedPersistenceSnapshotReader<'analyticsViews'>['readConsistentSnapshot']
+  > {
+    return this.operationGate.runIndexedDbRead(async () => {
+      const database = await this.connectionManager.open()
+      const transaction = database.transaction([
+        PERSISTENCE_STORE_NAMES.analyticsViews,
+        PERSISTENCE_STORE_NAMES.metadata,
+      ], 'readonly')
+      const views = transaction.objectStore(PERSISTENCE_STORE_NAMES.analyticsViews).getAll()
+      const revision = transaction.objectStore(PERSISTENCE_STORE_NAMES.metadata).get('revision')
+      await waitForIndexedDbTransaction(transaction)
+      return {
+        analyticsViews: decodePersistenceRecords(readIndexedDbRequestResult(views), isPersistenceJsonRecord, PERSISTENCE_STORE_NAMES.analyticsViews),
+        revision: decodePersistenceRevision(readIndexedDbRequestResult(revision)),
       }
     })
   }
