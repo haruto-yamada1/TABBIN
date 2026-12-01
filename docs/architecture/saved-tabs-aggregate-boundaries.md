@@ -1,0 +1,5 @@
+# Saved Tabs aggregate boundaries (#1202)
+
+The URL record is an aggregate identified by URL record ID; URL identity is determined by UrlIdentityPolicy. A domain/custom collection owns its memberships and categories. A membership has composite identity (collectionId, urlId), and an optional category must belong to that collection. Groups own the ordering and grouping of domain collections; a group reference is verified against the complete snapshot. Collection, category and membership ranks are safe integers, not necessarily contiguous; existing tie breaks remain unchanged. Provenance and optional fields remain lossless. The logical model is independent of IndexedDB key-path and store details.
+
+Creation and rehydration use the same factory validation at repository reads and writes; cross-aggregate checks remain with PersistenceIntegrityChecker and atomic transaction integrity. Raw restore paths still preserve optional metadata and use the same aggregate validation. Property tests exercise ownership, duplicate identities, rank, optional attributes and reference independence. No database migration is introduced.

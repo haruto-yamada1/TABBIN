@@ -117,6 +117,16 @@ describe('IndexedDbPersistenceSnapshotReader', () => {
       expect.objectContaining({ id: 'view-1' }),
     ])
     expect(snapshot).not.toHaveProperty('recoverySnapshots')
+    const ai = await reader.readAiConversationSnapshot()
+    expect(ai).toStrictEqual({
+      conversations: snapshot.conversations,
+      messages: snapshot.messages,
+      revision: snapshot.revision,
+    })
+    expect(await reader.readAnalyticsViewsSnapshot()).toStrictEqual({
+      analyticsViews: snapshot.analyticsViews,
+      revision: snapshot.revision,
+    })
     manager.close()
   })
 
