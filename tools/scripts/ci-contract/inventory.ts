@@ -1,35 +1,13 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
-const outputDirectories = new Set([
-  '.cache',
-  '.git',
-  '.idea',
-  '.output',
-  '.stryker-tmp',
-  '.temp',
-  '.vitest',
-  '.worktrees',
-  '.wxt',
-  'blob-report',
-  'coverage',
-  'dist',
-  'node_modules',
-  'playwright-report',
-  'storybook-static',
-  'test-results',
-])
+import {
+  ignoredLocalDirectories,
+  ignoredOutputDirectories,
+} from './discovery-directories.ts'
 
-const localDirectories = new Set([
-  '.agents',
-  '.codex',
-  '.cursor',
-  '.claude',
-  'apm_modules',
-  'playwright/.cache',
-  'recordings/academy',
-  'reports/mutation',
-])
+const outputDirectories = new Set<string>(ignoredOutputDirectories)
+const localDirectories = new Set<string>(ignoredLocalDirectories)
 
 const collectFiles = (root: string, dir: string): string[] =>
   readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(
@@ -93,6 +71,9 @@ export const testOwner = (file: string): string | undefined => {
     /^evals\/codex-issues\/cases\/[^/]+\/hidden(?:-ui)?\.test\.txt$/.test(file)
   ) {
     return 'Codex issue evaluation fixture'
+  }
+  if (/(?:^|\/)__snapshots__\/[^/]+\.snap$/.test(file)) {
+    return 'Vitest snapshot'
   }
   if (isUnitTest(file)) {
     return 'Vitest'

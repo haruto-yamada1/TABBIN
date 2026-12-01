@@ -1,4 +1,4 @@
-import { matchesAny } from './coverage-glob.ts'
+import { createCoverageExclusionMatcher, matchesAny } from './coverage-glob.ts'
 import { COVERAGE_POLICIES } from './coverage-policy.ts'
 import type { CoveragePolicy } from './coverage-policy.ts'
 import { diagnostic, requireRecord, requireStringList } from './types.ts'
@@ -131,12 +131,11 @@ export const resolveLineage = (
   production: readonly string[],
   exclude: readonly string[],
 ): LineageResult => {
+  const isExcluded = createCoverageExclusionMatcher(exclude)
   const inventory: Inventory = {
     files: new Set(production),
     covered: new Set(
-      production.filter(
-        (file) => isSourcePath(file) && !matchesAny(file, exclude),
-      ),
+      production.filter((file) => isSourcePath(file) && !isExcluded(file)),
     ),
   }
   const known = new Set(COVERAGE_POLICIES.map((policy) => policy.id))

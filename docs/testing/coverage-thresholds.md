@@ -98,7 +98,8 @@ escape coverage. Files leave the denominator only through
 - Extension-class patterns (`**/*.<ext>`) and the `.worktrees` guard are
   defensive and may match nothing in a given checkout.
 - Production code under `src/contexts/**` must stay in the denominator;
-  only `*.fixture.*` test fixtures may leave it there.
+  only `*.fixture.*` test fixtures may leave it there. The verifier matches
+  exclusions inside hidden directories the same way as Vitest.
 
 The independent contract CLI guards test detection and the other fixed-path
 gates. Run it without starting the test suite:
@@ -244,7 +245,9 @@ It uses each specification's file and project and the project's resolved
 environment. `vitest list --filesOnly --json` exposes the same file/project
 pairs without environment metadata. The integration fixture checks those
 pairs against the official CLI. Neither discovery entry runs test bodies.
-A worker error, malformed output or empty selection fails the contract.
+The worker uses the Vitest CLI process environment when loading discovery
+and coverage settings. A worker error, malformed output or empty selection
+fails the contract.
 
 The repository inventory covers root and nested directories. Use
 `*.test.ts` or `*.test.tsx` for CI unit tests. The contract compares paths
@@ -252,17 +255,18 @@ both ways and rejects unowned test-like files, including unsupported
 Vitest type tests (`*.test-d.ts`). It assigns the configured extension,
 story, Firefox, IndexedDB, visual and benchmark specs to Playwright, the
 retained demo under `tests-examples` to manual Playwright use, stories to
-Storybook, the profiler under `tests/profile` to `harness:profile`, CI-audit and contract integration
+Storybook, external `__snapshots__/*.snap` files to Vitest as supporting
+artifacts, the profiler under `tests/profile` to `harness:profile`, CI-audit and contract integration
 tests to `node:test`, and the hidden Codex evaluation test templates to
-their evaluation harness. Inventory traversal skips dependency, generated
-output and worktree directories. Stryker's mutation config selects a subset
+their evaluation harness. The inventory and Vitest share the list of dependency, local, generated
+output and worktree directories they skip. Stryker's mutation config selects a subset
 of the CI inventory and has its own runner and output directory.
 
 - Context `domain` and `application` tests require Node. A Chrome API mock
   alone does not imply a DOM requirement.
 - Other `.test.ts` files default to Node. Use `*.dom.test.ts` for a DOM
   test that should follow its project assignment when moved. Existing
-  DOM-only `.test.ts` files carry `// @tabbin-test-environment dom`. When
+  DOM-only `.test.ts` files are routed by exact path and carry `// @tabbin-test-environment dom`. When
   moving one, keep the marker and update its CI routing or use the
   portable filename.
 - `.test.tsx` defaults to DOM. Use `*.node.test.tsx` or an explicit

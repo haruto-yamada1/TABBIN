@@ -2,6 +2,11 @@ import path from 'node:path'
 
 import { defineConfig } from 'vitest/config'
 
+import {
+  ignoredLocalDirectories,
+  ignoredOutputDirectories,
+} from './tools/scripts/ci-contract/discovery-directories.ts'
+
 const dirname = import.meta.dirname
 
 const alias = {
@@ -9,34 +14,34 @@ const alias = {
 }
 
 const sharedExclude = [
-  '**/.worktrees/**',
-  '**/node_modules/**',
-  '**/dist/**',
+  ...ignoredOutputDirectories.map((dir) => `**/${dir}/**`),
+  ...ignoredLocalDirectories.map((dir) => `${dir}/**`),
   '**/e2e/**',
   '**/*.spec.ts',
   '**/*.spec.tsx',
   'tests/profile/**',
   'tools/scripts/vitest-ci-contract.integration.test.ts',
   'tools/scripts/ci-contract/package-scripts.integration.test.ts',
-  '**/.stryker-tmp/**',
-  '**/.wxt/**',
-  '**/.vitest/**',
-  '**/{coverage,test-results,playwright-report,blob-report}/**',
   'tests-examples/**',
-  'storybook-static/**',
-  '**/.{idea,git,cache,output,temp}/**',
 ]
 
-// Existing DOM .test.ts names keep their current project. New tests can
-// use .dom.test.ts to carry that assignment across directory changes.
+// Keep only the existing DOM .test.ts assignments. New DOM .ts tests
+// can use .dom.test.ts to carry the assignment across directory changes.
 const legacyDomTests = [
-  'src/components/**/*.test.ts',
-  'src/entrypoints/**/*.test.ts',
-  'src/contexts/saved-tabs/presentation/app/**/*.test.ts',
+  'src/components/ai-elements/code-block.test.ts',
+  'src/components/ui/undo-toast.test.ts',
+  'src/contexts/saved-tabs/presentation/app/SavedTabsApp.bundle.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useProjectMoveHandlers.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useSelectedSavedTabsDeletion.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useTabOpeningHandlers.test.ts',
+  'src/contexts/saved-tabs/presentation/app/savedTabsProfiler.test.ts',
   'src/contexts/saved-tabs/presentation/lib/scroll-controls.test.ts',
   'src/contexts/saved-tabs/presentation/services/modeSyncService.test.ts',
-  'src/features/options/ImportFileDialog.test.ts',
+  'src/entrypoints/options/index.test.ts',
+  'src/entrypoints/saved-tabs/main.test.ts',
+  'src/entrypoints/shared/legacyRedirect.test.ts',
   'src/features/ai-chat/hooks/useSharedAiChatHistory.test.ts',
+  'src/features/options/ImportFileDialog.test.ts',
   'src/lib/storybook/browser-mocks.test.ts',
 ]
 

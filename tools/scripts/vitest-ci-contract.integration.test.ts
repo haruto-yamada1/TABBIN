@@ -39,6 +39,7 @@ const runContract = (root: string) => {
 const fixtureConfigs = [
   ...gateFiles,
   configPath,
+  'tools/scripts/ci-contract/discovery-directories.ts',
   'vitest.mutation.config.ts',
   lineagePath,
 ]
@@ -205,12 +206,58 @@ void describe('independent Vitest CI contract', () => {
     }
   }
 
+  void it('accepts external Vitest snapshots beside a unit test', () => {
+    const file = 'modules/example/value.test.ts'
+    const snapshot = 'modules/example/__snapshots__/value.test.ts.snap'
+    withFixtureFiles({ [file]: '', [snapshot]: '' }, () =>
+      assertSuccess(runContract(root)),
+    )
+  })
+
+  void it('ignores local dependencies and generated output in both discovery and inventory', () => {
+    const localFiles = {
+      'apm_modules/example/smoke.test.ts': '',
+      'recordings/academy/generated.test.ts': '',
+      'reports/mutation/generated.test.tsx': '',
+      '.worktrees/other/src/worktree.test.ts': '',
+      'nested/storybook-static/output.test.ts': '',
+    }
+    withFixtureFiles(localFiles, () => assertSuccess(runContract(root)))
+  })
+
+  void it('honors the official Vitest process environment when loading the config', () => {
+    const file = 'modules/example/environment.test.ts'
+    const enabled =
+      "process.env.VITEST === 'true' && process.env.TEST === 'true'"
+    withFixtureFiles({ [file]: '' }, () => {
+      editFile(
+        root,
+        configPath,
+        (content) =>
+          content
+            .replace(
+              "exclude: [...sharedExclude, '**/*.dom.test.ts', ...legacyDomTests]",
+              `exclude: [...sharedExclude, '**/*.dom.test.ts', ...legacyDomTests, ...(${enabled} ? ['${file}'] : [])]`,
+            )
+            .replace('statements: 90,', `statements: ${enabled} ? 89 : 90,`),
+        () => {
+          const result = runContract(root)
+          assertFailure(result, `[test-undetected] ${file}`)
+          assertFailure(result, '[coverage-floor]')
+        },
+      )
+    })
+  })
+
   void it('uses the same file/project pairs as the official list command without executing modules', () => {
     const fixtures = {
       'src/contexts/example/domain/probe.test.ts': 'node',
       'src/contexts/example/presentation/probe.dom.test.ts': 'dom',
       'src/contexts/example/presentation/view.test.tsx': 'dom',
       'root.test.ts': 'node',
+      'src/components/formatLabel.test.ts': 'node',
+      'src/entrypoints/plain.test.ts': 'node',
+      'src/contexts/saved-tabs/presentation/app/format.test.ts': 'node',
       'modules/example/widget.test.ts': 'node',
       'modules/example/widget.node.test.tsx': 'node',
     }
@@ -230,6 +277,7 @@ void describe('independent Vitest CI contract', () => {
           '--config',
           configPath,
           '--filesOnly',
+          '--no-fsModuleCache',
           '--json',
         ],
         { cwd: root, encoding: 'utf8', timeout },

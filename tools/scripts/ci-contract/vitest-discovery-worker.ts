@@ -1,6 +1,9 @@
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { createVitest } from 'vitest/node'
+
+import { requireRecord } from './types.ts'
 
 const discoverConfig = async (root: string, config: string) => {
   const context = await createVitest({
@@ -8,6 +11,8 @@ const discoverConfig = async (root: string, config: string) => {
     root,
     run: true,
     watch: false,
+    // Discovery does not transform test modules or need the workspace cache.
+    fsModuleCache: false,
   })
   try {
     const specs = await context.globTestSpecifications()
@@ -30,7 +35,15 @@ const discoverConfig = async (root: string, config: string) => {
   }
 }
 
+const readCoverage = async (config: string): Promise<unknown> => {
+  const value: unknown = await import(pathToFileURL(config).href)
+  const exported = requireRecord(value, 'config module').default
+  return requireRecord(requireRecord(exported, 'config').test, 'test').coverage
+}
+
 const root = process.cwd()
-const ci = await discoverConfig(root, 'vitest.ci.config.ts')
+const ciConfig = 'vitest.ci.config.ts'
+const coverage = await readCoverage(path.join(root, ciConfig))
+const ci = await discoverConfig(root, ciConfig)
 const mutation = await discoverConfig(root, 'vitest.mutation.config.ts')
-console.log(JSON.stringify({ ci, mutation }))
+console.log(JSON.stringify({ ci, mutation, coverage }))

@@ -69,7 +69,12 @@ const run = (root: string, command: string, ...args: string[]): void => {
 }
 
 const setup = (root: string): void => {
-  for (const file of ['package.json', 'vitest.ci.config.ts']) {
+  for (const file of [
+    'package.json',
+    'vitest.ci.config.ts',
+    'tools/scripts/ci-contract/discovery-directories.ts',
+  ]) {
+    mkdirSync(path.join(root, path.dirname(file)), { recursive: true })
     copyFileSync(path.join(projectRoot, file), path.join(root, file))
   }
   symlinkSync(
@@ -83,7 +88,7 @@ const setup = (root: string): void => {
   }
   writeFileSync(
     path.join(root, '.gitignore'),
-    'node_modules\ncoverage\nvitest-report.json\n',
+    'node_modules\n.vitest-cache\ncoverage\nvitest-report.json\n',
   )
   run(root, 'git', 'init', '--quiet')
   run(
@@ -95,6 +100,7 @@ const setup = (root: string): void => {
     'package.json',
     'vitest.ci.config.ts',
     'src',
+    'tools',
   )
   run(
     root,
@@ -134,6 +140,8 @@ const runTestScript = (
     '--reporter=default',
     '--reporter=json',
     `--outputFile.json=${report}`,
+    // Dependencies are linked to the checkout, but fixture transforms must be isolated.
+    `--fsModuleCachePath=${path.join(root, '.vitest-cache')}`,
   )
   const result: unknown = JSON.parse(readFileSync(report, 'utf8'))
   const testResults = requireRecord(result, 'Vitest report').testResults

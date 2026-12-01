@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 
 import { requireRecord, requireString, requireStringList } from './types.ts'
+import type { CoverageShape } from './types.ts'
 
 export type Project = {
   readonly name: string
@@ -24,7 +25,9 @@ export type Discovery = {
 const normalizeFile = (root: string, file: string): string => {
   const portable = file.replaceAll('\\', '/')
   const portableRoot = root.replaceAll('\\', '/')
-  const paths = path.posix.isAbsolute(portableRoot) ? path.posix : path.win32
+  const windows =
+    portableRoot.startsWith('//') || !path.posix.isAbsolute(portableRoot)
+  const paths = windows ? path.win32 : path.posix
   if (!paths.isAbsolute(portable)) {
     throw new Error(`Vitest returned a non-absolute path: ${file}`)
   }
@@ -88,12 +91,22 @@ const readDiscovery = (
   }
 }
 
+const parseCoverage = (value: unknown): CoverageShape => {
+  const coverage = requireRecord(value, 'coverage')
+  return {
+    include: requireStringList(coverage.include, 'coverage.include'),
+    exclude: requireStringList(coverage.exclude, 'coverage.exclude'),
+    thresholds: requireRecord(coverage.thresholds, 'coverage.thresholds'),
+  }
+}
+
 export const parseDiscovery = (root: string, output: string) => {
   const value: unknown = JSON.parse(output)
-  const { ci, mutation } = requireRecord(value, 'Vitest discovery')
+  const { ci, mutation, coverage } = requireRecord(value, 'Vitest discovery')
   return {
     ci: readDiscovery(ci, root, 'CI'),
     mutation: readDiscovery(mutation, root, 'mutation'),
+    coverage: parseCoverage(coverage),
   }
 }
 
@@ -121,6 +134,13 @@ export const discoverTests = (root: string) => {
     [path.join(import.meta.dirname, 'vitest-discovery-worker.ts')],
     {
       cwd: actualRoot,
+      // Match Vitest's CLI environment before any config module is loaded.
+      env: {
+        ...process.env,
+        TEST: 'true',
+        VITEST: 'true',
+        NODE_ENV: process.env.NODE_ENV ?? 'test',
+      },
       encoding: 'utf8',
       maxBuffer: 8 * 1024 * 1024,
       timeout: 30_000,

@@ -1,4 +1,8 @@
-import { matchesAny, matchesGlob } from './coverage-glob.ts'
+import {
+  createCoverageExclusionMatcher,
+  matchesAny,
+  matchesGlob,
+} from './coverage-glob.ts'
 import {
   COVERAGE_POLICIES,
   GLOBAL_FLOOR,
@@ -220,7 +224,7 @@ const validateExclusions = (
       (pattern) =>
         pattern !== '**/.worktrees/**' &&
         !pattern.startsWith('**/*.') &&
-        !allFiles.some((file) => matchesGlob(file, pattern)),
+        !allFiles.some(createCoverageExclusionMatcher([pattern])),
     )
     .map((pattern) =>
       diagnostic('coverage-dead-exclusion', coveragePath, pattern),
@@ -249,9 +253,10 @@ const validateContextCoverage = (
   const contextFiles = production.filter((file) =>
     file.startsWith('src/contexts/'),
   )
+  const isExcluded = createCoverageExclusionMatcher(exclude)
   const excluded = contextFiles.filter(
     (file) =>
-      matchesAny(file, exclude) &&
+      isExcluded(file) &&
       !file.endsWith('.fixture.ts') &&
       !file.endsWith('.fixture.tsx'),
   )

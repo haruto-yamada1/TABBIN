@@ -9,7 +9,11 @@ const apiResult = (file: string) => ({
 })
 
 const output = (file: string): string =>
-  JSON.stringify({ ci: apiResult(file), mutation: apiResult(file) })
+  JSON.stringify({
+    ci: apiResult(file),
+    mutation: apiResult(file),
+    coverage: { include: [], exclude: [], thresholds: {} },
+  })
 
 describe('Vitest discovery output', () => {
   it('normalizes Windows separators to repository-relative paths', () => {
@@ -21,6 +25,28 @@ describe('Vitest discovery output', () => {
       { file: 'src/sample.test.ts', projectName: 'node', pool: 'threads' },
     ])
   })
+
+  it.each([String.raw`\\SERVER\share\repo`, '//SERVER/share/repo'])(
+    'normalizes Windows UNC paths from %s',
+    (root) => {
+      const result = parseDiscovery(
+        root,
+        output('//server/share/repo/src/sample.test.ts'),
+      )
+      expect(result.ci.files.map(({ file }) => file)).toEqual([
+        'src/sample.test.ts',
+      ])
+      expect(() =>
+        parseDiscovery(root, output('//SERVER/other/repo/src/sample.test.ts')),
+      ).toThrow(/outside the repository/)
+      expect(() =>
+        parseDiscovery(
+          root,
+          output('//server/share/repo-other/src/sample.test.ts'),
+        ),
+      ).toThrow(/outside the repository/)
+    },
+  )
 
   it.each([
     ['not JSON', /JSON/],
