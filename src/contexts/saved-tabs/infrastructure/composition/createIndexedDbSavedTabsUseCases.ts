@@ -1,4 +1,4 @@
-import { createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
+import { createSavedTabsQueries, createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { IndexedDbSavedTabsDataPlaneDeps } from '@/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
@@ -17,7 +17,7 @@ import type { CreateSavedTabsUseCasesDepsOptions } from './createIndexedDbSavedT
 import { createNotifyingPersistenceV2UnitOfWork } from './createNotifyingPersistenceV2UnitOfWork'
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
-import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
+import { createNativeSavedTabsPersistenceAdapters, createNativeSavedTabsQueryAdapters } from './NativeSavedTabsPersistenceAdapters'
 
 export type CreateIndexedDbSavedTabsUseCasesOptions = {
   readonly connectionManager: IndexedDbConnectionManager
@@ -106,6 +106,9 @@ export const createIndexedDbSavedTabsUseCases = (
       )
       return undo
     }
+  // Query 専用ポートで読み取り操作を実行する。
+  const createSessionQueries = (state: IndexedDbSavedTabsMutableState) =>
+    createSavedTabsQueries(createNativeSavedTabsQueryAdapters(state, runtime.deps.userSettingsRepository))
   // 明示的なoperation map。追加した必須use-caseの未配線は型検査で失敗する。
   return {
     ...(semanticSearch === undefined ? {} : { semanticSearch }),
@@ -165,8 +168,8 @@ export const createIndexedDbSavedTabsUseCases = (
         createSessionUseCases(state).removeUrlsFromCustomProjects(...args),
       ),
     buildSavedTabsSnapshot: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).buildSavedTabsSnapshot(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).buildSavedTabsSnapshot(...args),
       ),
     reorderTabGroups: (...args) =>
       runtime.session.run((state) =>
@@ -185,16 +188,16 @@ export const createIndexedDbSavedTabsUseCases = (
         createSessionUseCases(state).reorderTabGroupUrls(...args),
       ),
     loadTabGroupsWithUrls: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).loadTabGroupsWithUrls(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).loadTabGroupsWithUrls(...args),
       ),
     loadTabGroupUrls: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).loadTabGroupUrls(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).loadTabGroupUrls(...args),
       ),
     findUrlRecordByUrl: (...args) =>
       runtime.session.runQuery((state) =>
-        createSessionUseCases(state).findUrlRecordByUrl(...args),
+        createSessionQueries(state).findUrlRecordByUrl(...args),
       ),
     setCategoryKeywords: (...args) =>
       runtime.session.run((state) =>
@@ -289,20 +292,20 @@ export const createIndexedDbSavedTabsUseCases = (
         createSessionUseCases(state).removeCategoryFromCustomProject(...args),
       ),
     getCustomProjects: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getCustomProjects(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getCustomProjects(...args),
       ),
     getCustomProjectOrder: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getCustomProjectOrder(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getCustomProjectOrder(...args),
       ),
     getCustomProjectUndoSnapshot: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getCustomProjectUndoSnapshot(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getCustomProjectUndoSnapshot(...args),
       ),
     getCustomProjectRaws: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getCustomProjectRaws(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getCustomProjectRaws(...args),
       ),
     saveCustomProjectOrder: (...args) =>
       runtime.session.run((state) =>
@@ -317,20 +320,20 @@ export const createIndexedDbSavedTabsUseCases = (
         createSessionUseCases(state).restoreCustomProjectsSnapshot(...args),
       ),
     getProjectSearchUrls: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getProjectSearchUrls(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getProjectSearchUrls(...args),
       ),
     getProjectUrls: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getProjectUrls(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getProjectUrls(...args),
       ),
     getSavedTabsPageData: (...args) =>
-      runtime.session.run((state) =>
-        createSessionUseCases(state).getSavedTabsPageData(...args),
+      runtime.session.runQuery((state) =>
+        createSessionQueries(state).getSavedTabsPageData(...args),
       ),
     getSavedTabs: (...args) =>
       runtime.session.runQuery((state) =>
-        createSessionUseCases(state).getSavedTabs(...args),
+        createSessionQueries(state).getSavedTabs(...args),
       ),
     repairTabGroupParentCategoryIds: (...args) =>
       runtime.session.run((state) =>

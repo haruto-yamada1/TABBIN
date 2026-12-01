@@ -21,10 +21,10 @@ import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositor
  * 必須 (Codex レビュー対応: P1 / issue #494)。
  */
 export type BuildSavedTabsSnapshotUseCaseDeps = {
-  readonly tabGroupRepository: TabGroupRepository
-  readonly customProjectRepository: CustomProjectRepository
-  readonly parentCategoryRepository: ParentCategoryRepository
-  readonly urlRecordRepository: UrlRecordRepository
+  readonly tabGroupRepository: Pick<TabGroupRepository, 'findAll'>
+  readonly customProjectRepository: Pick<CustomProjectRepository, 'findAll' | 'findOrder' | 'findAllRaw'>
+  readonly parentCategoryRepository: Pick<ParentCategoryRepository, 'findAll'>
+  readonly urlRecordRepository: Pick<UrlRecordRepository, 'findAll' | 'findAllRaw'>
 }
 
 /**
