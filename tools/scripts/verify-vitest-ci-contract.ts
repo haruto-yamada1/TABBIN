@@ -9,7 +9,7 @@ import { verifyRepository } from './ci-contract/repository.ts'
  * @example
  * node tools/scripts/verify-vitest-ci-contract.ts --root /path/to/repository
  */
-const main = async (): Promise<void> => {
+const main = (): void => {
   const started = performance.now()
   const { values } = parseArgs({
     options: { root: { type: 'string' } },
@@ -17,7 +17,7 @@ const main = async (): Promise<void> => {
   const root = path.resolve(
     values.root ?? path.resolve(import.meta.dirname, '..', '..'),
   )
-  const result = await verifyRepository(root)
+  const result = verifyRepository(root)
   for (const issue of result.diagnostics) {
     console.error(`[${issue.code}] ${issue.path}: ${issue.message}`)
   }
@@ -29,13 +29,17 @@ const main = async (): Promise<void> => {
     process.exitCode = 1
     return
   }
+  const projects = [...result.projectCounts]
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([name, count]) => `${name}=${count}`)
+    .join(', ')
   console.log(
-    `CI contract verified (${result.testCount} tests, ${result.productionCount} production files, ${elapsed} ms)`,
+    `CI contract verified (${result.testCount} unit test files: ${projects}, ${result.productionCount} production files, ${elapsed} ms)`,
   )
 }
 
 try {
-  await main()
+  main()
 } catch (error) {
   console.error('[repository-error]', error)
   process.exitCode = 1

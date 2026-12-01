@@ -1,3 +1,4 @@
+// @tabbin-test-environment dom
 import { describe, expect, it } from 'vitest'
 
 import { getSupportedCodeLanguage } from './code-block'

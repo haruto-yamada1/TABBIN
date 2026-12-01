@@ -1,3 +1,4 @@
+// @tabbin-test-environment dom
 import type { RefObject, SetStateAction } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

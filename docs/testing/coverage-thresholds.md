@@ -98,7 +98,8 @@ escape coverage. Files leave the denominator only through
 - Extension-class patterns (`**/*.<ext>`) and the `.worktrees` guard are
   defensive and may match nothing in a given checkout.
 - Production code under `src/contexts/**` must stay in the denominator;
-  only `*.fixture.*` test fixtures may leave it there.
+  only `*.fixture.*` test fixtures may leave it there. The verifier matches
+  exclusions inside hidden directories the same way as Vitest.
 
 The independent contract CLI guards test detection and the other fixed-path
 gates. Run it without starting the test suite:
@@ -115,11 +116,10 @@ and scans the inventory once; discovery, coverage and fixed-gate
 validators return typed diagnostics. Add future policy checks to the
 corresponding validator, not the Vitest runner. Diagnostics include a
 stable code and repository path, for example
-`[test-undetected] tools/scripts/vitest-ci-contract.test.ts`.
+`[test-undetected] tools/scripts/ci-contract/discovery.test.ts`.
 Use `--root` with an isolated fixture to verify negative cases.
-The CLI prints its elapsed time on success. The stronger migration
-coverage, actual Vitest discovery and workflow/performance semantics
-remain tracked in #1212–#1215.
+The CLI prints per-project file counts and elapsed time on success.
+Workflow and performance semantics are tracked in #1214–#1215.
 
 ## Policy inheritance (#1212)
 
@@ -227,13 +227,9 @@ files remain under it.
 
 The contract checks:
 
-- Every `*.test.ts(x)` file under `src/` and `tools/` (plus
-  root-level test files) is detected by exactly one Vitest project
-  (`node` or `dom`); duplicates, undetected files and `.test.tsx` files
-  assigned to the node environment fail the contract. Fictional
-  migration fixtures in the test prove the classifier flags each case.
-- Literal include paths in the projects and the DOM-only exclusion list
-  shared between the projects must stay consistent when files move.
+- Each unit test is discovered by exactly one runnable CI Vitest project
+  with its expected environment. Literal include paths must resolve to
+  files that Vitest actually selects.
 - The recorded global and per-glob floors above may not be lowered or
   dropped; a path migration must move a threshold entry, not delete it.
 - `knip.json` and `.dependency-cruiser.cjs` must stay Context-generic
@@ -241,18 +237,65 @@ The contract checks:
   rooted at `./e2e`, the performance-budget baseline stays populated,
   and the required CI job names in `.github/workflows/ci.yml` stay.
 
-### Config roles
+## Test discovery and environments (#1213)
 
-| Config                      | Role                                                                                                                                                                                         |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vitest.ci.config.ts`       | Source of truth for CI and for `test`, `test:node`, `test:dom`, `test:coverage`, `test:changed`, `test:related`. Two projects (`node`, `dom`) partition all 600+ test files with no overlap. |
-| `vitest.config.ts`          | Local WXT-plugin config only. Its include set is narrower (no `src/contexts/**`, `src/app/**`, `tools/**`); do not treat it as the CI detection set.                                         |
-| `vitest.mutation.config.ts` | Four pure boundary tests for mutation runs; every file it names must also be detected by the CI config.                                                                                      |
-| `vitest.workspace.ts`       | Storybook browser project; separate from the CI unit projects.                                                                                                                               |
+The independent contract calls `createVitest` and
+`globTestSpecifications` from the lockfile's Vitest 5.1.0 Node API.
+It uses each specification's file and project and the project's resolved
+environment. `vitest list --filesOnly --json` exposes the same file/project
+pairs without environment metadata. The integration fixture checks those
+pairs against the official CLI. Neither discovery entry runs test bodies.
+The worker uses the Vitest CLI process environment when loading discovery
+and coverage settings. A worker error, malformed output or empty selection
+fails the contract.
 
-Baseline at `557191d` (before #1207): node project 407 files / 6,194
-tests, dom project 193 files / 1,610 tests — 600 files / 7,804 tests in
-total, with no file detected twice or missed.
+The repository inventory covers root and nested directories. Use
+`*.test.ts` or `*.test.tsx` for CI unit tests. The contract compares paths
+both ways and rejects unowned test-like files, including unsupported
+Vitest type tests (`*.test-d.ts`). It assigns the configured extension,
+story, Firefox, IndexedDB, visual and benchmark specs to Playwright, the
+retained demo under `tests-examples` to manual Playwright use, stories to
+Storybook, external `__snapshots__/*.snap` files to Vitest as supporting
+artifacts, the profiler under `tests/profile` to `harness:profile`, CI-audit and contract integration
+tests to `node:test`, and the hidden Codex evaluation test templates to
+their evaluation harness. The inventory and Vitest share the list of ignored
+directories. Dependencies, internal caches and worktrees can be ignored at any
+depth, but named generated output directories (such as `test-results`,
+`playwright-report`, `coverage` and `dist`) are ignored only at the repository
+root. Tests in nested directories with the same names remain part of CI.
+Stryker's mutation config selects a subset of the CI inventory and has its own
+runner and output directory.
+
+- Context `domain` and `application` tests require Node. A Chrome API mock
+  alone does not imply a DOM requirement.
+- Other `.test.ts` files default to Node. Use `*.dom.test.ts` for a DOM
+  test that should follow its project assignment when moved. Existing
+  DOM-only `.test.ts` files are routed by exact path and carry `// @tabbin-test-environment dom`. When
+  moving one, keep the marker and update its CI routing or use the
+  portable filename.
+- `.test.tsx` defaults to DOM. Use `*.node.test.tsx` or an explicit
+  `// @tabbin-test-environment node` expectation for a Node-only TSX test.
+  A metadata comment records an expectation. Use the filename convention,
+  a matching project entry or a Vitest override to choose the runtime.
+- A Vitest file override (including the Jest alias) takes precedence at
+  runtime. For ordinary `.test.ts` it can also explicitly declare the
+  requirement. The contract checks the resulting runtime against the
+  applicable policy and checks the two project defaults independently.
+
+| Command or config              | Selection                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `test`, `test:coverage`        | All files in `vitest.ci.config.ts`; coverage adds V8 instrumentation.                   |
+| `test:node`, `test:dom`        | The corresponding project in the same configuration.                                    |
+| `test:changed`, `test:related` | Vitest's impacted subset in those projects, based on Git changes or given source files. |
+| `vitest.config.ts`             | Local WXT-plugin config with a narrower source include set.                             |
+| `vitest.workspace.ts`          | Storybook's browser project and the local WXT config.                                   |
+| `vitest.mutation.config.ts`    | Four boundary tests also selected by the CI config.                                     |
+
+`bun run test:vitest-ci-contract` runs the isolated CLI and package-script
+fixtures with `node:test`. Both it and the independent verifier run in
+Lint & Type Check and `quality:check`. The package-script fixture runs
+each of the six commands against four tiny tests and checks the affected
+subset for both filtered commands.
 
 ### What not to do
 

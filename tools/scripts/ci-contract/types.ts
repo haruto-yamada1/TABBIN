@@ -11,22 +11,10 @@ export const diagnostic = (
   message: string,
 ): Diagnostic => ({ code, path, message })
 
-export type ProjectShape = {
-  readonly name: string
-  readonly environment: string
-  readonly include: readonly string[]
-  readonly exclude: readonly string[]
-}
-
 export type CoverageShape = {
   readonly include: readonly string[]
   readonly exclude: readonly string[]
   readonly thresholds: Readonly<Record<string, unknown>>
-}
-
-export type CiConfig = {
-  readonly projects: readonly ProjectShape[]
-  readonly coverage: CoverageShape
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>

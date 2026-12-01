@@ -2,6 +2,11 @@ import path from 'node:path'
 
 import { defineConfig } from 'vitest/config'
 
+import {
+  ignoredNestedDirectories,
+  ignoredRootDirectories,
+} from './tools/scripts/ci-contract/discovery-directories.ts'
+
 const dirname = import.meta.dirname
 
 const alias = {
@@ -9,16 +14,35 @@ const alias = {
 }
 
 const sharedExclude = [
-  '**/.worktrees/**',
-  '**/node_modules/**',
-  '**/dist/**',
+  ...ignoredNestedDirectories.map((dir) => `**/${dir}/**`),
+  ...ignoredRootDirectories.map((dir) => `${dir}/**`),
   '**/e2e/**',
   '**/*.spec.ts',
   '**/*.spec.tsx',
-  'tests/**',
+  'tests/profile/**',
+  'tools/scripts/vitest-ci-contract.integration.test.ts',
+  'tools/scripts/ci-contract/package-scripts.integration.test.ts',
   'tests-examples/**',
-  'storybook-static/**',
-  '**/.{idea,git,cache,output,temp}/**',
+]
+
+// Keep only the existing DOM .test.ts assignments. New DOM .ts tests
+// can use .dom.test.ts to carry the assignment across directory changes.
+const legacyDomTests = [
+  'src/components/ai-elements/code-block.test.ts',
+  'src/components/ui/undo-toast.test.ts',
+  'src/contexts/saved-tabs/presentation/app/SavedTabsApp.bundle.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useProjectMoveHandlers.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useSelectedSavedTabsDeletion.test.ts',
+  'src/contexts/saved-tabs/presentation/app/handlers/useTabOpeningHandlers.test.ts',
+  'src/contexts/saved-tabs/presentation/app/savedTabsProfiler.test.ts',
+  'src/contexts/saved-tabs/presentation/lib/scroll-controls.test.ts',
+  'src/contexts/saved-tabs/presentation/services/modeSyncService.test.ts',
+  'src/entrypoints/options/index.test.ts',
+  'src/entrypoints/saved-tabs/main.test.ts',
+  'src/entrypoints/shared/legacyRedirect.test.ts',
+  'src/features/ai-chat/hooks/useSharedAiChatHistory.test.ts',
+  'src/features/options/ImportFileDialog.test.ts',
+  'src/lib/storybook/browser-mocks.test.ts',
 ]
 
 // Vitest 5 inline projects inherit this root config by default. Keep each
@@ -179,18 +203,8 @@ export default defineConfig({
           name: 'dom',
           environment: 'happy-dom',
           setupFiles: sharedSetupFiles,
-          exclude: sharedExclude,
-          include: [
-            'src/**/*.test.tsx',
-            'src/components/**/*.test.ts',
-            'src/entrypoints/**/*.test.ts',
-            'src/contexts/saved-tabs/presentation/app/**/*.test.ts',
-            'src/contexts/saved-tabs/presentation/lib/scroll-controls.test.ts',
-            'src/contexts/saved-tabs/presentation/services/modeSyncService.test.ts',
-            'src/features/options/ImportFileDialog.test.ts',
-            'src/features/ai-chat/hooks/useSharedAiChatHistory.test.ts',
-            'src/lib/storybook/browser-mocks.test.ts',
-          ],
+          exclude: [...sharedExclude, '**/*.node.test.tsx'],
+          include: ['**/*.test.tsx', '**/*.dom.test.ts', ...legacyDomTests],
         },
       },
       {
@@ -201,28 +215,8 @@ export default defineConfig({
           name: 'node',
           environment: 'node',
           setupFiles: sharedSetupFiles,
-          exclude: [
-            ...sharedExclude,
-            'src/contexts/saved-tabs/presentation/lib/scroll-controls.test.ts',
-            'src/contexts/saved-tabs/presentation/app/**/*.test.ts',
-            'src/contexts/saved-tabs/presentation/services/modeSyncService.test.ts',
-            'src/features/options/ImportFileDialog.test.ts',
-            'src/features/ai-chat/hooks/useSharedAiChatHistory.test.ts',
-            'src/lib/storybook/browser-mocks.test.ts',
-          ],
-          include: [
-            'src/lib/**/*.test.ts',
-            'src/utils/**/*.test.ts',
-            'src/constants/**/*.test.ts',
-            'src/contexts/**/*.test.ts',
-            'src/app/**/*.test.ts',
-            'src/features/**/lib/**/*.test.ts',
-            'src/features/i18n/lib/**/*.test.ts',
-            'src/features/analytics/**/*.test.ts',
-            'src/test/**/*.test.ts',
-            'tools/**/*.test.ts',
-            'wxt.config.test.ts',
-          ],
+          exclude: [...sharedExclude, '**/*.dom.test.ts', ...legacyDomTests],
+          include: ['**/*.test.ts', '**/*.node.test.tsx'],
         },
       },
     ],

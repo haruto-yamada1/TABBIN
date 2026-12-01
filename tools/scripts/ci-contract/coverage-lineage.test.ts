@@ -153,6 +153,17 @@ describe('protected coverage source lineage', () => {
     ])
   })
 
+  it('rejects successors in hidden directories excluded by Vitest', () => {
+    const hidden = 'src/components/ui/.internal/analytics.ts'
+    const ledger = { ...baseline, successors: { [storage]: [hidden] } }
+    const migrated = [...files.filter((file) => file !== storage), hidden]
+    expect(
+      resolveLineage(ledger, migrated, [
+        'src/components/ui/**',
+      ]).diagnostics.map((entry) => entry.message),
+    ).toEqual([`Invalid successor ${storage} -> ${hidden}`])
+  })
+
   it('requires a new successor when an earlier successor moves again', () => {
     const ledger = { ...baseline, successors: { [domain]: [target] } }
     expect(
