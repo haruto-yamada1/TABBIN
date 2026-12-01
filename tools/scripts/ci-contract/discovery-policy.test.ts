@@ -26,8 +26,7 @@ const validate = (
   candidates: readonly string[],
   config: readonly ProjectShape[],
   mutationConfig = mutation,
-) =>
-  validateDiscovery(candidates, new Set(candidates), config, mutationConfig)
+) => validateDiscovery(candidates, new Set(candidates), config, mutationConfig)
 
 describe('test discovery policy diagnostics', () => {
   it('accepts the intended node and DOM partition', () => {

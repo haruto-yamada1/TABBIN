@@ -77,7 +77,7 @@ export const parseConfig = (value: unknown): CiConfig => {
   const test = requireRecord(requireRecord(exported, 'config').test, 'test')
   const coverage = requireRecord(test.coverage, 'coverage')
   if (!Array.isArray(test.projects)) {
-    throw new Error('test.projects must be an array')
+    throw new TypeError('test.projects must be an array')
   }
   return {
     projects: test.projects.map(parseProject),
@@ -97,7 +97,10 @@ const readConfig = async (root: string): Promise<CiConfig> => {
 
 const readGateFiles = (root: string): ReadonlyMap<string, string> =>
   new Map(
-    gateFiles.map((file) => [file, readFileSync(path.join(root, file), 'utf8')]),
+    gateFiles.map((file) => [
+      file,
+      readFileSync(path.join(root, file), 'utf8'),
+    ]),
   )
 
 export type Verification = {

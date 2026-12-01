@@ -140,7 +140,9 @@ const verifyWorkflow = (files: ReadonlyMap<string, string>): Diagnostic[] => {
   ]
 }
 
-const verifyArchitecture = (files: ReadonlyMap<string, string>): Diagnostic[] => {
+const verifyArchitecture = (
+  files: ReadonlyMap<string, string>,
+): Diagnostic[] => {
   const workspaces = requireRecord(
     readJson(files, 'knip.json').workspaces,
     'workspaces',
@@ -169,7 +171,9 @@ const verifyArchitecture = (files: ReadonlyMap<string, string>): Diagnostic[] =>
   ]
 }
 
-const verifyPerformance = (files: ReadonlyMap<string, string>): Diagnostic[] => {
+const verifyPerformance = (
+  files: ReadonlyMap<string, string>,
+): Diagnostic[] => {
   const file = 'docs/testing/performance-budget-baseline.json'
   const baseline = readJson(files, file)
   return Array.isArray(baseline.cases) && baseline.cases.length > 0

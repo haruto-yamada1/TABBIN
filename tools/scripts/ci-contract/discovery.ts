@@ -29,19 +29,17 @@ const globToRegExp = (pattern: string): RegExp => {
   let index = 0
   while (index < pattern.length) {
     const char = pattern.charAt(index)
-    if (char === '*') {
-      if (pattern[index + 1] === '*') {
-        if (pattern[index + 2] === '/') {
-          source += '(?:.*/)?'
-          index += 3
-        } else {
-          source += '.*'
-          index += 2
-        }
+    if (char === '*' && pattern[index + 1] === '*') {
+      if (pattern[index + 2] === '/') {
+        source += '(?:.*/)?'
+        index += 3
       } else {
-        source += '[^/]*'
-        index += 1
+        source += '.*'
+        index += 2
       }
+    } else if (char === '*') {
+      source += '[^/]*'
+      index += 1
     } else if (char === '?') {
       source += '[^/]'
       index += 1
@@ -59,8 +57,7 @@ export const matchesGlob = (file: string, pattern: string): boolean =>
 export const matchesAny = (
   file: string,
   patterns: readonly string[],
-): boolean =>
-  patterns.some((pattern) => matchesGlob(file, pattern))
+): boolean => patterns.some((pattern) => matchesGlob(file, pattern))
 
 type Classification = {
   detectedBy: Map<string, string[]>
@@ -98,9 +95,7 @@ export const classifyTestFiles = (
     }
     return (detectedBy.get(file) ?? []).some((name) => {
       const project = projects.find((candidate) => candidate.name === name)
-      return (
-        project !== undefined && !domEnvironments.has(project.environment)
-      )
+      return project !== undefined && !domEnvironments.has(project.environment)
     })
   })
   return { detectedBy, undetected, duplicated, wrongEnvironment }

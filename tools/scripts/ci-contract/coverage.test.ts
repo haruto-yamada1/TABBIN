@@ -60,9 +60,7 @@ describe('coverage policy diagnostics', () => {
   })
 
   it('rejects unclassified and dead exclusions', () => {
-    expect(
-      codes({ ...baseline, exclude: ['other/**'] }, [domainFile]),
-    ).toEqual(
+    expect(codes({ ...baseline, exclude: ['other/**'] }, [domainFile])).toEqual(
       expect.arrayContaining(['coverage-exclusion', 'coverage-dead-exclusion']),
     )
   })

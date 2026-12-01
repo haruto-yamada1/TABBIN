@@ -10,9 +10,10 @@ const fixture = (): Map<string, string> =>
     ['knip.json', JSON.stringify({ workspaces: { '.': {} } })],
     ['.dependency-cruiser.cjs', ''],
     ['docs/testing/performance-budget-baseline.json', '{"cases":[]}'],
-    ...playwrightConfigs.map(
-      (file): [string, string] => [file, "testDir: './wrong'"],
-    ),
+    ...playwrightConfigs.map((file): [string, string] => [
+      file,
+      "testDir: './wrong'",
+    ]),
   ])
 
 describe('fixed gate diagnostics', () => {

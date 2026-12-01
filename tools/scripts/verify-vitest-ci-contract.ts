@@ -23,7 +23,9 @@ const main = async (): Promise<void> => {
   }
   const elapsed = Math.round(performance.now() - started)
   if (result.diagnostics.length > 0) {
-    console.error(`CI contract failed (${result.diagnostics.length} violations)`)
+    console.error(
+      `CI contract failed (${result.diagnostics.length} violations)`,
+    )
     process.exitCode = 1
     return
   }
