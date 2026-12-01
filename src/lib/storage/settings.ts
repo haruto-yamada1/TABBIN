@@ -1,3 +1,5 @@
+import { classifyStoredSettings, requireVerifiedSettings } from '@/contexts/settings/public-api'
+import type { SettingsReadResult, StoredSettings } from '@/contexts/settings/public-api'
 import { DEFAULT_FONT_SIZE_PERCENT } from '@/constants/fontSize'
 import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
 import {
@@ -90,14 +92,9 @@ export const defaultSettings: UserSettings = {
   ],
 }
 
-type StoredUserSettings =
-  | { readonly status: 'available'; readonly settings: UserSettings }
-  | { readonly status: 'missing'; readonly settings: UserSettings }
-  | { readonly status: 'invalid' }
+type StoredUserSettings = StoredSettings<UserSettings>
 
-export type UserSettingsReadResult =
-  | StoredUserSettings
-  | { readonly status: 'unavailable' }
+export type UserSettingsReadResult = SettingsReadResult<UserSettings>
 
 export class UserSettingsReadError extends Error {
   public readonly status: 'unavailable' | 'invalid'
@@ -118,15 +115,11 @@ const normalizeStoredSettings = (stored: unknown): UserSettings =>
     ),
   )
 
-const classifyStoredUserSettings = (stored: unknown): StoredUserSettings => {
-  if (stored === undefined) {
-    return { status: 'missing', settings: normalizeStoredSettings({}) }
-  }
-  if (!strictStoredUserSettingsSchema.safeParse(stored).success) {
-    return { status: 'invalid' }
-  }
-  return { status: 'available', settings: normalizeStoredSettings(stored) }
-}
+const classifyStoredUserSettings = (stored: unknown): StoredUserSettings =>
+  classifyStoredSettings(stored, {
+    isValid: (value) => strictStoredUserSettingsSchema.safeParse(value).success,
+    normalize: normalizeStoredSettings,
+  })
 
 /** Reads policy without repair writes. Missing legacy fields retain their defaults. */
 export const readUserSettingsStrict =
@@ -147,12 +140,8 @@ export const readUserSettingsStrict =
 
 const getVerifiedUserSettings = (
   result: UserSettingsReadResult,
-): UserSettings => {
-  if (result.status === 'invalid' || result.status === 'unavailable') {
-    throw new UserSettingsReadError(result.status)
-  }
-  return result.settings
-}
+): UserSettings =>
+  requireVerifiedSettings(result, (status) => new UserSettingsReadError(status))
 
 /** Use at mutation boundaries; never treat a display fallback as policy. */
 export const requireUserSettings = async (): Promise<UserSettings> =>

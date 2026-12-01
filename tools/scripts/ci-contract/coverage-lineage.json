@@ -559,5 +559,10 @@
       "src/contexts/saved-tabs/presentation/view-models/TabGroupViewModel.ts"
     ]
   },
-  "successors": {}
+  "successors": {
+    "src/lib/storage/settings.ts": [
+      "src/contexts/settings/application/readSettings.ts",
+      "src/contexts/settings/public-api.ts"
+    ]
+  }
 }
