@@ -2,13 +2,12 @@ import { useCallback, useState } from 'react'
 import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { useI18n } from '@/features/i18n/context/I18nProvider'
-
-import { BACKUP_IMPORT_SECTIONS } from './lib/import-export/v2/BackupV2ImportDiff'
+import { BACKUP_IMPORT_SECTIONS } from '@/contexts/backup/public-api'
 import type {
   BackupImportChange,
   BackupImportSelection,
-} from './lib/import-export/v2/BackupV2ImportDiff'
+} from '@/contexts/backup/public-api'
+import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 const PAGE_SIZE = 20
 export const BackupImportDiffPreview = ({

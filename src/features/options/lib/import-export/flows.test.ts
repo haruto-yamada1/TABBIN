@@ -20,6 +20,11 @@ vi.mock('./productionImportGate', async (importOriginal) => ({
   assertProductionImportAllowed: mocks.assertProductionImportAllowed,
 }))
 
+import {
+  BackupMapper,
+  ALL_BACKUP_IMPORT_SECTIONS,
+  inspectBackupV2,
+} from '@/contexts/backup/public-api'
 import { normalizeUserSettingsForStorage } from '@/lib/storage/settings'
 
 import {
@@ -29,9 +34,6 @@ import {
   prepareImportPreview,
 } from './flows'
 import { ProductionBackupImportError } from './productionImportGate'
-import { BackupMapper } from './v2/BackupMapper'
-import { ALL_BACKUP_IMPORT_SECTIONS } from './v2/BackupV2ImportDiff'
-import { inspectBackupV2 } from './v2/BackupV2Inspector'
 import backupFixture from './v2/fixtures/backup-v2-current.json'
 
 describe('production import flow', () => {

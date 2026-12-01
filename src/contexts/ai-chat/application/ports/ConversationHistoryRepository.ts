@@ -14,4 +14,3 @@ export type AiConversationHistoryStorage = {
   ) => Promise<Record<string, unknown>>
   readonly set: (values: Record<string, unknown>) => Promise<void>
 }
-

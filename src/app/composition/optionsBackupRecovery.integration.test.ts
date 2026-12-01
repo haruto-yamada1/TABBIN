@@ -1,6 +1,13 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  BackupMapper,
+  inspectBackupV2,
+  createExportBackupV2UseCase,
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import { createHealthyPersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/testing/persistenceV2IntegrityFixtures'
@@ -12,11 +19,6 @@ import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructur
 import { PERSISTENCE_STORE_NAMES } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema'
 import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/public-api'
 import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
-import { BackupMapper } from '@/features/options/lib/import-export/v2/BackupMapper'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import { BACKUP_RECOVERY_RETENTION_POLICY } from '@/lib/persistence/backupResourcePolicy'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 import {

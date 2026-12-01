@@ -4,8 +4,9 @@ import {
   ALL_BACKUP_IMPORT_SECTIONS,
   createBackupImportDiff,
   selectBackupImportData,
-} from './BackupV2ImportDiff'
-import { inspectBackupV2 } from './BackupV2Inspector'
+  inspectBackupV2,
+} from '@/contexts/backup/public-api'
+
 import backup from './fixtures/backup-v2-current.json'
 
 const createData = () => inspectBackupV2(backup).data

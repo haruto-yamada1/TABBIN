@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import {
+  ALL_BACKUP_IMPORT_SECTIONS,
+  inspectBackupV2,
+  BackupEnvelopeV2Schema,
+} from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import { defaultSettings } from '@/lib/storage/settings'
 import {
   createCustomCollectionFixture,
@@ -13,10 +19,6 @@ import {
   prepareBackupExport,
 } from './BackupV2ExportSelection'
 import type { BackupExportSelection } from './BackupV2ExportSelection'
-import { ALL_BACKUP_IMPORT_SECTIONS } from './BackupV2ImportDiff'
-import { inspectBackupV2 } from './BackupV2Inspector'
-import { BackupEnvelopeV2Schema } from './BackupV2Schema'
-import type { BackupEnvelopeV2 } from './BackupV2Schema'
 import backupFixture from './fixtures/backup-v2-current.json'
 
 const createBackup = (): BackupEnvelopeV2 =>

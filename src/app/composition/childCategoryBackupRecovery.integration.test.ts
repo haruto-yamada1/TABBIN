@@ -1,6 +1,13 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
 
+import {
+  BackupMapper,
+  inspectBackupV2,
+  createExportBackupV2UseCase,
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 import { createHealthyPersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/testing/persistenceV2IntegrityFixtures'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
@@ -8,11 +15,6 @@ import { IndexedDbPersistenceRecoverySnapshotRepository } from '@/contexts/saved
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/public-api'
-import { BackupMapper } from '@/features/options/lib/import-export/v2/BackupMapper'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import { canonicalUserSettings } from '@/test/arbitraries/persistence/backupArbitrary'
 import type { UserSettings } from '@/types/storage'
 

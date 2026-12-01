@@ -1,13 +1,32 @@
-import type { PersistenceJsonRecord, PersistenceMessageRecord } from '@/contexts/saved-tabs/public-api'
+import type {
+  AiConversationHistoryDataPlane,
+  AiConversationHistoryStorage,
+} from '@/contexts/ai-chat/application/ports/ConversationHistoryRepository'
+import type {
+  PersistenceJsonRecord,
+  PersistenceMessageRecord,
+} from '@/contexts/saved-tabs/public-api'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
-import type { AiConversationHistoryDataPlane, AiConversationHistoryStorage } from '../application/ports/ConversationHistoryRepository'
 
 type ConversationSnapshotReader = {
-  readonly readConsistentSnapshot: () => Promise<{ readonly conversations: readonly PersistenceJsonRecord[]; readonly messages: readonly PersistenceMessageRecord[]; readonly revision: number }>
+  readonly readConsistentSnapshot: () => Promise<{
+    readonly conversations: readonly PersistenceJsonRecord[]
+    readonly messages: readonly PersistenceMessageRecord[]
+    readonly revision: number
+  }>
 }
-type RecordMutation<Value> = { readonly delete?: readonly string[]; readonly put?: readonly Value[] }
+type RecordMutation<Value> = {
+  readonly delete?: readonly string[]
+  readonly put?: readonly Value[]
+}
 type ConversationWriter = {
-  readonly commit: (plan: { readonly conversations: RecordMutation<PersistenceJsonRecord>; readonly messages: RecordMutation<PersistenceMessageRecord> }, options: { readonly expectedRevision: number }) => Promise<unknown>
+  readonly commit: (
+    plan: {
+      readonly conversations: RecordMutation<PersistenceJsonRecord>
+      readonly messages: RecordMutation<PersistenceMessageRecord>
+    },
+    options: { readonly expectedRevision: number },
+  ) => Promise<unknown>
 }
 const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'
 
@@ -316,4 +335,3 @@ export const createIndexedDbAiConversationHistoryDataPlane = ({
     })
   },
 })
-

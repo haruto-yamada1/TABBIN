@@ -77,8 +77,10 @@ const observeUtf8Maximum = (
     | 'titleBytes'
     | 'urlBytes',
   value: string,
-): void => {
-  usage[resource] = Math.max(usage[resource], utf8Bytes(value))
+): MutableBackupResourceUsage => {
+  const next = { ...usage }
+  next[resource] = Math.max(next[resource], utf8Bytes(value))
+  return next
 }
 
 const getDecodedBase64Bytes = (value: string): number | null => {
@@ -152,24 +154,30 @@ const getToolTracePayloadBytes = (toolTrace: JsonRecord): number => {
 const collectKeywords = (
   usage: MutableBackupResourceUsage,
   keywords: readonly string[],
-): void => {
-  usage.keywordsPerEntity = Math.max(usage.keywordsPerEntity, keywords.length)
-  for (const keyword of keywords) {
-    observeUtf8Maximum(usage, 'keywordBytes', keyword)
+): MutableBackupResourceUsage => {
+  let next = {
+    ...usage,
+    keywordsPerEntity: Math.max(usage.keywordsPerEntity, keywords.length),
   }
+  for (const keyword of keywords) {
+    next = observeUtf8Maximum(next, 'keywordBytes', keyword)
+  }
+  return next
 }
 
 const collectMessageResources = (
   usage: MutableBackupResourceUsage,
   value: unknown,
-): void => {
+): MutableBackupResourceUsage => {
   if (!isJsonRecord(value)) {
-    return
+    return usage
   }
+
+  let next = { ...usage }
 
   const content = readString(value, 'content')
   if (content !== undefined) {
-    observeUtf8Maximum(usage, 'messageContentBytes', content)
+    next = observeUtf8Maximum(next, 'messageContentBytes', content)
   }
 
   const attachments = value.attachments
@@ -188,18 +196,24 @@ const collectMessageResources = (
         1,
         'attachmentsPerMessage',
       )
-      usage.attachments = safeAdd(usage.attachments, 1, 'attachments')
-      usage.attachmentBytes = Math.max(usage.attachmentBytes, bytes)
-      usage.attachmentAggregateBytes = safeAdd(
-        usage.attachmentAggregateBytes,
-        bytes,
-        'attachmentAggregateBytes',
-      )
+      next = {
+        ...next,
+        attachments: safeAdd(next.attachments, 1, 'attachments'),
+        attachmentBytes: Math.max(next.attachmentBytes, bytes),
+        attachmentAggregateBytes: safeAdd(
+          next.attachmentAggregateBytes,
+          bytes,
+          'attachmentAggregateBytes',
+        ),
+      }
     }
-    usage.attachmentsPerMessage = Math.max(
-      usage.attachmentsPerMessage,
-      recognizedAttachments,
-    )
+    next = {
+      ...next,
+      attachmentsPerMessage: Math.max(
+        next.attachmentsPerMessage,
+        recognizedAttachments,
+      ),
+    }
   }
 
   const charts = value.charts
@@ -209,15 +223,18 @@ const collectMessageResources = (
         continue
       }
       const dataPoints = chart.data.length
-      usage.chartDataPoints = safeAdd(
-        usage.chartDataPoints,
-        dataPoints,
-        'chartDataPoints',
-      )
-      usage.chartDataPointsPerChart = Math.max(
-        usage.chartDataPointsPerChart,
-        dataPoints,
-      )
+      next = {
+        ...next,
+        chartDataPoints: safeAdd(
+          next.chartDataPoints,
+          dataPoints,
+          'chartDataPoints',
+        ),
+        chartDataPointsPerChart: Math.max(
+          next.chartDataPointsPerChart,
+          dataPoints,
+        ),
+      }
     }
   }
 
@@ -228,15 +245,19 @@ const collectMessageResources = (
         continue
       }
       const bytes = getToolTracePayloadBytes(toolTrace)
-      usage.toolTraces = safeAdd(usage.toolTraces, 1, 'toolTraces')
-      usage.toolTraceBytes = Math.max(usage.toolTraceBytes, bytes)
-      usage.toolTraceAggregateBytes = safeAdd(
-        usage.toolTraceAggregateBytes,
-        bytes,
-        'toolTraceAggregateBytes',
-      )
+      next = {
+        ...next,
+        toolTraces: safeAdd(next.toolTraces, 1, 'toolTraces'),
+        toolTraceBytes: Math.max(next.toolTraceBytes, bytes),
+        toolTraceAggregateBytes: safeAdd(
+          next.toolTraceAggregateBytes,
+          bytes,
+          'toolTraceAggregateBytes',
+        ),
+      }
     }
   }
+  return next
 }
 
 /**
@@ -249,7 +270,7 @@ export const collectBackupV2ResourceUsage = (
   data: BackupDataV2,
   serializedBytes: number,
 ): BackupResourceUsage => {
-  const usage: MutableBackupResourceUsage = {
+  let usage: MutableBackupResourceUsage = {
     ...createEmptyBackupResourceUsage(),
     analyticsViews: data.analyticsViews.length,
     categories: data.savedTabs.categories.length,
@@ -263,18 +284,18 @@ export const collectBackupV2ResourceUsage = (
   }
 
   for (const url of data.savedTabs.urls) {
-    observeUtf8Maximum(usage, 'urlBytes', url.url)
-    observeUtf8Maximum(usage, 'urlBytes', url.normalizedUrl)
+    usage = observeUtf8Maximum(usage, 'urlBytes', url.url)
+    usage = observeUtf8Maximum(usage, 'urlBytes', url.normalizedUrl)
     if (url.favIconUrl !== undefined) {
-      observeUtf8Maximum(usage, 'urlBytes', url.favIconUrl)
+      usage = observeUtf8Maximum(usage, 'urlBytes', url.favIconUrl)
     }
-    observeUtf8Maximum(usage, 'titleBytes', url.title)
+    usage = observeUtf8Maximum(usage, 'titleBytes', url.title)
   }
 
   for (const collection of data.savedTabs.collections) {
-    observeUtf8Maximum(usage, 'nameBytes', collection.name)
+    usage = observeUtf8Maximum(usage, 'nameBytes', collection.name)
     if (collection.definition.type === 'custom') {
-      collectKeywords(usage, [
+      usage = collectKeywords(usage, [
         ...collection.definition.projectKeywords.domainKeywords,
         ...collection.definition.projectKeywords.titleKeywords,
         ...collection.definition.projectKeywords.urlKeywords,
@@ -283,17 +304,17 @@ export const collectBackupV2ResourceUsage = (
   }
 
   for (const category of data.savedTabs.categories) {
-    observeUtf8Maximum(usage, 'nameBytes', category.name)
-    collectKeywords(usage, category.keywords)
+    usage = observeUtf8Maximum(usage, 'nameBytes', category.name)
+    usage = collectKeywords(usage, category.keywords)
   }
 
   for (const group of data.savedTabs.groups) {
-    observeUtf8Maximum(usage, 'nameBytes', group.name)
+    usage = observeUtf8Maximum(usage, 'nameBytes', group.name)
   }
 
   for (const membership of data.savedTabs.memberships) {
     if (membership.notes !== undefined) {
-      observeUtf8Maximum(usage, 'notesBytes', membership.notes)
+      usage = observeUtf8Maximum(usage, 'notesBytes', membership.notes)
     }
   }
 
@@ -309,7 +330,7 @@ export const collectBackupV2ResourceUsage = (
       usage.messagesPerConversation,
       count,
     )
-    collectMessageResources(usage, message.value)
+    usage = collectMessageResources(usage, message.value)
   }
 
   const validation = validateBackupResourceUsage(usage)

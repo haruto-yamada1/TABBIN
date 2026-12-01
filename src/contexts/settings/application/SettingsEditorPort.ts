@@ -1,5 +1,8 @@
-import type { UserSettings } from '../domain/UserSettingsSchema'
-import type { SettingsReadResult } from './readSettings'
+import type { SettingsReadResult } from '@/contexts/settings/application/readSettings'
+import type { UserSettings } from '@/contexts/settings/domain/UserSettingsSchema'
+
+/** presentation が domain へ直接依存しないよう、編集対象の設定型を application 契約経由で公開する。 */
+export type { UserSettings } from '@/contexts/settings/domain/UserSettingsSchema'
 
 /** UIから利用する設定編集契約。storageのraw値を公開しない。 */
 export type SettingsEditorPort = {
@@ -7,5 +10,7 @@ export type SettingsEditorPort = {
   readonly read: () => Promise<SettingsReadResult<UserSettings>>
   readonly save: (settings: UserSettings) => Promise<void>
   readonly resetInvalid: () => Promise<void>
-  readonly subscribe: (listener: (result: SettingsReadResult<UserSettings>) => void) => () => void
+  readonly subscribe: (
+    listener: (result: SettingsReadResult<UserSettings>) => void,
+  ) => () => void
 }
