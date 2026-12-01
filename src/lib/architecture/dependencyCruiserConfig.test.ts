@@ -99,6 +99,31 @@ afterEach(() => {
 describe('dependency-cruiser architecture rules', () => {
   it.each([
     {
+      name: 'inner layer to composition',
+      rule: 'no-inner-layer-to-composition-or-entrypoints',
+      files: {
+        'src/contexts/foo/application/useCase.ts':
+          "import '../../../app/composition/root'\n",
+        'src/app/composition/root.ts': 'export const root = 1\n',
+      },
+    },
+    {
+      name: 'shared kernel to business public API',
+      rule: 'no-context-shared-to-business-context',
+      files: {
+        'src/contexts/shared/helper.ts': "import '../foo/public-api'\n",
+        'src/contexts/foo/public-api.ts': 'export const api = 1\n',
+      },
+    },
+    {
+      name: 'legacy Academy domain to infrastructure',
+      rule: 'no-academy-domain-to-outer-layer',
+      files: {
+        'src/features/academy/domain/policy.ts': "import '../infrastructure/adapter'\n",
+        'src/features/academy/infrastructure/adapter.ts': 'export const adapter = 1\n',
+      },
+    },
+    {
       name: 'circular dependencies',
       rule: 'no-circular',
       files: {

@@ -248,6 +248,27 @@ module.exports = {
       },
       to: { path: '^src/contexts/[^/]+/domain/' },
     },
+    {
+      name: 'no-inner-layer-to-composition-or-entrypoints',
+      comment: 'Domain and application must not reach outer wiring or runtime entrypoints',
+      severity: 'error',
+      from: { path: '^src/(contexts/[^/]+|features/academy)/(domain|application)/' },
+      to: { path: '^src/(app/composition|entrypoints)/' },
+    },
+    {
+      name: 'no-context-shared-to-business-context',
+      comment: 'The shared kernel cannot depend on a business context, even its public API',
+      severity: 'error',
+      from: { path: '^src/contexts/shared/' },
+      to: { path: '^src/contexts/(?!shared/)[^/]+/' },
+    },
+    {
+      name: 'no-academy-domain-to-outer-layer',
+      comment: 'Legacy Academy domain must remain independent of outer layers during migration',
+      severity: 'error',
+      from: { path: '^src/features/academy/domain/' },
+      to: { path: '^src/features/academy/(application|infrastructure|presentation)/' },
+    },
     ...noCrossContextRules,
   ],
   options: {
