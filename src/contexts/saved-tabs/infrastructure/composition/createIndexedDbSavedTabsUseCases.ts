@@ -122,6 +122,19 @@ export const createIndexedDbSavedTabsUseCases = (
         if (property === 'moveUrlBetweenCustomProjects') {
           return moveUrlBetweenCustomProjects
         }
+        if (property === 'getSavedTabs') {
+          return () =>
+            runtime.session.runQuery((state) =>
+              createSessionUseCases(state).getSavedTabs(),
+            )
+        }
+        if (property === 'findUrlRecordByUrl') {
+          const find: SavedTabsUseCases['findUrlRecordByUrl'] = (command) =>
+            runtime.session.runQuery((state) =>
+              createSessionUseCases(state).findUrlRecordByUrl(command),
+            )
+          return find
+        }
         if (typeof property !== 'string') {
           return undefined
         }

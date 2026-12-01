@@ -171,6 +171,22 @@ describe('IndexedDbSavedTabsSessionService', () => {
     expect(commit).not.toHaveBeenCalled()
   })
 
+  it('rejects a query mutation without committing', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    await expect(
+      service.runQuery((state) => {
+        state.urls = []
+      }),
+    ).rejects.toThrow('Read-only Saved Tabs query attempted to mutate state.')
+    expect(commit).not.toHaveBeenCalled()
+    await expect(service.runQuery((state) => state.urls)).resolves.toEqual([url])
+    expect(commit).not.toHaveBeenCalled()
+  })
+
   it('undoes only the committed changes against the committed revision', async () => {
     const { commit, unitOfWork } = createUnitOfWork()
     const service = new IndexedDbSavedTabsSessionService({
