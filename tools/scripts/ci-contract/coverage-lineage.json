@@ -2,6 +2,14 @@
   "version": 1,
   "origins": {
     "storage": [
+      "src/contexts/analytics/application/ports/AnalyticsReadPorts.ts",
+      "src/contexts/analytics/application/queries/loadAnalyticsRecordsQuery.ts",
+      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
+      "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/domain/analyticsHealth.ts",
+      "src/contexts/analytics/domain/analyticsRecords.ts",
+      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
+      "src/contexts/analytics/public-api.ts",
       "src/contexts/settings/application/SettingsEditorPort.ts",
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/domain/UserSettingsSchema.ts",
@@ -612,6 +620,27 @@
     ]
   },
   "successors": {
+    "src/lib/storage/settings.ts": [
+      "src/contexts/settings/application/readSettings.ts",
+      "src/contexts/settings/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-search.ts": [
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/storage/analytics.ts": [
+      "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
+      "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
+      "src/contexts/analytics/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-history.ts": [
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
     "src/lib/storage/zod-storage.ts": [
       "src/contexts/settings/domain/UserSettingsSchema.ts"
     ],

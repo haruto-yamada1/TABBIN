@@ -1,14 +1,9 @@
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
-import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
+import { createLoadAnalyticsRecordsQuery } from '@/contexts/analytics/public-api'
 import { getUserSettings } from '@/lib/storage/settings'
-import { filterItemsBySavableUrl } from '@/lib/url-filter'
 
-const loadAnalyticsRecords = async (): Promise<SavedTabsAnalyticsRecord[]> => {
-  const [records, settings] = await Promise.all([
+export const loadAnalyticsRecords = createLoadAnalyticsRecordsQuery({
+  readRecords: async () =>
     getBackgroundSavedTabsDataPlane().readAnalyticsRecords(),
-    getUserSettings(),
-  ])
-  return filterItemsBySavableUrl([...records], settings.excludePatterns)
-}
-
-export { loadAnalyticsRecords }
+  readSettings: getUserSettings,
+})
