@@ -27,6 +27,18 @@ vi.mock('@/lib/storage/settings', () => {
 
   const getUserSettings = vi.fn()
   return {
+    classifyStoredUserSettings: vi.fn((stored: unknown) => {
+      if (stored === undefined) {
+        return { status: 'missing', settings: defaultSettings }
+      }
+      if (stored === null || typeof stored !== 'object') {
+        return { status: 'invalid' }
+      }
+      return {
+        status: 'available',
+        settings: { ...defaultSettings, ...stored },
+      }
+    }),
     defaultSettings,
     getUserSettings,
     readUserSettingsStrict: vi.fn(async () => ({

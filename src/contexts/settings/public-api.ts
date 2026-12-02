@@ -19,3 +19,7 @@ export type {
   AiSystemPromptPreset,
 } from './domain/UserSettingsSchema'
 export type { SettingsEditorPort } from './application/SettingsEditorPort'
+export {
+  defaultSettings,
+  legacyStartupSettings,
+} from './domain/defaultSettings'

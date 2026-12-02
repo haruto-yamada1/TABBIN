@@ -1,11 +1,11 @@
 import type { SettingsEditorPort } from '@/contexts/settings/public-api'
-import { UserSettingsSchema } from '@/contexts/settings/public-api'
 import {
   getChromeStorageOnChanged,
   warnMissingChromeStorage,
 } from '@/lib/browser/chrome-storage'
 import type { StorageChange } from '@/lib/browser/chrome-storage'
 import {
+  classifyStoredUserSettings,
   defaultSettings,
   readUserSettingsStrict,
   saveUserSettings,
@@ -36,16 +36,9 @@ export const createSettingsEditor = (): SettingsEditorPort => ({
       ) {
         return
       }
-      if (change.newValue === undefined) {
-        listener({ status: 'missing', settings: defaultSettings })
-        return
-      }
-      const parsed = UserSettingsSchema.safeParse(change.newValue)
-      listener(
-        parsed.success
-          ? { status: 'available', settings: parsed.data }
-          : { status: 'invalid' },
-      )
+      // read() と同じ分類を使う: undefined は missing、null は invalid、
+      // 部分設定は既定値を補って available として通知する。
+      listener(classifyStoredUserSettings(change.newValue))
     }
     storage.addListener(onChange)
     return () => {
