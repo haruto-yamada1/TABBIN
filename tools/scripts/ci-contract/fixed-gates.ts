@@ -1,6 +1,10 @@
 import { parse } from 'yaml'
 
 import {
+  validatePerformanceBaseline,
+  validatePerformanceSources,
+} from './performance-contract.ts'
+import {
   validateRequiredWorkflow,
   validateWorkflowTriggers,
 } from './required-workflow.ts'
@@ -28,6 +32,7 @@ export const gateFiles = [
   '.dependency-cruiser.cjs',
   '.storybook/main.ts',
   'docs/testing/performance-budget-baseline.json',
+  'tools/performance-budget/report.ts',
   ...playwrightConfigs,
 ] as const
 
@@ -704,9 +709,13 @@ const verifyPerformance = (
 ): Diagnostic[] => {
   const file = 'docs/testing/performance-budget-baseline.json'
   const baseline = readJson(files, file)
-  return Array.isArray(baseline.cases) && baseline.cases.length > 0
-    ? []
-    : [diagnostic('gate-performance', file, 'Empty performance baseline')]
+  return [
+    ...validatePerformanceBaseline(baseline),
+    ...validatePerformanceSources(
+      readText(files, 'tools/performance-budget/report.ts'),
+      readText(files, 'playwright.budget.config.ts'),
+    ),
+  ]
 }
 
 /** 既存の固定パス契約を独立して実行する。意味の強化は #1214/#1215。 */

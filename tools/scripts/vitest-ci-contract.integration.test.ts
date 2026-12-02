@@ -407,6 +407,38 @@ void describe('independent Vitest CI contract', () => {
     }
   }
 
+  void it('rejects relaxed performance limits and retries at the actual CLI', () => {
+    editFile(
+      root,
+      'tools/performance-budget/report.ts',
+      (source) =>
+        source.replace(
+          "'initial', 'search', 'category-switch'",
+          "'initial', 'category-switch'",
+        ),
+      () => assertFailure(runContract(root), '[gate-performance-cases]'),
+    )
+    editFile(
+      root,
+      'tools/performance-budget/report.ts',
+      (source) =>
+        source.replace('readonlyTransactions: 12', 'readonlyTransactions: 13'),
+      () => assertFailure(runContract(root), '[gate-performance-work]'),
+    )
+    editFile(
+      root,
+      'playwright.budget.config.ts',
+      (source) => source.replace('retries: 0', 'retries: 1'),
+      () => assertFailure(runContract(root), '[gate-performance-config]'),
+    )
+    editFile(
+      root,
+      'docs/testing/performance-budget-baseline.json',
+      (source) => source.replace('"repeatCount": 3', '"repeatCount": 1'),
+      () => assertFailure(runContract(root), '[gate-performance]'),
+    )
+  })
+
   void it('accepts external Vitest snapshots beside a unit test', () => {
     const file = 'modules/example/value.test.ts'
     const snapshot = 'modules/example/__snapshots__/value.test.ts.snap'

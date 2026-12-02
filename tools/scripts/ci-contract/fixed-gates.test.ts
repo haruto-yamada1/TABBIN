@@ -16,6 +16,7 @@ const fixture = (): Map<string, string> =>
     ['.dependency-cruiser.cjs', ''],
     ['.storybook/main.ts', ''],
     ['docs/testing/performance-budget-baseline.json', '{"cases":[]}'],
+    ['tools/performance-budget/report.ts', ''],
     ...playwrightConfigs.map((file): [string, string] => [
       file,
       "testDir: './wrong'",
@@ -268,6 +269,34 @@ describe('required workflow execution', () => {
     expect(validateFixedGates(files)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: 'gate-failure-propagation' }),
+      ]),
+    )
+  })
+})
+
+describe('performance baseline matrix', () => {
+  it('rejects a partial baseline even when it is not empty', () => {
+    const files = fixture()
+    files.set(
+      'docs/testing/performance-budget-baseline.json',
+      JSON.stringify({
+        cases: [
+          {
+            id: 'initial/1000/domain',
+            scenario: 'initial',
+            size: 1000,
+            mode: 'domain',
+            count: 3,
+          },
+        ],
+      }),
+    )
+    expect(validateFixedGates(files)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'gate-performance',
+          message: 'Missing required case: bulk-open/10000/backgroundTabs',
+        }),
       ]),
     )
   })
