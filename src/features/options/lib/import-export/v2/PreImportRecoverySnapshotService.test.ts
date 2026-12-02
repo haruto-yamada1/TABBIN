@@ -636,6 +636,325 @@ describe('createPreImportRecoverySnapshotService', () => {
     })
   })
 
+  it('rejects capture when the current state cannot be read', async () => {
+    const { service } = createService({
+      snapshotReader: {
+        readConsistentSnapshot: vi.fn(async () => {
+          throw new Error('read failed')
+        }),
+      },
+    })
+
+    const error = await captureError(service.captureBeforeOverwrite)
+
+    expect(error.code).toBe('RECOVERY_SOURCE_INVALID')
+  })
+
+  it('rejects capture when the current settings fail schema validation', async () => {
+    const invalidSettings = {
+      ...inspection.data.userSettings,
+      language: 'fr',
+    } as unknown as typeof inspection.data.userSettings
+    const { service } = createService({
+      readUserSettings: vi.fn(async () => invalidSettings),
+    })
+
+    const error = await captureError(service.captureBeforeOverwrite)
+
+    expect(error.code).toBe('RECOVERY_SOURCE_INVALID')
+  })
+
+  it('rejects capture when the clock returns an invalid time', async () => {
+    const { service } = createService({
+      clock: { now: vi.fn(() => -5) },
+    })
+
+    const error = await captureError(service.captureBeforeOverwrite)
+
+    expect(error.code).toBe('RECOVERY_SOURCE_INVALID')
+  })
+
+  it('reports persistence failure when the snapshot id cannot be generated', async () => {
+    const { service } = createService({
+      idGenerator: {
+        generate: vi.fn(() => {
+          throw new Error('id unavailable')
+        }),
+      },
+    })
+
+    const error = await captureError(service.captureBeforeOverwrite)
+
+    expect(error.code).toBe('RECOVERY_PERSIST_FAILED')
+  })
+
+  it('reports persistence failure when the repository save fails', async () => {
+    const { deps, service } = createService()
+    vi.mocked(deps.repository.saveWithRetention).mockRejectedValue(
+      new Error('disk full'),
+    )
+
+    const error = await captureError(service.captureBeforeOverwrite)
+
+    expect(error.code).toBe('RECOVERY_PERSIST_FAILED')
+  })
+
+  it('returns a notification failure outcome when change id generation fails after commit', async () => {
+    const { service } = createService({
+      idGenerator: {
+        generate: vi
+          .fn()
+          .mockReturnValueOnce('00000000-0000-4000-8000-000000000740')
+          .mockImplementationOnce(() => {
+            throw new Error('id unavailable')
+          }),
+      },
+    })
+
+    await expect(service.captureBeforeOverwrite()).resolves.toMatchObject({
+      notification: {
+        diagnostic: { stage: 'change_id_generation' },
+        kind: 'commit_succeeded_notification_failed',
+      },
+    })
+  })
+
+  it('rejects restore when the repository lookup fails', async () => {
+    const { deps, service } = createService()
+    vi.mocked(deps.repository.findAvailableById).mockRejectedValue(
+      new Error('repository unavailable'),
+    )
+
+    const error = await captureError(async () =>
+      service.restore(createSummary().id),
+    )
+
+    expect(error.code).toBe('RECOVERY_SNAPSHOT_INVALID')
+  })
+
+  it('rejects restore for a record with an unsupported backup schema version', async () => {
+    const record = {
+      ...createRecord(),
+      backupSchemaVersion: 3,
+    } as PersistenceRecoverySnapshotRecord
+    const { deps, service } = createService()
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_SNAPSHOT_INVALID')
+    expect(deps.replacement.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('rejects restore for a record whose data fails schema validation', async () => {
+    const record = createRecord({
+      data: {
+        ...inspection.data,
+        savedTabs: {
+          ...inspection.data.savedTabs,
+          urls: 'not-an-array',
+        },
+      } as unknown as BackupDataV2,
+    })
+    const { deps, service } = createService()
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_SNAPSHOT_INVALID')
+    expect(deps.replacement.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('rejects restore for a record with blocking persistence integrity issues', async () => {
+    const brokenData = BackupMapper.toBackupData(
+      {
+        ...structuredClone(logicalSnapshot),
+        savedTabs: {
+          ...structuredClone(logicalSnapshot.savedTabs),
+          memberships: [
+            {
+              addedAt: 1,
+              collectionId: 'missing-collection',
+              sortOrder: 1,
+              updatedAt: 1,
+              urlId: 'missing-url',
+            },
+          ],
+        },
+      },
+      inspection.data.userSettings,
+    )
+    const record = createRecord({ data: brokenData })
+    const { deps, service } = createService()
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_SNAPSHOT_INVALID')
+    expect(deps.replacement.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('compensates when the readback revision does not match the restore revision', async () => {
+    const record = createRecord()
+    const restoredSnapshot = BackupMapper.toLogicalSnapshot(
+      BackupDataV2Schema.parse(record.data),
+      13,
+    )
+    const compensatedSnapshot = {
+      ...structuredClone(logicalSnapshot),
+      revision: 14,
+    }
+    const { deps, service } = createService({
+      replacement: {
+        replaceAll: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 13 })
+          .mockResolvedValueOnce({ revision: 14 }),
+      },
+      snapshotReader: {
+        readConsistentSnapshot: vi
+          .fn()
+          .mockResolvedValueOnce(logicalSnapshot)
+          .mockResolvedValueOnce({ ...restoredSnapshot, revision: 99 })
+          .mockResolvedValueOnce(compensatedSnapshot),
+      },
+    })
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_READBACK_MISMATCH')
+    expect(deps.replacement.replaceAll).toHaveBeenCalledTimes(2)
+  })
+
+  it('compensates when readback verification hits a non-JSON settings value', async () => {
+    const record = createRecord()
+    const restoredSnapshot = BackupMapper.toLogicalSnapshot(
+      BackupDataV2Schema.parse(record.data),
+      13,
+    )
+    const compensatedSnapshot = {
+      ...structuredClone(logicalSnapshot),
+      revision: 14,
+    }
+    const previousSettings = structuredClone(inspection.data.userSettings)
+    const { deps, service } = createService({
+      readUserSettings: vi
+        .fn()
+        .mockResolvedValueOnce(previousSettings)
+        .mockResolvedValueOnce({
+          ...previousSettings,
+          ollamaModel: 10n,
+        })
+        .mockResolvedValueOnce(previousSettings),
+      replacement: {
+        replaceAll: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 13 })
+          .mockResolvedValueOnce({ revision: 14 }),
+      },
+      snapshotReader: {
+        readConsistentSnapshot: vi
+          .fn()
+          .mockResolvedValueOnce(logicalSnapshot)
+          .mockResolvedValueOnce(restoredSnapshot)
+          .mockResolvedValueOnce(compensatedSnapshot),
+      },
+    })
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_READBACK_MISMATCH')
+    expect(deps.replacement.replaceAll).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports compensation failure when the compensation readback is unserializable', async () => {
+    const record = createRecord()
+    const cyclicSavedTabs: Record<string, unknown> = {
+      ...structuredClone(logicalSnapshot.savedTabs),
+    }
+    cyclicSavedTabs.self = cyclicSavedTabs
+    const cyclicSnapshot: Record<string, unknown> = {
+      ...structuredClone(logicalSnapshot),
+      revision: 14,
+      savedTabs: cyclicSavedTabs,
+    }
+    const { deps, service } = createService({
+      replacement: {
+        replaceAll: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 13 })
+          .mockResolvedValueOnce({ revision: 14 }),
+      },
+      snapshotReader: {
+        readConsistentSnapshot: vi
+          .fn()
+          .mockResolvedValueOnce(logicalSnapshot)
+          .mockResolvedValueOnce(
+            cyclicSnapshot as unknown as typeof logicalSnapshot,
+          ),
+      },
+      writeUserSettings: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('settings unavailable'))
+        .mockResolvedValueOnce(undefined),
+    })
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_COMPENSATION_FAILED')
+    expect(deps.replacement.replaceAll).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports compensation failure when the compensation readback differs', async () => {
+    const record = createRecord()
+    const differentSnapshot = {
+      ...structuredClone(logicalSnapshot),
+      revision: 14,
+      savedTabs: {
+        ...structuredClone(logicalSnapshot.savedTabs),
+        urls: [
+          ...structuredClone(logicalSnapshot.savedTabs.urls),
+          {
+            firstSavedAt: 3,
+            id: 'url-unexpected',
+            lastSavedAt: 3,
+            normalizedUrl: 'https://unexpected.example.test/',
+            title: 'Unexpected',
+            updatedAt: 3,
+            url: 'https://unexpected.example.test/',
+          },
+        ],
+      },
+    }
+    const { deps, service } = createService({
+      replacement: {
+        replaceAll: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 13 })
+          .mockResolvedValueOnce({ revision: 14 }),
+      },
+      snapshotReader: {
+        readConsistentSnapshot: vi
+          .fn()
+          .mockResolvedValueOnce(logicalSnapshot)
+          .mockResolvedValueOnce(differentSnapshot),
+      },
+      writeUserSettings: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('settings unavailable'))
+        .mockResolvedValueOnce(undefined),
+    })
+    vi.mocked(deps.repository.findAvailableById).mockResolvedValue(record)
+
+    const error = await captureError(async () => service.restore(record.id))
+
+    expect(error.code).toBe('RECOVERY_COMPENSATION_FAILED')
+    expect(deps.replacement.replaceAll).toHaveBeenCalledTimes(2)
+  })
+
   it('never copies private recovery content into typed errors', async () => {
     const record = createRecord()
     const { deps, service } = createService({

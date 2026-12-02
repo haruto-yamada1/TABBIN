@@ -131,6 +131,63 @@ describe('Backup V2 import comparison', () => {
     ])
   })
 
+  it('labels collection and membership changes with collection names', () => {
+    const data = createData()
+    const collection = {
+      createdAt: 1,
+      definition: { domain: 'example.com', type: 'domain' as const },
+      id: 'col-1',
+      name: 'Work',
+      sortOrder: 1,
+      updatedAt: 1,
+    }
+    const membership = {
+      addedAt: 1,
+      collectionId: 'col-1',
+      sortOrder: 1,
+      updatedAt: 1,
+      urlId: 'same',
+    }
+    const current = {
+      ...data,
+      savedTabs: {
+        ...data.savedTabs,
+        collections: [collection],
+        memberships: [membership],
+        urls: [url('same', '')],
+      },
+    }
+    const incoming = {
+      ...current,
+      savedTabs: {
+        ...current.savedTabs,
+        collections: [{ ...collection, name: 'Personal' }],
+        memberships: [{ ...membership, sortOrder: 2 }],
+      },
+    }
+
+    const changes = createBackupImportDiff(current, incoming)
+
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          entity: 'collections',
+          id: 'col-1',
+          kind: 'updated',
+          before: 'Work',
+          after: 'Personal',
+        }),
+        expect.objectContaining({
+          entity: 'memberships',
+          id: '["col-1","same"]',
+          kind: 'updated',
+          before: expect.stringContaining('Work'),
+          after: expect.stringContaining('Personal'),
+        }),
+      ]),
+    )
+  })
+
   it('keeps conversation/message and saved-tab graphs together in a partial restore', () => {
     const current = createData()
     const incoming = {
