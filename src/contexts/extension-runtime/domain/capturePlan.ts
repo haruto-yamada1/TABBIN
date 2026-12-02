@@ -4,8 +4,12 @@ import type {
   CapturePreviewRow,
 } from '@/types/capture-preview'
 
-
-export type CaptureScope = 'saveCurrentTab' | 'saveSameDomainTabs' | 'saveWindowTabs' | 'saveAllWindowsTabs' | 'selectedTabs'
+export type CaptureScope =
+  | 'saveCurrentTab'
+  | 'saveSameDomainTabs'
+  | 'saveWindowTabs'
+  | 'saveAllWindowsTabs'
+  | 'selectedTabs'
 
 /** Browser adapterから受け取る最小のcapture判定用DTO。 */
 export type CaptureTabSnapshot = {
@@ -33,20 +37,21 @@ type CapturePlanOptions = {
 
 type CapturedTab<T extends CaptureTabSnapshot> = Readonly<T & { url: string }>
 
-export type CapturePlan<T extends CaptureTabSnapshot = CaptureTabSnapshot> = Readonly<{
-  scope: CaptureScope
-  hostname: string | undefined
-  sourceTabIds: readonly number[]
-  includedTabIds: readonly number[]
-  includedTabs: readonly CapturedTab<T>[]
-  excludedReasons: readonly Readonly<{
-    tabId: number | undefined
-    reason: CaptureExclusionReason
-  }>[]
-  reviewRows: readonly CapturePreviewRow[]
-  settingsPolicy: CapturePolicy
-  closeTargetIds: readonly number[]
-}>
+export type CapturePlan<T extends CaptureTabSnapshot = CaptureTabSnapshot> =
+  Readonly<{
+    scope: CaptureScope
+    hostname: string | undefined
+    sourceTabIds: readonly number[]
+    includedTabIds: readonly number[]
+    includedTabs: readonly CapturedTab<T>[]
+    excludedReasons: readonly Readonly<{
+      tabId: number | undefined
+      reason: CaptureExclusionReason
+    }>[]
+    reviewRows: readonly CapturePreviewRow[]
+    settingsPolicy: CapturePolicy
+    closeTargetIds: readonly number[]
+  }>
 
 export class TabFilteringError extends Error {
   public readonly reason: 'invalid-exclude-patterns' | 'evaluation-failed'
@@ -66,7 +71,9 @@ const isExtensionUrl = (url: string | undefined): boolean =>
 
 const getHostname = (url: string | undefined): string | undefined => {
   try {
-    return url && !isExtensionUrl(url) ? new URL(url).hostname : undefined
+    return url !== undefined && url !== '' && !isExtensionUrl(url)
+      ? new URL(url).hostname
+      : undefined
   } catch {
     return undefined
   }

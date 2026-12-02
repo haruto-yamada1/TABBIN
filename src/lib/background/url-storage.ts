@@ -1,6 +1,10 @@
 /** URL・ストレージ操作モジュール */
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
-import { DRAG_INFO_TIMEOUT_MS, isDragTimestampCurrent, matchesDragIdentity } from '@/contexts/extension-runtime/public-api'
+import {
+  DRAG_INFO_TIMEOUT_MS,
+  isDragTimestampCurrent,
+  matchesDragIdentity,
+} from '@/contexts/extension-runtime/public-api'
 import type { DraggedUrlInfo } from '@/types/background'
 import { handlePromiseSettlement } from '@/utils/handlePromiseSettlement'
 
@@ -100,7 +104,10 @@ const handleUrlDragStarted = (
 }
 
 const isCurrentDrag = (drag: DraggedUrlInfo): boolean => {
-  return draggedUrlInfo === drag && isDragTimestampCurrent(drag.timestamp, Date.now())
+  return (
+    draggedUrlInfo === drag &&
+    isDragTimestampCurrent(drag.timestamp, Date.now())
+  )
 }
 
 const consumeDrag = async (
@@ -153,7 +160,8 @@ const handleUrlDropped = async (
   const drag = draggedUrlInfo
   // A URL or source tab cannot distinguish successive drags of the same item.
   // Legacy envelopes remain accepted, but cannot authorize destructive drops.
-  const matches = drag && matchesDragIdentity(drag, { url, urlRecordId, sourceTabId, dragId })
+  const matches =
+    drag && matchesDragIdentity(drag, { url, urlRecordId, sourceTabId, dragId })
   if (fromExternal !== true) {
     if (matches) {
       clearDraggedUrlInfo()
