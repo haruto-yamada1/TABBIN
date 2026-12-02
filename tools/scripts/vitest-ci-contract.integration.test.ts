@@ -146,7 +146,12 @@ const probeStorageMigration = (root: string) => {
       JSON.stringify({
         version: 1,
         ...lineage,
-        successors: { ...lineage.successors, [origin]: [target] },
+        successors: {
+          ...lineage.successors,
+          // 既存の successor（settings.ts → readSettings/public-api）を消すと
+          // config 側の個別閾値が未知 glob になるため、置換ではなく追加する。
+          [origin]: [...(lineage.successors[origin] ?? []), target],
+        },
       }),
     )
     writeFileSync(configFile, broad)
