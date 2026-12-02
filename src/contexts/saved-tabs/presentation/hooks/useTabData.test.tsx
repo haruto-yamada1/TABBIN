@@ -338,7 +338,37 @@ describe('useTabData', () => {
     expect(result.current.tabGroups).toStrictEqual([])
   })
 
-  it('refresh実行中にunmountした場合は古い応答で状態を更新しない', async () => {
+  it('refresh の古い応答は新しい応答で更新した状態を上書きしない', async () => {
+    const { result } = renderUseTabData()
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const staleGroup: TabGroup = { id: 'stale', domain: 'stale.example.com' }
+    const freshGroup: TabGroup = { id: 'fresh', domain: 'fresh.example.com' }
+    const delayed = Promise.withResolvers<{
+      tabGroups: ReturnType<typeof toCurrentTabGroups>
+    }>()
+    loadTabGroupsWithUrlsUseCaseMock.mockReturnValueOnce(delayed.promise)
+    loadTabGroupsWithUrlsUseCaseMock.mockResolvedValueOnce({
+      tabGroups: toCurrentTabGroups([freshGroup]),
+    })
+
+    await act(async () => {
+      const stalePending = result.current.refreshTabGroupsWithUrls([staleGroup])
+      await result.current.refreshTabGroupsWithUrls([freshGroup])
+      delayed.resolve({ tabGroups: toCurrentTabGroups([staleGroup]) })
+      await stalePending
+    })
+
+    // generation guard が効いていなければ、後から解決した古い応答が
+    // tabGroupsWithUrls を stale 側へ上書きする。
+    expect(result.current.tabGroups.map((group) => group.id)).toStrictEqual([
+      'fresh',
+    ])
+    expect(
+      result.current.tabGroupsWithUrls.map((group) => group.id),
+    ).toStrictEqual(['fresh'])
+  })
+
+  it('refresh実行中にunmountしても応答の解決で例外にならない', async () => {
     const { result, unmount } = renderUseTabData()
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     const group: TabGroup = { id: 'late', domain: 'late.example.com' }
@@ -347,15 +377,16 @@ describe('useTabData', () => {
     }>()
     loadTabGroupsWithUrlsUseCaseMock.mockReturnValueOnce(delayed.promise)
 
+    // unmount 後に setter が呼ばれないことは result.current では観測
+    // できない（unmount 時点で固定される）ため、ここでは応答の解決が
+    // 例外なく完了することだけを確認する。状態更新の抑止そのものは
+    // 上の generation guard のテストで検証する。
     await act(async () => {
       const pending = result.current.refreshTabGroupsWithUrls([group])
       unmount()
       delayed.resolve({ tabGroups: toCurrentTabGroups([group]) })
-      await pending
+      await expect(pending).resolves.toStrictEqual([group])
     })
-
-    expect(result.current.tabGroups).toStrictEqual([])
-    expect(result.current.tabGroupsWithUrls).toStrictEqual([])
   })
 
   it('refreshTabGroupsWithUrls は引数ありの場合は storage 取得をスキップする', async () => {
