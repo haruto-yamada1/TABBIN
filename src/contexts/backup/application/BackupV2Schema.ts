@@ -10,13 +10,13 @@ import type {
   PersistenceV2Snapshot,
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/public-api'
-import { isJsonValue } from '@/lib/persistence/jsonValue'
-import type { JsonValue } from '@/lib/persistence/jsonValue'
 import {
   aiSystemPromptPresetSchema,
   UserSettingsSchema,
-} from '@/lib/storage/zod-storage'
-import type { UserSettings } from '@/types/storage'
+} from '@/contexts/settings/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
+import { isJsonValue } from '@/lib/persistence/jsonValue'
+import type { JsonValue } from '@/lib/persistence/jsonValue'
 
 export const BACKUP_V2_SCHEMA_VERSION = 2 as const
 

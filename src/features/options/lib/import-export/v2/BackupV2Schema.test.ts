@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type {
-  PersistenceLogicalSnapshot,
-  PersistenceV2Snapshot,
-} from '@/contexts/saved-tabs/public-api'
-import type { UserSettings } from '@/types/storage'
-
-import { BackupMapper } from './BackupMapper'
 import {
+  BackupMapper,
   BACKUP_V2_SCHEMA_VERSION,
   BackupDataV2Schema,
   BackupEnvelopeV2Schema,
@@ -18,7 +12,12 @@ import {
   PersistenceV2CollectionMembershipSchema,
   PersistenceV2CollectionSchema,
   PersistenceV2UrlSchema,
-} from './BackupV2Schema'
+} from '@/contexts/backup/public-api'
+import type {
+  PersistenceLogicalSnapshot,
+  PersistenceV2Snapshot,
+} from '@/contexts/saved-tabs/public-api'
+import type { UserSettings } from '@/types/storage'
 
 const userSettings = {
   clickBehavior: 'saveCurrentTab',

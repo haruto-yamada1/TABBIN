@@ -96,6 +96,18 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/settings/domain/UserSettingsSchema.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/settings/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         // Background service logic — alarms, notifications, expired tabs.
         'src/lib/background/**': {
           statements: 95,
@@ -104,6 +116,66 @@ export default defineConfig({
           lines: 95,
         },
         // Import/export flows — user data round-trip integrity.
+        'src/contexts/backup/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupMapper.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ExportSelection.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ImportDiff.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2Inspector.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ResourceUsage.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2Schema.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/ExportBackupV2UseCase.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/ImportBackupV2UseCase.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/PreImportRecoverySnapshotService.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/features/options/lib/import-export/**': {
           statements: 95,
           branches: 90,

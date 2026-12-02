@@ -65,8 +65,9 @@ metadata, recovery snapshot, revision, transaction log, or other internal
 control state.
 
 The concrete runtime contract and canonical mapper live in
-`src/features/options/lib/import-export/v2/BackupV2Schema.ts` and
-`BackupMapper.ts`. The current Options export entry point is composed in
+`src/contexts/backup/application/BackupV2Schema.ts` and
+`BackupMapper.ts` (backup Context, exposed via
+`src/contexts/backup/public-api.ts`). The current Options export entry point is composed in
 `src/app/composition/optionsBackupV2Export.ts`. Schema-less backup export is
 not part of the production or test support surface.
 

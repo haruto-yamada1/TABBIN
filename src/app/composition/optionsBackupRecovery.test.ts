@@ -1,21 +1,21 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
+import type {
+  ImportBackupV2UseCase,
+  ImportBackupV2UseCaseDeps,
+  PreImportRecoverySnapshotServiceDeps,
+  RecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import { PersistenceUnavailableError } from '@/contexts/saved-tabs/application/errors/PersistenceUnavailableError'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import type { PersistenceRecoverySnapshotRepositoryPort } from '@/contexts/saved-tabs/application/ports/PersistenceRecoverySnapshotPort'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import type {
-  ImportBackupV2UseCase,
-  ImportBackupV2UseCaseDeps,
-} from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
-import type {
-  PreImportRecoverySnapshotServiceDeps,
-  RecoverySnapshotService,
-} from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import { normalizeUserSettingsForStorage } from '@/lib/storage/settings'
 
 import {

@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { BACKUP_RESOURCE_LIMITS } from '@/lib/persistence/backupResourcePolicy'
-import type { UserSettings } from '@/types/storage'
-
-import { BackupMapper } from './BackupMapper'
-import type { BackupV2Inspection } from './BackupV2Inspector'
 import {
+  BackupMapper,
   BackupV2ImportError,
   createImportBackupV2UseCase,
-} from './ImportBackupV2UseCase'
+} from '@/contexts/backup/public-api'
 import type {
+  BackupV2Inspection,
   ImportBackupV2UseCaseDeps,
   OverwriteRecoveryCapability,
-} from './ImportBackupV2UseCase'
+} from '@/contexts/backup/public-api'
+import { BACKUP_RESOURCE_LIMITS } from '@/lib/persistence/backupResourcePolicy'
+import type { UserSettings } from '@/types/storage'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData

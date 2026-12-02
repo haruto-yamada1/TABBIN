@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-import { BackupEnvelopeV2Schema } from '@/features/options/lib/import-export/v2/BackupV2Schema'
+import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
 import {
   createExamplePersistenceFixture,
   createUrlFixture,
