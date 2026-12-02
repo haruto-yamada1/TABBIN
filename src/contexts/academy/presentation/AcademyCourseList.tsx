@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import type {
   Course,
   Lesson,
-} from '@/contexts/academy/application/dto/AcademyCatalogView'
+} from '@/contexts/academy/application/dto/AcademyCatalogViewDto'
 import type { AcademyProgressDto } from '@/contexts/academy/application/dto/AcademyProgressDto'
 import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
 

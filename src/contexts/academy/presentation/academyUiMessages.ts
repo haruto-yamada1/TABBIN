@@ -1,5 +1,5 @@
-import { ACADEMY_MESSAGES } from '@/contexts/academy/application/dto/AcademyCatalogView'
-import { academyUiMessages } from '@/contexts/academy/application/dto/academyUiMessages'
+import { ACADEMY_MESSAGES } from '@/contexts/academy/application/dto/AcademyCatalogViewDto'
+import { academyUiMessages } from '@/contexts/academy/application/dto/academyUiMessagesDto'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 export type AcademyUiKey = keyof typeof academyUiMessages.en

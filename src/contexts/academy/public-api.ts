@@ -66,6 +66,6 @@ export {
   getAcademyGuide,
   getAcademyRelatedRoute,
 } from './application/academyLessonGuide'
-export { academyUiMessages } from './application/dto/academyUiMessages'
-export { practiceMessages } from './application/dto/practiceMessages'
-export { screenGuideMessages } from './application/dto/screenGuideMessages'
+export { academyUiMessages } from './application/dto/academyUiMessagesDto'
+export { practiceMessages } from './application/dto/practiceMessagesDto'
+export { screenGuideMessages } from './application/dto/screenGuideMessagesDto'

@@ -4,7 +4,7 @@ import { ACTIONS, EVENTS, Joyride } from 'react-joyride'
 import type { EventData, TooltipRenderProps } from 'react-joyride'
 
 import { Button } from '@/components/ui/button'
-import type { DomainPracticeStep } from '@/contexts/academy/application/dto/AcademyPracticeView'
+import type { DomainPracticeStep } from '@/contexts/academy/application/dto/AcademyPracticeViewDto'
 import type { PracticeSessionPort } from '@/contexts/academy/application/ports/PracticeSessionPort'
 import { useI18n } from '@/features/i18n/context/I18nContext'
 

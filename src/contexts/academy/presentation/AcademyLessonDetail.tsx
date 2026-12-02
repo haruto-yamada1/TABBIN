@@ -9,7 +9,7 @@ import {
   getAcademyGuide,
   getAcademyRelatedRoute,
 } from '@/contexts/academy/application/academyLessonGuide'
-import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
+import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogViewDto'
 import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
 import { hasAcademyScreenGuide } from '@/contexts/academy/application/use-cases/RecordGuideViewedUseCase'
 

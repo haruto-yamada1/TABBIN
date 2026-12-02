@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import {
   ACADEMY_COURSES,
   ACADEMY_LESSONS,
-} from '@/contexts/academy/application/dto/AcademyCatalogView'
+} from '@/contexts/academy/application/dto/AcademyCatalogViewDto'
 
 import { AcademyCourseList } from './AcademyCourseList'
 import { AcademyLessonDetail } from './AcademyLessonDetail'

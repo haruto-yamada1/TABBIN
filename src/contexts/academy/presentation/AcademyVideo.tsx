@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { ChangeEvent, SyntheticEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
-import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogView'
+import type { Lesson } from '@/contexts/academy/application/dto/AcademyCatalogViewDto'
 import type {
   LessonAttempt,
   VideoProgressCommand,
