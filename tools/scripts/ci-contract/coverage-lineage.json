@@ -5,6 +5,7 @@
       "src/contexts/settings/application/SettingsEditorPort.ts",
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/domain/UserSettingsSchema.ts",
+      "src/contexts/settings/domain/defaultSettings.ts",
       "src/contexts/settings/presentation/useSettings.ts",
       "src/contexts/settings/public-api.ts",
       "src/lib/storage/analytics.ts",
