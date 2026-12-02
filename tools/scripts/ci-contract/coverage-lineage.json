@@ -670,6 +670,7 @@
       "src/contexts/ai-chat/public-api.ts"
     ],
     "src/lib/background/ai-chat-tools.ts": [
+      "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/domain/organizationProposal.ts",
       "src/contexts/ai-chat/public-api.ts"

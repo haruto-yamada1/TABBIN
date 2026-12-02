@@ -73,6 +73,10 @@ export const PRODUCTION_NETWORK_CALLSITE_INVENTORY: readonly NormalizedNetworkCa
     },
     {
       kind: 'fetch',
+      path: 'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts',
+    },
+    {
+      kind: 'fetch',
       path: 'src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts',
     },
   ]

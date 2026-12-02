@@ -74,6 +74,34 @@ describe('createIndexedDbAiConversationHistoryDataPlane.read', () => {
     ])
   })
 
+  it('messageIds の明示順が格納順・作成時刻順より優先される', async () => {
+    const { plane } = createPlane({
+      conversations: [
+        conversationRecord({
+          value: {
+            createdAt: 10,
+            messageIds: ['msg-2', 'msg-1'],
+            title: 'Chat',
+          },
+        }),
+      ],
+      messages: [
+        messageRecord(),
+        messageRecord({
+          createdAt: 12,
+          id: 'msg-2',
+          value: { content: 'second', id: 'msg-2', role: 'assistant' },
+        }),
+      ],
+      revision: 1,
+    })
+    const result = await plane.read()
+    const [conversation] = result.conversations as {
+      messages: { id: string }[]
+    }[]
+    expect(conversation?.messages.map((m) => m.id)).toEqual(['msg-2', 'msg-1'])
+  })
+
   it('messageIds がない会話は作成時刻順に並べる', async () => {
     const { plane } = createPlane({
       conversations: [

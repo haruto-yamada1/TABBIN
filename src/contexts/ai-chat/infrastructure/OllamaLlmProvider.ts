@@ -47,7 +47,7 @@ const getStringValue = (
  */
 export const createOllamaLlmProvider = ({
   baseUrl,
-  fetchImpl = fetch,
+  fetchImpl = async (...args: Parameters<typeof fetch>) => fetch(...args),
 }: {
   baseUrl: string
   fetchImpl?: typeof fetch

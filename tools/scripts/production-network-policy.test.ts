@@ -512,6 +512,10 @@ describe('production network call-site inventory', () => {
       },
       {
         kind: 'fetch',
+        path: 'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts',
+      },
+      {
+        kind: 'fetch',
         path: 'src/contexts/saved-tabs/infrastructure/embedding/OllamaEmbeddingAdapter.ts',
       },
     ])
