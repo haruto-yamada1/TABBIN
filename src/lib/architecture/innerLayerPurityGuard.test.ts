@@ -162,6 +162,27 @@ describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
     ['new Function("code")', 'dynamic-code'],
     ['chrome.tabs.query({})', 'restricted-global-reference'],
     ['localStorage.getItem("k")', 'restricted-global-reference'],
+    ['(globalThis).fetch("https://example.com")', 'restricted-global-property'],
+    [
+      'const first = globalThis\nconst second = first\nsecond.fetch("https://example.com")',
+      'restricted-global-property',
+    ],
+    [
+      "const { 'fetch': request } = globalThis\nrequest('https://example.com')",
+      'restricted-global-property',
+    ],
+    ["Reflect['get'](globalThis, 'fetch')", 'reflect-bypass'],
+    ['const { now } = Date\nnow()', 'current-time'],
+    ['Date()', 'current-time'],
+    ['Function("return 1")()', 'dynamic-code'],
+    [
+      'const request = fetch\nrequest("https://example.com")',
+      'restricted-global-reference',
+    ],
+    [
+      'const viaPort = (fetch: () => unknown): unknown => fetch()\nconst load = (): unknown => fetch("https://example.com")',
+      'restricted-global-property',
+    ],
   ]
 
   it('負例はすべて検出される', () => {
@@ -195,6 +216,40 @@ describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
     )
   })
 
+  it('再エクスポートと動的 import からも test fixture 依存を検出する', () => {
+    const { violations } = analyzeInnerLayerSources([
+      {
+        path: fixturePath,
+        source: [
+          "export { stub } from './testing/stub'",
+          "export const load = (): Promise<unknown> => import('./testing/stub')",
+          '',
+        ].join('\n'),
+      },
+    ])
+    expect(
+      violations.filter(
+        (violation) => violation.kind === 'test-fixture-import',
+      ),
+    ).toHaveLength(2)
+  })
+
+  it('抑制トークンはコメント内だけで数える', () => {
+    const { files } = analyzeInnerLayerSources([
+      {
+        path: fixturePath,
+        source: [
+          'export const help = "@ts-ignore"',
+          '// @ts-expect-error -- 理由あり',
+          'export const value = 1',
+          '',
+        ].join('\n'),
+      },
+    ])
+    expect(files[0]?.suppressionCount).toBe(1)
+    expect(files[0]?.suppressionWithoutReasonCount).toBe(0)
+  })
+
   it('正例（純粋変換・注入された port・ローカル束縛）は検出されない', () => {
     const { violations } = analyzeInnerLayerSources([
       {
@@ -207,6 +262,9 @@ describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
           'export const nowViaPort = (clock: Clock): number => clock.now()',
           'export const label = (document: { domain: string }): string => document.domain',
           'export const literal = "example" as const',
+          'export const randomViaPort = (Math: { random: () => number }): number => Math.random()',
+          "import document from './documentPort'",
+          'export const title = document.title',
         ].join('\n'),
       },
     ])

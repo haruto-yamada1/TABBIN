@@ -12,6 +12,9 @@ import * as ts from '#typescript-parser'
  * それらを含む技術依存・副作用 API の利用を検出し、architecture
  * テストから ratchet として使う。計測（assertion / suppression /
  * 行数）も同じ走査で返すことで、検査ロジックを 1 箇所に集約する。
+ *
+ * 束縛はファイル全体ではなく参照位置のスコープで解決する。別関数で
+ * 注入された同名引数は、その関数の外側のグローバル参照を隠さない。
  */
 
 /** 走査対象の 1 ファイル分の入力。 */
@@ -95,6 +98,13 @@ const RESTRICTED_BARE_GLOBALS: ReadonlySet<string> = new Set([
   'eval',
 ])
 
+/** 副作用ペアを持つ組み込みオブジェクト（分割代入でも検査する）。 */
+const BUILTIN_SIDE_EFFECT_ROOTS: ReadonlySet<string> = new Set([
+  'Date',
+  'Math',
+  'crypto',
+])
+
 /** プロパティアクセスの連鎖を識別子 / 文字列リテラルの列へ平坦化する。 */
 const flattenAccessChain = (
   expression: ts.Expression,
@@ -102,6 +112,11 @@ const flattenAccessChain = (
   const segments: string[] = []
   let current: ts.Expression = expression
   for (;;) {
+    // 括弧式は内側の式へ進める（括弧の有無で検出結果を変えない）。
+    if (ts.isParenthesizedExpression(current)) {
+      current = current.expression
+      continue
+    }
     if (ts.isIdentifier(current)) {
       segments.unshift(current.text)
       return segments
@@ -123,79 +138,159 @@ const flattenAccessChain = (
   }
 }
 
-/** ファイル内で束縛されている名前（import / 変数 / 関数 / 引数）を集める。 */
-const collectBoundNames = (sourceFile: ts.SourceFile): ReadonlySet<string> => {
-  const names = new Set<string>()
-  const collectBinding = (name: ts.BindingName): void => {
-    if (ts.isIdentifier(name)) {
-      names.add(name.text)
-      return
+/** 1 スコープ分の束縛と alias 情報。 */
+type ScopeInfo = {
+  /** このスコープで束縛されている名前。 */
+  readonly bindings: Set<string>
+  /** 変数名 → 初期化子の識別子名（alias 解決用）。 */
+  readonly aliases: Map<string, string>
+}
+
+/** 束縛名（分割代入を含む）を再帰的に登録する。 */
+const collectBindingName = (name: ts.BindingName, into: Set<string>): void => {
+  if (ts.isIdentifier(name)) {
+    into.add(name.text)
+    return
+  }
+  for (const element of name.elements) {
+    if (
+      (ts.isBindingElement(element) || ts.isArrayBindingElement(element)) &&
+      element.name
+    ) {
+      collectBindingName(element.name, into)
     }
-    for (const element of name.elements) {
-      if (
-        (ts.isBindingElement(element) || ts.isArrayBindingElement(element)) &&
-        element.name
-      ) {
-        collectBinding(element.name)
+  }
+}
+
+/**
+ * スコープ（SourceFile / 関数 / catch 節）直下の束縛を集める。
+ * ネストした関数の中には入らない（その関数名自体はこのスコープの
+ * 束縛として登録する）。
+ */
+const collectScopeInfo = (scopeNode: ts.Node): ScopeInfo => {
+  const bindings = new Set<string>()
+  const aliases = new Map<string, string>()
+
+  if (ts.isFunctionLike(scopeNode)) {
+    for (const parameter of scopeNode.parameters) {
+      collectBindingName(parameter.name, bindings)
+    }
+  }
+  if (ts.isCatchClause(scopeNode) && scopeNode.variableDeclaration) {
+    collectBindingName(scopeNode.variableDeclaration.name, bindings)
+  }
+  if (ts.isSourceFile(scopeNode)) {
+    for (const statement of scopeNode.statements) {
+      if (ts.isImportDeclaration(statement) && statement.importClause) {
+        collectImportBindings(statement.importClause, bindings)
       }
     }
   }
+
   const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) {
-      collectBinding(node.name)
+    if (node !== scopeNode && ts.isFunctionLike(node)) {
+      // ネストした関数宣言の名前はこのスコープの束縛。中には入らない。
+      if (
+        (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+        node.name
+      ) {
+        bindings.add(node.name.text)
+      }
+      return
+    }
+    if (ts.isVariableDeclaration(node)) {
+      collectBindingName(node.name, bindings)
+      if (
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        ts.isIdentifier(node.initializer)
+      ) {
+        aliases.set(node.name.text, node.initializer.text)
+      }
     }
     if (
+      node !== scopeNode &&
       (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
       node.name
     ) {
-      names.add(node.name.text)
-    }
-    if (ts.isImportSpecifier(node) || ts.isNamespaceImport(node)) {
-      names.add(node.name.text)
+      bindings.add(node.name.text)
     }
     ts.forEachChild(node, visit)
   }
-  visit(sourceFile)
-  return names
+  visit(scopeNode)
+  return { bindings, aliases }
 }
 
-/** グローバルオブジェクトの alias 変数名を集める。 */
-const collectGlobalAliases = (
-  sourceFile: ts.SourceFile,
-): ReadonlySet<string> => {
-  const aliases = new Set<string>()
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      ts.isIdentifier(node.initializer) &&
-      GLOBAL_ROOTS.has(node.initializer.text)
-    ) {
-      aliases.add(node.name.text)
-    }
-    ts.forEachChild(node, visit)
+/** import 句の束縛（default / 名前空間 / 名前付き）を登録する。 */
+const collectImportBindings = (
+  clause: ts.ImportClause,
+  bindings: Set<string>,
+): void => {
+  if (clause.name) {
+    bindings.add(clause.name.text)
   }
-  visit(sourceFile)
-  return aliases
+  const named = clause.namedBindings
+  if (!named) {
+    return
+  }
+  if (ts.isNamespaceImport(named)) {
+    bindings.add(named.name.text)
+    return
+  }
+  for (const element of named.elements) {
+    bindings.add(element.name.text)
+  }
 }
+
+/** スコープ境界になるノードか。 */
+const isScopeNode = (node: ts.Node): boolean =>
+  ts.isSourceFile(node) || ts.isFunctionLike(node) || ts.isCatchClause(node)
 
 const SUPPRESSION_PATTERN =
   /(?:oxlint|eslint)-disable(?:-next-line|-line)?|@ts-(?:ignore|expect-error|nocheck)/gu
 
-/** 抑制コメントを数え、理由なしの件数も返す。 */
+/** ソース中のコメント文字列だけを AST のコメント範囲から取り出す。 */
+const collectCommentTexts = (
+  sourceFile: ts.SourceFile,
+  source: string,
+): readonly string[] => {
+  const comments: string[] = []
+  const seen = new Set<number>()
+  const addRanges = (ranges: readonly ts.CommentRange[] | undefined): void => {
+    for (const range of ranges ?? []) {
+      if (seen.has(range.pos)) {
+        continue
+      }
+      seen.add(range.pos)
+      comments.push(source.slice(range.pos, range.end))
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    addRanges(ts.getLeadingCommentRanges(source, node.getFullStart()))
+    addRanges(ts.getTrailingCommentRanges(source, node.getEnd()))
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return comments
+}
+
+/**
+ * 抑制コメントを数え、理由なしの件数も返す。文字列リテラル中の
+ * トークンはコメントではないため数えない。
+ */
 const measureSuppressions = (
+  sourceFile: ts.SourceFile,
   source: string,
 ): { total: number; withoutReason: number } => {
   let total = 0
   let withoutReason = 0
-  for (const line of source.split('\n')) {
-    const matches = line.match(SUPPRESSION_PATTERN)
+  for (const comment of collectCommentTexts(sourceFile, source)) {
+    const matches = comment.match(SUPPRESSION_PATTERN)
     if (!matches) {
       continue
     }
     total += matches.length
-    if (!line.includes('--')) {
+    if (!comment.includes('--')) {
       withoutReason += matches.length
     }
   }
@@ -224,8 +319,8 @@ const isTestFixtureSpecifier = (specifier: string): boolean =>
 type ScanContext = {
   readonly path: string
   readonly sourceFile: ts.SourceFile
-  readonly boundNames: ReadonlySet<string>
-  readonly globalAliases: ReadonlySet<string>
+  /** 外側から内側へ並んだスコープ列。末尾が最内スコープ。 */
+  readonly scopes: ScopeInfo[]
   readonly reportedPositions: Set<number>
   readonly violations: InnerLayerPurityViolation[]
   assertionCount: number
@@ -251,9 +346,54 @@ const reportViolation = (
   })
 }
 
+/** 参照位置のスコープ列で名前が束縛されているか。 */
+const isBound = (context: ScanContext, name: string): boolean => {
+  for (let index = context.scopes.length - 1; index >= 0; index -= 1) {
+    if (context.scopes[index]?.bindings.has(name)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * alias の連鎖をたどり、最終的にグローバルオブジェクトを指すか。
+ * 束縛単位で解決するため、別スコープの同名変数を alias と誤認しない
+ * （最初に見つかったスコープの alias 定義だけを使う）。
+ */
+const resolvesToGlobalRoot = (context: ScanContext, name: string): boolean => {
+  const seen = new Set<string>()
+  let current = name
+  for (;;) {
+    if (GLOBAL_ROOTS.has(current)) {
+      return true
+    }
+    if (seen.has(current)) {
+      return false
+    }
+    seen.add(current)
+    let initializer: string | undefined
+    for (let index = context.scopes.length - 1; index >= 0; index -= 1) {
+      const scope = context.scopes[index]
+      if (scope?.aliases.has(current)) {
+        initializer = scope.aliases.get(current)
+        break
+      }
+      if (scope?.bindings.has(current)) {
+        // alias ではない束縛が内側にある場合はそこで解決が止まる。
+        return false
+      }
+    }
+    if (initializer === undefined) {
+      return false
+    }
+    current = initializer
+  }
+}
+
 /** グローバルオブジェクト（alias 含む）かどうか。 */
 const isGlobalRootName = (context: ScanContext, name: string): boolean =>
-  GLOBAL_ROOTS.has(name) || context.globalAliases.has(name)
+  GLOBAL_ROOTS.has(name) || resolvesToGlobalRoot(context, name)
 
 /** `Date.now` / `Math.random` / `crypto.randomUUID` の副作用ペア判定。 */
 const sideEffectPairKind = (
@@ -298,20 +438,22 @@ const checkAccessChain = (
     }
     return
   }
+  // ローカル束縛（注入された port 等）は組み込みグローバルではない。
+  if (isBound(context, root)) {
+    return
+  }
   const kind = sideEffectPairKind(root, second)
   if (kind) {
     reportViolation(context, node, kind, chain.join('.'))
   }
 }
 
-/** production から test fixture への import を判定する。 */
-const checkImportDeclaration = (
+/** module specifier が test fixture を指していれば境界違反として記録する。 */
+const checkModuleSpecifier = (
   context: ScanContext,
-  node: ts.ImportDeclaration,
+  node: ts.Node,
+  specifier: string,
 ): void => {
-  const specifier = ts.isStringLiteral(node.moduleSpecifier)
-    ? node.moduleSpecifier.text
-    : ''
   // testing 配下の test 支援コード同士の import は境界違反ではない
   if (
     !context.path.includes('/testing/') &&
@@ -321,7 +463,48 @@ const checkImportDeclaration = (
   }
 }
 
-/** 分割代入による迂回（`const { fetch } = globalThis`）を判定する。 */
+/** 静的 import の境界検査。 */
+const checkImportDeclaration = (
+  context: ScanContext,
+  node: ts.ImportDeclaration,
+): void => {
+  const specifier = ts.isStringLiteral(node.moduleSpecifier)
+    ? node.moduleSpecifier.text
+    : ''
+  checkModuleSpecifier(context, node, specifier)
+}
+
+/** 再エクスポート（`export { x } from '...'`）の境界検査。 */
+const checkExportDeclaration = (
+  context: ScanContext,
+  node: ts.ExportDeclaration,
+): void => {
+  if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    checkModuleSpecifier(context, node, node.moduleSpecifier.text)
+  }
+}
+
+/** 分割代入の要素が取得元として指すプロパティ名へ正規化する。 */
+const destructuredPropertyName = (
+  context: ScanContext,
+  element: ts.BindingElement,
+): string => {
+  const propertyName = element.propertyName
+  if (propertyName) {
+    if (ts.isIdentifier(propertyName) || ts.isStringLiteral(propertyName)) {
+      return propertyName.text
+    }
+    if (
+      ts.isComputedPropertyName(propertyName) &&
+      ts.isStringLiteral(propertyName.expression)
+    ) {
+      return propertyName.expression.text
+    }
+  }
+  return element.name?.getText(context.sourceFile) ?? ''
+}
+
+/** 分割代入による迂回（`const { fetch } = globalThis` 等）を判定する。 */
 const checkDestructuringBypass = (
   context: ScanContext,
   node: ts.VariableDeclaration,
@@ -329,23 +512,33 @@ const checkDestructuringBypass = (
   if (
     !ts.isObjectBindingPattern(node.name) ||
     !node.initializer ||
-    !ts.isIdentifier(node.initializer) ||
-    !isGlobalRootName(context, node.initializer.text)
+    !ts.isIdentifier(node.initializer)
   ) {
     return
   }
-  for (const element of node.name.elements) {
-    const propertyName =
-      element.propertyName && ts.isIdentifier(element.propertyName)
-        ? element.propertyName.text
-        : (element.name?.getText(context.sourceFile) ?? '')
-    if (RESTRICTED_GLOBAL_PROPERTIES.has(propertyName)) {
-      reportViolation(
-        context,
-        element,
-        'restricted-global-property',
-        `${node.initializer.text}.${propertyName}`,
-      )
+  const rootName = node.initializer.text
+  if (isGlobalRootName(context, rootName)) {
+    for (const element of node.name.elements) {
+      const propertyName = destructuredPropertyName(context, element)
+      if (RESTRICTED_GLOBAL_PROPERTIES.has(propertyName)) {
+        reportViolation(
+          context,
+          element,
+          'restricted-global-property',
+          `${rootName}.${propertyName}`,
+        )
+      }
+    }
+    return
+  }
+  // 組み込みオブジェクトからの分割代入にも副作用ペア判定を適用する。
+  if (BUILTIN_SIDE_EFFECT_ROOTS.has(rootName) && !isBound(context, rootName)) {
+    for (const element of node.name.elements) {
+      const propertyName = destructuredPropertyName(context, element)
+      const kind = sideEffectPairKind(rootName, propertyName)
+      if (kind) {
+        reportViolation(context, element, kind, `${rootName}.${propertyName}`)
+      }
     }
   }
 }
@@ -355,9 +548,7 @@ const checkReflectBypass = (
   context: ScanContext,
   node: ts.CallExpression,
 ): void => {
-  if (!ts.isPropertyAccessExpression(node.expression)) {
-    return
-  }
+  // ドット記法と角括弧記法を同じチェーンへ正規化してから判定する。
   const callee = flattenAccessChain(node.expression)
   const [target, property] = node.arguments
   if (
@@ -385,14 +576,29 @@ const checkCallExpression = (
   node: ts.CallExpression,
 ): void => {
   checkReflectBypass(context, node)
+  // 動的 import の module specifier も境界検査の対象にする。
+  if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    const [specifierArgument] = node.arguments
+    if (specifierArgument && ts.isStringLiteral(specifierArgument)) {
+      checkModuleSpecifier(context, node, specifierArgument.text)
+    }
+    return
+  }
   if (!ts.isIdentifier(node.expression)) {
     return
   }
-  if (node.expression.text === 'fetch' && !context.boundNames.has('fetch')) {
+  const calleeName = node.expression.text
+  if (calleeName === 'fetch' && !isBound(context, 'fetch')) {
     reportViolation(context, node, 'restricted-global-property', 'fetch()')
   }
-  if (node.expression.text === 'eval' && !context.boundNames.has('eval')) {
+  if (calleeName === 'eval' && !isBound(context, 'eval')) {
     reportViolation(context, node, 'dynamic-code', 'eval()')
+  }
+  if (calleeName === 'Date' && !isBound(context, 'Date')) {
+    reportViolation(context, node, 'current-time', 'Date()')
+  }
+  if (calleeName === 'Function' && !isBound(context, 'Function')) {
+    reportViolation(context, node, 'dynamic-code', 'Function()')
   }
 }
 
@@ -406,10 +612,7 @@ const checkNewExpression = (
     if (node.expression.text === 'Date' && argumentCount === 0) {
       reportViolation(context, node, 'current-time', 'new Date()')
     }
-    if (
-      node.expression.text === 'Function' &&
-      !context.boundNames.has('Function')
-    ) {
+    if (node.expression.text === 'Function' && !isBound(context, 'Function')) {
       reportViolation(context, node, 'dynamic-code', 'new Function()')
     }
     return
@@ -434,8 +637,10 @@ const isNonReferencePosition = (node: ts.Identifier): boolean => {
     (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
     (ts.isPropertyAssignment(parent) && parent.name === node) ||
     (ts.isPropertySignature(parent) && parent.name === node) ||
-    ts.isBindingElement(parent) ||
-    ts.isVariableDeclaration(parent) ||
+    // 束縛名とプロパティ名だけが非参照位置。初期化子は参照として扱う。
+    (ts.isBindingElement(parent) &&
+      (parent.name === node || parent.propertyName === node)) ||
+    (ts.isVariableDeclaration(parent) && parent.name === node) ||
     ts.isImportSpecifier(parent) ||
     ts.isExportSpecifier(parent) ||
     (ts.isLabeledStatement(parent) && parent.label === node)
@@ -451,7 +656,7 @@ const checkBareGlobalReference = (
   if (
     inType ||
     !RESTRICTED_BARE_GLOBALS.has(node.text) ||
-    context.boundNames.has(node.text) ||
+    isBound(context, node.text) ||
     isNonReferencePosition(node)
   ) {
     return
@@ -459,15 +664,17 @@ const checkBareGlobalReference = (
   reportViolation(context, node, 'restricted-global-reference', node.text)
 }
 
-/** AST を再帰走査し、各ノード種別の checker を適用する。 */
-const scanNode = (
+/** ノード種別ごとの checker 群（モジュール境界と as 式の計測）。 */
+const runNodeChecks = (
   context: ScanContext,
   node: ts.Node,
   inType: boolean,
 ): void => {
-  const nowInType = inType || ts.isTypeNode(node)
   if (ts.isImportDeclaration(node)) {
     checkImportDeclaration(context, node)
+  }
+  if (ts.isExportDeclaration(node)) {
+    checkExportDeclaration(context, node)
   }
   if (ts.isAsExpression(node)) {
     const isConstAssertion =
@@ -496,11 +703,28 @@ const scanNode = (
     checkNewExpression(context, node)
   }
   if (ts.isIdentifier(node)) {
-    checkBareGlobalReference(context, node, nowInType)
+    checkBareGlobalReference(context, node, inType)
   }
+}
+
+/** AST を再帰走査し、スコープを積みながら checker を適用する。 */
+const scanNode = (
+  context: ScanContext,
+  node: ts.Node,
+  inType: boolean,
+): void => {
+  const nowInType = inType || ts.isTypeNode(node)
+  const scoped = isScopeNode(node)
+  if (scoped) {
+    context.scopes.push(collectScopeInfo(node))
+  }
+  runNodeChecks(context, node, nowInType)
   ts.forEachChild(node, (child) => {
     scanNode(context, child, nowInType)
   })
+  if (scoped) {
+    context.scopes.pop()
+  }
 }
 
 /** 1 ファイルを走査し、計測値を作る。 */
@@ -513,14 +737,13 @@ const analyzeOneSource = (
   const context: ScanContext = {
     path,
     sourceFile,
-    boundNames: collectBoundNames(sourceFile),
-    globalAliases: collectGlobalAliases(sourceFile),
+    scopes: [],
     reportedPositions: new Set<number>(),
     violations,
     assertionCount: 0,
   }
   scanNode(context, sourceFile, false)
-  const suppressions = measureSuppressions(source)
+  const suppressions = measureSuppressions(sourceFile, source)
   const lines = source.split('\n').length
   return {
     path,

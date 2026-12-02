@@ -26,10 +26,19 @@ export const createFakeSavedTabsSearchHistory = (
     if (!value) {
       return [...entries]
     }
-    entries = [value, ...entries.filter((entry) => entry !== value)].slice(
+    const next = [value, ...entries.filter((entry) => entry !== value)].slice(
       0,
       LIMIT,
     )
+    const changed = JSON.stringify(next) !== JSON.stringify(entries)
+    entries = next
+    if (changed) {
+      // 実 adapter はストレージ変更で listener([]) を呼ぶ（記録では
+      // 削除項目は無い）。履歴が変わらない記録では通知しない。
+      for (const listener of listeners) {
+        listener([])
+      }
+    }
     return [...entries]
   }
 
@@ -37,6 +46,15 @@ export const createFakeSavedTabsSearchHistory = (
     read: async () => [...entries],
     record: async (query) => record(query),
     schedule: async (query, signal) => {
+      // 実 adapter と同じ順序: trim・長さ検証・空文字処理を abort
+      // 判定より先に行う（空文字は現在の履歴をそのまま返す）。
+      const value = query.trim()
+      if (value.length > MAX_LENGTH) {
+        throw new Error('Search history entry is too long')
+      }
+      if (!value) {
+        return [...entries]
+      }
       if (signal.aborted) {
         throw new DOMException(
           'Search history operation cancelled',
