@@ -377,6 +377,25 @@ const evaluateTemplate = (
   return text
 }
 
+/**
+ * map / flatMap コールバックの評価対象の式を返す。ブロック形式は単一の
+ * return 文だけを許可し、if 等の制御フローを含むブロックは、先頭の
+ * return だけでは実行時結果を再現できないため fail closed にする。
+ */
+const callbackBody = (
+  callback: ts.ArrowFunction,
+): ts.Expression | undefined => {
+  if (!ts.isBlock(callback.body)) {
+    return callback.body
+  }
+  const only = callback.body.statements[0]
+  return callback.body.statements.length === 1 &&
+    only &&
+    ts.isReturnStatement(only)
+    ? only.expression
+    : undefined
+}
+
 const evaluateMapCall = (
   node: ts.CallExpression,
   source: ts.SourceFile,
@@ -408,9 +427,10 @@ const evaluateMapCall = (
   if (!parameter || !ts.isIdentifier(parameter.name)) {
     return undefined
   }
-  const body = ts.isBlock(callback.body)
-    ? callback.body.statements.find(ts.isReturnStatement)?.expression
-    : callback.body
+  const body = callbackBody(callback)
+  if (!body) {
+    return undefined
+  }
   const values: CaseValue[] = []
   for (const element of target) {
     const next = new Map(env)
@@ -510,25 +530,85 @@ const requiredCaseIds = (source: ts.SourceFile): string[] | undefined => {
   return ids
 }
 
+/**
+ * オブジェクトリテラルのプロパティを記述順に評価し、key の実効値を返す。
+ * 直接指定と spread の双方で後勝ちとし、解決できない spread は
+ * fail closed として undefined を返す。
+ */
+const effectiveProperty = (
+  properties: ts.NodeArray<ts.ObjectLiteralElementLike>,
+  source: ts.SourceFile,
+  key: string,
+  depth: number,
+): { readonly resolved: boolean; readonly value: unknown } => {
+  let resolved = true
+  let value: unknown
+  for (const item of properties) {
+    if (ts.isSpreadAssignment(item)) {
+      const spread = item.expression
+      let target: ts.ObjectLiteralExpression | undefined
+      if (ts.isObjectLiteralExpression(spread)) {
+        target = spread
+      } else if (ts.isIdentifier(spread)) {
+        target = objectLiteralDeclaration(source, spread.text)
+      }
+      if (!target || depth > 5) {
+        resolved = false
+        continue
+      }
+      const inner = effectiveProperty(target.properties, source, key, depth + 1)
+      if (!inner.resolved) {
+        resolved = false
+      }
+      if (inner.value !== undefined) {
+        value = inner.value
+      }
+      continue
+    }
+    if (
+      ts.isPropertyAssignment(item) &&
+      (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
+      item.name.text === key
+    ) {
+      value = literal(item.initializer, source)
+    }
+  }
+  return { resolved, value }
+}
+
+/** トップレベルの const 宣言からオブジェクトリテラル初期化子を探す。 */
+const objectLiteralDeclaration = (
+  source: ts.SourceFile,
+  name: string,
+): ts.ObjectLiteralExpression | undefined => {
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) {
+      continue
+    }
+    for (const item of statement.declarationList.declarations) {
+      if (
+        ts.isIdentifier(item.name) &&
+        item.name.text === name &&
+        item.initializer &&
+        ts.isObjectLiteralExpression(item.initializer)
+      ) {
+        return item.initializer
+      }
+    }
+  }
+  return undefined
+}
+
 const configProperty = (source: ts.SourceFile, key: string): unknown => {
   const exported = source.statements.find(ts.isExportAssignment)
   const call = exported?.expression
   const argument =
     call && ts.isCallExpression(call) ? call.arguments[0] : undefined
-  const properties =
-    argument && ts.isObjectLiteralExpression(argument)
-      ? argument.properties
-      : []
-  const matches = properties.filter(
-    (item) =>
-      ts.isPropertyAssignment(item) &&
-      ts.isIdentifier(item.name) &&
-      item.name.text === key,
-  )
-  const item = matches[0]
-  return matches.length === 1 && item && ts.isPropertyAssignment(item)
-    ? literal(item.initializer, source)
-    : undefined
+  if (!argument || !ts.isObjectLiteralExpression(argument)) {
+    return undefined
+  }
+  const effective = effectiveProperty(argument.properties, source, key, 0)
+  return effective.resolved ? effective.value : undefined
 }
 
 /** Work 上限とPlaywright設定の弱体化を独立CLIで拒否する。 */

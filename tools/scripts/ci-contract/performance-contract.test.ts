@@ -104,6 +104,61 @@ describe('validatePerformanceSources', () => {
       ]),
     )
   })
+
+  it('rejects a spread that overrides retries after the direct value', () => {
+    const withSpread = configSource.replace(
+      '  workers: 1,\n})',
+      '  workers: 1,\n  ...{ retries: 1 },\n})',
+    )
+    expect(withSpread).not.toBe(configSource)
+    expect(validatePerformanceSources(reportSource, withSpread)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-performance-config' }),
+      ]),
+    )
+  })
+
+  it('rejects a block callback with control flow before its return', () => {
+    const withGuard = reportSource.replace(
+      [
+        "      (['domain', 'custom'] as const).map((mode) => ({",
+        '        id: `' +
+          '$' +
+          '{scenario}/' +
+          '$' +
+          '{size}/' +
+          '$' +
+          '{mode}`,',
+        '        scenario,',
+        '        size,',
+        '        mode,',
+        '      })),',
+      ].join('\n'),
+      [
+        "      (['domain', 'custom'] as const).map((mode) => {",
+        "        if (mode === 'domain') return []",
+        '        return {',
+        '          id: `' +
+          '$' +
+          '{scenario}/' +
+          '$' +
+          '{size}/' +
+          '$' +
+          '{mode}`,',
+        '          scenario,',
+        '          size,',
+        '          mode,',
+        '        }',
+        '      }),',
+      ].join('\n'),
+    )
+    expect(withGuard).not.toBe(reportSource)
+    expect(validatePerformanceSources(withGuard, configSource)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'gate-performance-cases' }),
+      ]),
+    )
+  })
 })
 
 describe('validatePerformanceBaseline', () => {
