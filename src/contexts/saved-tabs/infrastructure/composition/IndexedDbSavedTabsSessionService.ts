@@ -169,6 +169,23 @@ export class IndexedDbSavedTabsSessionService {
     return result
   }
 
+  /** 読み取り用 snapshot 上で実行し、意図しない更新を commit せず拒否する。 */
+  async runQuery<Result>(
+    operation: (
+      state: IndexedDbSavedTabsMutableState,
+    ) => Promise<Result> | Result,
+  ): Promise<Result> {
+    const { savedTabs } =
+      await this.deps.snapshotReaderPort.readVerifiedSavedTabsSnapshot()
+    const source = materializeState(savedTabs)
+    const state = structuredClone(source)
+    const result = await operation(state)
+    if (hasWritePlanChanges(toWritePlan(source, state))) {
+      throw new Error('Read-only Saved Tabs query attempted to mutate state.')
+    }
+    return result
+  }
+
   async runUndoable<Result>(
     operation: (
       state: IndexedDbSavedTabsMutableState,

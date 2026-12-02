@@ -1,6 +1,8 @@
 /* eslint-disable typescript/require-await -- in-memory state adapters preserve asynchronous repository and port contracts */
+import type { SavedTabsQueryDeps } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { CategoryAssignmentPort } from '@/contexts/saved-tabs/application/ports/CategoryAssignmentPort'
 import type { CustomProjectsCommandService } from '@/contexts/saved-tabs/application/ports/CustomProjectsCommandService'
+import type { SavedTabsTabGroupReadPort } from '@/contexts/saved-tabs/application/ports/SavedTabsTabGroupReadPort'
 import type { SavedTabsUseCasesDeps } from '@/contexts/saved-tabs/application/SavedTabsUseCasesDeps'
 import { createCustomProject } from '@/contexts/saved-tabs/domain/entities/CustomProject'
 import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
@@ -888,46 +890,10 @@ export const createNativeSavedTabsPersistenceAdapters = (
         return tabGroupRepository.findAll()
       },
     },
-    savedTabsTabGroupReadPort: {
-      findAll: async () => {
-        const groups = await tabGroupRepository.findAll()
-        const urlsById = new Map(state.urls.map((url) => [url.id, url]))
-        return groups.map((group) => {
-          const categoriesById = new Map(
-            group.collectionCategories.map((category) => [
-              category.id,
-              category,
-            ]),
-          )
-          return {
-            ...group,
-            resolvedUrls: group.memberships.flatMap((membership) => {
-              const url = urlsById.get(membership.urlId)
-              if (!url) {
-                return []
-              }
-              const category = membership.categoryId
-                ? categoriesById.get(membership.categoryId)
-                : undefined
-              return [
-                {
-                  ...(category ? { category: category.name } : {}),
-                  ...(url.favIconUrl ? { favIconUrl: url.favIconUrl } : {}),
-                  ...(url.isFavorite !== undefined
-                    ? { isFavorite: url.isFavorite }
-                    : {}),
-                  id: url.id,
-                  ...(membership.notes ? { notes: membership.notes } : {}),
-                  savedAt: url.lastSavedAt,
-                  title: url.title,
-                  url: url.url,
-                },
-              ]
-            }),
-          }
-        })
-      },
-    },
+    savedTabsTabGroupReadPort: createNativeTabGroupReadPort(
+      state,
+      tabGroupRepository,
+    ),
     setCategoryKeywordsPort: {
       setCategoryKeywords: async (groupId, categoryName, keywords) => {
         const collection = domainCollections(state).find(
@@ -989,3 +955,70 @@ export const createNativeCategoryAssignmentPort = (
     )
   },
 })
+
+const createNativeTabGroupReadPort = (
+  state: IndexedDbSavedTabsMutableState,
+  tabGroupRepository: SavedTabsQueryDeps['tabGroupRepository'],
+): SavedTabsTabGroupReadPort => ({
+  findAll: async () => {
+    const groups = await tabGroupRepository.findAll()
+    const urlsById = new Map(state.urls.map((url) => [url.id, url]))
+    return groups.map((group) => {
+      const categoriesById = new Map(
+        group.collectionCategories.map((category) => [category.id, category]),
+      )
+      return {
+        ...group,
+        resolvedUrls: group.memberships.flatMap((membership) => {
+          const url = urlsById.get(membership.urlId)
+          if (!url) {
+            return []
+          }
+          const category = membership.categoryId
+            ? categoriesById.get(membership.categoryId)
+            : undefined
+          return [
+            {
+              ...(category ? { category: category.name } : {}),
+              ...(url.favIconUrl ? { favIconUrl: url.favIconUrl } : {}),
+              ...(url.isFavorite !== undefined
+                ? { isFavorite: url.isFavorite }
+                : {}),
+              id: url.id,
+              ...(membership.notes ? { notes: membership.notes } : {}),
+              savedAt: url.lastSavedAt,
+              title: url.title,
+              url: url.url,
+            },
+          ]
+        }),
+      }
+    })
+  },
+})
+
+/** Query consumer receives only read methods; no write/notify/browser port is exposed. */
+export const createNativeSavedTabsQueryAdapters = (
+  state: IndexedDbSavedTabsMutableState,
+  userSettingsRepository: SavedTabsQueryDeps['userSettingsRepository'],
+): SavedTabsQueryDeps => {
+  const groups = createTabGroupRepository(state)
+  const projects = createCustomProjectRepository(state)
+  const categories = createParentCategoryRepository(state)
+  const urls = createUrlRecordRepository(state)
+  return {
+    tabGroupRepository: { findAll: groups.findAll },
+    customProjectRepository: {
+      findAll: projects.findAll,
+      findOrder: projects.findOrder,
+      ...(projects.findAllRaw ? { findAllRaw: projects.findAllRaw } : {}),
+    },
+    parentCategoryRepository: { findAll: categories.findAll },
+    urlRecordRepository: {
+      findAll: urls.findAll,
+      ...(urls.findAllRaw ? { findAllRaw: urls.findAllRaw } : {}),
+    },
+    userSettingsRepository: { findAll: userSettingsRepository.findAll },
+    savedTabsTabGroupReadPort: createNativeTabGroupReadPort(state, groups),
+  }
+}
