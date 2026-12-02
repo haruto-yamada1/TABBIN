@@ -202,6 +202,15 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
+      name: 'public-api re-export of composition wiring',
+      rule: 'no-public-api-to-outer-layer',
+      files: {
+        'src/app/composition/root.ts': 'export const root = 1\n',
+        'src/contexts/foo/public-api.ts':
+          "export { root } from '../../app/composition/root'\n",
+      },
+    },
+    {
       name: 'public-api re-export of another context internal',
       rule: 'no-foo-to-other-context-internal',
       files: {
@@ -224,6 +233,23 @@ describe('dependency-cruiser architecture rules', () => {
       files: {
         'src/features/other/thing.ts': 'export const thing = 1\n',
         'src/constants/aiChatTools.ts': "import '../features/other/thing'\n",
+      },
+    },
+    {
+      name: 'baselined aiChatTools dependencies on an unrecorded i18n file',
+      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      files: {
+        'src/features/i18n/lib/other.ts': 'export const other = 1\n',
+        'src/constants/aiChatTools.ts': "import '../features/i18n/lib/other'\n",
+      },
+    },
+    {
+      name: 'approved pure shared jsonValue dependencies on a business context',
+      rule: 'no-pure-shared-to-business',
+      files: {
+        'src/contexts/foo/domain/entity.ts': 'export const entity = 1\n',
+        'src/lib/persistence/jsonValue.ts':
+          "import '../../contexts/foo/domain/entity'\n",
       },
     },
     {

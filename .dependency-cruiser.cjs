@@ -428,10 +428,12 @@ module.exports = {
     {
       name: 'no-public-api-to-outer-layer',
       comment:
-        'A context public-api.ts may re-export only domain and application surfaces, never infrastructure or presentation implementations (issue #1192)',
+        'A context public-api.ts may re-export only domain and application surfaces, never infrastructure or presentation implementations, and never the composition or entrypoint wiring layers (issue #1192)',
       severity: 'error',
       from: { path: String.raw`^src/contexts/[^/]+/public-api\.ts$` },
-      to: { path: '^src/contexts/[^/]+/(infrastructure|presentation)/' },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/(infrastructure|presentation)/|^src/(app/composition|entrypoints)/`,
+      },
     },
     {
       name: 'no-pure-shared-to-business',
@@ -439,7 +441,7 @@ module.exports = {
         'Pure shared code (utils, types, constants, hooks) must not depend on business contexts or features (issue #1192)',
       severity: 'error',
       from: {
-        path: '^src/(utils|types|constants|hooks)/',
+        path: String.raw`^src/(utils|types|constants|hooks)/|^src/lib/persistence/jsonValue\.ts$`,
         // Baselined exception (issue #1196): aiChatTools constants read
         // i18n messages until ai-chat becomes a context. Recorded in
         // src/lib/architecture/architecture-exception-baseline.ts and
@@ -456,7 +458,13 @@ module.exports = {
       from: { path: String.raw`^src/constants/aiChatTools\.ts$` },
       to: {
         path: '^src/(contexts|features)/',
-        pathNot: ['^src/features/i18n/'],
+        // Bounded to the two baselined files recorded in
+        // architecture-exception-baseline.ts; any other i18n file is a
+        // violation until it is recorded there.
+        pathNot: [
+          String.raw`^src/features/i18n/lib/language\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
       },
     },
     {
