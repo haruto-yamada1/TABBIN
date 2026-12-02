@@ -50,17 +50,20 @@ export const createConversationHistoryService = <
       conversations,
       interruptedMessage,
     })
-    const first = normalized.conversations[0]
-    if (!first) {
-      throw new Error('Normalized conversation history must not be empty')
-    }
+    // conversations は上の分岐で 1 件以上が保証され、正規化は件数・順序・ID を
+    // 変えないため、先頭要素の ID が必ず fallback になる。
+    const firstId = normalized.conversations.reduce(
+      (fallback, conversation) =>
+        fallback === '' ? conversation.id : fallback,
+      '',
+    )
     const activeConversationId =
       typeof stored.activeConversationId === 'string' &&
       normalized.conversations.some(
         (conversation) => conversation.id === stored.activeConversationId,
       )
         ? stored.activeConversationId
-        : first.id
+        : firstId
     if (normalized.hasChanges) {
       await deps.repository.replace({
         activeConversationId,
