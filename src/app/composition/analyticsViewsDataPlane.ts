@@ -1,8 +1,9 @@
-import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
+import type { OwnedPersistenceSnapshotReader } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import type {
   PersistenceJsonRecord,
-  PersistenceV2UnitOfWorkPort,
+  OwnedPersistenceUnitOfWork,
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import { restrictPersistenceUnitOfWork } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
 import { createNotifyingPersistenceV2UnitOfWork } from '@/contexts/saved-tabs/infrastructure/composition/createNotifyingPersistenceV2UnitOfWork'
@@ -41,8 +42,8 @@ const createIndexedDbAnalyticsViewsDataPlane = ({
   reader,
   unitOfWork,
 }: {
-  reader: Pick<PersistenceV2SnapshotReaderPort, 'readConsistentSnapshot'>
-  unitOfWork: Pick<PersistenceV2UnitOfWorkPort, 'commit'>
+  reader: OwnedPersistenceSnapshotReader<'analyticsViews'>
+  unitOfWork: OwnedPersistenceUnitOfWork<'analyticsViews'>
 }): AnalyticsViewsDataPlane => ({
   readValues: async () => {
     const snapshot = await reader.readConsistentSnapshot()
@@ -103,7 +104,12 @@ const createProductionIndexedDbDataPlane = (): AnalyticsViewsDataPlane => {
       runtime.operationGate,
     ),
   })
-  return createIndexedDbAnalyticsViewsDataPlane({ reader, unitOfWork })
+  return createIndexedDbAnalyticsViewsDataPlane({
+    reader: {
+      readConsistentSnapshot: async () => reader.readAnalyticsViewsSnapshot(),
+    },
+    unitOfWork: restrictPersistenceUnitOfWork(unitOfWork, ['analyticsViews']),
+  })
 }
 
 let productionDataPlane: AnalyticsViewsDataPlane | undefined

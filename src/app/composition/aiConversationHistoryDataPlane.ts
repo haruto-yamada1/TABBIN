@@ -1,9 +1,10 @@
-import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
+import type { OwnedPersistenceSnapshotReader } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import type {
   PersistenceJsonRecord,
   PersistenceMessageRecord,
-  PersistenceV2UnitOfWorkPort,
+  OwnedPersistenceUnitOfWork,
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import { restrictPersistenceUnitOfWork } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
 import { createNotifyingPersistenceV2UnitOfWork } from '@/contexts/saved-tabs/infrastructure/composition/createNotifyingPersistenceV2UnitOfWork'
@@ -269,12 +270,9 @@ const createIndexedDbAiConversationHistoryDataPlane = ({
   selectionStorage,
   unitOfWork,
 }: {
-  readonly reader: Pick<
-    PersistenceV2SnapshotReaderPort,
-    'readConsistentSnapshot'
-  >
+  readonly reader: OwnedPersistenceSnapshotReader<'conversations' | 'messages'>
   readonly selectionStorage: AiConversationHistoryStorage
-  readonly unitOfWork: Pick<PersistenceV2UnitOfWorkPort, 'commit'>
+  readonly unitOfWork: OwnedPersistenceUnitOfWork<'conversations' | 'messages'>
 }): AiConversationHistoryDataPlane => ({
   read: async () => {
     const [snapshot, selection] = await Promise.all([
@@ -345,11 +343,15 @@ const createIndexedDbAiConversationHistoryDataPlane = ({
 const createProductionIndexedDbDataPlane =
   (): AiConversationHistoryDataPlane => {
     const runtime = getPersistenceBootstrapRuntime()
+    const snapshotReader = new IndexedDbPersistenceSnapshotReader(
+      runtime.connectionManager,
+      runtime.operationGate,
+    )
     return createIndexedDbAiConversationHistoryDataPlane({
-      reader: new IndexedDbPersistenceSnapshotReader(
-        runtime.connectionManager,
-        runtime.operationGate,
-      ),
+      reader: {
+        readConsistentSnapshot: async () =>
+          snapshotReader.readAiConversationSnapshot(),
+      },
       selectionStorage: {
         get: async (keys) =>
           getChromeStorageLocal()?.get(
@@ -357,20 +359,23 @@ const createProductionIndexedDbDataPlane =
           ) ?? {},
         set: async (values) => getChromeStorageLocal()?.set(values),
       },
-      unitOfWork: createNotifyingPersistenceV2UnitOfWork({
-        changePort: createBroadcastChannelPersistenceChangeAdapter(),
-        idGenerator: createSystemIdGenerator(),
-        onNotificationFailure: (diagnostic) => {
-          logger.error(
-            'persistence_notification_failed_after_commit',
-            diagnostic,
-          )
-        },
-        unitOfWork: new IndexedDbPersistenceUnitOfWork(
-          runtime.connectionManager,
-          runtime.operationGate,
-        ),
-      }),
+      unitOfWork: restrictPersistenceUnitOfWork(
+        createNotifyingPersistenceV2UnitOfWork({
+          changePort: createBroadcastChannelPersistenceChangeAdapter(),
+          idGenerator: createSystemIdGenerator(),
+          onNotificationFailure: (diagnostic) => {
+            logger.error(
+              'persistence_notification_failed_after_commit',
+              diagnostic,
+            )
+          },
+          unitOfWork: new IndexedDbPersistenceUnitOfWork(
+            runtime.connectionManager,
+            runtime.operationGate,
+          ),
+        }),
+        ['conversations', 'messages'],
+      ),
     })
   }
 

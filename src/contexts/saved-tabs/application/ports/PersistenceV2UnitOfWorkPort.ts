@@ -92,3 +92,54 @@ export type PersistenceV2UnitOfWorkPort = {
   ) => Promise<PersistenceCommitResult>
   readonly readRevision: () => Promise<number>
 }
+
+/** Context 所有の store 以外は commit の入力型に含めない。 */
+export type OwnedPersistenceUnitOfWork<
+  Key extends keyof PersistenceV2WritePlan,
+> = {
+  readonly commit: (
+    plan: Pick<PersistenceV2WritePlan, Key> &
+      Readonly<
+        Partial<Record<Exclude<keyof PersistenceV2WritePlan, Key>, never>>
+      >,
+    options?: PersistenceCommitOptions,
+  ) => Promise<PersistenceCommitResult>
+}
+
+/**
+ * 所有権で制限した writer。型を迂回した呼出も実行前に拒否する。
+ * @example restrictPersistenceUnitOfWork(unitOfWork, ['analyticsViews'])
+ */
+export const restrictPersistenceUnitOfWork = <
+  Key extends keyof PersistenceV2WritePlan,
+>(
+  unitOfWork: Pick<PersistenceV2UnitOfWorkPort, 'commit'>,
+  keys: readonly Key[],
+): OwnedPersistenceUnitOfWork<Key> => {
+  const allowed = new Set<PropertyKey>(keys)
+  return {
+    commit: async (plan, options) => {
+      // 検査と委譲の対象を一致させるため、先に plan の全 own key（非列挙・
+      // symbol を含む）と値を新しいオブジェクトへ複製する。検査後に元の
+      // plan が変更されても、書き込み対象はこの複製から変わらない。
+      const snapshot: PersistenceV2WritePlan = {}
+      for (const key of Reflect.ownKeys(plan)) {
+        const descriptor = Object.getOwnPropertyDescriptor(plan, key)
+        Reflect.set(snapshot, key, descriptor?.value)
+      }
+      if (Reflect.ownKeys(snapshot).some((key) => !allowed.has(key))) {
+        throw new TypeError('Persistence write outside the owned stores.')
+      }
+      // commit 実装は plan[key] で読み取るため、プロトタイプから継承された
+      // store キーも委譲前に拒否する（own key 検査だけでは迂回できる）。
+      let prototype: object | null = Reflect.getPrototypeOf(plan)
+      while (prototype !== null && prototype !== Object.prototype) {
+        if (Reflect.ownKeys(prototype).some((key) => !allowed.has(key))) {
+          throw new TypeError('Persistence write outside the owned stores.')
+        }
+        prototype = Reflect.getPrototypeOf(prototype)
+      }
+      return unitOfWork.commit(snapshot, options)
+    },
+  }
+}

@@ -67,6 +67,12 @@ transactionally. Settings are written through their dedicated Chrome port.
 A failed snapshot capture blocks overwrite; recovery never reads old Chrome
 domain records.
 
+## Context ownership (#1194)
+
+Saved Tabs owns URLs, collections, memberships, categories, groups and expired URL recovery. AI Chat owns conversations, messages and device-local active selection. Analytics owns saved view records; its Saved Tabs read model is not a writer. Settings owns user settings and device-local preferences. Backup/recovery is the only cross-context whole-model replacement coordinator; it retains the existing recovery gate and versioned snapshot contract.
+
+AI Chat and Analytics normal reads use dedicated IndexedDB transactions scoped to their own stores and the shared revision. The whole logical snapshot remains reserved for backup and recovery. The typed owned writer and runtime key guard prevent these two DataPlanes from committing other stores, including when a caller bypasses the TypeScript boundary. The common transaction, revision and notification infrastructure is shared; schema and lock identity do not change.
+
 ## Current writer inventory
 
 Review reminders are opt-in control state independent of auto-delete settings.
