@@ -121,7 +121,31 @@ export default defineConfig({
           lines: 95,
         },
         // Background service logic — alarms, notifications, expired tabs.
+        'src/contexts/extension-runtime/domain/capturePlan.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/dragPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/expiryPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/lib/background/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/**': {
           statements: 95,
           branches: 90,
           functions: 95,
