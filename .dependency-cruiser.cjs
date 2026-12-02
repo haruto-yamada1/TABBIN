@@ -59,6 +59,130 @@ const noCrossContextRules = getContextNames().map((contextName) => {
   }
 })
 
+// ──────────────────────────────────────────────────────────────────────
+// Dependency allowlist (issue #1192)
+//
+// Domain / application layers are allowlisted: a production file in those
+// layers may depend only on the targets listed in the rule's pathNot.
+// Everything else under src/ is an error. The full matrix, the pure-shared
+// approval criteria and the exception baseline live in
+// docs/adr/0006-dependency-allowlist.md and
+// src/lib/architecture/architecture-exception-baseline.ts.
+//
+// Test / story / fixture files are out of scope for the allowlist rules
+// (tests legitimately wire the whole graph); dedicated test rules such as
+// no-presentation-tests-to-domain still apply to them.
+// ──────────────────────────────────────────────────────────────────────
+const nonProductionPathNot = [
+  String.raw`\.(test|spec)\.(ts|tsx|js|jsx)$`,
+  String.raw`\.stories\.(ts|tsx|js|jsx)$`,
+  String.raw`\.fixture\.(ts|tsx|js|jsx)$`,
+  '/testing/',
+]
+
+// Pure shared targets approved for domain / application (reviewed in
+// ADR 0006: type-only or pure functions, no runtime side effects, no
+// dependency back into business code).
+const approvedPureSharedPatterns = [
+  String.raw`^src/lib/persistence/jsonValue\.ts$`,
+  String.raw`^src/constants/fontSize\.ts$`,
+  String.raw`^src/types/background\.ts$`,
+  String.raw`^src/utils/handlePromiseSettlement\.ts$`,
+]
+
+const publicApiPattern = String.raw`^src/contexts/[^/]+/public-api\.ts$`
+const sharedKernelPattern = '^src/contexts/shared/'
+
+// Individual migration exceptions to the domain allowlist. Every entry
+// must also be recorded in
+// src/lib/architecture/architecture-exception-baseline.ts with a reason,
+// an owner, an expiry date and a follow-up issue; the baseline test
+// fails when the two drift apart.
+const domainAllowlistExceptions = [
+  {
+    context: 'saved-tabs',
+    file: 'domain/services/UserSettingsDefaults.ts',
+    allowedTargets: [
+      String.raw`^src/features/ai-chat/lib/systemPromptPresets\.ts$`,
+      String.raw`^src/lib/storage/zod-storage\.ts$`,
+    ],
+  },
+]
+
+/** @param {{ context: string, file: string }} exception */
+const exceptionFilePattern = (exception) =>
+  `^src/contexts/${escapeRegExp(exception.context)}/${exception.file.replaceAll('.', String.raw`\.`)}$`
+
+const businessContextNames = getContextNames().filter(
+  (contextName) => contextName !== 'shared',
+)
+
+const noDomainAllowlistRules = businessContextNames.flatMap((contextName) => {
+  const escapedContextName = escapeRegExp(contextName)
+  const exceptions = domainAllowlistExceptions.filter(
+    (exception) => exception.context === contextName,
+  )
+  const allowedTargets = [
+    `^src/contexts/${escapedContextName}/domain/`,
+    sharedKernelPattern,
+    ...approvedPureSharedPatterns,
+  ]
+
+  return [
+    {
+      name: `no-${contextName}-domain-outside-allowlist`,
+      comment: `${contextName} domain may depend only on its own domain, the shared kernel and approved pure shared (issue #1192)`,
+      severity: 'error',
+      from: {
+        path: `^src/contexts/${escapedContextName}/domain/`,
+        pathNot: [
+          ...nonProductionPathNot,
+          ...exceptions.map(exceptionFilePattern),
+        ],
+      },
+      to: { path: '^src/', pathNot: allowedTargets },
+    },
+    ...exceptions.map((exception) => ({
+      name: `no-${contextName}-domain-outside-allowlist-exception-${(
+        exception.file.split('/').at(-1) ?? ''
+      )
+        .replace(/\.ts$/u, '')
+        .replaceAll(/([a-z0-9])([A-Z])/gu, '$1-$2')
+        .toLowerCase()}`,
+      comment: `Baselined domain allowlist exception for ${exception.file}; see architecture-exception-baseline.ts (issue #1192)`,
+      severity: 'error',
+      from: { path: exceptionFilePattern(exception) },
+      to: {
+        path: '^src/',
+        pathNot: [...allowedTargets, ...exception.allowedTargets],
+      },
+    })),
+  ]
+})
+
+const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
+  const escapedContextName = escapeRegExp(contextName)
+
+  return {
+    name: `no-${contextName}-application-outside-allowlist`,
+    comment: `${contextName} application may depend only on its own domain/application, other contexts' public APIs, the shared kernel and approved pure shared (issue #1192)`,
+    severity: 'error',
+    from: {
+      path: `^src/contexts/${escapedContextName}/application/`,
+      pathNot: nonProductionPathNot,
+    },
+    to: {
+      path: '^src/',
+      pathNot: [
+        `^src/contexts/${escapedContextName}/(domain|application)/`,
+        publicApiPattern,
+        sharedKernelPattern,
+        ...approvedPureSharedPatterns,
+      ],
+    },
+  }
+})
+
 module.exports = {
   forbidden: [
     {
@@ -247,6 +371,134 @@ module.exports = {
         path: String.raw`^src/contexts/[^/]+/presentation/.*\.(test|spec)\.(ts|tsx)$`,
       },
       to: { path: '^src/contexts/[^/]+/domain/' },
+    },
+    {
+      name: 'no-inner-layer-to-composition-or-entrypoints',
+      comment:
+        'Domain and application must not reach outer wiring or runtime entrypoints',
+      severity: 'error',
+      from: {
+        path: '^src/(contexts/[^/]+|features/academy)/(domain|application)/',
+        // Baselined exception (issue #1195): this Academy integration test
+        // intentionally wires the production practice composition. Recorded
+        // in src/lib/architecture/architecture-exception-baseline.ts.
+        pathNot: [
+          String.raw`^src/features/academy/application/lib/domainPracticeAssessment\.test\.ts$`,
+        ],
+      },
+      to: { path: '^src/(app/composition|entrypoints)/' },
+    },
+    {
+      name: 'no-academy-domain-outside-allowlist',
+      comment:
+        'Legacy Academy domain may depend only on its own domain, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
+      severity: 'error',
+      from: {
+        path: '^src/features/academy/domain/',
+        pathNot: nonProductionPathNot,
+      },
+      to: {
+        path: '^src/',
+        pathNot: [
+          '^src/features/academy/domain/',
+          sharedKernelPattern,
+          ...approvedPureSharedPatterns,
+        ],
+      },
+    },
+    {
+      name: 'no-academy-application-outside-allowlist',
+      comment:
+        'Legacy Academy application may depend only on its own domain/application, context public APIs, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
+      severity: 'error',
+      from: {
+        path: '^src/features/academy/application/',
+        pathNot: nonProductionPathNot,
+      },
+      to: {
+        path: '^src/',
+        pathNot: [
+          '^src/features/academy/(domain|application)/',
+          publicApiPattern,
+          sharedKernelPattern,
+          ...approvedPureSharedPatterns,
+        ],
+      },
+    },
+    {
+      name: 'no-public-api-to-outer-layer',
+      comment:
+        'A context public-api.ts may re-export only domain and application surfaces, never infrastructure or presentation implementations, and never the composition or entrypoint wiring layers (issue #1192)',
+      severity: 'error',
+      from: { path: String.raw`^src/contexts/[^/]+/public-api\.ts$` },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/(infrastructure|presentation)/|^src/(app/composition|entrypoints)/`,
+      },
+    },
+    {
+      name: 'no-pure-shared-to-business',
+      comment:
+        'Pure shared code (utils, types, constants, hooks) must not depend on business contexts or features (issue #1192)',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/(utils|types|constants|hooks)/|^src/lib/persistence/jsonValue\.ts$`,
+        // Baselined exception (issue #1196): aiChatTools constants read
+        // i18n messages until ai-chat becomes a context. Recorded in
+        // src/lib/architecture/architecture-exception-baseline.ts and
+        // bounded by no-ai-chat-tools-to-business-outside-i18n below.
+        pathNot: [String.raw`^src/constants/aiChatTools\.ts$`],
+      },
+      to: { path: '^src/(contexts|features)/' },
+    },
+    {
+      name: 'no-ai-chat-tools-to-business-outside-i18n',
+      comment:
+        'Baselined exception bound: aiChatTools may depend only on the i18n feature until ai-chat becomes a context (issues #1192, #1196)',
+      severity: 'error',
+      from: { path: String.raw`^src/constants/aiChatTools\.ts$` },
+      to: {
+        path: '^src/(contexts|features)/',
+        // Bounded to the two baselined files recorded in
+        // architecture-exception-baseline.ts; any other i18n file is a
+        // violation until it is recorded there.
+        pathNot: [
+          String.raw`^src/features/i18n/lib/language\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
+      },
+    },
+    {
+      name: 'no-production-to-test-fixtures',
+      comment:
+        'Production code must not depend on test support, testing helpers or fixture files (issue #1192)',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [...nonProductionPathNot, '^src/test/'],
+      },
+      to: {
+        path: String.raw`^src/test/|/testing/|\.(test|spec|fixture)\.(ts|tsx|js|jsx)$`,
+      },
+    },
+    ...noDomainAllowlistRules,
+    ...noApplicationAllowlistRules,
+    {
+      name: 'no-context-shared-to-business-context',
+      comment:
+        'The shared kernel cannot depend on a business context, even its public API',
+      severity: 'error',
+      from: { path: '^src/contexts/shared/' },
+      to: { path: '^src/contexts/(?!shared/)[^/]+/' },
+    },
+    {
+      name: 'no-academy-domain-to-outer-layer',
+      comment:
+        'Legacy Academy domain must remain independent of outer layers during migration',
+      severity: 'error',
+      from: { path: '^src/features/academy/domain/' },
+      to: {
+        path: '^src/features/academy/(application|infrastructure|presentation)/',
+      },
     },
     ...noCrossContextRules,
   ],
