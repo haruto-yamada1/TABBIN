@@ -9,6 +9,7 @@ import type { GetCustomProjectOrderQuery } from '@/contexts/saved-tabs/applicati
 import type { GetCustomProjectRawsQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectRawsQuery'
 import type { GetCustomProjectsQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectsQuery'
 import type { GetCustomProjectUndoSnapshotQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
+import type { SavedTabsProjectCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type { AddCategoryToCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/AddCategoryToCustomProjectUseCase'
 import type { AddUrlToCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/AddUrlToCustomProjectUseCase'
 import type { CreateCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/CreateCustomProjectUseCase'
@@ -30,74 +31,6 @@ import type {
   SavedTabsProjectKeywordSettingsDto as ProjectKeywordSettings,
 } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
-const asyncNoopCreate: CreateCustomProjectUseCase = () => {
-  throw new Error('createCustomProjectUseCase is not provided')
-}
-const asyncNoopDelete: DeleteCustomProjectUseCase = () => {
-  throw new Error('deleteCustomProjectUseCase is not provided')
-}
-const asyncNoopRename: UpdateCustomProjectNameUseCase = () => {
-  throw new Error('updateCustomProjectNameUseCase is not provided')
-}
-const asyncNoopSaveOrder: SaveCustomProjectOrderUseCase = () => {
-  throw new Error('saveCustomProjectOrderUseCase is not provided')
-}
-const asyncNoopRestore: RestoreCustomProjectsSnapshotUseCase = () => {
-  throw new Error('restoreCustomProjectsSnapshotUseCase is not provided')
-}
-const asyncNoopGetCustomProjects: GetCustomProjectsQuery = () => {
-  throw new Error('getCustomProjectsQuery is not provided')
-}
-const asyncNoopGetCustomProjectOrder: GetCustomProjectOrderQuery = () => {
-  throw new Error('getCustomProjectOrderQuery is not provided')
-}
-const asyncNoopGetCustomProjectUndoSnapshot: GetCustomProjectUndoSnapshotQuery =
-  () => {
-    throw new Error('getCustomProjectUndoSnapshotQuery is not provided')
-  }
-const asyncNoopGetCustomProjectRaws: GetCustomProjectRawsQuery = () => {
-  throw new Error('getCustomProjectRawsQuery is not provided')
-}
-const asyncNoopAddUrlToCustomProject: AddUrlToCustomProjectUseCase = () => {
-  throw new Error('addUrlToCustomProjectUseCase is not provided')
-}
-const asyncNoopRemoveUrlFromCustomProject: RemoveUrlFromCustomProjectUseCase =
-  () => {
-    throw new Error('removeUrlFromCustomProjectUseCase is not provided')
-  }
-const asyncNoopRemoveUrlsFromCustomProject: RemoveUrlsFromCustomProjectUseCase =
-  () => {
-    throw new Error('removeUrlsFromCustomProjectUseCase is not provided')
-  }
-const asyncNoopSetCustomProjectUrlCategory: SetCustomProjectUrlCategoryUseCase =
-  () => {
-    throw new Error('setCustomProjectUrlCategoryUseCase is not provided')
-  }
-const asyncNoopUpdateCustomProjectCategoryOrder: UpdateCustomProjectCategoryOrderUseCase =
-  () => {
-    throw new Error('updateCustomProjectCategoryOrderUseCase is not provided')
-  }
-const asyncNoopReorderCustomProjectUrls: ReorderCustomProjectUrlsUseCase =
-  () => {
-    throw new Error('reorderCustomProjectUrlsUseCase is not provided')
-  }
-const asyncNoopRenameCustomProjectCategory: RenameCustomProjectCategoryUseCase =
-  () => {
-    throw new Error('renameCustomProjectCategoryUseCase is not provided')
-  }
-const asyncNoopUpdateCustomProjectKeywords: UpdateCustomProjectKeywordsUseCase =
-  () => {
-    throw new Error('updateCustomProjectKeywordsUseCase is not provided')
-  }
-const asyncNoopAddCategoryToCustomProject: AddCategoryToCustomProjectUseCase =
-  () => {
-    throw new Error('addCategoryToCustomProjectUseCase is not provided')
-  }
-const asyncNoopRemoveCategoryFromCustomProject: RemoveCategoryFromCustomProjectUseCase =
-  () => {
-    throw new Error('removeCategoryFromCustomProjectUseCase is not provided')
-  }
-
 /**
  * 選択削除の 1 項目。`SavedTabSelectionItem` と同形だが、この層から
  * presentation の選択ストアへ依存を増やさないため構造的に定義する。
@@ -106,6 +39,12 @@ type SelectedUrlItem = {
   readonly groupId: string
   readonly title: string
   readonly url: string
+}
+
+/** `useProjectManagement` の名前付き依存。必須 capability は必須型で表す。 */
+type UseProjectManagementDeps = {
+  readonly useCases: SavedTabsProjectCapability
+  readonly initialViewMode?: ViewMode
 }
 
 /** UseProjectManagement フックの戻り値型 */
@@ -269,28 +208,7 @@ export type {
   UpdateCustomProjectNameUseCase,
 }
 
-export type { UseProjectManagementReturn }
-export {
-  asyncNoopAddCategoryToCustomProject,
-  asyncNoopAddUrlToCustomProject,
-  asyncNoopCreate,
-  asyncNoopDelete,
-  asyncNoopGetCustomProjectOrder,
-  asyncNoopGetCustomProjectRaws,
-  asyncNoopGetCustomProjects,
-  asyncNoopGetCustomProjectUndoSnapshot,
-  asyncNoopRemoveCategoryFromCustomProject,
-  asyncNoopRemoveUrlFromCustomProject,
-  asyncNoopRemoveUrlsFromCustomProject,
-  asyncNoopRename,
-  asyncNoopRenameCustomProjectCategory,
-  asyncNoopReorderCustomProjectUrls,
-  asyncNoopRestore,
-  asyncNoopSaveOrder,
-  asyncNoopSetCustomProjectUrlCategory,
-  asyncNoopUpdateCustomProjectCategoryOrder,
-  asyncNoopUpdateCustomProjectKeywords,
-}
+export type { UseProjectManagementDeps, UseProjectManagementReturn }
 
 export {
   showCustomProjectDeleteUndoToast,
