@@ -10,7 +10,7 @@ export type {
   AnalyticsReadPorts,
   AnalyticsViewsDataPlane,
 } from './application/ports/AnalyticsReadPorts'
-export { createLoadAnalyticsRecordsQuery } from './application/queries/loadAnalyticsRecords'
+export { createLoadAnalyticsRecordsQuery } from './application/queries/loadAnalyticsRecordsQuery'
 export {
   createSavedAnalyticsViewsService,
   createSavedAnalyticsViewWithIdentity,

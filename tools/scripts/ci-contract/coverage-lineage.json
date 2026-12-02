@@ -3,7 +3,7 @@
   "origins": {
     "storage": [
       "src/contexts/analytics/application/ports/AnalyticsReadPorts.ts",
-      "src/contexts/analytics/application/queries/loadAnalyticsRecords.ts",
+      "src/contexts/analytics/application/queries/loadAnalyticsRecordsQuery.ts",
       "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
       "src/contexts/analytics/domain/analytics.ts",
       "src/contexts/analytics/domain/analyticsHealth.ts",

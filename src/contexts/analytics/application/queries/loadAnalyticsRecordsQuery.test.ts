@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { SavedTabsAnalyticsRecord } from '@/contexts/analytics/domain/analyticsRecords'
 
-import { createLoadAnalyticsRecordsQuery } from './loadAnalyticsRecords'
+import { createLoadAnalyticsRecordsQuery } from './loadAnalyticsRecordsQuery'
 
 describe('Analytics read query', () => {
   it('uses only projection and settings, filtering excluded URLs', async () => {
