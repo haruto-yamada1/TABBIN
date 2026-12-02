@@ -239,6 +239,7 @@
       "src/contexts/saved-tabs/application/errors/PersistenceUnavailableError.ts",
       "src/contexts/saved-tabs/application/errors/SavedTabsOrganizationError.ts",
       "src/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError.ts",
+      "src/contexts/saved-tabs/application/errors/classifySavedTabsFailure.ts",
       "src/contexts/saved-tabs/application/errors/hasSavedTabsDomainErrorCode.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsCustomProjectRawSnapshotMapper.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsDtosMapper.ts",
