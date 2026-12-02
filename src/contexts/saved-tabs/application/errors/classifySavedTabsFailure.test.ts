@@ -78,6 +78,19 @@ describe('classifySavedTabsFailure', () => {
     ).toStrictEqual({ kind: 'unavailable', retry: 'after-resolution' })
   })
 
+  it('classifies a persistence error with an unknown runtime code as unknown', () => {
+    const forged = new PersistenceUnavailableError(
+      'PERSISTENCE_COORDINATION_UNAVAILABLE',
+    )
+    Object.defineProperty(forged, 'code', {
+      value: 'PERSISTENCE_FUTURE_CODE',
+    })
+    expect(classifySavedTabsFailure(forged)).toStrictEqual({
+      kind: 'unknown',
+      retry: 'reconcile-first',
+    })
+  })
+
   it('does not expose opened, failed or cancelled URLs or allow blind replay', () => {
     const error = new UrlOpeningPostProcessingError(
       ['https://example.test/private'],

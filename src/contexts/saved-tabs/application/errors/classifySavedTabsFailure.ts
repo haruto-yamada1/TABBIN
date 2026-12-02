@@ -1,3 +1,4 @@
+import type { PersistenceBootstrapErrorCode } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 import type { SavedTabsDomainErrorCode } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 
@@ -51,6 +52,11 @@ const organizationKinds: Record<SavedTabsOrganizationErrorCode, FailureKind> = {
   SESSION_CAPACITY: 'unavailable',
 }
 
+const persistenceKinds: Record<PersistenceBootstrapErrorCode, FailureKind> = {
+  PERSISTENCE_COORDINATION_UNAVAILABLE: 'unavailable',
+  PERSISTENCE_RECOVERY_REQUIRED: 'unavailable',
+}
+
 const browserKinds: Record<BrowserOpenFailureReason, FailureKind> = {
   permission: 'permission',
   restrictedUrl: 'invalid-input',
@@ -85,7 +91,7 @@ const classifyKind = (error: unknown): FailureKind => {
     return browserKinds[error.reason]
   }
   if (error instanceof PersistenceUnavailableError) {
-    return 'unavailable'
+    return persistenceKinds[error.code]
   }
   return 'unknown'
 }
