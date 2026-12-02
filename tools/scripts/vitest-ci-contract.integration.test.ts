@@ -332,6 +332,41 @@ void describe('independent Vitest CI contract', () => {
     drop('e2e/options.extension.spec.ts', '[gate-playwright-release]')
   })
 
+  void it('rejects exported overrides and testIgnore exclusions at the actual CLI', () => {
+    // defaults の承認値を export 側で上書きすると、実効対象が変わる。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace("  testMatch: '**/academy-*.extension.spec.ts',\n", '')
+          .replace(
+            'export default defineConfig({',
+            [
+              'const defaults = {',
+              "  testDir: './e2e',",
+              "  testMatch: '**/academy-*.extension.spec.ts',",
+              '}',
+              'export default defineConfig({',
+              '  ...defaults,',
+              "  testMatch: '**/academy-fixtures.extension.spec.ts',",
+            ].join('\n'),
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    // testIgnore で必須対象を1件だけ除外しても拒否する。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          "  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: '**/academy-ui.extension.spec.ts',",
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+  })
+
   void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
     // G7: writer inventory の配線が quality:check から外れる。
     editFile(

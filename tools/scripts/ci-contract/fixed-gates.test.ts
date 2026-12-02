@@ -206,10 +206,58 @@ describe('required workflow execution', () => {
       ...academyTargets,
       ...releaseTargets,
     ])
-    expect(complete).not.toEqual(
+    // 両診断コードそれぞれが存在しないことを個別に検査する
+    // （arrayContaining の否定では片方だけの誤診断を検出できない）。
+    expect(
+      complete.filter(
+        (issue) =>
+          issue.code === 'gate-playwright-academy' ||
+          issue.code === 'gate-playwright-release',
+      ),
+    ).toEqual([])
+  })
+
+  it('rejects an exported config that overrides approved defaults', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const defaults = {',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        '}',
+        'export default defineConfig({',
+        '  ...defaults,',
+        "  testMatch: '**/academy-fixtures.extension.spec.ts',",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files, [...academyTargets])).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: 'gate-playwright-academy' }),
-        expect.objectContaining({ code: 'gate-playwright-release' }),
+      ]),
+    )
+  })
+
+  it('rejects a testIgnore that excludes exactly one required target', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        "  testIgnore: '**/academy-ui.extension.spec.ts',",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files, [...academyTargets])).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'gate-playwright-academy',
+          message:
+            'Required target excluded by testIgnore: e2e/academy-ui.extension.spec.ts',
+        }),
       ]),
     )
   })
