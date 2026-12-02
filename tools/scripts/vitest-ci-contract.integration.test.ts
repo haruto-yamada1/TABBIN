@@ -188,6 +188,207 @@ void describe('independent Vitest CI contract', () => {
   void it('passes against the isolated tree', () =>
     assertSuccess(runContract(root)))
 
+  void it('rejects disabled or replaced required CI commands at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    const rejectReplacement = (replacement: string): void => {
+      editFile(
+        root,
+        file,
+        (source) => source.replace('run: bun run test:coverage', replacement),
+        () => assertFailure(runContract(root), '[gate-required-step]'),
+      )
+    }
+    for (const replacement of [
+      'run: bun run test:coverage || true',
+      'if: false\n        run: bun run test:coverage',
+      'continue-on-error: true\n        run: bun run test:coverage',
+    ]) {
+      rejectReplacement(replacement)
+    }
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          'needs: [build-artifacts, firefox-native-release]',
+          'needs: [build-artifacts]',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-condition]'),
+    )
+    editFile(
+      root,
+      '.storybook/main.ts',
+      (source) =>
+        source.replace(
+          '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+          '../src/old/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+        ),
+      () => assertFailure(runContract(root), '[gate-storybook]'),
+    )
+  })
+
+  void it('rejects deleted steps, job-level tolerance and broken aggregation at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    // G1: job名を残したまま必須step自体を削除する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '      - name: Run coverage with thresholds\n        run: bun run test:coverage\n',
+          '',
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+    // G3: jobレベルの continue-on-error で必須jobの失敗を握りつぶす。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '  coverage:\n    name: Coverage Thresholds\n',
+          '  coverage:\n    name: Coverage Thresholds\n    continue-on-error: true\n',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-condition]'),
+    )
+    // G4: 合流jobの結果照合stepを無害なコマンドへ置換する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          'run: test "$COVERAGE_RESULT" = success',
+          'run: echo ok',
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+  })
+
+  void it('rejects a story glob that only remains in a comment at the actual CLI', () => {
+    editFile(
+      root,
+      '.storybook/main.ts',
+      (source) =>
+        source.replace(
+          "    '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+          "    // '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+        ),
+      () => assertFailure(runContract(root), '[gate-storybook]'),
+    )
+  })
+
+  void it('rejects aggregate env split across steps and job permission grants at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    // 実行 step の env を誤値にし、正しい env は if: false の別 step にだけ置く。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            '          COVERAGE_RESULT: success',
+            '        run: test "$COVERAGE_RESULT" = success',
+            '      - name: Decoy aggregation step',
+            '        if: false',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+    // 必須 job への job 単位の書込み権限付与を拒否する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '      contents: read\n      # Read only retained normalized artifacts',
+          '      contents: write\n      # Read only retained normalized artifacts',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-permissions]'),
+    )
+  })
+
+  void it('rejects Academy and release targets dropped from the inventory at the actual CLI', () => {
+    const drop = (file: string, diagnostic: string): void => {
+      const target = path.join(root, file)
+      rmSync(target)
+      try {
+        assertFailure(runContract(root), diagnostic)
+      } finally {
+        writeFileSync(target, '')
+      }
+    }
+    drop('e2e/academy-ui.extension.spec.ts', '[gate-playwright-academy]')
+    drop('e2e/options.extension.spec.ts', '[gate-playwright-release]')
+  })
+
+  void it('rejects exported overrides and testIgnore exclusions at the actual CLI', () => {
+    // defaults の承認値を export 側で上書きすると、実効対象が変わる。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace("  testMatch: '**/academy-*.extension.spec.ts',\n", '')
+          .replace(
+            'export default defineConfig({',
+            [
+              'const defaults = {',
+              "  testDir: './e2e',",
+              "  testMatch: '**/academy-*.extension.spec.ts',",
+              '}',
+              'export default defineConfig({',
+              '  ...defaults,',
+              "  testMatch: '**/academy-fixtures.extension.spec.ts',",
+            ].join('\n'),
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    // testIgnore で必須対象を1件だけ除外しても拒否する。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          "  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: '**/academy-ui.extension.spec.ts',",
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+  })
+
+  void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
+    // G7: writer inventory の配線が quality:check から外れる。
+    editFile(
+      root,
+      'package.json',
+      (source) =>
+        source.replace('bun run verify:storage-writer-inventory && ', ''),
+      () => assertFailure(runContract(root), '[gate-script]'),
+    )
+    // G7: Knip の Context 対象 glob が移行で消える。
+    editFile(
+      root,
+      'knip.json',
+      (source) =>
+        source.replace(
+          'src/contexts/**/*.{ts,tsx}',
+          'src/features/**/*.{ts,tsx}',
+        ),
+      () => assertFailure(runContract(root), '[gate-knip]'),
+    )
+  })
+
   const withFixtureFiles = (
     files: Record<string, string>,
     verify: () => void,
