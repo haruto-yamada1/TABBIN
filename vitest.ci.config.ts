@@ -214,7 +214,7 @@ export default defineConfig({
             functions: 95,
             lines: 95,
           },
-        'src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts':
+        'src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts':
           {
             statements: 95,
             branches: 90,
