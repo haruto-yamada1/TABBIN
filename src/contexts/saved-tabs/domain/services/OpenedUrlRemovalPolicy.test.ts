@@ -130,6 +130,20 @@ describe('OpenedUrlRemovalPolicy.decideUrlRecordIdsToRemoveAfterOpen', () => {
     },
   )
 
+  it('外部ドロップの削除設定が OFF ならクリック設定に関係なく保持する', () => {
+    const id = createUrlRecordId('url-1')
+    const result = decideUrlRecordIdsToRemoveAfterOpen({
+      openedUrls: [{ urlRecordId: id, origin: 'externalDrop' }],
+      settings: {
+        protectFavoriteFromAutoRemoval: false,
+        removeTabAfterOpen: true,
+        removeTabAfterExternalDrop: false,
+      },
+    })
+
+    expect(result.size).toBe(0)
+  })
+
   it('favorite protection が ON でも削除設定 OFF は優先される', () => {
     const result = decideUrlRecordIdsToRemoveAfterOpen({
       openedUrls: [
@@ -218,6 +232,33 @@ describe('OpenedUrlRemovalPolicy.removeUrlRecordIdsFromTabGroups', () => {
       urlRecordIdsToRemove: new Set(),
     })
     expect(result).toStrictEqual([group])
+  })
+
+  // 削除対象が別グループにあっても、無関係なグループを変更しない。
+  it('対象外グループを保持し、入力の membership を変更しない', () => {
+    const retained = createTabGroup({
+      id: 'retained',
+      domain: 'example.com',
+      memberships: [{ urlId: 'url-1' }],
+    })
+    const changed = createTabGroup({
+      id: 'changed',
+      domain: 'other.example.com',
+      memberships: [{ urlId: 'url-2' }, { urlId: 'url-3' }],
+    })
+    const result = removeUrlRecordIdsFromTabGroups({
+      tabGroups: [retained, changed],
+      urlRecordIdsToRemove: new Set([createUrlRecordId('url-2')]),
+    })
+
+    expect(result[0]).toBe(retained)
+    expect(result[1]?.memberships.map(({ urlId }) => urlId)).toStrictEqual([
+      'url-3',
+    ])
+    expect(changed.memberships.map(({ urlId }) => urlId)).toStrictEqual([
+      'url-2',
+      'url-3',
+    ])
   })
 
   it('URL 削除後の件数が正しく更新される', () => {
