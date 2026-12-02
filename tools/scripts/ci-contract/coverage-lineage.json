@@ -17,6 +17,24 @@
       "src/lib/storage/zod-storage.ts"
     ],
     "background": [
+      "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
+      "src/contexts/ai-chat/application/ports/LlmProviderPort.ts",
+      "src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/services/RunAiChatService.ts",
+      "src/contexts/ai-chat/domain/aiChatError.ts",
+      "src/contexts/ai-chat/domain/chartSpec.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/domain/organizationProposal.ts",
+      "src/contexts/ai-chat/domain/savedUrlQuery.ts",
+      "src/contexts/ai-chat/domain/toolTrace.ts",
+      "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
+      "src/contexts/ai-chat/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
       "src/lib/background/alarm-notification.ts",
@@ -63,6 +81,24 @@
       "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts"
     ],
     "ai-chat": [
+      "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
+      "src/contexts/ai-chat/application/ports/LlmProviderPort.ts",
+      "src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/services/RunAiChatService.ts",
+      "src/contexts/ai-chat/domain/aiChatError.ts",
+      "src/contexts/ai-chat/domain/chartSpec.ts",
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/domain/organizationProposal.ts",
+      "src/contexts/ai-chat/domain/savedUrlQuery.ts",
+      "src/contexts/ai-chat/domain/toolTrace.ts",
+      "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
+      "src/contexts/ai-chat/public-api.ts",
       "src/features/ai-chat/lib/attachments.ts",
       "src/features/ai-chat/lib/buildAiContext.ts",
       "src/features/ai-chat/lib/conversation-history.ts",
@@ -606,6 +642,50 @@
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
+    ],
+    "src/lib/storage/settings.ts": [
+      "src/contexts/settings/application/readSettings.ts",
+      "src/contexts/settings/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-search.ts": [
+      "src/contexts/ai-chat/domain/conversationSearch.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/conversation-history.ts": [
+      "src/contexts/ai-chat/domain/conversation.ts",
+      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
+      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/savedUrlQuery.ts": [
+      "src/contexts/ai-chat/domain/savedUrlQuery.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/buildAiContext.ts": [
+      "src/contexts/ai-chat/domain/savedUrlQuery.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/features/ai-chat/lib/untrustedSavedUrlData.ts": [
+      "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/ai-chat-tools.ts": [
+      "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
+      "src/contexts/ai-chat/domain/organizationProposal.ts",
+      "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/ai-chat.ts": [
+      "src/contexts/ai-chat/application/ports/LlmProviderPort.ts",
+      "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts",
+      "src/contexts/ai-chat/application/services/RunAiChatService.ts",
+      "src/contexts/ai-chat/domain/aiChatError.ts",
+      "src/contexts/ai-chat/domain/chartSpec.ts",
+      "src/contexts/ai-chat/domain/toolTrace.ts",
+      "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
+      "src/contexts/ai-chat/public-api.ts"
     ]
   }
 }

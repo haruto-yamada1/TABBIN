@@ -1,11 +1,21 @@
-import { generateText, isStepCount } from 'ai'
-import { createOllama } from 'ai-sdk-ollama'
-
+import { createAiChatLlmProvider } from '@/app/composition/aiChatProvider'
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
+import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
 import { getSavedTabsOrganizationService } from '@/app/composition/savedTabsOrganization'
 import { getAiChatToolTitle } from '@/constants/aiChatTools'
 import { resolveOllamaBaseUrl } from '@/constants/productionNetworkPolicy'
 import type { OllamaBaseUrl } from '@/constants/productionNetworkPolicy'
+import {
+  AiChatProviderError,
+  createRunAiChatService,
+} from '@/contexts/ai-chat/public-api'
+import type {
+  AiChatToolTraceLike,
+  LlmModelOption,
+  LlmProviderMessage,
+  LlmProviderMessagePart,
+  SavedUrlReadPort,
+} from '@/contexts/ai-chat/public-api'
 import { buildTextAttachmentContext } from '@/features/ai-chat/lib/attachments'
 import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
 import {
@@ -15,11 +25,7 @@ import {
 } from '@/features/ai-chat/lib/systemPromptPresets'
 import { buildSavedUrlContextSummary } from '@/features/ai-chat/lib/untrustedSavedUrlData'
 import type {
-  AiChartAxisFormat,
-  AiChartDatum,
-  AiChartSeries,
   AiChartSpec,
-  AiChartType,
   AiChatAttachment,
   AiSavedUrlRecord,
 } from '@/features/ai-chat/types'
@@ -34,65 +40,26 @@ import type { AiChatToolTrace, OllamaErrorDetails } from '@/types/background'
 import type { UserSettings } from '@/types/storage'
 
 import { createAiChatTools } from './ai-chat-tools'
-import type { AiChatToolCallStart } from './ai-chat-tools'
 
-const HTTP_FORBIDDEN = 403
-const MAX_AI_CHAT_STEPS = 5
-
-const aiChartTypeValues = [
-  'area',
-  'bar',
-  'line',
-  'pie',
-  'radar',
-] as const satisfies readonly AiChartType[]
-const aiChartTypes: ReadonlySet<string> = new Set(aiChartTypeValues)
-
-const aiChartAxisFormatValues = [
-  'count',
-  'date',
-  'label',
-  'percent',
-] as const satisfies readonly AiChartAxisFormat[]
-const aiChartAxisFormats: ReadonlySet<string> = new Set(aiChartAxisFormatValues)
-
-const isRecordLike = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const parseRecord = (v: unknown): Record<string, unknown> => {
-  if (!isRecordLike(v)) {
-    return {}
-  }
-  const result: Record<string, unknown> = {}
-  for (const key of Object.keys(v)) {
-    result[key] = structuredClone(Reflect.get(v, key))
-  }
-  return result
-}
-
-type OllamaModelOption = {
-  name: string
-  label: string
-  modifiedAt?: string
-}
+type OllamaModelOption = LlmModelOption
 
 type AiChatHistoryMessage = {
-  role: 'user' | 'assistant'
-  content: string
   attachments?: AiChatAttachment[]
+  content: string
+  role: 'user' | 'assistant'
 }
 
 type AiChatRequest = {
-  prompt: string
-  history: AiChatHistoryMessage[]
   attachments?: AiChatAttachment[]
+  history: AiChatHistoryMessage[]
+  prompt: string
 }
 
 type AiChatResult = {
   answer: string
   charts: AiChartSpec[]
-  recordCount: number
   reasoning: string
+  recordCount: number
   toolTraces: AiChatToolTrace[]
 }
 
@@ -237,27 +204,11 @@ const createOllamaConnectionError = (
     kind: 'notInstalledOrNotRunning',
   })
 
-const isForbiddenError = (error: unknown): boolean => {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.includes('403') && message.toLowerCase().includes('forbidden')
-}
-
-const isConnectionError = (error: unknown): boolean => {
-  const message = error instanceof Error ? error.message : String(error)
-  const normalizedMessage = message.toLowerCase()
-
-  return (
-    normalizedMessage.includes('failed to fetch') ||
-    normalizedMessage.includes('fetch failed') ||
-    normalizedMessage.includes('econnrefused')
-  )
-}
-
 const createUserMessageContent = (
   content: string,
   attachments: AiChatAttachment[] = [],
   language: AppLanguage = 'ja',
-) => {
+): string | LlmProviderMessagePart[] => {
   if (attachments.length === 0) {
     return content
   }
@@ -282,14 +233,6 @@ const createUserMessageContent = (
       type: 'file' as const,
     })),
   ]
-}
-
-const getStringValue = (
-  record: Record<string, unknown>,
-  key: string,
-): string | undefined => {
-  const value = record[key]
-  return typeof value === 'string' ? value : undefined
 }
 
 const getToolTitle = (language: AppLanguage, toolName: string): string =>
@@ -321,105 +264,6 @@ const getPaginatedToolTotalCount = (output: unknown): number | null => {
 
 const getToolListSeparator = (language: AppLanguage) =>
   language === 'en' ? ', ' : '、'
-type GenerateTextToolCallLike = {
-  input: unknown
-  toolCallId: string
-  toolName: string
-}
-
-type GenerateTextToolResultLike = {
-  output?: unknown
-  toolCallId: string
-}
-
-type GenerateTextResultLike = {
-  steps?: {
-    toolCalls?: GenerateTextToolCallLike[]
-    toolResults?: GenerateTextToolResultLike[]
-  }[]
-  toolCalls?: GenerateTextToolCallLike[]
-  toolResults?: GenerateTextToolResultLike[]
-}
-
-const getAllToolCalls = (
-  result: GenerateTextResultLike,
-): GenerateTextToolCallLike[] => {
-  const mergedToolCalls = [
-    ...(result.steps ?? []).flatMap((step) => step.toolCalls ?? []),
-    ...(result.toolCalls ?? []),
-  ]
-  const seen = new Set<string>()
-
-  return mergedToolCalls.filter((toolCall) => {
-    if (seen.has(toolCall.toolCallId)) {
-      return false
-    }
-
-    seen.add(toolCall.toolCallId)
-    return true
-  })
-}
-
-const getAllToolResults = (
-  result: GenerateTextResultLike,
-): GenerateTextToolResultLike[] => {
-  const mergedToolResults = [
-    ...(result.steps ?? []).flatMap((step) => step.toolResults ?? []),
-    ...(result.toolResults ?? []),
-  ]
-  const seen = new Set<string>()
-
-  return mergedToolResults.filter((toolResult) => {
-    if (seen.has(toolResult.toolCallId)) {
-      return false
-    }
-
-    seen.add(toolResult.toolCallId)
-    return true
-  })
-}
-
-const createToolTracesFromParts = ({
-  language,
-  toolCalls,
-  toolResults,
-}: {
-  language: AppLanguage
-  toolCalls?: GenerateTextToolCallLike[]
-  toolResults?: GenerateTextToolResultLike[]
-}): AiChatToolTrace[] => {
-  const safeToolCalls = toolCalls ?? []
-  const safeToolResults = toolResults ?? []
-  const toolResultsById = new Map(
-    safeToolResults.map((toolResult) => [toolResult.toolCallId, toolResult]),
-  )
-
-  return safeToolCalls.map((toolCall) => {
-    const toolResult = toolResultsById.get(toolCall.toolCallId)
-
-    return {
-      errorText: undefined,
-      input: toolCall.input,
-      output: toolResult?.output,
-      state: toolResult ? 'output-available' : 'input-available',
-      title: getToolTitle(language, toolCall.toolName),
-      toolCallId: toolCall.toolCallId,
-      toolName: toolCall.toolName,
-      type: 'dynamic-tool',
-    }
-  })
-}
-
-const createToolTraces = (
-  result: GenerateTextResultLike,
-  language: AppLanguage,
-): AiChatToolTrace[] =>
-  createToolTracesFromParts({
-    language,
-    toolCalls: getAllToolCalls(result),
-    toolResults: getAllToolResults(result),
-  })
-
 const summarizePromptIntent = (
   prompt: string,
   language: AppLanguage,
@@ -437,7 +281,7 @@ const summarizePromptIntent = (
 }
 
 const summarizeToolTrace = (
-  toolTrace: AiChatToolTrace,
+  toolTrace: AiChatToolTraceLike,
   language: AppLanguage,
 ): string => {
   const resultCount = getToolResultCount(toolTrace.output)
@@ -478,7 +322,7 @@ const createReasoningSummary = ({
   language: AppLanguage
   prompt: string
   recordCount: number
-  toolTraces: AiChatToolTrace[]
+  toolTraces: AiChatToolTraceLike[]
 }): string =>
   [
     `- ${getMessage(language, 'background.aiChat.reasoning.intentLabel')} ${summarizePromptIntent(prompt, language)}`,
@@ -508,133 +352,23 @@ const createReasoningSummary = ({
     ),
   ].join('\n')
 
-const mergeToolTraces = (
-  currentToolTraces: AiChatToolTrace[],
-  nextToolTraces: AiChatToolTrace[],
-): AiChatToolTrace[] => {
-  const mergedToolTraces = [...currentToolTraces]
-  const indexByToolCallId = new Map(
-    mergedToolTraces.map((toolTrace, index) => [toolTrace.toolCallId, index]),
-  )
-
-  for (const nextToolTrace of nextToolTraces) {
-    const existingIndex = indexByToolCallId.get(nextToolTrace.toolCallId) ?? -1
-
-    if (existingIndex === -1) {
-      indexByToolCallId.set(nextToolTrace.toolCallId, mergedToolTraces.length)
-      mergedToolTraces.push(nextToolTrace)
-      continue
+/** 分類済み Provider エラーを、従来の構造化 Ollama エラーへ変換する。 */
+const throwMappedProviderError = (
+  error: unknown,
+  language: AppLanguage,
+  baseUrl: OllamaBaseUrl,
+): never => {
+  if (error instanceof AiChatProviderError) {
+    if (error.kind === 'forbidden') {
+      throw createOllamaForbiddenError(language, baseUrl)
     }
-
-    mergedToolTraces[existingIndex] = nextToolTrace
+    if (error.kind === 'connection') {
+      throw createOllamaConnectionError(language, baseUrl)
+    }
+    throw error.cause
   }
-
-  return mergedToolTraces
+  throw error
 }
-
-const isAiChartType = (value: unknown): value is AiChartType =>
-  typeof value === 'string' && aiChartTypes.has(value)
-
-const isAiChartAxisFormat = (value: unknown): value is AiChartAxisFormat =>
-  typeof value === 'string' && aiChartAxisFormats.has(value)
-
-const isChartDatum = (value: unknown): value is AiChartDatum => {
-  if (!isRecordLike(value)) {
-    return false
-  }
-  return Object.values(value).every(
-    (item) =>
-      typeof item === 'number' || typeof item === 'string' || item === null,
-  )
-}
-
-const isChartSeries = (value: unknown): value is AiChartSeries => {
-  if (!isRecordLike(value)) {
-    return false
-  }
-  return (
-    typeof Reflect.get(value, 'colorToken') === 'string' &&
-    typeof Reflect.get(value, 'dataKey') === 'string' &&
-    typeof Reflect.get(value, 'label') === 'string'
-  )
-}
-
-const hasOptionalStringProperty = (
-  value: Record<string, unknown>,
-  key: string,
-): boolean => {
-  const item: unknown = Reflect.get(value, key)
-  return item === undefined || typeof item === 'string'
-}
-
-const hasOptionalBooleanProperty = (
-  value: Record<string, unknown>,
-  key: string,
-): boolean => {
-  const item: unknown = Reflect.get(value, key)
-  return item === undefined || typeof item === 'boolean'
-}
-
-const hasValidOptionalChartProperties = (
-  value: Record<string, unknown>,
-): boolean => {
-  const valueFormat: unknown = Reflect.get(value, 'valueFormat')
-
-  return (
-    hasOptionalStringProperty(value, 'categoryKey') &&
-    hasOptionalStringProperty(value, 'description') &&
-    hasOptionalStringProperty(value, 'emptyMessage') &&
-    hasOptionalBooleanProperty(value, 'showLegend') &&
-    hasOptionalBooleanProperty(value, 'stacked') &&
-    (valueFormat === undefined || isAiChartAxisFormat(valueFormat)) &&
-    hasOptionalStringProperty(value, 'xKey')
-  )
-}
-
-const isChartSpec = (value: unknown): value is AiChartSpec => {
-  if (!isRecordLike(value)) {
-    return false
-  }
-
-  const title: unknown = Reflect.get(value, 'title')
-  const type: unknown = Reflect.get(value, 'type')
-  const data: unknown = Reflect.get(value, 'data')
-  const series: unknown = Reflect.get(value, 'series')
-
-  return (
-    typeof title === 'string' &&
-    isAiChartType(type) &&
-    Array.isArray(data) &&
-    data.every(isChartDatum) &&
-    Array.isArray(series) &&
-    series.every(isChartSeries) &&
-    hasValidOptionalChartProperties(value)
-  )
-}
-
-const getChartSpecsFromOutput = (output: unknown): AiChartSpec[] => {
-  if (!isRecordLike(output)) {
-    return []
-  }
-
-  const chartSpecs: unknown = Reflect.get(output, 'chartSpecs')
-  if (!Array.isArray(chartSpecs)) {
-    return []
-  }
-
-  return chartSpecs.filter(isChartSpec)
-}
-
-const getChartsFromToolTraces = (
-  toolTraces: AiChatToolTrace[],
-): AiChartSpec[] =>
-  toolTraces.flatMap((toolTrace) => getChartSpecsFromOutput(toolTrace.output))
-
-const CHART_REQUEST_PATTERN =
-  /円グラフ|棒グラフ|線グラフ|レーダー|グラフ|チャート|割合|比率|構成|ジャンル|カテゴリ|傾向/u
-
-const shouldFallbackToInterestCharts = (prompt: string): boolean =>
-  CHART_REQUEST_PATTERN.test(prompt)
 
 const listLocalOllamaModels = async (
   fetchImpl: typeof fetch = fetch,
@@ -645,58 +379,13 @@ const listLocalOllamaModels = async (
     settings.language ?? 'system',
     getAiChatUiLocale(),
   )
-  let response: Response
+  const provider = createAiChatLlmProvider({ baseUrl, fetchImpl })
 
   try {
-    response = await fetchImpl(`${baseUrl}/api/tags`, {
-      method: 'GET',
-    })
+    return await provider.listModels()
   } catch (error) {
-    if (isConnectionError(error)) {
-      throw createOllamaConnectionError(language, baseUrl)
-    }
-    throw error
+    return throwMappedProviderError(error, language, baseUrl)
   }
-
-  if (response.status === HTTP_FORBIDDEN) {
-    throw createOllamaForbiddenError(language, baseUrl)
-  }
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch Ollama models')
-  }
-
-  const payload = parseRecord(await response.json())
-  const models = Array.isArray(payload.models) ? payload.models : []
-
-  return models.flatMap((model) => {
-    if (!model || typeof model !== 'object') {
-      return []
-    }
-
-    const modelRecord = parseRecord(model)
-    const name = getStringValue(modelRecord, 'name')
-    if (!name) {
-      return []
-    }
-
-    const modifiedAt = getStringValue(modelRecord, 'modified_at')
-    const details =
-      modelRecord.details && typeof modelRecord.details === 'object'
-        ? parseRecord(modelRecord.details)
-        : null
-    const parameterSize = details
-      ? getStringValue(details, 'parameter_size')
-      : undefined
-
-    return [
-      {
-        label: parameterSize ? `${name} (${parameterSize})` : name,
-        name,
-        ...(modifiedAt !== undefined ? { modifiedAt } : {}),
-      },
-    ]
-  })
 }
 
 const runAiChatRequest = async (
@@ -716,145 +405,108 @@ const runAiChatRequest = async (
   const { ollamaModel } = settings
   const baseUrl = resolveOllamaBaseUrl(settings.ollamaBaseUrl)
 
+  // Saved Tabs へは読み取り専用 Port 経由でのみアクセスする。
   const dataPlane = getBackgroundSavedTabsDataPlane()
+  const organizationService = getSavedTabsOrganizationService()
+  type OrganizationCatalog = Awaited<
+    ReturnType<typeof organizationService.readCatalog>
+  >
+  const savedUrlReadPort: SavedUrlReadPort<
+    SavedTabsAnalyticsRecord,
+    OrganizationCatalog
+  > = {
+    readAnalyticsRecords: async () => dataPlane.readAnalyticsRecords(),
+    readInsightRecords: async () => dataPlane.readInsightRecords(),
+    readOrganizationCatalog: async () => organizationService.readCatalog(),
+  }
   const [insightRecords, analyticsRecords, organizationCatalog] =
     await Promise.all([
-      dataPlane.readInsightRecords(),
-      dataPlane.readAnalyticsRecords(),
-      getSavedTabsOrganizationService().readCatalog(),
+      savedUrlReadPort.readInsightRecords(),
+      savedUrlReadPort.readAnalyticsRecords(),
+      savedUrlReadPort.readOrganizationCatalog(),
     ])
   const records: AiSavedUrlRecord[] = [...insightRecords]
 
-  const ollama = createOllama({
-    baseURL: baseUrl,
+  const provider = createAiChatLlmProvider({ baseUrl })
+  const service = createRunAiChatService({
+    createReasoning: ({ prompt: reasonPrompt, recordCount, toolTraces }) =>
+      createReasoningSummary({
+        language,
+        prompt: reasonPrompt,
+        recordCount,
+        toolTraces,
+      }),
+    inferFallbackCharts: (fallbackRecords) =>
+      inferUserInterests([...fallbackRecords], language).chartSpecs,
+    provider,
+    resolveToolTitle: (toolName) => getToolTitle(language, toolName),
   })
 
-  let streamedToolTraces: AiChatToolTrace[] = []
-
-  // ツール呼び出しの開始時に実行中トレースを Panel へ届ける。
-  // generateText の onStepEnd はステップ完了時にしか呼ばれないため、
-  // これがないと実行中の進捗表示が実運用で現れない。
-  const emitToolCallStarted = (toolCall: AiChatToolCallStart): void => {
-    const startedTrace: AiChatToolTrace = {
-      errorText: undefined,
-      input: toolCall.input,
-      output: undefined,
-      state: 'input-available',
-      title: getToolTitle(language, toolCall.toolName),
-      toolCallId: toolCall.toolCallId,
-      toolName: toolCall.toolName,
-      type: 'dynamic-tool',
-    }
-    streamedToolTraces = mergeToolTraces(streamedToolTraces, [startedTrace])
-    options.onStepUpdate?.({
-      reasoning: createReasoningSummary({
-        language,
-        prompt,
-        recordCount: records.length,
-        toolTraces: streamedToolTraces,
-      }),
-      toolTraces: streamedToolTraces,
-    })
-  }
-
-  const tools = createAiChatTools(
-    records,
-    language,
-    analyticsRecords,
-    organizationCatalog,
-    emitToolCallStarted,
-  )
-
-  const result = await (async () => {
-    try {
-      return await generateText({
-        ...(options.signal !== undefined
-          ? { abortSignal: options.signal }
-          : {}),
-        messages: [
-          ...history.map((message) =>
-            message.role === 'user'
-              ? {
-                  role: 'user' as const,
-                  content: createUserMessageContent(
-                    message.content,
-                    message.attachments,
-                    language,
-                  ),
-                }
-              : {
-                  role: message.role,
-                  content: message.content,
-                },
-          ),
-          {
-            role: 'user' as const,
-            content: createUserMessageContent(prompt, attachments, language),
-          },
-        ],
-        model: ollama(ollamaModel),
-        onStepEnd: (stepResult) => {
-          const stepToolTraces = createToolTracesFromParts({
-            language,
-            toolCalls: stepResult.toolCalls,
-            toolResults: stepResult.toolResults,
-          })
-
-          streamedToolTraces = mergeToolTraces(
-            streamedToolTraces,
-            stepToolTraces,
-          )
-
-          options.onStepUpdate?.({
-            reasoning: createReasoningSummary({
+  const messages: LlmProviderMessage[] = [
+    ...history.map((message): LlmProviderMessage =>
+      message.role === 'user'
+        ? {
+            content: createUserMessageContent(
+              message.content,
+              message.attachments,
               language,
-              prompt,
-              recordCount: records.length,
-              toolTraces: streamedToolTraces,
-            }),
-            toolTraces: streamedToolTraces,
-          })
-        },
-        instructions: buildFinalSystemPrompt({
+            ),
+            role: 'user',
+          }
+        : {
+            content: message.content,
+            role: message.role,
+          },
+    ),
+    {
+      content: createUserMessageContent(prompt, attachments, language),
+      role: 'user',
+    },
+  ]
+
+  try {
+    const result = await service.run({
+      createTools: (onToolCallStart) =>
+        createAiChatTools(
+          records,
           language,
-          savedUrlContext: buildSavedUrlContextSummary(records, language),
-          template: activeSystemPrompt.template,
-        }),
-        stopWhen: isStepCount(MAX_AI_CHAT_STEPS),
-        tools,
-      })
-    } catch (error) {
-      if (isForbiddenError(error)) {
-        throw createOllamaForbiddenError(language, baseUrl)
-      }
-      if (isConnectionError(error)) {
-        throw createOllamaConnectionError(language, baseUrl)
-      }
-      throw error
-    }
-  })()
-
-  const toolTraces = mergeToolTraces(
-    streamedToolTraces,
-    createToolTraces(result, language),
-  )
-  const toolCharts = getChartsFromToolTraces(toolTraces)
-  const fallbackCharts =
-    toolCharts.length === 0 && shouldFallbackToInterestCharts(prompt)
-      ? inferUserInterests(records, language).chartSpecs
-      : []
-
-  return {
-    answer: result.text,
-    charts: toolCharts.length > 0 ? toolCharts : fallbackCharts,
-    reasoning: createReasoningSummary({
-      language,
+          analyticsRecords,
+          organizationCatalog,
+          onToolCallStart,
+        ),
+      instructions: buildFinalSystemPrompt({
+        language,
+        savedUrlContext: buildSavedUrlContextSummary(records, language),
+        template: activeSystemPrompt.template,
+      }),
+      messages,
+      model: ollamaModel,
+      ...(options.onStepUpdate !== undefined
+        ? {
+            onStepUpdate: (update: {
+              reasoning: string
+              toolTraces: AiChatToolTraceLike[]
+            }) =>
+              options.onStepUpdate?.({
+                reasoning: update.reasoning,
+                toolTraces: update.toolTraces,
+              }),
+          }
+        : {}),
       prompt,
-      recordCount: records.length,
-      toolTraces,
-    }),
-    recordCount: records.length,
-    toolTraces,
+      records,
+      ...(options.signal !== undefined ? { signal: options.signal } : {}),
+    })
+
+    return {
+      answer: result.answer,
+      charts: result.charts,
+      reasoning: result.reasoning,
+      recordCount: result.recordCount,
+      toolTraces: result.toolTraces,
+    }
+  } catch (error) {
+    return throwMappedProviderError(error, language, baseUrl)
   }
 }
 
