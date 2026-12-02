@@ -50,7 +50,11 @@ const isFilePattern = (pattern: string): boolean => {
     return false
   }
   const body = unescapePattern(pattern.slice(1, -1))
-  return !/[\[\](){}|*+?]/u.test(body) && body.includes('/')
+  const metacharacters = ['[', ']', '(', ')', '{', '}', '|', '*', '+', '?']
+  return (
+    !metacharacters.some((character) => body.includes(character)) &&
+    body.includes('/')
+  )
 }
 
 /** file pattern が指す file path。 */
@@ -63,6 +67,76 @@ const siblingProbe = (file: string): string =>
 
 const matchesPattern = (pattern: string, value: string): boolean =>
   new RegExp(pattern, 'u').test(value)
+
+type BaselineEntry = (typeof ARCHITECTURE_EXCEPTION_BASELINE)[number]
+
+/** from-exclusion entry と対象 rule の対応を検証し、失敗理由を返す。 */
+const checkFromExclusion = (
+  entry: BaselineEntry,
+  rule: CruiserRule,
+): string[] => {
+  const failures: string[] = []
+  // 対象 rule の from.pathNot に、この file だけを指す除外があること
+  // （同 directory の別 file まで除外していたら失敗する）。
+  const exclusions = (rule.from?.pathNot ?? []).filter(isFilePattern)
+  const exclusion = exclusions.find(
+    (pattern) => patternFile(pattern) === entry.from,
+  )
+  if (!exclusion) {
+    failures.push(`${entry.rule} must exclude exactly ${entry.from}`)
+  } else if (matchesPattern(exclusion, siblingProbe(entry.from))) {
+    failures.push(`${entry.rule} exclusion ${exclusion} is too broad`)
+  }
+  // 除外がなければ違反になる辺であること（対象 rule の to に一致）。
+  if (rule.to?.path === undefined || !matchesPattern(rule.to.path, entry.to)) {
+    failures.push(`${entry.rule} must cover target ${entry.to}`)
+  }
+  return failures
+}
+
+/** allowed-target entry と専用 rule の対応を検証し、失敗理由を返す。 */
+const checkAllowedTarget = (
+  entry: BaselineEntry,
+  rule: CruiserRule,
+  rules: readonly CruiserRule[],
+): string[] => {
+  const failures: string[] = []
+  // 専用 rule の from がこの file だけを指すこと。
+  const fromPattern = rule.from?.path ?? ''
+  if (!isFilePattern(fromPattern) || patternFile(fromPattern) !== entry.from) {
+    failures.push(`${entry.rule} from must name exactly ${entry.from}`)
+  } else if (matchesPattern(fromPattern, siblingProbe(entry.from))) {
+    failures.push(`${entry.rule} from ${fromPattern} is too broad`)
+  }
+
+  const pathNot = rule.to?.pathNot ?? []
+  if (!pathNot.some((pattern) => matchesPattern(pattern, entry.to))) {
+    failures.push(`${entry.rule} must allow ${entry.to}`)
+  }
+
+  // 一般 rule と共通の許可先（自 domain・shared kernel・承認済み pure
+  // shared）を除いた追加許可先は、すべて台帳に記録された file でなければ
+  // ならない（未記録の許可拡大を拒否する）。
+  const generalRuleName = entry.rule.slice(0, entry.rule.indexOf('-exception-'))
+  const generalRule = rules.find(
+    (candidate) => candidate.name === generalRuleName,
+  )
+  const generalPathNot: ReadonlySet<string> = new Set(generalRule?.to?.pathNot)
+  const recordedTargets = new Set(
+    ARCHITECTURE_EXCEPTION_BASELINE.filter(
+      (candidate) => candidate.rule === entry.rule,
+    ).map((candidate) => candidate.to),
+  )
+  for (const pattern of pathNot) {
+    if (generalPathNot.has(pattern)) {
+      continue
+    }
+    if (!isFilePattern(pattern) || !recordedTargets.has(patternFile(pattern))) {
+      failures.push(`${entry.rule} allows unrecorded target ${pattern}`)
+    }
+  }
+  return failures
+}
 
 describe('architecture exception baseline (issue #1192)', () => {
   it('records every exception with reason, owner, expiry and issue', () => {
@@ -91,77 +165,23 @@ describe('architecture exception baseline (issue #1192)', () => {
 
   it('matches a bounding rule in the dependency-cruiser configuration', () => {
     const rules = loadForbiddenRules()
+    const failures: string[] = []
 
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
       const rule = rules.find((candidate) => candidate.name === entry.rule)
-      expect(rule, `rule ${entry.rule} must exist`).toBeDefined()
       if (!rule) {
+        failures.push(`rule ${entry.rule} must exist`)
         continue
       }
 
-      if (entry.kind === 'from-exclusion') {
-        // 対象 rule の from.pathNot に、この file だけを指す除外がある
-        // こと（同 directory の別 file まで除外していたら失敗する）。
-        const exclusions = (rule.from?.pathNot ?? []).filter(isFilePattern)
-        const exclusion = exclusions.find(
-          (pattern) => patternFile(pattern) === entry.from,
-        )
-        expect(
-          exclusion,
-          `${entry.rule} must exclude exactly ${entry.from}`,
-        ).toBeDefined()
-        if (exclusion) {
-          expect(matchesPattern(exclusion, siblingProbe(entry.from))).toBe(
-            false,
-          )
-        }
-        // 除外がなければ違反になる辺であること（対象 rule の to に一致）。
-        expect(
-          rule.to?.path !== undefined && matchesPattern(rule.to.path, entry.to),
-        ).toBe(true)
-      } else {
-        // allowed-target: 専用 rule の from がこの file だけを指し、
-        // to.pathNot の許可先が台帳の範囲と一致すること。
-        const fromPattern = rule.from?.path ?? ''
-        expect(isFilePattern(fromPattern)).toBe(true)
-        expect(patternFile(fromPattern)).toBe(entry.from)
-        expect(matchesPattern(fromPattern, siblingProbe(entry.from))).toBe(
-          false,
-        )
-
-        const pathNot = rule.to?.pathNot ?? []
-        expect(
-          pathNot.some((pattern) => matchesPattern(pattern, entry.to)),
-          `${entry.rule} must allow ${entry.to}`,
-        ).toBe(true)
-
-        // 一般 rule と共通の許可先（自 domain・shared kernel・承認済み
-        // pure shared）を除いた追加許可先は、すべて台帳に記録された
-        // file でなければならない（未記録の許可拡大を拒否する）。
-        const generalRuleName = entry.rule.slice(
-          0,
-          entry.rule.indexOf('-exception-'),
-        )
-        const generalRule = rules.find(
-          (candidate) => candidate.name === generalRuleName,
-        )
-        const generalPathNot = new Set(generalRule?.to?.pathNot ?? [])
-        const extraPatterns = pathNot.filter(
-          (pattern) => !generalPathNot.has(pattern),
-        )
-        const recordedTargets = new Set(
-          ARCHITECTURE_EXCEPTION_BASELINE.filter(
-            (candidate) => candidate.rule === entry.rule,
-          ).map((candidate) => candidate.to),
-        )
-        for (const pattern of extraPatterns) {
-          expect(
-            isFilePattern(pattern) && recordedTargets.has(patternFile(pattern)),
-            `${entry.rule} allows unrecorded target ${pattern}`,
-          ).toBe(true)
-        }
-      }
+      failures.push(
+        ...(entry.kind === 'from-exclusion'
+          ? checkFromExclusion(entry, rule)
+          : checkAllowedTarget(entry, rule, rules)),
+      )
     }
+
+    expect(failures).toEqual([])
   })
 
   it('has a ledger entry for every exception defined in the configuration', () => {
@@ -170,17 +190,22 @@ describe('architecture exception baseline (issue #1192)', () => {
       ARCHITECTURE_EXCEPTION_BASELINE.map((entry) => entry.from),
     )
 
+    const failures: string[] = []
     for (const rule of rules) {
       // from.pathNot の file 単位除外はすべて台帳に記録されていること。
       for (const pattern of rule.from?.pathNot ?? []) {
-        if (isFilePattern(pattern)) {
-          expect(
-            recordedFroms.has(patternFile(pattern)),
+        if (
+          isFilePattern(pattern) &&
+          !recordedFroms.has(patternFile(pattern))
+        ) {
+          failures.push(
             `${rule.name ?? '(unnamed)'} excludes ${patternFile(pattern)} without a ledger entry`,
-          ).toBe(true)
+          )
         }
       }
     }
+
+    expect(failures).toEqual([])
   })
 
   it('points at real edges that still exist in the resolved dependency graph', () => {
