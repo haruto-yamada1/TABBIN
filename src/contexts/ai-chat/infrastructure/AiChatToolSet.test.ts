@@ -284,8 +284,10 @@ describe('createAiChatTools', () => {
     }
     expect(onToolCallStart).toHaveBeenCalledTimes(Object.keys(tools).length)
     expect(
-      onToolCallStart.mock.calls.map((call) => call[0].toolName).toSorted(),
-    ).toEqual(Object.keys(tools).toSorted())
+      onToolCallStart.mock.calls
+        .map((call) => call[0].toolName)
+        .toSorted((a, b) => a.localeCompare(b)),
+    ).toEqual(Object.keys(tools).toSorted((a, b) => a.localeCompare(b)))
     const noHook = createAiChatTools(records)
     for (const tool of Object.values(noHook)) {
       assert.isDefined(tool.onInputAvailable)
