@@ -148,6 +148,100 @@ describe('aiChatMessageHandler', () => {
     })
     expect(disconnectListener).toBeTypeOf('function')
   })
+
+  it('stream port は切断で実行中リクエストを中断し、遅れて完了した結果を送らない', async () => {
+    let receivedSignal: AbortSignal | undefined
+    let resolveRun:
+      | ((value: {
+          answer: string
+          charts: never[]
+          reasoning: string
+          recordCount: number
+          toolTraces: never[]
+        }) => void)
+      | undefined
+    const runAiChatRequest = vi.fn(
+      (
+        _input: unknown,
+        options?: { signal?: AbortSignal },
+      ): Promise<{
+        answer: string
+        charts: never[]
+        reasoning: string
+        recordCount: number
+        toolTraces: never[]
+      }> => {
+        receivedSignal = options?.signal
+        return new Promise((resolve) => {
+          resolveRun = resolve
+        })
+      },
+    )
+    const handlers = createAiChatMessageHandlers({
+      listLocalOllamaModels: vi.fn(async () => []),
+      logger,
+      runAiChatRequest,
+    })
+    const postMessage = vi.fn()
+    let disconnectListener: (() => void) | undefined
+    const port: RuntimeStreamPort = {
+      disconnect: vi.fn(),
+      name: 'ai-chat-stream',
+      onDisconnect: {
+        addListener: (listener) => {
+          disconnectListener = listener
+        },
+      },
+      onMessage: { addListener: vi.fn() },
+      postMessage,
+      sender: undefined,
+    }
+    handlers.handleStreamPortMessage(port, {
+      history: [],
+      prompt: '質問',
+      type: 'run',
+    })
+    expect(runAiChatRequest).toHaveBeenCalledTimes(1)
+    expect(receivedSignal?.aborted).toBe(false)
+
+    disconnectListener?.()
+    expect(receivedSignal?.aborted).toBe(true)
+
+    resolveRun?.({
+      answer: '遅い回答',
+      charts: [],
+      reasoning: '',
+      recordCount: 0,
+      toolTraces: [],
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+    expect(postMessage).not.toHaveBeenCalled()
+  })
+
+  it('stream port は必須フィールドが欠けた run を error 応答にする', async () => {
+    const runAiChatRequest = vi.fn()
+    const handlers = createAiChatMessageHandlers({
+      listLocalOllamaModels: vi.fn(async () => []),
+      logger,
+      runAiChatRequest,
+    })
+    const postMessage = vi.fn()
+    const port: RuntimeStreamPort = {
+      disconnect: vi.fn(),
+      name: 'ai-chat-stream',
+      onDisconnect: { addListener: vi.fn() },
+      onMessage: { addListener: vi.fn() },
+      postMessage,
+      sender: undefined,
+    }
+    handlers.handleStreamPortMessage(port, { type: 'run' })
+    expect(runAiChatRequest).not.toHaveBeenCalled()
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'error' }),
+    )
+  })
 })
 
 describe('capture / drag / savedTabs handlers', () => {

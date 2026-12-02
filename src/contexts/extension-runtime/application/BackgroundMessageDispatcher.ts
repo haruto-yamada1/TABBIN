@@ -272,11 +272,45 @@ const GROUP_DISPATCHERS: readonly GroupDispatchFunction[] = [
   dispatchExpiryAndAiChat,
 ]
 
+/**
+ * 全 action がいずれかの用途別 group に割り当てられていることの
+ * コンパイル時検査。スキーマに action が追加されたら、ここへ case を
+ * 足すまでコンパイルエラーになる（never 検査）。
+ */
+const assertAllActionsDispatched = (
+  action: BackgroundMessage['action'],
+): void => {
+  switch (action) {
+    case 'calculateTimeRemaining':
+    case 'capturePreview':
+    case 'checkExpiredTabs':
+    case 'getAlarmStatus':
+    case 'listOllamaModels':
+    case 'refreshNativeSavedTabTitles':
+    case 'removeUrlFromStorage':
+    case 'removeUrlRecordsFromStorage':
+    case 'runAiChat':
+    case 'saveAllOpenTabs':
+    case 'updateTabTimestamps':
+    case 'urlDragStarted':
+    case 'urlDropped': {
+      return
+    }
+    default: {
+      const exhaustiveCheck: never = action
+      throw new Error(
+        `Unhandled background message action: ${String(exhaustiveCheck)}`,
+      )
+    }
+  }
+}
+
 /** dispatcher を依存注入で生成する。 */
 export const createBackgroundMessageDispatcher = (
   deps: BackgroundMessageDispatcherDeps,
 ): BackgroundMessageDispatcher => {
   const dispatch: DispatchFunction = (typedMessage, sender, sendResponse) => {
+    assertAllActionsDispatched(typedMessage.action)
     for (const groupDispatch of GROUP_DISPATCHERS) {
       const result = groupDispatch(deps, typedMessage, sender, sendResponse)
       if (result !== undefined) {

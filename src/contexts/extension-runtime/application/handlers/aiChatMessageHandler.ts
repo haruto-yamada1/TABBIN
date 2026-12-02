@@ -16,6 +16,7 @@ import type {
   OllamaErrorDetails,
   OllamaModelListResponse,
 } from '@/types/background'
+import { aiChatStreamRunMessageSchema } from '@/types/background'
 
 /** AI Chat 実行へ渡す正規化済み入力。 */
 export type AiChatRequestInput = {
@@ -130,12 +131,23 @@ export const createAiChatMessageHandlers = (
     if (!isAiChatStreamRunMessage(message)) {
       return
     }
+    // 正規化は history の走査で例外になり得るため、必須フィールドを
+    // 先に検証し、不正入力は error 応答で返す（例外を漏らさない）。
+    const parsed = aiChatStreamRunMessageSchema.safeParse(message)
+    if (!parsed.success) {
+      const errorMessage: AiChatStreamErrorMessage = {
+        error: 'Invalid ai-chat stream run message',
+        type: 'error',
+      }
+      port.postMessage(errorMessage)
+      return
+    }
     const controller = new AbortController()
     port.onDisconnect.addListener(() => {
       controller.abort()
     })
     deps
-      .runAiChatRequest(normalizeAiChatRequest(message), {
+      .runAiChatRequest(normalizeAiChatRequest(parsed.data), {
         onStepUpdate: (stepUpdate) => {
           if (controller.signal.aborted) {
             return
