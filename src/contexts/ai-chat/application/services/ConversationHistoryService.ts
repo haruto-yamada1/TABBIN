@@ -51,12 +51,13 @@ export const createConversationHistoryService = <
       interruptedMessage,
     })
     // conversations は上の分岐で 1 件以上が保証され、正規化は件数・順序・ID を
-    // 変えないため、先頭要素の ID が必ず fallback になる。
-    const firstId = normalized.conversations.reduce(
-      (fallback, conversation) =>
-        fallback === '' ? conversation.id : fallback,
-      '',
-    )
+    // 変えないため、先頭要素の ID が必ず fallback になる。空文字列も ID
+    // として扱い、未設定値とはみなさない（移行前の先頭選択と一致させる）。
+    const firstConversation = normalized.conversations[0]
+    if (!firstConversation) {
+      throw new Error('Normalized conversations must not be empty')
+    }
+    const firstId = firstConversation.id
     const activeConversationId =
       typeof stored.activeConversationId === 'string' &&
       normalized.conversations.some(

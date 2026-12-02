@@ -12,7 +12,9 @@ const createRecord = (
   id: 'url-1',
   parentCategories: [],
   projectCategories: [],
-  savedAt: new Date('2026-03-01T00:00:00.000Z').getTime(),
+  // 月境界ちょうどの日時は UTC より西のタイムゾーンで前月にずれるため、
+  // 月別検索の fixture は月中の日付にする。
+  savedAt: new Date('2026-03-10T00:00:00.000Z').getTime(),
   savedInProjects: [],
   savedInTabGroups: [],
   subCategories: [],
