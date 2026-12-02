@@ -1,7 +1,7 @@
 import type {
   SavedTabsAnalyticsRecord,
   SavedTabsInsightRecord,
-} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
+} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'
 import type {
   PersistenceV2CollectionMembership,
   PersistenceV2Snapshot,

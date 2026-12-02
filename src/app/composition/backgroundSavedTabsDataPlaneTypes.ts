@@ -6,4 +6,4 @@ export type {
   BackgroundSavedTabsRemoveExpiredUrlsOptions,
   BackgroundSavedTabsRemoveUrlOptions,
   BackgroundSavedTabsDataPlane,
-} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
+} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'

@@ -1,5 +1,5 @@
-import type { BackgroundSavedTabInput } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
-import type { SavedTabsMutableState } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSession'
+import type { BackgroundSavedTabInput } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'
+import type { SavedTabsMutableState } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort'
 import type {
   PersistenceV2Collection,
   PersistenceV2CollectionMembership,

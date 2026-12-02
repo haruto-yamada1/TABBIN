@@ -2,13 +2,13 @@ import type { ExpiredUrlRecoveryDto } from '@/contexts/saved-tabs/application/dt
 import type {
   BackgroundSavedTabInput,
   BackgroundSavedTabsDataPlane,
-} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlane'
-import type { NativeSession } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSession'
+} from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'
+import type { NativeSession } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort'
 import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import {
   buildAnalyticsRecords,
   buildInsightRecords,
-} from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjection'
+} from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import {
   discardExpiredUrls,
@@ -25,7 +25,7 @@ import {
   removeSelectedUrls,
   saveTabs,
   validUrlIdentityKey,
-} from './BackgroundSavedTabsMutations'
+} from './BackgroundSavedTabsMutationsService'
 
 export type CreateBackgroundSavedTabsIndexedDbDataPlaneOptions = {
   readonly idGenerator: () => string

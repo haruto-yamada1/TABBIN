@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SavedTabsMutableState } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSession'
+import type { SavedTabsMutableState } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort'
 import {
   buildAnalyticsRecords,
   buildInsightRecords,
-} from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjection'
+} from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery'
 
-import { saveTabs, removeSelectedUrls } from './BackgroundSavedTabsMutations'
+import {
+  saveTabs,
+  removeSelectedUrls,
+} from './BackgroundSavedTabsMutationsService'
 
 const createState = (): SavedTabsMutableState => ({
   categories: [],
