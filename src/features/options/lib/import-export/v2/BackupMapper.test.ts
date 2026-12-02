@@ -49,6 +49,6 @@ describe('BackupMapper canonical ordering', () => {
 
     expect(() =>
       BackupMapper.toBackupData(snapshot, unsafeSettings),
-    ).toThrowError(new TypeError('User settings must be JSON-safe'))
+    ).toThrow(new TypeError('User settings must be JSON-safe'))
   })
 })
