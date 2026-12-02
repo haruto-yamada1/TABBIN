@@ -1,0 +1,299 @@
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
+import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
+
+import { createAiChatTools } from './AiChatToolSet'
+
+const createRecord = (
+  overrides: Partial<AiSavedUrlRecord> = {},
+): AiSavedUrlRecord => ({
+  domain: 'react.dev',
+  id: 'url-1',
+  parentCategories: [],
+  projectCategories: [],
+  savedAt: new Date('2026-03-01T00:00:00.000Z').getTime(),
+  savedInProjects: [],
+  savedInTabGroups: [],
+  subCategories: [],
+  title: 'React Learn',
+  url: 'https://react.dev/learn',
+  ...overrides,
+})
+
+const records: AiSavedUrlRecord[] = [
+  createRecord(),
+  createRecord({
+    domain: 'vuejs.org',
+    id: 'url-2',
+    savedAt: new Date('2026-03-15T00:00:00.000Z').getTime(),
+    savedInProjects: ['Reading'],
+    title: 'Vue Guide',
+    url: 'https://vuejs.org/guide',
+  }),
+  createRecord({
+    domain: 'react.dev',
+    id: 'url-3',
+    savedAt: new Date('2026-02-10T00:00:00.000Z').getTime(),
+    title: 'React Reference',
+    url: 'https://react.dev/reference',
+  }),
+]
+
+const catalog: SavedTabsOrganizationCatalogDto = {
+  memberships: [
+    { projectId: 'research', urlId: 'url-1' },
+    { projectId: 'inbox', urlId: 'url-2' },
+  ],
+  projects: [
+    {
+      categories: [{ id: 'catchup', name: 'Catchup' }],
+      id: 'inbox',
+      name: 'Inbox',
+    },
+    { categories: [], id: 'research', name: 'Research' },
+  ],
+  revision: 7,
+}
+
+const options = { context: {}, messages: [], toolCallId: 'tool-1' }
+
+const runExecute = async (
+  tool: { execute?: unknown },
+  input: unknown,
+): Promise<unknown> => {
+  assert.isDefined(tool.execute)
+  return Reflect.apply(
+    tool.execute as (...args: unknown[]) => unknown,
+    undefined,
+    [input, options],
+  )
+}
+
+describe('createAiChatTools', () => {
+  it('findUrlsByMonth は対象月の URL をページングして返す', async () => {
+    const tools = createAiChatTools(records, 'ja')
+    const result = (await runExecute(tools.findUrlsByMonth, {
+      month: 3,
+      page: 1,
+      pageSize: 10,
+      sortDirection: 'desc',
+      year: 2026,
+    })) as { items: { id: string }[]; totalItems: number }
+    expect(result.totalItems).toBe(2)
+    expect(result.items.map((item) => item.id)).toEqual(['url-2', 'url-1'])
+  })
+
+  it('listSavedUrls と searchSavedUrls が保存 URL を返す', async () => {
+    const tools = createAiChatTools(records, 'en')
+    const listed = (await runExecute(tools.listSavedUrls, {
+      page: 1,
+      pageSize: 2,
+      sortDirection: 'asc',
+    })) as { items: { id: string }[] }
+    expect(listed.items.map((item) => item.id)).toEqual(['url-3', 'url-1'])
+    const searched = (await runExecute(tools.searchSavedUrls, {
+      page: 1,
+      pageSize: 10,
+      query: 'Vue',
+      sortDirection: 'desc',
+    })) as { items: { id: string }[] }
+    expect(searched.items.map((item) => item.id)).toEqual(['url-2'])
+  })
+
+  it('getCurrentDateTime は日時フィールドを返す', async () => {
+    const tools = createAiChatTools(records)
+    const result = (await runExecute(tools.getCurrentDateTime, {})) as {
+      iso8601: string
+      localDate: string
+      unixMs: number
+    }
+    expect(result.iso8601).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(result.localDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(result.unixMs).toBeGreaterThan(0)
+  })
+
+  it('inferUserInterests は記録から興味を推定する', async () => {
+    const tools = createAiChatTools(records, 'ja')
+    const result = await runExecute(tools.inferUserInterests, {})
+    expect(result).toBeDefined()
+  })
+
+  it('generateSavedTabsAnalytics は省略可能な入力の有無どちらでも結果を返す', async () => {
+    const tools = createAiChatTools(records, 'ja')
+    const minimal = await runExecute(tools.generateSavedTabsAnalytics, {
+      chartType: 'bar',
+      compareBy: 'none',
+      filters: {
+        excludedDomains: [],
+        excludedParentCategories: [],
+        excludedProjectCategories: [],
+        excludedProjects: [],
+        excludedSubCategories: [],
+        includedDomains: [],
+        includedParentCategories: [],
+        includedProjectCategories: [],
+        includedProjects: [],
+        includedSubCategories: [],
+      },
+      groupBy: 'domain',
+      limit: 8,
+      mode: 'both',
+      normalize: false,
+      sort: 'value-desc',
+      stacked: false,
+      timeBucket: 'day',
+      timeRange: 'all',
+    })
+    expect(minimal).toBeDefined()
+    const full = await runExecute(tools.generateSavedTabsAnalytics, {
+      chartType: 'pie',
+      collectionType: 'domain',
+      compareBy: 'mode',
+      customDateRange: { from: '2026-01-01', to: '2026-12-31' },
+      filters: {
+        excludedDomains: [],
+        excludedParentCategories: [],
+        excludedProjectCategories: [],
+        excludedProjects: [],
+        excludedSubCategories: [],
+        includedDomains: [],
+        includedParentCategories: [],
+        includedProjectCategories: [],
+        includedProjects: [],
+        includedSubCategories: [],
+      },
+      groupBy: 'time',
+      limit: 5,
+      metric: 'first-saved',
+      mode: 'domain',
+      normalize: true,
+      sort: 'label-asc',
+      stacked: true,
+      timeBucket: 'month',
+      timeRange: 'custom',
+      title: '月別',
+    })
+    expect(full).toBeDefined()
+  })
+
+  it('generateSavedTabsAnalytics は customDateRange の片側指定でも動く', async () => {
+    const base = {
+      chartType: 'bar',
+      compareBy: 'none',
+      filters: {
+        excludedDomains: [],
+        excludedParentCategories: [],
+        excludedProjectCategories: [],
+        excludedProjects: [],
+        excludedSubCategories: [],
+        includedDomains: [],
+        includedParentCategories: [],
+        includedProjectCategories: [],
+        includedProjects: [],
+        includedSubCategories: [],
+      },
+      groupBy: 'domain',
+      limit: 8,
+      mode: 'both',
+      normalize: false,
+      sort: 'value-desc',
+      stacked: false,
+      timeBucket: 'day',
+      timeRange: 'custom',
+    } as const
+    const tools = createAiChatTools(records, 'en')
+    const fromOnly = await runExecute(tools.generateSavedTabsAnalytics, {
+      ...base,
+      customDateRange: { from: '2026-01-01' },
+    })
+    expect(fromOnly).toBeDefined()
+    const toOnly = await runExecute(tools.generateSavedTabsAnalytics, {
+      ...base,
+      customDateRange: { to: '2026-12-31' },
+    })
+    expect(toOnly).toBeDefined()
+    const emptyRange = await runExecute(tools.generateSavedTabsAnalytics, {
+      ...base,
+      customDateRange: {},
+      metric: 'last-saved',
+    })
+    expect(emptyRange).toBeDefined()
+    const withAnalyticsRecords = createAiChatTools(records, 'en', [
+      {
+        domain: 'react.dev',
+        eventId: 'event-1',
+        id: 'url-1',
+        metric: 'membership-added',
+        parentCategories: [],
+        projectCategories: [],
+        savedAt: records[0]?.savedAt ?? 0,
+        savedInProjects: [],
+        savedInTabGroups: [],
+        subCategories: [],
+        timestampAccuracy: 'exact',
+        title: 'React Learn',
+        url: 'https://react.dev/learn',
+      },
+    ])
+    await runExecute(withAnalyticsRecords.generateSavedTabsAnalytics, base)
+  })
+
+  it('listOrganizationTargets は project と urlIds で絞り込む', async () => {
+    const tools = createAiChatTools(records, 'ja', [], catalog)
+    const all = (await runExecute(tools.listOrganizationTargets, {
+      page: 1,
+      pageSize: 10,
+    })) as { memberships: unknown[]; projects: unknown[] }
+    expect(all.memberships).toHaveLength(2)
+    expect(all.projects).toHaveLength(2)
+    const filtered = (await runExecute(tools.listOrganizationTargets, {
+      page: 1,
+      pageSize: 10,
+      projectId: 'inbox',
+      urlIds: ['url-2', 'url-1'],
+    })) as { memberships: { urlId: string }[] }
+    expect(filtered.memberships.map((m) => m.urlId)).toEqual(['url-2'])
+  })
+
+  it('proposeSavedTabsAction は妥当な提案を検証して返す', async () => {
+    const tools = createAiChatTools(records, 'ja', [], catalog)
+    const result = (await runExecute(tools.proposeSavedTabsAction, {
+      kind: 'create_project',
+      name: 'New Project',
+    })) as { proposal: { kind: string } }
+    expect(result.proposal.kind).toBe('create_project')
+    await expect(
+      runExecute(tools.proposeSavedTabsAction, {
+        kind: 'delete_urls',
+        urlIds: ['missing'],
+      }),
+    ).rejects.toThrow('The proposal contains an unknown saved URL ID')
+  })
+
+  it('onInputAvailable は開始フックへ各ツール名を通知し、フックなしでも動く', () => {
+    const onToolCallStart = vi.fn()
+    const tools = createAiChatTools(records, 'ja', [], catalog, onToolCallStart)
+    for (const [name, tool] of Object.entries(tools)) {
+      assert.isDefined(tool.onInputAvailable)
+      Reflect.apply(
+        tool.onInputAvailable as (...a: unknown[]) => void,
+        undefined,
+        [{ input: {}, toolCallId: `call-${name}` }],
+      )
+    }
+    expect(onToolCallStart).toHaveBeenCalledTimes(Object.keys(tools).length)
+    expect(
+      onToolCallStart.mock.calls.map((call) => call[0].toolName).toSorted(),
+    ).toEqual(Object.keys(tools).toSorted())
+    const noHook = createAiChatTools(records)
+    for (const tool of Object.values(noHook)) {
+      assert.isDefined(tool.onInputAvailable)
+      Reflect.apply(
+        tool.onInputAvailable as (...a: unknown[]) => void,
+        undefined,
+        [{ input: {}, toolCallId: 'call-x' }],
+      )
+    }
+  })
+})
