@@ -39,15 +39,13 @@ type AiChatHistorySearchResult = {
 }
 
 type NormalizedText = {
-  ends: number[]
-  starts: number[]
+  spans: { end: number; start: number }[]
   text: string
 }
 
 const normalizeSearchText = (value: string): NormalizedText => {
-  const rawCharacters: string[] = []
-  const rawStarts: number[] = []
-  const rawEnds: number[] = []
+  // 文字と元の範囲は常に組で保持し、並行配列の index ずれを型で防ぐ。
+  const rawCharacters: { character: string; end: number; start: number }[] = []
   let segment = ''
   let segmentStart = 0
   let offset = 0
@@ -59,9 +57,11 @@ const normalizeSearchText = (value: string): NormalizedText => {
 
     const normalizedSegment = segment.normalize('NFKC').toLowerCase()
     for (const character of normalizedSegment) {
-      rawCharacters.push(character)
-      rawStarts.push(segmentStart)
-      rawEnds.push(segmentStart + segment.length)
+      rawCharacters.push({
+        character,
+        end: segmentStart + segment.length,
+        start: segmentStart,
+      })
     }
     segment = ''
   }
@@ -79,36 +79,31 @@ const normalizeSearchText = (value: string): NormalizedText => {
   flushSegment()
 
   const characters: string[] = []
-  const starts: number[] = []
-  const ends: number[] = []
+  const spans: { end: number; start: number }[] = []
   let previousWasWhitespace = false
 
   const pushCodeUnits = (character: string, start: number, end: number) => {
     for (const unit of character.split('')) {
       characters.push(unit)
-      starts.push(start)
-      ends.push(end)
+      spans.push({ end, start })
     }
   }
 
-  for (let index = 0; index < rawCharacters.length; index += 1) {
-    const character = rawCharacters[index] ?? ''
-
-    if (WHITESPACE_PATTERN.test(character)) {
+  for (const raw of rawCharacters) {
+    if (WHITESPACE_PATTERN.test(raw.character)) {
       if (previousWasWhitespace) {
         continue
       }
-      pushCodeUnits(' ', rawStarts[index] ?? 0, rawEnds[index] ?? 0)
+      pushCodeUnits(' ', raw.start, raw.end)
       previousWasWhitespace = true
     } else {
-      pushCodeUnits(character, rawStarts[index] ?? 0, rawEnds[index] ?? 0)
+      pushCodeUnits(raw.character, raw.start, raw.end)
       previousWasWhitespace = false
     }
   }
 
   return {
-    ends,
-    starts,
+    spans,
     text: characters.join(''),
   }
 }
@@ -130,10 +125,19 @@ const createExcerpt = ({
   message: SearchMessage
   normalizedContent: NormalizedText
 }): AiChatHistorySearchExcerpt => {
-  const matchStart = normalizedContent.starts[matchIndex] ?? 0
+  // spans は text の各 code unit と 1:1 で、開始・終了は単調なため、
+  // 一致範囲の先頭 start と末尾 end は min / max と一致する。
+  const matchSpans = normalizedContent.spans.slice(
+    matchIndex,
+    matchIndex + matchLength,
+  )
+  const matchStart = matchSpans.reduce(
+    (min, span) => Math.min(min, span.start),
+    Number.POSITIVE_INFINITY,
+  )
   const matchEnd = Math.max(
     matchStart + 1,
-    normalizedContent.ends[matchIndex + matchLength - 1] ?? 0,
+    matchSpans.reduce((max, span) => Math.max(max, span.end), 0),
   )
   const excerptStart = Math.max(0, matchStart - EXCERPT_CONTEXT_LENGTH)
   const excerptEnd = Math.min(
