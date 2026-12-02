@@ -119,10 +119,27 @@ export const restrictPersistenceUnitOfWork = <
   const allowed = new Set<PropertyKey>(keys)
   return {
     commit: async (plan, options) => {
-      if (Reflect.ownKeys(plan).some((key) => !allowed.has(key))) {
+      // 検査と委譲の対象を一致させるため、先に plan の全 own key（非列挙・
+      // symbol を含む）と値を新しいオブジェクトへ複製する。検査後に元の
+      // plan が変更されても、書き込み対象はこの複製から変わらない。
+      const snapshot: PersistenceV2WritePlan = {}
+      for (const key of Reflect.ownKeys(plan)) {
+        const descriptor = Object.getOwnPropertyDescriptor(plan, key)
+        Reflect.set(snapshot, key, descriptor?.value)
+      }
+      if (Reflect.ownKeys(snapshot).some((key) => !allowed.has(key))) {
         throw new TypeError('Persistence write outside the owned stores.')
       }
-      return unitOfWork.commit(plan, options)
+      // commit 実装は plan[key] で読み取るため、プロトタイプから継承された
+      // store キーも委譲前に拒否する（own key 検査だけでは迂回できる）。
+      let prototype: object | null = Reflect.getPrototypeOf(plan)
+      while (prototype !== null && prototype !== Object.prototype) {
+        if (Reflect.ownKeys(prototype).some((key) => !allowed.has(key))) {
+          throw new TypeError('Persistence write outside the owned stores.')
+        }
+        prototype = Reflect.getPrototypeOf(prototype)
+      }
+      return unitOfWork.commit(snapshot, options)
     },
   }
 }

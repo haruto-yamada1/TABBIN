@@ -39,4 +39,39 @@ describe('owned persistence writer', () => {
     )
     expect(commit).toHaveBeenCalledTimes(1)
   })
+
+  it('rejects inherited store keys that the commit path would read', async () => {
+    const commit = vi
+      .fn<PersistenceV2UnitOfWorkPort['commit']>()
+      .mockResolvedValue({ changedScopes: ['analyticsViews'], revision: 2 })
+    const writer = restrictPersistenceUnitOfWork({ commit }, ['analyticsViews'])
+    const inherited = Object.create({ urls: { delete: ['url'] } }) as {
+      analyticsViews: { delete: string[] }
+    }
+    inherited.analyticsViews = { delete: ['view'] }
+    await expect(writer.commit(inherited)).rejects.toThrow(
+      'outside the owned stores',
+    )
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('delegates a snapshot so later plan mutation cannot add stores', async () => {
+    const commit = vi
+      .fn<PersistenceV2UnitOfWorkPort['commit']>()
+      .mockResolvedValue({ changedScopes: ['analyticsViews'], revision: 2 })
+    const writer = restrictPersistenceUnitOfWork({ commit }, ['analyticsViews'])
+    const plan: { analyticsViews: { delete: string[] } } = {
+      analyticsViews: { delete: ['view'] },
+    }
+    const pending = writer.commit(plan)
+    Reflect.set(plan, 'urls', { delete: ['url'] })
+    await expect(pending).resolves.toEqual({
+      changedScopes: ['analyticsViews'],
+      revision: 2,
+    })
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      { analyticsViews: { delete: ['view'] } },
+      undefined,
+    )
+  })
 })
