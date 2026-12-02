@@ -17,7 +17,7 @@
     ],
     "background": [
       "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
-      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
       "src/contexts/ai-chat/application/ports/LlmProviderPort.ts",
       "src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts",
       "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
@@ -81,7 +81,7 @@
     ],
     "ai-chat": [
       "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
-      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
       "src/contexts/ai-chat/application/ports/LlmProviderPort.ts",
       "src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts",
       "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
@@ -653,7 +653,7 @@
     "src/features/ai-chat/lib/conversation-history.ts": [
       "src/contexts/ai-chat/domain/conversation.ts",
       "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
-      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/public-api.ts"
     ],

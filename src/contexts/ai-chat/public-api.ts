@@ -22,7 +22,7 @@ export type { ConversationHistoryState } from './application/services/Conversati
 export type {
   AiConversationHistoryData,
   AiConversationHistoryDataPlane,
-} from './application/ports/ConversationHistoryRepository'
+} from './application/ports/ConversationHistoryRepositoryPort'
 
 export {
   DEFAULT_SAVED_URL_PAGE,

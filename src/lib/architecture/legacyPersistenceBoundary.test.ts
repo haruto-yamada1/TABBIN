@@ -426,11 +426,21 @@ describe('Issue #861 IndexedDB-only persistence boundary', () => {
       ),
       'utf8',
     )
-    expect(aiHistory).toContain(
-      "const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'",
-    )
     expect(aiHistory).not.toMatch(
       /aiChatConversations|createLegacy|createRouteAware|PersistenceDataPlaneRouter/,
+    )
+    // 選択中会話IDの保存キーは、#1196 で composition から ai-chat
+    // infrastructure の Repository へ移管された。データ互換のため
+    // キー文字列そのものは不変であることを移管先で引き続き保証する。
+    const aiHistoryRepository = readFileSync(
+      resolve(
+        repoRoot,
+        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts',
+      ),
+      'utf8',
+    )
+    expect(aiHistoryRepository).toContain(
+      "const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'",
     )
   })
 

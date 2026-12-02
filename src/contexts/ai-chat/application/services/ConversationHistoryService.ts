@@ -1,4 +1,4 @@
-import type { AiConversationHistoryDataPlane } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepository'
+import type { AiConversationHistoryDataPlane } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
 import {
   createConversationRecord,
   normalizeConversationHistory,

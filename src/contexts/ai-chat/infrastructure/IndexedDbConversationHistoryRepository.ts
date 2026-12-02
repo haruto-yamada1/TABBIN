@@ -1,7 +1,7 @@
 import type {
   AiConversationHistoryDataPlane,
   AiConversationHistoryStorage,
-} from '@/contexts/ai-chat/application/ports/ConversationHistoryRepository'
+} from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
 import type {
   PersistenceJsonRecord,
   PersistenceMessageRecord,
