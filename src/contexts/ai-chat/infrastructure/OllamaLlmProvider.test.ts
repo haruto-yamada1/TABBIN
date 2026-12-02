@@ -2,11 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createOllamaLlmProvider } from './OllamaLlmProvider'
 
-const tagsResponse = (models: unknown) =>
-  new Response(JSON.stringify({ models }), {
-    headers: { 'Content-Type': 'application/json' },
-    status: 200,
-  })
+const tagsResponse = (models: unknown) => Response.json({ models })
 
 describe('createOllamaLlmProvider.listModels', () => {
   afterEach(() => {
