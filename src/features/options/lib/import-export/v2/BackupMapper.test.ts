@@ -47,8 +47,8 @@ describe('BackupMapper canonical ordering', () => {
       ollamaModel: 10n,
     } as unknown as UserSettings
 
-    expect(() =>
-      BackupMapper.toBackupData(snapshot, unsafeSettings),
-    ).toThrow(new TypeError('User settings must be JSON-safe'))
+    expect(() => BackupMapper.toBackupData(snapshot, unsafeSettings)).toThrow(
+      new TypeError('User settings must be JSON-safe'),
+    )
   })
 })
