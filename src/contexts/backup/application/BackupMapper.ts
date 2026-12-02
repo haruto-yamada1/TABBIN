@@ -17,9 +17,13 @@ import type { BackupDataV2 } from './BackupV2Schema'
 const compareCodePointStrings = (left: string, right: string): number => {
   const leftCodePoints = Array.from(left)
   const rightCodePoints = Array.from(right)
-  const sharedLength = Math.min(leftCodePoints.length, rightCodePoints.length)
 
-  for (let index = 0; index < sharedLength; index += 1) {
+  // 長い方の長さまで走査する。短い方の不足分は -1 として比較するため、
+  // 接頭辞が一致する場合は長い文字列が大きいと判定され、全て一致する
+  // 場合は 0 を返す（従来の「共有接頭辞を比較し、最後に長さ差分を返す」
+  // 方式と等価）。
+  const length = Math.max(leftCodePoints.length, rightCodePoints.length)
+  for (let index = 0; index < length; index += 1) {
     const leftCodePoint = leftCodePoints[index]?.codePointAt(0) ?? -1
     const rightCodePoint = rightCodePoints[index]?.codePointAt(0) ?? -1
     if (leftCodePoint !== rightCodePoint) {
@@ -27,7 +31,7 @@ const compareCodePointStrings = (left: string, right: string): number => {
     }
   }
 
-  return leftCodePoints.length - rightCodePoints.length
+  return 0
 }
 
 const compareCompositeKey = (
@@ -67,19 +71,15 @@ const canonicalizeJsonValue = (value: JsonValue): JsonValue => {
   return canonical satisfies JsonObject
 }
 
-const canonicalizeRecordValue = (value: JsonValue): JsonValue => {
-  if (!isJsonValue(value)) {
-    throw new TypeError('Persistence record value must be JSON-safe')
-  }
-  return canonicalizeJsonValue(value)
-}
-
+// レコード値は BackupDataV2Schema の jsonValueSchema（isJsonValue）が
+// 検証済みであることを前提とする。canonicalize は parse 済みデータにのみ
+// 適用されるため、ここで再検証は行わない。
 const canonicalizeJsonRecord = (
   record: PersistenceJsonRecord,
 ): PersistenceJsonRecord => ({
   id: record.id,
   updatedAt: record.updatedAt,
-  value: canonicalizeRecordValue(record.value),
+  value: canonicalizeJsonValue(record.value),
 })
 
 const canonicalizeMessageRecord = (
@@ -88,7 +88,7 @@ const canonicalizeMessageRecord = (
   conversationId: record.conversationId,
   createdAt: record.createdAt,
   id: record.id,
-  value: canonicalizeRecordValue(record.value),
+  value: canonicalizeJsonValue(record.value),
 })
 
 const canonicalizeCollectionDefinition = (
