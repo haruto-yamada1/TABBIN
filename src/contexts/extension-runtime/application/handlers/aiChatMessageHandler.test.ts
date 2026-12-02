@@ -151,30 +151,17 @@ describe('aiChatMessageHandler', () => {
 
   it('stream port は切断で実行中リクエストを中断し、遅れて完了した結果を送らない', async () => {
     let receivedSignal: AbortSignal | undefined
-    let resolveRun:
-      | ((value: {
-          answer: string
-          charts: never[]
-          reasoning: string
-          recordCount: number
-          toolTraces: never[]
-        }) => void)
-      | undefined
+    const deferred = Promise.withResolvers<{
+      answer: string
+      charts: never[]
+      reasoning: string
+      recordCount: number
+      toolTraces: never[]
+    }>()
     const runAiChatRequest = vi.fn(
-      (
-        _input: unknown,
-        options?: { signal?: AbortSignal },
-      ): Promise<{
-        answer: string
-        charts: never[]
-        reasoning: string
-        recordCount: number
-        toolTraces: never[]
-      }> => {
+      async (_input: unknown, options?: { signal?: AbortSignal }) => {
         receivedSignal = options?.signal
-        return new Promise((resolve) => {
-          resolveRun = resolve
-        })
+        return deferred.promise
       },
     )
     const handlers = createAiChatMessageHandlers({
@@ -207,7 +194,7 @@ describe('aiChatMessageHandler', () => {
     disconnectListener?.()
     expect(receivedSignal?.aborted).toBe(true)
 
-    resolveRun?.({
+    deferred.resolve({
       answer: '遅い回答',
       charts: [],
       reasoning: '',
