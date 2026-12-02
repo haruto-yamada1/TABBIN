@@ -127,12 +127,12 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
-      name: 'legacy Academy domain to infrastructure',
-      rule: 'no-academy-domain-to-outer-layer',
+      name: 'Academy domain to infrastructure',
+      rule: 'no-domain-to-outer-layer',
       files: {
-        'src/features/academy/domain/policy.ts':
+        'src/contexts/academy/domain/policy.ts':
           "import '../infrastructure/adapter'\n",
-        'src/features/academy/infrastructure/adapter.ts':
+        'src/contexts/academy/infrastructure/adapter.ts':
           'export const adapter = 1\n',
       },
     },
@@ -257,7 +257,7 @@ describe('dependency-cruiser architecture rules', () => {
       rule: 'no-academy-domain-outside-allowlist',
       files: {
         'src/app/composition/root.ts': 'export const root = 1\n',
-        'src/features/academy/domain/policy.ts':
+        'src/contexts/academy/domain/policy.ts':
           "import '../../../app/composition/root'\n",
       },
     },
@@ -265,9 +265,9 @@ describe('dependency-cruiser architecture rules', () => {
       name: 'academy application dependencies on infrastructure',
       rule: 'no-academy-application-outside-allowlist',
       files: {
-        'src/features/academy/infrastructure/adapter.ts':
+        'src/contexts/academy/infrastructure/adapter.ts':
           'export const adapter = 1\n',
-        'src/features/academy/application/useCase.ts':
+        'src/contexts/academy/application/useCase.ts':
           "import '../infrastructure/adapter'\n",
       },
     },
@@ -800,7 +800,7 @@ describe('dependency-cruiser architecture rules', () => {
       const result = cruise({
         'src/contexts/saved-tabs/public-api.ts':
           'export interface SavedTabsApi {}\n',
-        'src/features/academy/application/dto.ts':
+        'src/contexts/academy/application/dto.ts':
           "import type { SavedTabsApi } from '../../../contexts/saved-tabs/public-api'\nexport type AcademyDto = SavedTabsApi\n",
       })
 

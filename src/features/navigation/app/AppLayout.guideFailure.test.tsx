@@ -20,7 +20,7 @@ vi.mock('@/features/navigation/components/ExtensionPageShell', () => ({
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
   useI18n: () => ({ language: 'en' }),
 }))
-vi.mock('@/features/academy/presentation/AcademyScreenGuide', () => {
+vi.mock('@/app/composition/AcademyScreenGuide', () => {
   throw new Error('Guide chunk unavailable')
 })
 afterEach(cleanup)

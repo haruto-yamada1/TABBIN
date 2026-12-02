@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
-} from '@/features/academy/domain/academyCatalog'
+} from '@/contexts/academy/public-api'
 
 import { createFirefoxPracticeUi } from './firefoxDomainPracticeSmoke'
 

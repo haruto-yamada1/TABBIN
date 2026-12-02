@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AcademyCommandError } from '@/features/academy/application/services/AcademyProgressService'
+import { AcademyCommandError } from '@/contexts/academy/application/services/AcademyProgressService'
 
 import { createPracticeComposition } from './createPracticeComposition'
 import { usePracticeLesson } from './usePracticeLesson'

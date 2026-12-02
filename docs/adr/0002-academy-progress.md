@@ -6,8 +6,10 @@
 
 ## Decision and ownership
 
-Use `src/features/academy/{domain,application,infrastructure}` with the dependency
-rules in `docs/architecture/ddd.md`. The initial catalog is the common source of
+Use `src/contexts/academy/{domain,application,infrastructure,presentation}` with
+the dependency rules in `docs/architecture/ddd.md` (moved from
+`src/features/academy` by Issue #1195; the old path and its compatibility
+re-exports were removed once every consumer used the Context directly). The initial catalog is the common source of
 stable course, lesson and step IDs, prerequisite relationships, localized text
 keys, `data-tour` names, planned local asset paths and success requirements.
 UI, renderers and recorders consume this catalog; they must not copy a second
