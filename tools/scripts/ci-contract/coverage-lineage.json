@@ -49,7 +49,7 @@
       "src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts",
       "src/contexts/extension-runtime/application/handlers/lifecycleHandler.ts",
       "src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts",
-      "src/contexts/extension-runtime/application/ports/RuntimeLogger.ts",
+      "src/contexts/extension-runtime/application/ports/RuntimeLoggerPort.ts",
       "src/contexts/extension-runtime/application/ports/RuntimePorts.ts",
       "src/contexts/extension-runtime/domain/capturePlan.ts",
       "src/contexts/extension-runtime/domain/dragPolicy.ts",
@@ -687,6 +687,9 @@
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
+    ],
+    "src/lib/background/expired-tabs.ts": [
+      "src/contexts/extension-runtime/domain/expiryPolicy.ts"
     ],
     "src/lib/storage/settings.ts": [
       "src/contexts/settings/application/readSettings.ts",

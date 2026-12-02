@@ -37,4 +37,4 @@ export type {
   RuntimeSendResponse,
   RuntimeStreamPort,
 } from './application/ports/RuntimePorts'
-export type { RuntimeLogger } from './application/ports/RuntimeLogger'
+export type { RuntimeLogger } from './application/ports/RuntimeLoggerPort'

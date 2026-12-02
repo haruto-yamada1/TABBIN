@@ -3,7 +3,7 @@
  * entrypoint はイベント登録と依存の配線だけを行い、install 時の初期設定・
  * 保存済みタブページ表示・changelog 表示の判断はここへ集約する。
  */
-import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLogger'
+import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 
 /** lifecycle handler が使う storage の最小契約。 */
 export type LifecycleStorage = {

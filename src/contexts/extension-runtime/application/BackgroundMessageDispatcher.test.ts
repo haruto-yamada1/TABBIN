@@ -11,7 +11,7 @@ import { createCaptureMessageHandlers } from './handlers/captureMessageHandler'
 import { createDragMessageHandlers } from './handlers/dragMessageHandler'
 import { createExpiryMessageHandlers } from './handlers/expiryMessageHandler'
 import { createSavedTabsMessageHandlers } from './handlers/savedTabsMessageHandler'
-import type { RuntimeLogger } from './ports/RuntimeLogger'
+import type { RuntimeLogger } from './ports/RuntimeLoggerPort'
 
 const logger: RuntimeLogger = {
   debug: vi.fn(),

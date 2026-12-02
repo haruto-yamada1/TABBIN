@@ -1,4 +1,4 @@
-import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLogger'
+import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 /**
  * Drag / 保存済み URL 削除用途の message handler。
  * drag の同一性・TTL 判定は注入先（url-storage と domain dragPolicy）が担い、

@@ -25,7 +25,7 @@ import type { CaptureMessageHandlers } from './handlers/captureMessageHandler'
 import type { DragMessageHandlers } from './handlers/dragMessageHandler'
 import type { ExpiryMessageHandlers } from './handlers/expiryMessageHandler'
 import type { SavedTabsMessageHandlers } from './handlers/savedTabsMessageHandler'
-import type { RuntimeLogger } from './ports/RuntimeLogger'
+import type { RuntimeLogger } from './ports/RuntimeLoggerPort'
 import type {
   RuntimeMessageListener,
   RuntimeMessageSender,

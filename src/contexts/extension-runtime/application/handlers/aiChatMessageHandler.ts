@@ -1,4 +1,4 @@
-import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLogger'
+import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 import type { RuntimeStreamPort } from '@/contexts/extension-runtime/application/ports/RuntimePorts'
 /**
  * AI Chat 用途の message / stream port handler。

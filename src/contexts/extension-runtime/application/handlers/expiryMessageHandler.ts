@@ -1,4 +1,4 @@
-import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLogger'
+import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 import type {
   AlarmPort,
   ClockPort,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLogger'
+import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 import type { RuntimeStreamPort } from '@/contexts/extension-runtime/application/ports/RuntimePorts'
 
 import {
