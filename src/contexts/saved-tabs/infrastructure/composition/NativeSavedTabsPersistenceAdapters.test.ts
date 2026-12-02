@@ -361,6 +361,40 @@ describe('favorite mutation metadata scope', () => {
 })
 
 describe('aggregate invariants at repository boundaries (#1202)', () => {
+  it('urlRecordRepository.saveAll never persists firstSavedAt > lastSavedAt', async () => {
+    const state = createState()
+    const adapters = createNativeSavedTabsPersistenceAdapters(
+      state,
+      createExternalDeps(),
+    )
+    await adapters.urlRecordRepository.saveAll([
+      createUrlRecord({
+        id: 'a',
+        savedAt: 100,
+        title: 'title',
+        url: 'https://example.com/',
+      }),
+    ])
+    await adapters.urlRecordRepository.saveAll([
+      createUrlRecord({
+        id: 'a',
+        savedAt: 50,
+        title: 'title',
+        url: 'https://example.com/',
+      }),
+    ])
+    expect(state.urls[0]?.firstSavedAt).toBe(100)
+    expect(state.urls[0]?.lastSavedAt).toBe(100)
+    // 保存した状態はそのまま復元（restoreAllRaw）の検証を通る。
+    const raw = await adapters.urlRecordRepository.findAllRaw?.()
+    if (!raw) {
+      throw new Error('findAllRaw is required for the round-trip')
+    }
+    await expect(
+      adapters.urlRecordRepository.restoreAllRaw?.(raw),
+    ).resolves.not.toThrow()
+  })
+
   it('urlRecordRepository.saveAll rejects duplicate IDs and leaves state unchanged', async () => {
     const state = createState()
     const adapters = createNativeSavedTabsPersistenceAdapters(

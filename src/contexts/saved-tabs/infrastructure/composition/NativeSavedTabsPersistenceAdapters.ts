@@ -422,19 +422,24 @@ const createUrlRecordRepository = (
       const existingById = new Map(state.urls.map((url) => [url.id, url]))
       state.urls = normalizedRecords.map((record): PersistenceV2Url => {
         const existing = existingById.get(record.id)
+        const firstSavedAt = existing?.firstSavedAt ?? record.savedAt
+        // 復元時の不変条件（firstSavedAt ≤ lastSavedAt）を保存側でも守る。
+        // 既存の firstSavedAt より小さい savedAt が渡されても時刻関係が
+        // 逆転した状態を保存せず、lastSavedAt を firstSavedAt まで補正する。
+        const lastSavedAt = Math.max(firstSavedAt, record.savedAt)
         return {
           ...(record.favIconUrl ? { favIconUrl: record.favIconUrl } : {}),
           ...(record.isFavorite !== undefined
             ? { isFavorite: record.isFavorite }
             : {}),
-          firstSavedAt: existing?.firstSavedAt ?? record.savedAt,
+          firstSavedAt,
           firstSavedAtProvenance: existing
             ? (existing.firstSavedAtProvenance ?? 'legacy-fallback')
             : 'exact',
           id: record.id,
-          lastSavedAt: record.savedAt,
+          lastSavedAt,
           lastSavedAtProvenance:
-            existing?.lastSavedAt === record.savedAt
+            existing?.lastSavedAt === lastSavedAt
               ? (existing.lastSavedAtProvenance ?? 'legacy-fallback')
               : 'exact',
           normalizedUrl: existing?.normalizedUrl ?? record.url,
