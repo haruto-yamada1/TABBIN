@@ -5,6 +5,10 @@ import type {
   PersistenceV2CollectionMembership,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import {
+  normalizeCollectionCategories,
+  normalizeCollectionMemberships,
+} from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import { createCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import { createDomainName } from '@/contexts/saved-tabs/domain/value-objects/DomainName'
 import { createParentCategoryId } from '@/contexts/saved-tabs/domain/value-objects/ParentCategoryId'
@@ -12,7 +16,6 @@ import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedA
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import { createTabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
 import type { TabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
-import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -82,41 +85,24 @@ export const createTabGroup = (input: CreateTabGroupInput): TabGroup => {
   const domain = createDomainName(input.collection.definition.domain)
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
+  if (
+    !Number.isSafeInteger(input.collection.sortOrder) ||
+    createdAt > updatedAt
+  ) {
+    throw new SavedTabsDomainError(
+      'TabGroup の順序または時刻が不正です',
+      'INVALID_TAB_GROUP',
+    )
+  }
   const { groupId: inputGroupId, ...inputCollection } = input.collection
   const groupId =
     inputGroupId === undefined
       ? undefined
       : createParentCategoryId(inputGroupId)
-  const seen = new Set<string>()
-  const inputMemberships: readonly PersistenceV2CollectionMembership[] =
-    input.memberships
-  const memberships: TabGroupMembership[] = inputMemberships.map(
-    (membership) => {
-      if (membership.collectionId !== id) {
-        throw new SavedTabsDomainError(
-          'TabGroup の membership が別の collection を参照しています',
-          'INVALID_TAB_GROUP',
-        )
-      }
-      const urlId = createUrlRecordId(membership.urlId)
-      if (seen.has(urlId)) {
-        throw new SavedTabsDomainError(
-          'TabGroup の memberships に重複した URL ID があります',
-          'INVALID_TAB_GROUP',
-        )
-      }
-      seen.add(urlId)
-      const { addedAtProvenance, categoryId, notes, ...requiredMembership } =
-        membership
-      return {
-        ...requiredMembership,
-        ...(addedAtProvenance === undefined ? {} : { addedAtProvenance }),
-        ...(categoryId === undefined ? {} : { categoryId }),
-        collectionId: id,
-        ...(notes === undefined ? {} : { notes }),
-        urlId,
-      }
-    },
+  const memberships = normalizeCollectionMemberships(
+    'TabGroup',
+    id,
+    input.memberships,
   )
   return {
     collection: {
@@ -128,12 +114,12 @@ export const createTabGroup = (input: CreateTabGroupInput): TabGroup => {
       name: createCategoryName(input.collection.name),
       updatedAt,
     },
-    collectionCategories: input.collectionCategories.map((category) => ({
-      ...category,
-      collectionId: id,
-      keywords: [...category.keywords],
-      name: createCategoryName(category.name),
-    })),
+    collectionCategories: normalizeCollectionCategories(
+      'TabGroup',
+      id,
+      input.collectionCategories,
+      memberships,
+    ),
     id,
     memberships,
     savedAt: createdAt,
@@ -162,7 +148,9 @@ export const assignTabGroupToCollectionGroup = (
     ...group,
     collection: {
       ...collection,
-      ...(nextGroupId === undefined ? {} : { groupId: nextGroupId }),
+      ...(nextGroupId === undefined
+        ? {}
+        : { groupId: createParentCategoryId(nextGroupId) }),
     },
   }
 }

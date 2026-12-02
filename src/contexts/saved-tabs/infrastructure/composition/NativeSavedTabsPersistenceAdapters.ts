@@ -13,6 +13,11 @@ import type {
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import {
+  normalizeParentCategories,
+  normalizePersistenceUrls,
+  normalizeUrlRecords,
+} from '@/contexts/saved-tabs/domain/services/normalizeAggregateRecords'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { preserveCategoryProjectionMetadata } from './preserveCategoryProjectionMetadata'
@@ -203,7 +208,7 @@ const createTabGroupRepository = (
       removeCollections(state, new Set(ids))
     },
     saveAll: async (groups) => {
-      replaceCollectionAggregates(state, 'domain', groups)
+      replaceCollectionAggregates(state, 'domain', groups.map(createTabGroup))
     },
   }
 }
@@ -238,10 +243,18 @@ const createCustomProjectRepository = (
       removeCollections(state, new Set(ids))
     },
     restoreAllRaw: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveAll: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveOrder: async (order) => {
       const indexById = new Map<string, number>(
@@ -329,9 +342,10 @@ const createParentCategoryRepository = (
   const saveAll = async (
     categories: readonly ParentCategory[],
   ): Promise<void> => {
+    const normalizedCategories = normalizeParentCategories(categories)
     const now = Date.now()
     const currentById = new Map(state.groups.map((group) => [group.id, group]))
-    state.groups = categories.map((category, sortOrder) => {
+    state.groups = normalizedCategories.map((category, sortOrder) => {
       const current = currentById.get(category.id)
       return {
         createdAt: current?.createdAt ?? now,
@@ -342,7 +356,7 @@ const createParentCategoryRepository = (
       }
     })
     const groupIdByCollection = new Map<string, string>(
-      categories.flatMap((category) =>
+      normalizedCategories.flatMap((category) =>
         category.collections.map(
           ({ id }) => [String(id), String(category.id)] as const,
         ),
@@ -361,7 +375,7 @@ const createParentCategoryRepository = (
         updatedAt: now,
       }
     })
-    syncDomainCollectionOrder(categories)
+    syncDomainCollectionOrder(normalizedCategories)
   }
   return {
     findAll,
@@ -401,25 +415,31 @@ const createUrlRecordRepository = (
       state.urls = state.urls.filter(({ id }) => !removed.has(id))
     },
     restoreAllRaw: async (records) => {
-      state.urls = structuredClone([...records])
+      state.urls = structuredClone(normalizePersistenceUrls(records))
     },
     saveAll: async (records) => {
+      const normalizedRecords = normalizeUrlRecords(records)
       const existingById = new Map(state.urls.map((url) => [url.id, url]))
-      state.urls = records.map((record): PersistenceV2Url => {
+      state.urls = normalizedRecords.map((record): PersistenceV2Url => {
         const existing = existingById.get(record.id)
+        const firstSavedAt = existing?.firstSavedAt ?? record.savedAt
+        // 復元時の不変条件（firstSavedAt ≤ lastSavedAt）を保存側でも守る。
+        // 既存の firstSavedAt より小さい savedAt が渡されても時刻関係が
+        // 逆転した状態を保存せず、lastSavedAt を firstSavedAt まで補正する。
+        const lastSavedAt = Math.max(firstSavedAt, record.savedAt)
         return {
           ...(record.favIconUrl ? { favIconUrl: record.favIconUrl } : {}),
           ...(record.isFavorite !== undefined
             ? { isFavorite: record.isFavorite }
             : {}),
-          firstSavedAt: existing?.firstSavedAt ?? record.savedAt,
+          firstSavedAt,
           firstSavedAtProvenance: existing
             ? (existing.firstSavedAtProvenance ?? 'legacy-fallback')
             : 'exact',
           id: record.id,
-          lastSavedAt: record.savedAt,
+          lastSavedAt,
           lastSavedAtProvenance:
-            existing?.lastSavedAt === record.savedAt
+            existing?.lastSavedAt === lastSavedAt
               ? (existing.lastSavedAtProvenance ?? 'legacy-fallback')
               : 'exact',
           normalizedUrl: existing?.normalizedUrl ?? record.url,
