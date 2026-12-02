@@ -692,9 +692,15 @@
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/public-api.ts"
     ],
+    "src/lib/background/capture-plan.ts": [
+      "src/contexts/extension-runtime/domain/capturePlan.ts"
+    ],
     "src/features/ai-chat/lib/conversation-search.ts": [
       "src/contexts/ai-chat/domain/conversationSearch.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/url-storage.ts": [
+      "src/contexts/extension-runtime/domain/dragPolicy.ts"
     ],
     "src/features/ai-chat/lib/conversation-history.ts": [
       "src/contexts/ai-chat/domain/conversation.ts",
