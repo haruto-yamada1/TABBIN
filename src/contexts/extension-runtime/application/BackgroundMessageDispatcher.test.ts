@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import {
   getExpirationPeriodMs,
   isAutoDeletePeriod,
 } from '@/contexts/extension-runtime/domain/expiryPolicy'
+import type { BackgroundMessage } from '@/types/background'
 
 import { createBackgroundMessageDispatcher } from './BackgroundMessageDispatcher'
+import type { DispatchedAction } from './BackgroundMessageDispatcher'
 import { createAiChatMessageHandlers } from './handlers/aiChatMessageHandler'
 import { createCaptureMessageHandlers } from './handlers/captureMessageHandler'
 import { createDragMessageHandlers } from './handlers/dragMessageHandler'
@@ -20,7 +22,13 @@ const logger: RuntimeLogger = {
   warn: vi.fn(),
 }
 
-const createDispatcher = () => {
+const createDispatcher = (overrides?: {
+  readonly handleLinkCaptureMessage?: (
+    message: unknown,
+    sender: unknown,
+  ) => Promise<unknown>
+  readonly linkCaptureSenderOrigin?: (sender: unknown) => string | null
+}) => {
   const handleCapturePreview = vi.fn(async () => ({ status: 'ready' }))
   const handleSaveWindowTabs = vi.fn(async () => ({}))
   const handleUrlDragStarted = vi.fn()
@@ -41,11 +49,14 @@ const createDispatcher = () => {
     toolTraces: [],
   }))
   const refreshSavedTabTitleIndicator = vi.fn(async () => {})
-  const handleLinkCaptureMessage = vi.fn(async () => ({
-    status: 'saved',
-  }))
+  const handleLinkCaptureMessage =
+    overrides?.handleLinkCaptureMessage ??
+    vi.fn(async () => ({
+      status: 'saved',
+    }))
   const isTrustedExtensionPageSender = vi.fn(() => true)
-  const linkCaptureSenderOrigin = vi.fn(() => 'chrome-extension://test')
+  const linkCaptureSenderOrigin =
+    overrides?.linkCaptureSenderOrigin ?? vi.fn(() => 'chrome-extension://test')
   const dispatcher = createBackgroundMessageDispatcher({
     aiChat: createAiChatMessageHandlers({
       listLocalOllamaModels,
@@ -92,6 +103,7 @@ const createDispatcher = () => {
     }),
   })
   return {
+    checkAndRemoveExpiredTabs,
     dispatcher,
     handleCapturePreview,
     handleLinkCaptureMessage,
@@ -103,7 +115,9 @@ const createDispatcher = () => {
     listLocalOllamaModels,
     refreshSavedTabTitleIndicator,
     removeUrlFromStorage,
+    removeUrlRecordsFromStorage,
     runAiChatRequest,
+    updateTabTimestamps,
   }
 }
 
@@ -360,5 +374,131 @@ describe('BackgroundMessageDispatcher', () => {
     })
     expect(port.disconnect).not.toHaveBeenCalled()
     expect(port.onMessage.addListener).not.toHaveBeenCalled()
+  })
+
+  it('3グループの和集合が全 action と一致する（型レベル）', () => {
+    // グループから action を外すと DispatchedActionCoverage の never 制約
+    // （BackgroundMessageDispatcher.ts）とここがコンパイルエラーになる。
+    expectTypeOf<DispatchedAction>().toEqualTypeOf<
+      BackgroundMessage['action']
+    >()
+  })
+
+  it('全13アクションが担当グループへ dispatch される', async () => {
+    const {
+      checkAndRemoveExpiredTabs,
+      dispatcher,
+      handleCapturePreview,
+      handleSaveWindowTabs,
+      handleUrlDragStarted,
+      handleUrlDropped,
+      listLocalOllamaModels,
+      refreshSavedTabTitleIndicator,
+      removeUrlFromStorage,
+      removeUrlRecordsFromStorage,
+      runAiChatRequest,
+      updateTabTimestamps,
+    } = createDispatcher()
+    const messages = [
+      { action: 'capturePreview', command: 'read' },
+      { action: 'refreshNativeSavedTabTitles' },
+      { action: 'saveAllOpenTabs' },
+      { action: 'urlDragStarted', url: 'https://example.com' },
+      {
+        action: 'urlDropped',
+        fromExternal: true,
+        url: 'https://example.com',
+      },
+      { action: 'removeUrlFromStorage', url: 'https://example.com' },
+      { action: 'removeUrlRecordsFromStorage', urlIds: ['a'] },
+      {
+        action: 'calculateTimeRemaining',
+        autoDeletePeriod: '1day',
+        savedAt: 1_000,
+      },
+      { action: 'checkExpiredTabs' },
+      { action: 'updateTabTimestamps' },
+      { action: 'getAlarmStatus' },
+      { action: 'listOllamaModels' },
+      { action: 'runAiChat', history: [], prompt: '質問' },
+    ] as const
+    const responses = messages.map(() => vi.fn())
+    messages.forEach((message, index) => {
+      const sendResponse = responses[index]
+      expect(sendResponse).toBeDefined()
+      expect(
+        dispatcher.handleMessage(message, sender, sendResponse ?? vi.fn()),
+      ).toBe(true)
+    })
+    await vi.waitFor(() => {
+      for (const sendResponse of responses) {
+        expect(sendResponse).toHaveBeenCalled()
+      }
+    })
+    expect(handleCapturePreview).toHaveBeenCalled()
+    expect(refreshSavedTabTitleIndicator).toHaveBeenCalled()
+    expect(handleSaveWindowTabs).toHaveBeenCalled()
+    expect(handleUrlDragStarted).toHaveBeenCalled()
+    expect(handleUrlDropped).toHaveBeenCalled()
+    expect(removeUrlFromStorage).toHaveBeenCalled()
+    expect(removeUrlRecordsFromStorage).toHaveBeenCalled()
+    expect(checkAndRemoveExpiredTabs).toHaveBeenCalled()
+    expect(updateTabTimestamps).toHaveBeenCalled()
+    expect(listLocalOllamaModels).toHaveBeenCalled()
+    expect(runAiChatRequest).toHaveBeenCalled()
+  })
+
+  it('action が文字列でないメッセージは invalid_message になる', () => {
+    const { dispatcher } = createDispatcher()
+    const sendResponse = vi.fn()
+    expect(
+      dispatcher.handleMessage({ action: 123 }, sender, sendResponse),
+    ).toBe(false)
+    expect(sendResponse).toHaveBeenCalledWith({ status: 'invalid_message' })
+  })
+
+  it('link capture は送信元 origin が取れないと forbidden になる', () => {
+    const { dispatcher, handleLinkCaptureMessage } = createDispatcher({
+      linkCaptureSenderOrigin: () => null,
+    })
+    const sendResponse = vi.fn()
+    const result = dispatcher.handleMessage(
+      {
+        action: 'saveLinkCapture',
+        links: [{ title: 't', url: 'https://example.com' }],
+        requestId: '123e4567-e89b-12d3-a456-426614174000',
+      },
+      sender,
+      sendResponse,
+    )
+    expect(result).toBe(false)
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'forbidden' }),
+    )
+    expect(handleLinkCaptureMessage).not.toHaveBeenCalled()
+  })
+
+  it('link capture の保存が失敗すると error を返す', async () => {
+    const { dispatcher } = createDispatcher({
+      handleLinkCaptureMessage: async () => {
+        throw new Error('保存に失敗しました')
+      },
+    })
+    const sendResponse = vi.fn()
+    const result = dispatcher.handleMessage(
+      {
+        action: 'saveLinkCapture',
+        links: [{ title: 't', url: 'https://example.com' }],
+        requestId: '123e4567-e89b-12d3-a456-426614174000',
+      },
+      sender,
+      sendResponse,
+    )
+    expect(result).toBe(true)
+    await vi.waitFor(() => {
+      expect(sendResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'error' }),
+      )
+    })
   })
 })

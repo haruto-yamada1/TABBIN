@@ -159,20 +159,61 @@ const parseAndDispatch = (input: {
   return dispatch(typedMessage, sender, sendResponse)
 }
 
-type GroupDispatchFunction = (
+/**
+ * 用途別グループが担当する action。グループの switch はこの型に対して
+ * 網羅的にし、default は置かない。グループから action を外すと、switch
+ * の末尾へ到達できて boolean を返せなくなるためコンパイルエラーになる。
+ * 旧実装は action 名の列挙だけの検査と default への委譲だったため、
+ * グループから handler を消しても黙って未処理になっていた。
+ */
+export type CaptureAndSavedTabsAction =
+  | 'capturePreview'
+  | 'refreshNativeSavedTabTitles'
+  | 'saveAllOpenTabs'
+export type DragAction =
+  | 'urlDragStarted'
+  | 'urlDropped'
+  | 'removeUrlFromStorage'
+  | 'removeUrlRecordsFromStorage'
+export type ExpiryAndAiChatAction =
+  | 'calculateTimeRemaining'
+  | 'checkExpiredTabs'
+  | 'updateTabTimestamps'
+  | 'getAlarmStatus'
+  | 'listOllamaModels'
+  | 'runAiChat'
+
+/** 3グループの和集合。BackgroundMessage の全 action と一致する。 */
+export type DispatchedAction =
+  | CaptureAndSavedTabsAction
+  | DragAction
+  | ExpiryAndAiChatAction
+
+type AssertNever<T extends never> = T
+/**
+ * 3グループの和集合が全 action を覆うことのコンパイル時検査。グループから
+ * action を外すと Exclude が never ではなくなり、ここでコンパイルエラーになる。
+ */
+export type DispatchedActionCoverage = AssertNever<
+  Exclude<BackgroundMessage['action'], DispatchedAction>
+>
+
+type CaptureAndSavedTabsMessage = Extract<
+  BackgroundMessage,
+  { action: CaptureAndSavedTabsAction }
+>
+type DragMessage = Extract<BackgroundMessage, { action: DragAction }>
+type ExpiryAndAiChatMessage = Extract<
+  BackgroundMessage,
+  { action: ExpiryAndAiChatAction }
+>
+
+const dispatchCaptureAndSavedTabs = (
   deps: BackgroundMessageDispatcherDeps,
-  typedMessage: BackgroundMessage,
+  typedMessage: CaptureAndSavedTabsMessage,
   sender: RuntimeMessageSender,
   sendResponse: RuntimeSendResponse,
-) => boolean | undefined
-
-const dispatchCaptureAndSavedTabs: GroupDispatchFunction = (
-  deps,
-  typedMessage,
-  sender,
-  sendResponse,
-) => {
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- 用途別 group は担当 action だけを処理し、残りは default で次 group へ委ねる
+): boolean => {
   switch (typedMessage.action) {
     case 'capturePreview': {
       deps.capture.capturePreview(typedMessage, sender.tab, sendResponse)
@@ -187,18 +228,21 @@ const dispatchCaptureAndSavedTabs: GroupDispatchFunction = (
       return true
     }
     default: {
-      return undefined
+      // case を外すと typedMessage が never ではなくなり、satisfies で
+      // コンパイルエラーになる。到達不能のはずだが、実行時は throw する。
+      throw new Error(
+        `Unhandled background message action: ${String(typedMessage satisfies never)}`,
+      )
     }
   }
 }
 
-const dispatchDrag: GroupDispatchFunction = (
-  deps,
-  typedMessage,
-  sender,
-  sendResponse,
-) => {
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- 用途別 group は担当 action だけを処理し、残りは default で次 group へ委ねる
+const dispatchDrag = (
+  deps: BackgroundMessageDispatcherDeps,
+  typedMessage: DragMessage,
+  sender: RuntimeMessageSender,
+  sendResponse: RuntimeSendResponse,
+): boolean => {
   switch (typedMessage.action) {
     case 'urlDragStarted': {
       deps.drag.urlDragStarted(typedMessage, sender.tab?.id, sendResponse)
@@ -217,19 +261,22 @@ const dispatchDrag: GroupDispatchFunction = (
       return true
     }
     default: {
-      return undefined
+      // case を外すと typedMessage が never ではなくなり、satisfies で
+      // コンパイルエラーになる。到達不能のはずだが、実行時は throw する。
+      throw new Error(
+        `Unhandled background message action: ${String(typedMessage satisfies never)}`,
+      )
     }
   }
 }
 
-const dispatchExpiryAndAiChat: GroupDispatchFunction = (
-  deps,
-  typedMessage,
-  sender,
-  sendResponse,
-) => {
+const dispatchExpiryAndAiChat = (
+  deps: BackgroundMessageDispatcherDeps,
+  typedMessage: ExpiryAndAiChatMessage,
+  sender: RuntimeMessageSender,
+  sendResponse: RuntimeSendResponse,
+): boolean => {
   void sender
-  // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- 用途別 group は担当 action だけを処理し、残りは default で次 group へ委ねる
   switch (typedMessage.action) {
     case 'calculateTimeRemaining': {
       deps.expiry.calculateTimeRemaining(typedMessage, sendResponse)
@@ -261,45 +308,10 @@ const dispatchExpiryAndAiChat: GroupDispatchFunction = (
       return true
     }
     default: {
-      return undefined
-    }
-  }
-}
-
-const GROUP_DISPATCHERS: readonly GroupDispatchFunction[] = [
-  dispatchCaptureAndSavedTabs,
-  dispatchDrag,
-  dispatchExpiryAndAiChat,
-]
-
-/**
- * 全 action がいずれかの用途別 group に割り当てられていることの
- * コンパイル時検査。スキーマに action が追加されたら、ここへ case を
- * 足すまでコンパイルエラーになる（never 検査）。
- */
-const assertAllActionsDispatched = (
-  action: BackgroundMessage['action'],
-): void => {
-  switch (action) {
-    case 'calculateTimeRemaining':
-    case 'capturePreview':
-    case 'checkExpiredTabs':
-    case 'getAlarmStatus':
-    case 'listOllamaModels':
-    case 'refreshNativeSavedTabTitles':
-    case 'removeUrlFromStorage':
-    case 'removeUrlRecordsFromStorage':
-    case 'runAiChat':
-    case 'saveAllOpenTabs':
-    case 'updateTabTimestamps':
-    case 'urlDragStarted':
-    case 'urlDropped': {
-      return
-    }
-    default: {
-      const exhaustiveCheck: never = action
+      // case を外すと typedMessage が never ではなくなり、satisfies で
+      // コンパイルエラーになる。到達不能のはずだが、実行時は throw する。
       throw new Error(
-        `Unhandled background message action: ${String(exhaustiveCheck)}`,
+        `Unhandled background message action: ${String(typedMessage satisfies never)}`,
       )
     }
   }
@@ -310,16 +322,41 @@ export const createBackgroundMessageDispatcher = (
   deps: BackgroundMessageDispatcherDeps,
 ): BackgroundMessageDispatcher => {
   const dispatch: DispatchFunction = (typedMessage, sender, sendResponse) => {
-    assertAllActionsDispatched(typedMessage.action)
-    for (const groupDispatch of GROUP_DISPATCHERS) {
-      const result = groupDispatch(deps, typedMessage, sender, sendResponse)
-      if (result !== undefined) {
-        return result
+    // 振り分け自体も全 action を網羅する switch で行う。各 case は担当
+    // グループへ narrowed なメッセージを渡すため、グループから case を
+    // 消すとグループ側の switch が、ここから case を消すとここの switch
+    // が、それぞれ末尾到達でコンパイルエラーになる。default は置かない。
+    switch (typedMessage.action) {
+      case 'capturePreview':
+      case 'refreshNativeSavedTabTitles':
+      case 'saveAllOpenTabs': {
+        return dispatchCaptureAndSavedTabs(
+          deps,
+          typedMessage,
+          sender,
+          sendResponse,
+        )
+      }
+      case 'urlDragStarted':
+      case 'urlDropped':
+      case 'removeUrlFromStorage':
+      case 'removeUrlRecordsFromStorage': {
+        return dispatchDrag(deps, typedMessage, sender, sendResponse)
+      }
+      case 'calculateTimeRemaining':
+      case 'checkExpiredTabs':
+      case 'updateTabTimestamps':
+      case 'getAlarmStatus':
+      case 'listOllamaModels':
+      case 'runAiChat': {
+        return dispatchExpiryAndAiChat(deps, typedMessage, sender, sendResponse)
+      }
+      default: {
+        throw new Error(
+          `Unhandled background message action: ${String(typedMessage satisfies never)}`,
+        )
       }
     }
-    // 全 action はいずれかの用途別 group が処理する。到達した場合は
-    // group 側の網羅性が崩れているため、応答せず false を返す。
-    return false
   }
 
   return {
