@@ -5,6 +5,7 @@ import {
   getExpirationPeriodMs,
   isAutoDeletePeriod,
 } from '@/contexts/extension-runtime/domain/expiryPolicy'
+import type { AutoDeletePeriod } from '@/types/background'
 
 import { createExpiryMessageHandlers } from './expiryMessageHandler'
 
@@ -15,18 +16,23 @@ const logger: RuntimeLogger = {
   warn: vi.fn(),
 }
 
-const createHandlers = () => {
+const createHandlers = (overrides?: {
+  readonly alarmGet?: (
+    name: string,
+    callback: (alarm: { scheduledTime: number } | undefined) => void,
+  ) => void
+  readonly getExpirationPeriodMs?: (period: AutoDeletePeriod) => number | null
+}) => {
+  const defaultAlarmGet = (
+    _name: string,
+    callback: (alarm: { scheduledTime: number } | undefined) => void,
+  ): void => {
+    callback({ scheduledTime: 999 })
+  }
   const alarmPort = {
     clear: vi.fn(async () => true),
     create: vi.fn(async () => {}),
-    get: vi.fn(
-      (
-        _name: string,
-        callback: (alarm: { scheduledTime: number } | undefined) => void,
-      ) => {
-        callback({ scheduledTime: 999 })
-      },
-    ),
+    get: vi.fn(overrides?.alarmGet ?? defaultAlarmGet),
   }
   const checkAndRemoveExpiredTabs = vi.fn(async () => {})
   const updateTabTimestamps = vi.fn(async () => ({
@@ -37,7 +43,8 @@ const createHandlers = () => {
     alarmPort,
     checkAndRemoveExpiredTabs,
     clock: { now: () => 1_000 },
-    getExpirationPeriodMs,
+    getExpirationPeriodMs:
+      overrides?.getExpirationPeriodMs ?? getExpirationPeriodMs,
     isAutoDeletePeriod,
     logger,
     updateTabTimestamps,
@@ -131,6 +138,80 @@ describe('expiryMessageHandler', () => {
         status: 'error',
       })
     })
+  })
+
+  it('calculateTimeRemaining は文字列の throw を error に含める', () => {
+    const { handlers } = createHandlers({
+      getExpirationPeriodMs: () => {
+        // oxlint-disable-next-line eslint/no-throw-literal, typescript/only-throw-error -- 非 Error の throw を文字列化する分岐の検証が目的
+        throw '期限の計算に失敗しました'
+      },
+    })
+    const sendResponse = vi.fn()
+    handlers.calculateTimeRemaining(
+      {
+        action: 'calculateTimeRemaining',
+        autoDeletePeriod: '1day',
+        savedAt: 1_000,
+      },
+      sendResponse,
+    )
+    expect(sendResponse).toHaveBeenCalledWith({
+      error: '期限の計算に失敗しました',
+      timeRemaining: null,
+    })
+  })
+
+  it('calculateTimeRemaining は文字列化できない throw では error を付けない', () => {
+    const { handlers } = createHandlers({
+      getExpirationPeriodMs: () => {
+        // oxlint-disable-next-line eslint/no-throw-literal, typescript/only-throw-error -- 文字列化できない throw の分岐の検証が目的
+        throw { toString: () => 42 }
+      },
+    })
+    const sendResponse = vi.fn()
+    handlers.calculateTimeRemaining(
+      {
+        action: 'calculateTimeRemaining',
+        autoDeletePeriod: '1day',
+        savedAt: 1_000,
+      },
+      sendResponse,
+    )
+    expect(sendResponse).toHaveBeenCalledWith({ timeRemaining: null })
+  })
+
+  it('calculateTimeRemaining は toString を持たない throw では error を付けない', () => {
+    const { handlers } = createHandlers({
+      getExpirationPeriodMs: () => {
+        throw Object.create(null)
+      },
+    })
+    const sendResponse = vi.fn()
+    handlers.calculateTimeRemaining(
+      {
+        action: 'calculateTimeRemaining',
+        autoDeletePeriod: '1day',
+        savedAt: 1_000,
+      },
+      sendResponse,
+    )
+    expect(sendResponse).toHaveBeenCalledWith({ timeRemaining: null })
+  })
+
+  it('getAlarmStatus は AlarmPort の throw を error ログと exists:false へ写像する', () => {
+    const { handlers } = createHandlers({
+      alarmGet: () => {
+        throw new Error('alarm failure')
+      },
+    })
+    const sendResponse = vi.fn()
+    handlers.getAlarmStatus(sendResponse)
+    expect(sendResponse).toHaveBeenCalledWith({ exists: false })
+    expect(logger.error).toHaveBeenCalledWith(
+      'background_alarm_status_failed',
+      expect.any(Error),
+    )
   })
 
   it('updateTabTimestamps は成功時に後続チェックを起動する', async () => {

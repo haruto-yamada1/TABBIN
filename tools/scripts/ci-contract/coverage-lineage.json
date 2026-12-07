@@ -740,6 +740,20 @@
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/message-handler.ts": [
+      "src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts",
+      "src/contexts/extension-runtime/application/handlers/aiChatMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/captureMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/dragMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeMessagingPort.ts",
+      "src/app/composition/backgroundMessageListener.ts"
+    ],
+    "src/lib/background/notification.ts": [
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeNotificationPort.ts",
+      "src/app/composition/backgroundNotification.ts"
     ]
   }
 }
