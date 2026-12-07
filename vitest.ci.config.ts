@@ -121,7 +121,102 @@ export default defineConfig({
           lines: 95,
         },
         // Background service logic — alarms, notifications, expired tabs.
+        'src/contexts/extension-runtime/domain/capturePlan.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/dragPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/expiryPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/lib/background/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        // #1199 の lineage successor を exact pattern で pinning する。
+        // glob だけでは合算で floor を満たせてしまうため、移行先 file を
+        // 個別に同 floor で登録する（coverage-lineage.json 参照）。
+        'src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/aiChatMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/captureMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/dragMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/infrastructure/chrome/ChromeMessagingPort.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/infrastructure/chrome/ChromeNotificationPort.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/app/composition/backgroundMessageListener.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/app/composition/backgroundNotification.ts': {
           statements: 95,
           branches: 90,
           functions: 95,

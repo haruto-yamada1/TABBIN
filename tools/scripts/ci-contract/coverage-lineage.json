@@ -42,6 +42,24 @@
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts",
+      "src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts",
+      "src/contexts/extension-runtime/application/handlers/aiChatMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/captureMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/dragMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/lifecycleHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts",
+      "src/contexts/extension-runtime/application/ports/RuntimeLoggerPort.ts",
+      "src/contexts/extension-runtime/application/ports/RuntimePorts.ts",
+      "src/contexts/extension-runtime/domain/capturePlan.ts",
+      "src/contexts/extension-runtime/domain/dragPolicy.ts",
+      "src/contexts/extension-runtime/domain/expiryPolicy.ts",
+      "src/contexts/extension-runtime/domain/reviewSchedule.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeAlarmPort.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeMessagingPort.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeNotificationPort.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/SystemClockPort.ts",
+      "src/contexts/extension-runtime/public-api.ts",
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
       "src/lib/background/alarm-notification.ts",
@@ -671,6 +689,15 @@
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
     ],
+    "src/lib/background/capture-plan.ts": [
+      "src/contexts/extension-runtime/domain/capturePlan.ts"
+    ],
+    "src/lib/background/expired-tabs.ts": [
+      "src/contexts/extension-runtime/domain/expiryPolicy.ts"
+    ],
+    "src/lib/background/url-storage.ts": [
+      "src/contexts/extension-runtime/domain/dragPolicy.ts"
+    ],
     "src/lib/storage/settings.ts": [
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/public-api.ts"
@@ -713,6 +740,20 @@
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/lib/background/message-handler.ts": [
+      "src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts",
+      "src/contexts/extension-runtime/application/handlers/aiChatMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/captureMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/dragMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts",
+      "src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts",
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeMessagingPort.ts",
+      "src/app/composition/backgroundMessageListener.ts"
+    ],
+    "src/lib/background/notification.ts": [
+      "src/contexts/extension-runtime/infrastructure/chrome/ChromeNotificationPort.ts",
+      "src/app/composition/backgroundNotification.ts"
     ]
   }
 }
