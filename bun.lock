@@ -107,7 +107,7 @@
         "jsdom": "^30.1.3",
         "json5": "^2.2.3",
         "knip": "^6.45.1",
-        "node-forge": "1.4.3",
+        "node-forge": "1.4.4",
         "npm-check-updates": "23.1.1",
         "oxfmt": "^0.79.0",
         "oxlint": "^1.94.0",
@@ -150,7 +150,7 @@
     "fast-uri": "3.1.9",
     "js-yaml": "4.3.2",
     "lodash-es": "4.18.1",
-    "node-forge": "1.4.3",
+    "node-forge": "1.4.4",
     "postcss": "8.5.33",
     "rollup": "4.62.2",
     "shell-quote": "1.11.0",
@@ -2233,7 +2233,7 @@
 
     "next-themes": ["next-themes@0.4.6", "", { "peerDependencies": { "react": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc", "react-dom": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc" } }, "sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA=="],
 
-    "node-forge": ["node-forge@1.4.3", "", {}, "sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g=="],
+    "node-forge": ["node-forge@1.4.4", "", {}, "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg=="],
 
     "node-releases": ["node-releases@2.0.57", "", {}, "sha512-kQK9LGGFiHtrWiNhZtA7Qbw17AQz+dmsEKODRIVTXA9+e5MS/2gZEBhYJt13GrAz5/IOZKddH/0Z3TP/Zgo+yw=="],
 
