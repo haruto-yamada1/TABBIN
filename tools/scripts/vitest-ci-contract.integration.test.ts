@@ -367,6 +367,58 @@ void describe('independent Vitest CI contract', () => {
     )
   })
 
+  void it('resolves and fails closed for testIgnore values at the actual CLI', () => {
+    const reject = (declarations: string, expression: string): void => {
+      editFile(
+        root,
+        'playwright.academy.config.ts',
+        (source) =>
+          source
+            .replace(
+              'export default defineConfig({',
+              declarations === ''
+                ? 'export default defineConfig({'
+                : `${declarations}\nexport default defineConfig({`,
+            )
+            .replace(
+              "  testMatch: '**/academy-*.extension.spec.ts',",
+              `  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: ${expression},`,
+            ),
+        () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+      )
+    }
+
+    reject(
+      "const ignoredPatterns = ['**/academy-ui.extension.spec.ts']",
+      'ignoredPatterns',
+    )
+    reject('', '[/academy-ui[.]extension[.]spec[.]ts/]')
+    reject('', "'**/academy-{ui,practice}.extension.spec.ts'")
+    reject(
+      [
+        'const firstPatterns = [/academy-ui[.]extension[.]spec[.]ts/]',
+        "const secondPatterns = [...firstPatterns, '**/academy-progress.extension.spec.ts']",
+        'const ignoredPatterns = [...secondPatterns]',
+      ].join('\n'),
+      'ignoredPatterns',
+    )
+    reject('', 'missingPatterns')
+    reject('', 'process.env.CI_TEST_IGNORE')
+    reject('', "new RegExp('^/.*academy-ui[.]extension[.]spec[.]ts')")
+    reject('', "new RegExp('[')")
+
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          `  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: '**/not-required/**',`,
+        ),
+      () => assertSuccess(runContract(root)),
+    )
+  })
+
   void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
     // G7: writer inventory の配線が quality:check から外れる。
     editFile(

@@ -1,6 +1,11 @@
 import { parse } from 'yaml'
 
 import {
+  parseTestIgnore,
+  testIgnoreExcludes,
+} from './playwright-test-ignore.ts'
+import type { PlaywrightTestIgnorePattern } from './playwright-test-ignore.ts'
+import {
   validateRequiredWorkflow,
   validateWorkflowTriggers,
 } from './required-workflow.ts'
@@ -514,61 +519,6 @@ const projectConfigs = (
   )
 }
 
-/** glob を正規表現へ変換する（star-star、star、疑問符のみ対応）。 */
-const globMatches = (glob: string, target: string): boolean => {
-  let pattern = ''
-  for (let i = 0; i < glob.length; i += 1) {
-    const char = glob.charAt(i)
-    if (char === '*' && glob.charAt(i + 1) === '*') {
-      if (glob.charAt(i + 2) === '/') {
-        pattern += '(?:.*/)?'
-        i += 2
-      } else {
-        pattern += '.*'
-        i += 1
-      }
-    } else if (char === '*') {
-      pattern += '[^/]*'
-    } else if (char === '?') {
-      pattern += '[^/]'
-    } else {
-      pattern += [
-        '.',
-        '+',
-        '^',
-        '$',
-        '{',
-        '}',
-        '(',
-        ')',
-        '|',
-        '[',
-        ']',
-        '\\',
-      ].includes(char)
-        ? `\\${char}`
-        : char
-    }
-  }
-  return new RegExp(`^${pattern}$`).test(target)
-}
-
-/** testIgnore の値（glob 文字列・配列・正規表現）が対象を除外するか。 */
-const ignoreExcludes = (raw: string | undefined, target: string): boolean => {
-  if (raw === undefined) {
-    return false
-  }
-  const trimmed = raw.trim()
-  const candidates = [target, target.replace(/^e2e\//, '')]
-  if (trimmed.startsWith('/') && trimmed.lastIndexOf('/') > 0) {
-    const regex = new RegExp(trimmed.slice(1, trimmed.lastIndexOf('/')))
-    return candidates.some((candidate) => regex.test(candidate))
-  }
-  return rawStringList(trimmed).some((glob) =>
-    candidates.some((candidate) => globMatches(glob, candidate)),
-  )
-}
-
 export const academyTargets = [
   'e2e/academy-domain-practice.extension.spec.ts',
   'e2e/academy-fixtures.extension.spec.ts',
@@ -597,17 +547,25 @@ const excludedByIgnore = (
   code: string,
   file: string,
   targets: readonly string[],
-  ignores: readonly (string | undefined)[],
-): Diagnostic[] =>
-  targets
-    .filter((target) => ignores.some((raw) => ignoreExcludes(raw, target)))
-    .map((target) =>
-      diagnostic(
-        code,
-        file,
-        `Required target excluded by testIgnore: ${target}`,
+  ignores: readonly (readonly PlaywrightTestIgnorePattern[] | null)[],
+): Diagnostic[] => {
+  const issues = ignores.some((ignore) => ignore === null)
+    ? [diagnostic(code, file, 'Unable to safely resolve testIgnore')]
+    : []
+  const patterns = ignores.flatMap((ignore) => ignore ?? [])
+  issues.push(
+    ...targets
+      .filter((target) => testIgnoreExcludes(patterns, target))
+      .map((target) =>
+        diagnostic(
+          code,
+          file,
+          `Required target excluded by testIgnore: ${target}`,
+        ),
       ),
-    )
+  )
+  return issues
+}
 
 const verifyPlaywrightMigration = (
   files: ReadonlyMap<string, string>,
@@ -635,7 +593,7 @@ const verifyPlaywrightMigration = (
       'gate-playwright-academy',
       academyFile,
       academyTargets,
-      [academyConfig?.get('testIgnore')],
+      [parseTestIgnore(academyConfig?.get('testIgnore'), academy, academyFile)],
     ),
   )
   const releaseFile = 'playwright.release.config.ts'
@@ -660,8 +618,10 @@ const verifyPlaywrightMigration = (
     )
   }
   const releaseIgnores = [
-    releaseConfig?.get('testIgnore'),
-    ...releaseProjects.map((project) => project?.get('testIgnore')),
+    parseTestIgnore(releaseConfig?.get('testIgnore'), release, releaseFile),
+    ...releaseProjects.map((project) =>
+      parseTestIgnore(project?.get('testIgnore'), release, releaseFile),
+    ),
   ]
   issues.push(
     ...excludedByIgnore(
