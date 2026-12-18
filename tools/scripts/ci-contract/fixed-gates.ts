@@ -1,7 +1,8 @@
+import * as ts from '#typescript-parser'
 import { parse } from 'yaml'
 
 import {
-  parseTestIgnore,
+  parsePlaywrightConfig,
   testIgnoreExcludes,
 } from './playwright-test-ignore.ts'
 import type { PlaywrightTestIgnorePattern } from './playwright-test-ignore.ts'
@@ -288,235 +289,34 @@ export const storybookStories = (source: string): string[] => {
   return []
 }
 
-/** 対応する閉じ括弧までの部分文字列を返す（文字列内は無視する）。 */
-const balancedSlice = (
-  source: string,
-  openIndex: number,
-  open: string,
-  close: string,
-): string | null => {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = openIndex; i < source.length; i += 1) {
-    const char = source.charAt(i)
-    if (quote !== null) {
-      if (char === '\\') {
-        i += 1
-      } else if (char === quote) {
-        quote = null
-      }
-      continue
-    }
-    if (char === "'" || char === '"' || char === '`') {
-      quote = char
-    } else if (char === open) {
-      depth += 1
-    } else if (char === close) {
-      depth -= 1
-      if (depth === 0) {
-        return source.slice(openIndex, i + 1)
-      }
-    }
-  }
-  return null
-}
-
-/** 最上位のカンマで分割する（括弧・文字列の内側は分割しない）。 */
-const splitTopLevel = (text: string): string[] => {
-  const parts: string[] = []
-  let depth = 0
-  let quote: string | null = null
-  let start = 0
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text.charAt(i)
-    if (quote !== null) {
-      if (char === '\\') {
-        i += 1
-      } else if (char === quote) {
-        quote = null
-      }
-      continue
-    }
-    if (char === "'" || char === '"' || char === '`') {
-      quote = char
-    } else if ('([{'.includes(char)) {
-      depth += 1
-    } else if (')]}'.includes(char)) {
-      depth -= 1
-    } else if (char === ',' && depth === 0) {
-      parts.push(text.slice(start, i))
-      start = i + 1
-    }
-  }
-  parts.push(text.slice(start))
-  return parts.map((part) => part.trim()).filter((part) => part.length > 0)
-}
-
-type ObjectEntry =
-  | { readonly kind: 'spread'; readonly expression: string }
-  | { readonly kind: 'value'; readonly key: string; readonly value: string }
-
-const objectEntries = (objectText: string): ObjectEntry[] => {
-  const inner = objectText.slice(1, -1)
-  return splitTopLevel(inner).map((part) => {
-    if (part.startsWith('...')) {
-      return { kind: 'spread', expression: part.slice(3).trim() }
-    }
-    const colon = part.indexOf(':')
-    if (colon === -1) {
-      return { kind: 'value', key: part.trim(), value: '' }
-    }
-    return {
-      kind: 'value',
-      key: part
-        .slice(0, colon)
-        .trim()
-        .replace(/^['"]|['"]$/g, ''),
-      value: part.slice(colon + 1).trim(),
-    }
-  })
-}
-
-/** トップレベルの `const name = { ... }` を集める。 */
-const constObjects = (source: string): ReadonlyMap<string, string> => {
-  const consts = new Map<string, string>()
-  const pattern =
-    /(?:^|\n)\s*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*(?::[^=\n]+)?=\s*\{/g
-  for (const match of source.matchAll(pattern)) {
-    const open = source.indexOf('{', match.index)
-    const object = open === -1 ? null : balancedSlice(source, open, '{', '}')
-    if (object !== null && match[1] !== undefined) {
-      consts.set(match[1], object)
-    }
-  }
-  return consts
-}
-
-/**
- * オブジェクトリテラルを、spread を出現順に展開し後勝ちで上書きした
- * key → 未評価の値テキスト の対応へ解決する。識別子でない spread や
- * 未定義の spread は解決できない構造として null を返す（fail-closed）。
- */
-const resolveObject = (
-  objectText: string,
-  consts: ReadonlyMap<string, string>,
-  depth = 0,
-): ReadonlyMap<string, string> | null => {
-  if (depth > 5) {
-    return null
-  }
-  const resolved = new Map<string, string>()
-  for (const entry of objectEntries(objectText)) {
-    if (entry.kind === 'spread') {
-      if (!/^[A-Za-z_$][\w$]*$/.test(entry.expression)) {
-        return null
-      }
-      const target = consts.get(entry.expression)
-      if (target === undefined) {
-        return null
-      }
-      const spread = resolveObject(target, consts, depth + 1)
-      if (spread === null) {
-        return null
-      }
-      for (const [key, value] of spread) {
-        resolved.set(key, value)
-      }
-      continue
-    }
-    resolved.set(entry.key, entry.value)
-  }
-  return resolved
-}
-
-/**
- * `export default` に実際に渡されるオブジェクトを解決する。
- * ファイル先頭の文字列ではなく export された設定値が照合対象。
- * 解決できない構造は null（呼び出し側で拒否する）。
- */
-const exportedConfig = (source: string): ReadonlyMap<string, string> | null => {
-  const uncommented = stripComments(source)
-  const consts = constObjects(uncommented)
-  const marker = /export\s+default\s+/.exec(uncommented)
-  if (marker === null) {
-    return null
-  }
-  const rest = uncommented.slice(marker.index + marker[0].length)
-  if (rest.startsWith('{')) {
-    const object = balancedSlice(rest, 0, '{', '}')
-    return object === null ? null : resolveObject(object, consts)
-  }
-  const call = /^defineConfig\s*\(/.exec(rest)
-  if (call !== null) {
-    const parens = balancedSlice(rest, call[0].length - 1, '(', ')')
-    if (parens === null) {
-      return null
-    }
-    const argument = parens.slice(1, -1).trim()
-    if (argument.startsWith('{')) {
-      const object = balancedSlice(argument, 0, '{', '}')
-      return object === null ? null : resolveObject(object, consts)
-    }
-    if (/^[A-Za-z_$][\w$]*$/.test(argument)) {
-      const target = consts.get(argument)
-      return target === undefined ? null : resolveObject(target, consts)
-    }
-    return null
-  }
-  if (/^[A-Za-z_$][\w$]*$/.test(rest.trim().split(/[\s;]/)[0] ?? '')) {
-    const target = consts.get(rest.trim().split(/[\s;]/)[0] ?? '')
-    return target === undefined ? null : resolveObject(target, consts)
-  }
-  return null
-}
-
-const rawString = (raw: string | undefined): string | undefined => {
-  if (raw === undefined) {
-    return undefined
-  }
-  const match = /^'([^']*)'$|^"([^"]*)"$/.exec(raw.trim())
-  return match === null ? undefined : (match[1] ?? match[2])
-}
-
-const rawStringList = (raw: string | undefined): string[] => {
-  if (raw === undefined) {
+const configList = (
+  config: ReadonlyMap<string, ts.Expression> | null,
+  key: string,
+): string[] => {
+  const raw = config?.get(key)
+  if (!raw) {
     return []
   }
-  const trimmed = raw.trim()
-  if (trimmed.startsWith('[')) {
-    return stringLiterals(trimmed)
+  if (ts.isStringLiteralLike(raw)) {
+    return [raw.text]
   }
-  const single = rawString(trimmed)
-  return single === undefined ? [] : [single]
+  if (
+    !ts.isArrayLiteralExpression(raw) ||
+    !raw.elements.every(ts.isStringLiteralLike)
+  ) {
+    return []
+  }
+  return raw.elements
+    .filter(ts.isStringLiteralLike)
+    .map((element) => element.text)
 }
 
 const configValue = (
-  config: ReadonlyMap<string, string> | null,
+  config: ReadonlyMap<string, ts.Expression> | null,
   key: string,
-): string | undefined =>
-  config === null ? undefined : rawString(config.get(key))
-
-const configList = (
-  config: ReadonlyMap<string, string> | null,
-  key: string,
-): string[] => (config === null ? [] : rawStringList(config.get(key)))
-
-/** projects 配列内の各オブジェクトも export 値として解決する。 */
-const projectConfigs = (
-  config: ReadonlyMap<string, string> | null,
-  source: string,
-): readonly (ReadonlyMap<string, string> | null)[] => {
-  if (config === null) {
-    return []
-  }
-  const raw = config.get('projects')
-  if (raw === undefined || !raw.trim().startsWith('[')) {
-    return []
-  }
-  const consts = constObjects(stripComments(source))
-  return splitTopLevel(raw.slice(1, -1)).map((element) =>
-    element.startsWith('{') ? resolveObject(element, consts) : null,
-  )
+) => {
+  const raw = config?.get(key)
+  return raw && ts.isStringLiteralLike(raw) ? raw.text : undefined
 }
 
 export const academyTargets = [
@@ -548,6 +348,7 @@ const excludedByIgnore = (
   file: string,
   targets: readonly string[],
   ignores: readonly (readonly PlaywrightTestIgnorePattern[] | null)[],
+  root: string,
 ): Diagnostic[] => {
   const issues = ignores.some((ignore) => ignore === null)
     ? [diagnostic(code, file, 'Unable to safely resolve testIgnore')]
@@ -555,7 +356,7 @@ const excludedByIgnore = (
   const patterns = ignores.flatMap((ignore) => ignore ?? [])
   issues.push(
     ...targets
-      .filter((target) => testIgnoreExcludes(patterns, target))
+      .filter((target) => testIgnoreExcludes(patterns, target, root))
       .map((target) =>
         diagnostic(
           code,
@@ -567,14 +368,24 @@ const excludedByIgnore = (
   return issues
 }
 
-const verifyPlaywrightMigration = (
+const verifyAcademy = (
   files: ReadonlyMap<string, string>,
-  inventory: readonly string[],
+  root: string,
 ): Diagnostic[] => {
   const issues: Diagnostic[] = []
   const academyFile = 'playwright.academy.config.ts'
   const academy = readText(files, academyFile)
-  const academyConfig = exportedConfig(academy)
+  const academySettings = parsePlaywrightConfig(academy, academyFile)
+  const academyConfig = academySettings?.config ?? null
+  if (!academySettings?.resolved) {
+    issues.push(
+      diagnostic(
+        'gate-playwright-academy',
+        academyFile,
+        'Unable to safely resolve Playwright projects',
+      ),
+    )
+  }
   if (
     configValue(academyConfig, 'testDir') !== './e2e' ||
     configValue(academyConfig, 'testMatch') !== '**/academy-*.extension.spec.ts'
@@ -593,19 +404,39 @@ const verifyPlaywrightMigration = (
       'gate-playwright-academy',
       academyFile,
       academyTargets,
-      [parseTestIgnore(academyConfig?.get('testIgnore'), academy, academyFile)],
+      academySettings?.ignores ?? [null],
+      root,
     ),
   )
+  return issues
+}
+
+const verifyRelease = (
+  files: ReadonlyMap<string, string>,
+  root: string,
+): Diagnostic[] => {
+  const issues: Diagnostic[] = []
   const releaseFile = 'playwright.release.config.ts'
   const release = readText(files, releaseFile)
-  const releaseConfig = exportedConfig(release)
-  const releaseProjects = projectConfigs(releaseConfig, release)
+  const releaseSettings = parsePlaywrightConfig(release, releaseFile)
+  const releaseConfig = releaseSettings?.config ?? null
+  const releaseProjects = releaseSettings?.projects ?? []
+  if (!releaseSettings?.resolved) {
+    issues.push(
+      diagnostic(
+        'gate-playwright-release',
+        releaseFile,
+        'Unable to safely resolve Playwright projects',
+      ),
+    )
+  }
   const patterns = [
     ...configList(releaseConfig, 'testMatch'),
     ...releaseProjects.flatMap((project) => configList(project, 'testMatch')),
   ]
   if (
     configValue(releaseConfig, 'testDir') !== './e2e' ||
+    !releaseSettings?.resolved ||
     patterns.length !== releasePatterns.length ||
     !releasePatterns.every((pattern) => patterns.includes(pattern))
   ) {
@@ -617,20 +448,26 @@ const verifyPlaywrightMigration = (
       ),
     )
   }
-  const releaseIgnores = [
-    parseTestIgnore(releaseConfig?.get('testIgnore'), release, releaseFile),
-    ...releaseProjects.map((project) =>
-      parseTestIgnore(project?.get('testIgnore'), release, releaseFile),
-    ),
-  ]
   issues.push(
     ...excludedByIgnore(
       'gate-playwright-release',
       releaseFile,
       releaseTargets,
-      releaseIgnores,
+      releaseSettings?.ignores ?? [null],
+      root,
     ),
   )
+  return issues
+}
+
+const verifyPlaywrightMigration = (
+  files: ReadonlyMap<string, string>,
+  inventory: readonly string[],
+  root: string,
+): Diagnostic[] => {
+  const issues = [...verifyAcademy(files, root), ...verifyRelease(files, root)]
+  const academyFile = 'playwright.academy.config.ts'
+  const releaseFile = 'playwright.release.config.ts'
   if (inventory.length > 0) {
     const present = new Set(inventory)
     for (const target of academyTargets) {
@@ -673,6 +510,7 @@ const verifyPerformance = (
 export const validateFixedGates = (
   files: ReadonlyMap<string, string>,
   inventory: readonly string[] = [],
+  root = process.cwd(),
 ): Diagnostic[] => [
   ...verifyScripts(files),
   ...verifyWorkflow(files),
@@ -693,6 +531,6 @@ export const validateFixedGates = (
     .map((file) =>
       diagnostic('gate-playwright', file, 'Missing e2e test root'),
     ),
-  ...verifyPlaywrightMigration(files, inventory),
+  ...verifyPlaywrightMigration(files, inventory, root),
   ...verifyPerformance(files),
 ]

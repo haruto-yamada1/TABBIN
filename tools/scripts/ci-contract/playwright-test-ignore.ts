@@ -260,40 +260,159 @@ const collectTopLevelConstants = (
   return constants
 }
 
-export const parseTestIgnore = (
-  raw: string | undefined,
-  source: string,
-  file: string,
+type Config = ReadonlyMap<string, ts.Expression>
+type Constants = ReadonlyMap<string, ts.Expression>
+
+// Parse the exported value only. Never execute a repository configuration.
+const resolveConfig = (
+  value: ts.Expression | undefined,
+  constants: Constants,
+  depth = 0,
+): Config | null => {
+  if (!value || depth > maximumResolutionDepth) {
+    return null
+  }
+  const inner = unwrapExpression(value)
+  if (inner) {
+    return resolveConfig(inner, constants, depth + 1)
+  }
+  if (ts.isIdentifier(value)) {
+    return resolveConfig(constants.get(value.text), constants, depth + 1)
+  }
+  if (!ts.isObjectLiteralExpression(value)) {
+    return null
+  }
+  return resolveProperties(value, constants, depth)
+}
+const resolveProperties = (
+  value: ts.ObjectLiteralExpression,
+  constants: Constants,
+  depth: number,
+): Config | null => {
+  const result = new Map<string, ts.Expression>()
+  for (const item of value.properties) {
+    if (ts.isSpreadAssignment(item)) {
+      const spread = resolveConfig(item.expression, constants, depth + 1)
+      if (!spread) {
+        return null
+      }
+      for (const [key, expression] of spread) {
+        result.set(key, expression)
+      }
+    } else if (
+      ts.isShorthandPropertyAssignment(item) &&
+      ts.isIdentifier(item.name)
+    ) {
+      result.set(item.name.text, item.name)
+    } else if (
+      ts.isPropertyAssignment(item) &&
+      (ts.isStringLiteralLike(item.name) || ts.isIdentifier(item.name)) &&
+      item.name.text !== '__proto__'
+    ) {
+      result.set(item.name.text, item.initializer)
+    } else {
+      return null
+    }
+  }
+  return result
+}
+
+const unsafeSyntax = new Set([
+  ts.SyntaxKind.DeleteExpression,
+  ts.SyntaxKind.PostfixUnaryExpression,
+  ts.SyntaxKind.PrefixUnaryExpression,
+  ts.SyntaxKind.TaggedTemplateExpression,
+  ts.SyntaxKind.ForOfStatement,
+  ts.SyntaxKind.ForInStatement,
+  ts.SyntaxKind.GetAccessor,
+  ts.SyntaxKind.SetAccessor,
+])
+// A const array can escape via any number of aliases. Allow only the declarative
+// subset used by these two configs, instead of guessing which calls mutate it.
+const hasSideEffects = (node: ts.Node, exported: ts.Expression): boolean => {
+  if (ts.isCallExpression(node) && node !== exported) {
+    return true
+  }
+  if (
+    ts.isNewExpression(node) &&
+    (!ts.isIdentifier(node.expression) || node.expression.text !== 'RegExp')
+  ) {
+    return true
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    ts.isAssignmentOperator(node.operatorToken.kind)
+  ) {
+    return true
+  }
+  if (unsafeSyntax.has(node.kind)) {
+    return true
+  }
+  let unsafe = false
+  ts.forEachChild(node, (child) => {
+    unsafe ||= hasSideEffects(child, exported)
+  })
+  return unsafe
+}
+
+const patternsFor = (
+  config: Config | null,
+  constants: Constants,
 ): readonly PlaywrightTestIgnorePattern[] | null => {
-  if (raw === undefined) {
+  if (!config) {
+    return null
+  }
+  const value = config.get('testIgnore')
+  if (!value) {
     return []
   }
+  const resolved = resolveIgnoreExpression(value, constants, new Set(), 0)
+  if (!resolved) {
+    return null
+  }
+  return resolved.kind === 'array' ? resolved.patterns : [resolved.pattern]
+}
+
+const configArgument = (exported: ts.Expression) => {
+  if (!ts.isCallExpression(exported)) {
+    return exported
+  }
+  if (
+    !ts.isIdentifier(exported.expression) ||
+    exported.expression.text !== 'defineConfig' ||
+    exported.arguments.length !== 1
+  ) {
+    return undefined
+  }
+  return exported.arguments[0]
+}
+
+export const parsePlaywrightConfig = (source: string, file: string) => {
   try {
-    return ts.withSourceParser((parseSource) => {
-      const sourceFile = parseSource(file, source)
-      const expressionFile = parseSource(
-        `${file}.test-ignore.ts`,
-        `const testIgnore = ${raw};`,
-      )
-      const statement = expressionFile.statements[0]
-      if (!statement || !ts.isVariableStatement(statement)) {
-        return null
-      }
-      const initializer = statement.declarationList.declarations[0]?.initializer
-      if (!initializer) {
-        return null
-      }
-      const resolved = resolveIgnoreExpression(
-        initializer,
-        collectTopLevelConstants(sourceFile),
-        new Set(),
-        0,
-      )
-      if (resolved === null) {
-        return null
-      }
-      return resolved.kind === 'array' ? resolved.patterns : [resolved.pattern]
-    })
+    const ast = ts.parseSourceFile(file, source)
+    const constants = collectTopLevelConstants(ast)
+    const exports = ast.statements.filter(ts.isExportAssignment)
+    const exported = exports[0]?.expression
+    if (!exported || exports.length !== 1) {
+      return null
+    }
+    const argument = configArgument(exported)
+    const config = resolveConfig(argument, constants)
+    const raw = config?.get('projects')
+    const projects =
+      raw && ts.isArrayLiteralExpression(raw)
+        ? raw.elements.map((element) => resolveConfig(element, constants))
+        : []
+    const resolved =
+      raw === undefined ||
+      (projects.length > 0 && projects.every((project) => project !== null))
+    const ignores =
+      hasSideEffects(ast, exported) ||
+      constants.has('RegExp') ||
+      constants.has('defineConfig')
+        ? [null]
+        : [config, ...projects].map((item) => patternsFor(item, constants))
+    return { config, projects, resolved, ignores }
   } catch {
     return null
   }
@@ -335,22 +454,29 @@ const globMatches = (glob: string, target: string): boolean => {
         : character
     }
   }
-  return new RegExp(`^${pattern}$`).test(target)
+  return new RegExp(`^${pattern}$`, 'i').test(target)
 }
 
 export const testIgnoreExcludes = (
   patterns: readonly PlaywrightTestIgnorePattern[],
   target: string,
+  root: string,
 ): boolean => {
   const candidates = [
     target,
     target.replace(/^e2e\//, ''),
-    path.resolve(target),
+    path.resolve(root, target),
   ]
   return patterns.some((pattern) =>
     candidates.some((candidate) => {
       if (pattern.kind === 'glob') {
-        return globMatches(pattern.value, candidate)
+        const glob = pattern.value.startsWith('**/')
+          ? pattern.value
+          : `**/${pattern.value}`
+        return globMatches(
+          glob.replaceAll(/\/+/g, '/'),
+          candidate.replaceAll('\\', '/'),
+        )
       }
       pattern.value.lastIndex = 0
       return pattern.value.test(candidate)

@@ -61,7 +61,7 @@ export const verifyRepository = (root: string): Verification => {
       ),
       ...lineage.diagnostics,
       ...validateCoverage(coverage, production, inventory, lineage.policies),
-      ...validateFixedGates(readGateFiles(root), inventory),
+      ...validateFixedGates(readGateFiles(root), inventory, root),
     ],
     testCount: ci.files.length,
     projectCounts,

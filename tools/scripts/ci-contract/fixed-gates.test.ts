@@ -326,6 +326,67 @@ describe('required workflow execution', () => {
     )
   })
 
+  it('resolves absolute testIgnore paths from the verifier root', () => {
+    const files = fixture()
+    const root = '/alternate/checkouts/tabbin'
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        "  testIgnore: [new RegExp('^/alternate/checkouts/tabbin/e2e/academy-ui[.]extension[.]spec[.]ts')],",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files, [], root)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message:
+          'Required target excluded by testIgnore: e2e/academy-ui.extension.spec.ts',
+      }),
+    )
+  })
+
+  it('fails closed for escaped property names that evaluate to testIgnore', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        String.raw`  'test\u0049gnore': '**/academy-ui.extension.spec.ts',`,
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({ code: 'gate-playwright-academy' }),
+    )
+  })
+
+  it('fails closed when a project adds testIgnore after initialization', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const projectConfig = {}',
+        "projectConfig.testIgnore = '**/academy-ui.extension.spec.ts'",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        '  projects: [projectConfig],',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Unable to safely resolve testIgnore',
+      }),
+    )
+  })
+
   it('resolves multiple testIgnore patterns through nested const spreads', () => {
     const files = fixture()
     files.set(
@@ -429,6 +490,226 @@ describe('required workflow execution', () => {
         code: 'gate-playwright-release',
         message:
           'Required target excluded by testIgnore: e2e/options.extension.spec.ts',
+      }),
+    )
+  })
+
+  it('matches Playwright string globs case-insensitively', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        "  testIgnore: '**/ACADEMY-UI.EXTENSION.SPEC.TS',",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message:
+          'Required target excluded by testIgnore: e2e/academy-ui.extension.spec.ts',
+      }),
+    )
+  })
+
+  it('checks project-level Academy testIgnore expressions', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        "  projects: [{ testIgnore: '**/academy-ui.extension.spec.ts' }],",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message:
+          'Required target excluded by testIgnore: e2e/academy-ui.extension.spec.ts',
+      }),
+    )
+  })
+
+  it('fails closed when release projects cannot be resolved', () => {
+    const files = fixture()
+    files.set(
+      'playwright.release.config.ts',
+      [
+        "const releaseProjects = [{ testIgnore: '**/options.extension.spec.ts' }]",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        '  testMatch: [',
+        "    '**/release.extension.spec.ts',",
+        "    '**/options.extension.spec.ts',",
+        "    '**/expired-tabs-alarm-lifecycle.extension.spec.ts',",
+        '  ],',
+        '  projects: releaseProjects,',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-release',
+        message: 'Unable to safely resolve Playwright projects',
+      }),
+    )
+  })
+
+  it('fails closed when a const testIgnore array is mutated', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const ignoredPatterns: (string | RegExp)[] = []',
+        "ignoredPatterns.push('**/academy-ui.extension.spec.ts')",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        '  testIgnore: ignoredPatterns,',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Unable to safely resolve testIgnore',
+      }),
+    )
+  })
+
+  it('fails closed for computed testIgnore property names', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        "const ignoreKey = 'testIgnore'",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        "  [ignoreKey]: '**/academy-ui.extension.spec.ts',",
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({ code: 'gate-playwright-academy' }),
+    )
+  })
+
+  it('does not resolve nested const declarations as project config', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const defaults = {',
+        "  testDir: './e2e',",
+        "  testMatch: '**/not-academy-*.extension.spec.ts',",
+        '}',
+        'function nestedScope() {',
+        '  const defaults = {',
+        "    testDir: './e2e',",
+        "    testMatch: '**/academy-*.extension.spec.ts',",
+        '  }',
+        '  return defaults',
+        '}',
+        'export default defineConfig({',
+        '  ...defaults,',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Academy target changed',
+      }),
+    )
+  })
+
+  it.each([
+    "const alias = ignored; alias.push('**/academy-ui.extension.spec.ts')",
+    'const holder = { ignored }; holder.ignored.push(/academy-ui/)',
+    "const alias = ((ignored as string[])); alias[0] = '**/academy-ui.extension.spec.ts'",
+  ])('rejects mutation through a reference (%s)', (mutation) => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const ignored = []',
+        mutation,
+        "export default defineConfig({ testDir: './e2e', testMatch: '**/academy-*.extension.spec.ts', testIgnore: ignored })",
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Unable to safely resolve testIgnore',
+      }),
+    )
+  })
+
+  it.each([
+    'defineConfig(safe, { testIgnore: [/academy/] })',
+    'defineConfig({ ...safe, get testIgnore() { return [/academy/] } })',
+    'defineConfig({ ...safe, testIgnore: [/other,pattern/, /academy-ui/] })',
+  ])('checks the entire exported expression (%s)', (expression) => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        "const safe = { testDir: './e2e', testMatch: '**/academy-*.extension.spec.ts' }",
+        `export default ${expression}`,
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({ code: 'gate-playwright-academy' }),
+    )
+  })
+
+  it('fails closed for computed array mutators on testIgnore aliases', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const ignoredPatterns: (string | RegExp)[] = []',
+        "ignoredPatterns['push']('**/academy-ui.extension.spec.ts')",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        '  testIgnore: ignoredPatterns,',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Unable to safely resolve testIgnore',
+      }),
+    )
+  })
+
+  it('fails closed when a project testIgnore array is mutated through its owner', () => {
+    const files = fixture()
+    files.set(
+      'playwright.academy.config.ts',
+      [
+        'const projectConfig = { testIgnore: [] }',
+        "projectConfig.testIgnore.push('**/academy-ui.extension.spec.ts')",
+        'export default defineConfig({',
+        "  testDir: './e2e',",
+        "  testMatch: '**/academy-*.extension.spec.ts',",
+        '  projects: [projectConfig],',
+        '})',
+      ].join('\n'),
+    )
+    expect(validateFixedGates(files)).toContainEqual(
+      expect.objectContaining({
+        code: 'gate-playwright-academy',
+        message: 'Unable to safely resolve testIgnore',
       }),
     )
   })
