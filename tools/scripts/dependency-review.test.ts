@@ -638,8 +638,8 @@ describe('Bun dependency changes', () => {
     })
     const head = JSON.stringify({
       lockfileVersion: 1,
-      workspaces: { '': { devDependencies: { 'node-forge': '1.4.3' } } },
-      overrides: { 'node-forge': '1.4.3' },
+      workspaces: { '': { devDependencies: { 'node-forge': '1.4.4' } } },
+      overrides: { 'node-forge': '1.4.4' },
       packages: { 'node-forge': installedLock.packages['node-forge'] },
       patchedDependencies: {},
     })
@@ -648,7 +648,7 @@ describe('Bun dependency changes', () => {
         ? response([])
         : response({
             name: 'node-forge',
-            version: '1.4.3',
+            version: '1.4.4',
             license: '(BSD-3-Clause OR GPL-2.0)',
           }),
     )
@@ -661,13 +661,13 @@ describe('Bun dependency changes', () => {
       new Date(),
       { [forge.path]: forgePatch },
     )
-    expect(result).toEqual({ dependencies: ['node-forge@1.4.3'], findings: [] })
+    expect(result).toEqual({ dependencies: ['node-forge@1.4.4'], findings: [] })
     expect(request).toHaveBeenCalledWith(
       expect.stringContaining('api.github.com/advisories?'),
       expect.any(Object),
     )
     expect(request).toHaveBeenCalledWith(
-      'https://registry.npmjs.org/node-forge/1.4.3',
+      'https://registry.npmjs.org/node-forge/1.4.4',
       expect.any(Object),
     )
     await expect(
