@@ -2,6 +2,7 @@ import {
   importBackupV2WithRecovery,
   readBackupImportCurrent,
 } from '@/app/composition/optionsBackupRecovery'
+import { normalizeImportedSettings } from '@/app/composition/optionsPreferences'
 import {
   BackupMapper,
   createBackupImportDiff,
@@ -13,7 +14,6 @@ import type {
 } from '@/contexts/backup/public-api'
 import { logger } from '@/lib/logging/logger'
 import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
-import { normalizeUserSettingsForStorage } from '@/lib/storage/settings'
 import { formatLocaleDateTime } from '@/utils/localDateTime'
 
 import {
@@ -279,7 +279,7 @@ const prepareImportPreview = async (
             current.data,
             BackupMapper.toBackupData(
               BackupMapper.toLogicalSnapshot(inspection.data, 0),
-              normalizeUserSettingsForStorage(inspection.data.userSettings),
+              normalizeImportedSettings(inspection.data.userSettings),
             ),
           ),
         },

@@ -1,14 +1,12 @@
 import { toast } from 'sonner'
 
+import { optionsActions } from '@/app/composition/optionsPreferences'
 import { useTheme } from '@/components/ThemeProvider'
 import { colorOptions } from '@/constants/colorOptions'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
-import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
-import { saveUserSettings } from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 
 export const useColorSettings = (
-  settings: UserSettings,
   setSettings: React.Dispatch<React.SetStateAction<UserSettings>>,
 ) => {
   const { setTheme } = useTheme()
@@ -16,8 +14,7 @@ export const useColorSettings = (
   // カラー設定ハンドラ
   const handleColorChange = async (key: string, value: string) => {
     try {
-      const newColors = { ...settings.colors, [key]: value }
-      const newSettings = { ...settings, colors: newColors }
+      const newSettings = await optionsActions.setColor(key, value)
       setSettings(newSettings)
 
       // カラー変更時に自動的にユーザー設定モードに切り替え
@@ -25,7 +22,6 @@ export const useColorSettings = (
 
       // ライブプレビュー: 即座にCSS変数を更新
       document.documentElement.style.setProperty(`--${key}`, value)
-      await saveUserSettings(newSettings)
       return true
     } catch (error) {
       console.error(`カラー ${key} 保存エラー:`, error)
@@ -37,7 +33,7 @@ export const useColorSettings = (
   const handleResetColors = async () => {
     try {
       // 色設定を削除した新しい設定を作成
-      const newSettings = { ...settings, colors: {} }
+      const newSettings = await optionsActions.resetColors()
       setSettings(newSettings)
 
       // CSS変数をリセット（デフォルトテーマに戻す）
@@ -45,15 +41,7 @@ export const useColorSettings = (
         document.documentElement.style.removeProperty(`--${key}`)
       }
 
-      // ストレージから色設定を削除
-      await saveUserSettings(newSettings)
-
-      // テーマをシステムに戻す
-      const storageLocal = getChromeStorageLocal()
-      if (storageLocal) {
-        void storageLocal.set({ 'tab-manager-theme': 'system' })
-      }
-
+      setTheme('system')
       // 成功メッセージを表示
       toast.success(t('options.color.resetSuccess'))
       return true

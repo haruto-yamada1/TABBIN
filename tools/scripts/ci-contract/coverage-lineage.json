@@ -2,10 +2,13 @@
   "version": 1,
   "origins": {
     "storage": [
-      "src/contexts/settings/application/SettingsEditorPort.ts",
+      "src/contexts/settings/application/editOptions.ts",
+      "src/contexts/settings/application/ports/SettingsEditorPort.ts",
       "src/contexts/settings/application/readSettings.ts",
       "src/contexts/settings/domain/UserSettingsSchema.ts",
       "src/contexts/settings/domain/defaultSettings.ts",
+      "src/contexts/settings/domain/linkCaptureSettings.ts",
+      "src/contexts/settings/infrastructure/optionsEditor.ts",
       "src/contexts/settings/presentation/useSettings.ts",
       "src/contexts/settings/public-api.ts",
       "src/lib/storage/analytics.ts",
@@ -173,6 +176,7 @@
       "src/contexts/saved-tabs/domain/services/UrlReferenceService.ts",
       "src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts",
       "src/contexts/saved-tabs/domain/services/ensureStringArray.ts",
+      "src/contexts/saved-tabs/domain/services/normalizeAggregateRecords.ts",
       "src/contexts/saved-tabs/domain/services/normalizeCollectionMemberships.ts",
       "src/contexts/saved-tabs/domain/services/urlIdentityCorpus.ts",
       "src/contexts/saved-tabs/domain/services/userSettingsDefaultsMerge.ts",

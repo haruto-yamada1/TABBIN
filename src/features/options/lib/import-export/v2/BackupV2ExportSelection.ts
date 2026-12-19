@@ -3,7 +3,7 @@ import type {
   BackupEnvelopeV2,
   BackupExportSelection,
 } from '@/contexts/backup/public-api'
-import { defaultSettings } from '@/lib/storage/settings'
+import { defaultSettings } from '@/contexts/settings/public-api'
 
 export { createBackupExportSelection } from '@/contexts/backup/public-api'
 export type { BackupExportSelection } from '@/contexts/backup/public-api'

@@ -5,16 +5,13 @@ import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/applica
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createPersistenceChangeStorageAdapter } from '@/contexts/saved-tabs/infrastructure/browser/PersistenceChangeStorageAdapter'
-import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
 import type { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
-import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { IndexedDbSavedTabsQueryAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSavedTabsQueryAdapter'
-import { logger } from '@/lib/logging/logger'
 
 import { createIndexedDbSavedTabsExternalDeps } from './createIndexedDbSavedTabsExternalDeps'
 import type { CreateSavedTabsUseCasesDepsOptions } from './createIndexedDbSavedTabsExternalDeps'
-import { createNotifyingPersistenceV2UnitOfWork } from './createNotifyingPersistenceV2UnitOfWork'
+import { createSavedTabsWriter } from './createOwnedPersistence'
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
@@ -41,14 +38,10 @@ export const createNativeIndexedDbSavedTabsRuntime = ({
   )
   const queryPort = new IndexedDbSavedTabsQueryAdapter(snapshotReader)
   const changePort = createBroadcastChannelPersistenceChangeAdapter()
-  const unitOfWorkPort = createNotifyingPersistenceV2UnitOfWork({
+  const unitOfWorkPort = createSavedTabsWriter(
+    { connectionManager, operationGate: gate },
     changePort,
-    idGenerator: createSystemIdGenerator(),
-    onNotificationFailure: (diagnostic) => {
-      logger.error('persistence_notification_failed_after_commit', diagnostic)
-    },
-    unitOfWork: new IndexedDbPersistenceUnitOfWork(connectionManager, gate),
-  })
+  )
   const deps: IndexedDbSavedTabsDataPlaneDeps = {
     ...createIndexedDbSavedTabsExternalDeps(
       createPersistenceChangeStorageAdapter(changePort),
