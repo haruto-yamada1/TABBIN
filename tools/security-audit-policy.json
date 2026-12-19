@@ -1,15 +1,15 @@
 {
   "schemaVersion": 2,
   "nodeForgeRelease": {
-    "source": "npm:node-forge@1.4.3",
-    "version": "1.4.3",
-    "integrity": "sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==",
+    "source": "npm:node-forge@1.4.4",
+    "version": "1.4.4",
+    "integrity": "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==",
     "dependencyPath": "web-ext -> @devicefarmer/adbkit -> node-forge (development tooling)",
     "owner": "dependency maintenance / @haruto-yamada1",
-    "rationale": "Published node-forge 1.4.3 includes the upstream RSA DigestInfo fixes and subsequent security fixes, replacing the expired Git backport and NULL-parameter patch. The existing real-key RSA probe remains mandatory and Bun audits the npm version without advisory ignores.",
-    "upstreamEvidence": "https://github.com/digitalbazaar/forge/blob/v1.4.3/CHANGELOG.md",
+    "rationale": "Published node-forge 1.4.4 retains the RSA DigestInfo fixes and rejects unsupported multi-prime or invalid-version private keys. The registry integrity matches the lockfile. The existing real-key RSA probe remains mandatory and Bun audits the npm version without advisory ignores.",
+    "upstreamEvidence": "https://github.com/digitalbazaar/forge/blob/v1.4.4/CHANGELOG.md",
     "verification": "bun run verify:node-forge-backport",
     "trackingIssue": "https://github.com/haruto-yamada1/TABBIN/issues/1067",
-    "reviewedAt": "2026-11-10"
+    "reviewedAt": "2026-12-18"
   }
 }
