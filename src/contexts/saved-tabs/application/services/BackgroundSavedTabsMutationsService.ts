@@ -217,6 +217,22 @@ const upsertMembership = (
       membership.collectionId === collection.id && membership.urlId === url.id,
   )
   if (current) {
+    if (collection.definition.type === 'custom') {
+      // A re-save is a new membership event, even when its manual metadata survives.
+      Object.assign(state, {
+        memberships: state.memberships.map((membership) =>
+          membership === current
+            ? {
+                ...membership,
+                addedAt: timestamp,
+                addedAtProvenance: 'exact',
+                updatedAt: timestamp,
+              }
+            : membership,
+        ),
+      })
+      return
+    }
     if (
       categoryId !== undefined &&
       categoryId !== '' &&
@@ -317,18 +333,23 @@ export const saveTabs = (
           return collection?.definition.type === 'custom'
         })?.collectionId
       : undefined
+    const project =
+      customCollections.find((collection) =>
+        projectMatches(collection, url.title, url.url, toHostname(url.url)),
+      ) ?? uncategorized
     Object.assign(state, {
       memberships: state.memberships.filter(({ collectionId, urlId }) => {
         const collection = state.collections.find(
           ({ id }) => id === collectionId,
         )
-        return urlId !== url.id || collection?.definition.type !== 'custom'
+        // 同じ保存先の手動分類、メモ、並び順を保持する。
+        return (
+          urlId !== url.id ||
+          collectionId === project.id ||
+          collection?.definition.type !== 'custom'
+        )
       }),
     })
-    const project =
-      customCollections.find((collection) =>
-        projectMatches(collection, url.title, url.url, toHostname(url.url)),
-      ) ?? uncategorized
     upsertMembership(state, project, url, { timestamp })
     Object.assign(state, {
       collections: state.collections.map((collection) =>

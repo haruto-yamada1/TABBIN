@@ -5,8 +5,7 @@ import type {
 import type {
   PersistenceRecordMutation,
   PersistenceV2MembershipKey,
-  PersistenceV2UnitOfWorkPort,
-  PersistenceV2WritePlan,
+  SavedTabsUnitOfWork,
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import type {
@@ -18,6 +17,8 @@ import type {
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 
+type SavedTabsWritePlan = Parameters<SavedTabsUnitOfWork['commit']>[0]
+
 export type IndexedDbSavedTabsMutableState = {
   categories: PersistenceV2CollectionCategory[]
   collections: PersistenceV2Collection[]
@@ -28,8 +29,11 @@ export type IndexedDbSavedTabsMutableState = {
 
 export type IndexedDbSavedTabsSessionServiceDeps = {
   readonly readWithExpiredUrls?: () => Promise<PersistenceVersionedExpiredUrlsSnapshot>
-  readonly snapshotReaderPort: PersistenceV2SnapshotReaderPort
-  readonly unitOfWorkPort: PersistenceV2UnitOfWorkPort
+  readonly snapshotReaderPort: Pick<
+    PersistenceV2SnapshotReaderPort,
+    'readVerifiedSavedTabsSnapshot'
+  >
+  readonly unitOfWorkPort: SavedTabsUnitOfWork
 }
 
 type SavedTabsStateWithExpiredUrls = IndexedDbSavedTabsMutableState & {
@@ -119,7 +123,7 @@ const diffMemberships = (
 const toWritePlan = (
   current: SavedTabsSessionState,
   next: SavedTabsSessionState,
-): PersistenceV2WritePlan => {
+): SavedTabsWritePlan => {
   const categories = diffById(current.categories, next.categories)
   const collections = diffById(current.collections, next.collections)
   const expiredUrls =
@@ -139,7 +143,7 @@ const toWritePlan = (
   }
 }
 
-const hasWritePlanChanges = (plan: PersistenceV2WritePlan): boolean =>
+const hasWritePlanChanges = (plan: SavedTabsWritePlan): boolean =>
   Object.keys(plan).length > 0
 
 const materializeState = (
@@ -309,7 +313,7 @@ export class IndexedDbSavedTabsSessionService {
   }
 
   private async commit(
-    plan: PersistenceV2WritePlan,
+    plan: SavedTabsWritePlan,
     revision: number,
     assertCanCommit?: () => void,
   ) {
