@@ -111,17 +111,19 @@ describe('i18n message parity', () => {
   })
 })
 
+import {
+  ACADEMY_MESSAGES,
+  academyGuides,
+  academyUiMessages,
+  practiceMessages,
+  screenGuideMessages,
+} from '@/contexts/academy/public-api'
 /**
  * #1126: parity 対象外だった辞書系統（Academy UI / ガイド / 実習 / 画面案内 /
  * リンクキャプチャ）にも同じ key / placeholder parity を適用する。
  * プレースホルダ記法は本体辞書と同じ {{token}} 形式に統一されていること
  * （{token} 形式の混在がないこと）もここで固定する。
  */
-import { ACADEMY_MESSAGES } from '@/features/academy/domain/academyCatalog'
-import { academyGuides } from '@/features/academy/presentation/academyLessonGuide'
-import { academyUiMessages } from '@/features/academy/presentation/academyUiMessages'
-import { practiceMessages } from '@/features/academy/presentation/practiceMessages'
-import { screenGuideMessages } from '@/features/academy/presentation/screenGuideMessages'
 import { linkCaptureMessagesEn } from '@/features/i18n/linkCaptureMessages.en'
 import { linkCaptureMessagesJa } from '@/features/i18n/linkCaptureMessages.ja'
 
