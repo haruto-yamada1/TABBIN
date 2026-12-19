@@ -153,63 +153,68 @@ export const seedPersistenceV2SavedTabs = async (
   seed: PersistenceV2SavedTabsSeed,
 ) => {
   await waitForPersistenceV2Ready(serviceWorker)
-  await serviceWorker.evaluate(async (value) => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('tabbin-persistence-v2')
-      request.addEventListener('success', () => resolve(request.result))
-      request.addEventListener('error', () =>
-        reject(request.error ?? new Error('Failed to open persistence v2.')),
-      )
-    })
-    const storeNames = [
-      'collectionCategories',
-      'collections',
-      'collectionGroups',
-      'collectionMemberships',
-      'metadata',
-      'urls',
-    ]
-    const transaction = database.transaction(storeNames, 'readwrite')
-    const transactionComplete = new Promise<void>((resolve, reject) => {
-      transaction.addEventListener('complete', () => resolve())
-      transaction.addEventListener('abort', () =>
-        reject(
-          transaction.error ?? new Error('Persistence v2 seed was aborted.'),
-        ),
-      )
-      transaction.addEventListener('error', () =>
-        reject(transaction.error ?? new Error('Persistence v2 seed failed.')),
-      )
-    })
+  await serviceWorker.evaluate(writePersistenceSeed, seed)
+}
 
-    transaction.objectStore('collectionCategories').clear()
-    transaction.objectStore('collections').clear()
-    transaction.objectStore('collectionGroups').clear()
-    transaction.objectStore('collectionMemberships').clear()
-    transaction.objectStore('urls').clear()
-    for (const category of value.categories) {
-      transaction.objectStore('collectionCategories').put(category)
-    }
-    for (const collection of value.collections) {
-      transaction.objectStore('collections').put(collection)
-    }
-    for (const group of value.groups) {
-      transaction.objectStore('collectionGroups').put(group)
-    }
-    for (const membership of value.memberships) {
-      transaction.objectStore('collectionMemberships').put(membership)
-    }
-    for (const url of value.urls) {
-      transaction.objectStore('urls').put(url)
-    }
-    transaction.objectStore('metadata').put({ key: 'revision', value: 1 })
+/** Invoked verbatim in the browser by both Playwright and Firefox WebDriver. */
+export const writePersistenceSeed = async (
+  value: PersistenceV2SavedTabsSeed,
+) => {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('tabbin-persistence-v2')
+    request.addEventListener('success', () => resolve(request.result))
+    request.addEventListener('error', () =>
+      reject(request.error ?? new Error('Failed to open persistence v2.')),
+    )
+  })
+  const storeNames = [
+    'collectionCategories',
+    'collections',
+    'collectionGroups',
+    'collectionMemberships',
+    'metadata',
+    'urls',
+  ]
+  const transaction = database.transaction(storeNames, 'readwrite')
+  const transactionComplete = new Promise<void>((resolve, reject) => {
+    transaction.addEventListener('complete', () => resolve())
+    transaction.addEventListener('abort', () =>
+      reject(
+        transaction.error ?? new Error('Persistence v2 seed was aborted.'),
+      ),
+    )
+    transaction.addEventListener('error', () =>
+      reject(transaction.error ?? new Error('Persistence v2 seed failed.')),
+    )
+  })
 
-    try {
-      await transactionComplete
-    } finally {
-      database.close()
-    }
-  }, seed)
+  transaction.objectStore('collectionCategories').clear()
+  transaction.objectStore('collections').clear()
+  transaction.objectStore('collectionGroups').clear()
+  transaction.objectStore('collectionMemberships').clear()
+  transaction.objectStore('urls').clear()
+  for (const category of value.categories) {
+    transaction.objectStore('collectionCategories').put(category)
+  }
+  for (const collection of value.collections) {
+    transaction.objectStore('collections').put(collection)
+  }
+  for (const group of value.groups) {
+    transaction.objectStore('collectionGroups').put(group)
+  }
+  for (const membership of value.memberships) {
+    transaction.objectStore('collectionMemberships').put(membership)
+  }
+  for (const url of value.urls) {
+    transaction.objectStore('urls').put(url)
+  }
+  transaction.objectStore('metadata').put({ key: 'revision', value: 1 })
+
+  try {
+    await transactionComplete
+  } finally {
+    database.close()
+  }
 }
 
 export const seedSavedTabsFixture = async (
@@ -289,61 +294,60 @@ export const readPersistenceV2Store = async <T>(
 
 export const readPersistenceV2SavedTabsSnapshot = async (
   serviceWorker: Pick<Worker, 'evaluate'>,
-) =>
-  serviceWorker.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('tabbin-persistence-v2')
-      request.addEventListener('success', () => resolve(request.result))
-      request.addEventListener('error', () =>
-        reject(request.error ?? new Error('Failed to open persistence v2.')),
+) => serviceWorker.evaluate(readSavedTabsSnapshotInPage)
+
+export const readSavedTabsSnapshotInPage = async () => {
+  const database = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('tabbin-persistence-v2')
+    request.addEventListener('success', () => resolve(request.result))
+    request.addEventListener('error', () =>
+      reject(request.error ?? new Error('Failed to open persistence v2.')),
+    )
+  })
+  const storeNames = [
+    'collectionCategories',
+    'collections',
+    'collectionGroups',
+    'collectionMemberships',
+    'metadata',
+    'urls',
+  ]
+  const transaction = database.transaction(storeNames, 'readonly')
+  const categories = transaction.objectStore('collectionCategories').getAll()
+  const collections = transaction.objectStore('collections').getAll()
+  const groups = transaction.objectStore('collectionGroups').getAll()
+  const memberships = transaction.objectStore('collectionMemberships').getAll()
+  const revision = transaction.objectStore('metadata').get('revision')
+  const urls = transaction.objectStore('urls').getAll()
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      transaction.addEventListener('complete', () => resolve())
+      transaction.addEventListener('abort', () =>
+        reject(
+          transaction.error ??
+            new Error('Persistence v2 snapshot read was aborted.'),
+        ),
+      )
+      transaction.addEventListener('error', () =>
+        reject(
+          transaction.error ??
+            new Error('Persistence v2 snapshot read failed.'),
+        ),
       )
     })
-    const storeNames = [
-      'collectionCategories',
-      'collections',
-      'collectionGroups',
-      'collectionMemberships',
-      'metadata',
-      'urls',
-    ]
-    const transaction = database.transaction(storeNames, 'readonly')
-    const categories = transaction.objectStore('collectionCategories').getAll()
-    const collections = transaction.objectStore('collections').getAll()
-    const groups = transaction.objectStore('collectionGroups').getAll()
-    const memberships = transaction
-      .objectStore('collectionMemberships')
-      .getAll()
-    const revision = transaction.objectStore('metadata').get('revision')
-    const urls = transaction.objectStore('urls').getAll()
-
-    try {
-      await new Promise<void>((resolve, reject) => {
-        transaction.addEventListener('complete', () => resolve())
-        transaction.addEventListener('abort', () =>
-          reject(
-            transaction.error ??
-              new Error('Persistence v2 snapshot read was aborted.'),
-          ),
-        )
-        transaction.addEventListener('error', () =>
-          reject(
-            transaction.error ??
-              new Error('Persistence v2 snapshot read failed.'),
-          ),
-        )
-      })
-      return {
-        categories: categories.result,
-        collections: collections.result,
-        groups: groups.result,
-        memberships: memberships.result,
-        revision: (revision.result as { value?: unknown } | undefined)?.value,
-        urls: urls.result,
-      }
-    } finally {
-      database.close()
+    return {
+      categories: categories.result,
+      collections: collections.result,
+      groups: groups.result,
+      memberships: memberships.result,
+      revision: (revision.result as { value?: unknown } | undefined)?.value,
+      urls: urls.result,
     }
-  })
+  } finally {
+    database.close()
+  }
+}
 
 export const waitForPersistenceV2Ready = async (
   serviceWorker: Pick<Worker, 'evaluate'>,

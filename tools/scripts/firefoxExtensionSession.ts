@@ -232,8 +232,9 @@ export const withFirefoxExtension = async <T>(
   try {
     if (process.platform === 'darwin') {
       await Promise.all(
-        ['Library/Application Support', 'Downloads'].map(async (directory) =>
-          mkdir(path.join(root, directory), { recursive: true }),
+        ['Library/Application Support', 'Documents', 'Downloads'].map(
+          async (directory) =>
+            mkdir(path.join(root, directory), { recursive: true }),
         ),
       )
     }
