@@ -43,7 +43,7 @@ describe('SavedAnalyticsViewsService', () => {
         },
         'not-a-record',
       ],
-      replaceValues: async () => {},
+      changeValues: async () => {},
     }
     await expect(
       createSavedAnalyticsViewsService(dataPlane).load(),
@@ -63,15 +63,15 @@ describe('SavedAnalyticsViewsService', () => {
       now: 200,
       query: getDefaultAnalyticsQuery(),
     })
-    const replaceValues = vi.fn(async (_values: readonly unknown[]) => {})
+    const changeValues = vi.fn<AnalyticsViewsDataPlane['changeValues']>()
     const dataPlane: AnalyticsViewsDataPlane = {
       readValues: async () => [first, second],
-      replaceValues,
+      changeValues,
     }
     const service = createSavedAnalyticsViewsService(dataPlane)
     await service.save([first, second])
-    expect(replaceValues).toHaveBeenCalledWith([first, second])
+    expect(changeValues).toHaveBeenCalledWith({ put: [first, second] })
     await service.remove('view-1')
-    expect(replaceValues).toHaveBeenLastCalledWith([second])
+    expect(changeValues).toHaveBeenLastCalledWith({ delete: ['view-1'] })
   })
 })

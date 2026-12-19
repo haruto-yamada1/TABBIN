@@ -2,7 +2,6 @@
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
 import { getAiChatToolDescription } from '@/constants/aiChatTools'
 import type { AiChatToolCallStart } from '@/contexts/ai-chat/application/ports/AiChatToolPort'
 import { validateOrganizationProposal } from '@/contexts/ai-chat/domain/organizationProposal'
@@ -15,6 +14,12 @@ import {
   paginateValues,
   searchSavedUrlsPage,
 } from '@/contexts/ai-chat/domain/savedUrlQuery'
+import type { SavedTabsAnalyticsRecord } from '@/contexts/analytics/public-api'
+import {
+  generateAnalyticsResult,
+  getDefaultAnalyticsQuery,
+  normalizeAnalyticsQuery,
+} from '@/contexts/analytics/public-api'
 import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
 import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
 import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
@@ -23,11 +28,6 @@ import type {
   AiSavedUrlRecord,
   AiSavedUrlToolItem,
 } from '@/features/ai-chat/types'
-import {
-  generateAnalyticsResult,
-  getDefaultAnalyticsQuery,
-  normalizeAnalyticsQuery,
-} from '@/features/analytics/lib/analytics'
 import { getMessage } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
 
@@ -307,6 +307,8 @@ const createAiChatTools = (
         normalizeAnalyticsQuery(normalizedInput),
         {
           messages: createAnalyticsMessages(language),
+          now: Date.now(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         },
       )
     },

@@ -1,9 +1,11 @@
 import { useCallback } from 'react'
 
-import type { SavedTabsInsightRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import type { AnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
+import type {
+  SavedTabsInsightRecord,
+  AnalyticsHealth,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import {
   getAppEntryHref,

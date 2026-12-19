@@ -14,3 +14,9 @@ export type SettingsEditorPort = {
     listener: (result: SettingsReadResult<UserSettings>) => void,
   ) => () => void
 }
+
+export type OptionsEditorPort = {
+  readonly readCurrent: () => Promise<UserSettings>
+  readonly save: (settings: UserSettings) => Promise<void>
+  readonly resetTheme: () => Promise<void>
+}

@@ -1,9 +1,14 @@
-/* eslint-disable playwright/no-skipped-test -- Firefox startup smoke is gated by FIREFOX_EXTENSION_SMOKE=1 */
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
+/* eslint-disable playwright/no-skipped-test -- Firefox startup smoke is gated by FIREFOX_EXTENSION_SMOKE=1 */
+import {
+  navigateAfterFirefoxInstall,
+  withFirefoxExtension,
+} from '#firefox-extension-session'
+import type { FirefoxExtensionSession } from '#firefox-extension-session'
 import { expect, test as base, firefox } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
 
@@ -178,6 +183,7 @@ const ensureSmokeEnabled = (): void => {
 }
 
 type FirefoxExtensionSmokeFixtures = {
+  firefoxNativeSession: FirefoxExtensionSession
   firefoxExtensionProfile: string
   firefoxExtensionContext: BrowserContext
   firefoxExtensionPage: Page
@@ -185,6 +191,20 @@ type FirefoxExtensionSmokeFixtures = {
 }
 
 export const test = base.extend<FirefoxExtensionSmokeFixtures>({
+  firefoxNativeSession: async ({}, runFixture) => {
+    ensureSmokeEnabled()
+    await withFirefoxExtension(firefoxArtifactDir, async (session) => {
+      await navigateAfterFirefoxInstall(session, 'options.html')
+      const runtime: unknown = await session.evaluate(
+        'return { id: browser.runtime.id, origin: browser.runtime.getURL("/") }',
+      )
+      expect(runtime).toEqual({
+        id: FIREFOX_SMOKE_EXTENSION_ID,
+        origin: `${session.origin}/`,
+      })
+      await runFixture(session)
+    })
+  },
   firefoxExtensionProfile: async ({}, runFixture) => {
     ensureSmokeEnabled()
     const profileDir = await mkdtemp(

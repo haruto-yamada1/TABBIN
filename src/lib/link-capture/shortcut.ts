@@ -1,11 +1,6 @@
-export type LinkCaptureShortcut = {
-  code: string
-  key: string
-  ctrlKey: boolean
-  altKey: boolean
-  shiftKey: boolean
-  metaKey: boolean
-}
+import type { LinkCaptureShortcut } from '@/contexts/settings/public-api'
+
+export type { LinkCaptureShortcut }
 export type ShortcutError = 'unavailable' | 'composition' | 'reserved'
 export type ShortcutEvent = LinkCaptureShortcut & {
   isComposing?: boolean

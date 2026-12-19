@@ -1,48 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
 import { Card } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Toaster } from '@/components/ui/sonner'
-import { AiChartRenderer } from '@/features/ai-chat/components/AiChartRenderer'
-import type { AiChartPointSelection } from '@/features/ai-chat/components/AiChartRenderer'
-import { LazySavedTabsChatWidget } from '@/features/ai-chat/components/LazySavedTabsChatWidget'
 import type {
-  AiChartSpec,
-  AiChatConversationMessage,
-  AiSavedUrlRecord,
-} from '@/features/ai-chat/types'
+  AnalyticsChart,
+  SavedTabsInsightRecord,
+  AnalyticsQuery,
+  AnalyticsHealth,
+  SavedAnalyticsView,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
+import { calculateAnalyticsHealth } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import {
   filterAnalyticsRecords,
   generateAnalyticsResult,
   getDefaultAnalyticsQuery,
-} from '@/features/analytics/lib/analytics'
-import type { AnalyticsQuery } from '@/features/analytics/lib/analytics'
-import type { AnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
-import { calculateAnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
+} from '@/contexts/analytics/presentation/lib/analytics'
 import {
   createAnalyticsSampleRecords,
   shouldShowAnalyticsGhostPreview,
-} from '@/features/analytics/lib/analyticsSampleData'
-import { loadAnalyticsRecords } from '@/features/analytics/lib/loadAnalyticsRecords'
-import { AnalyticsDialogs } from '@/features/analytics/routes/AnalyticsDialogs'
-import { AnalyticsDrilldownPanel } from '@/features/analytics/routes/AnalyticsDrilldownPanel'
-import { AnalyticsGhostPreview } from '@/features/analytics/routes/AnalyticsGhostPreview'
-import { AnalyticsHealthPanel } from '@/features/analytics/routes/AnalyticsHealthPanel'
+} from '@/contexts/analytics/presentation/lib/analyticsSampleData'
+import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { cn } from '@/lib/utils'
+
+import { AnalyticsDialogs } from './AnalyticsDialogs'
+import { AnalyticsDrilldownPanel } from './AnalyticsDrilldownPanel'
+import { AnalyticsGhostPreview } from './AnalyticsGhostPreview'
+import { AnalyticsHealthPanel } from './AnalyticsHealthPanel'
 import type {
   AnalyticsChartMessages,
-  AnalyticsDeleteUndoSnapshot,
   AnalyticsDrilldownSelection,
   DeleteAllAction,
   DeleteClickAction,
   OpenAllAction,
   ViewNameValidationError,
-} from '@/features/analytics/routes/analyticsRoute.helpers'
+} from './analyticsRoute.helpers'
 import {
   awaitableEmptyRecords,
-  createAnalyticsDeleteUndoPayload,
-  getAnalyticsDeleteUndoSnapshot,
   getDeleteAllAction,
   getDeleteClickAction,
   getDrilldownMatchingRecords,
@@ -55,33 +50,27 @@ import {
   noop,
   normalizeAnalyticsRouteQuery,
   rebuildAnalyticsDrilldownSelection,
-  removeUrlFromStorage,
-  removeUrlRecordsFromStorage,
   runBulkDeleteWhenAllowed,
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,
-} from '@/features/analytics/routes/analyticsRoute.helpers'
-import { AnalyticsSidebar } from '@/features/analytics/routes/AnalyticsSidebar'
-import { useAnalyticsHealth } from '@/features/analytics/routes/useAnalyticsHealth'
-import { useI18n } from '@/features/i18n/context/I18nProvider'
-import {
-  createSavedAnalyticsView,
-  deleteSavedAnalyticsView,
-  loadSavedAnalyticsViews,
-  saveSavedAnalyticsViews,
-} from '@/lib/storage/analytics'
-import type { SavedAnalyticsView } from '@/lib/storage/analytics'
-import { requireUserSettings } from '@/lib/storage/settings'
-import { cn } from '@/lib/utils'
+} from './analyticsRoute.helpers'
+import type {
+  AnalyticsChartSelection,
+  AnalyticsChatMessage,
+  AnalyticsRouteProps,
+} from './AnalyticsRouteProps'
+import { AnalyticsSidebar } from './AnalyticsSidebar'
+import { useAnalyticsHealth } from './useAnalyticsHealth'
 
 const defaultAnalyticsQuery = getDefaultAnalyticsQuery()
 
 type AnalyticsGhostPreviewData = {
-  chartSpecs: AiChartSpec[]
+  chartSpecs: AnalyticsChart[]
   health: AnalyticsHealth
 }
 
 const CanvasPane = ({
+  ChartRenderer,
   ghostPreview,
   health,
   isReviewingHealth,
@@ -100,20 +89,21 @@ const CanvasPane = ({
   summary,
   t,
 }: {
+  ChartRenderer: AnalyticsRouteProps['ChartRenderer']
   ghostPreview: AnalyticsGhostPreviewData | null
   health: AnalyticsHealth | null
   isReviewingHealth: boolean
-  onReviewHealth: (records: AiSavedUrlRecord[], label: string) => void
-  aiChartSpecs: AiChartSpec[]
+  onReviewHealth: (records: SavedTabsInsightRecord[], label: string) => void
+  aiChartSpecs: AnalyticsChart[]
   deletingUrl: string | null
   drilldownSelection: AnalyticsDrilldownSelection | null
   generatedChartSpecs: {
-    charts: AiChartSpec[]
+    charts: AnalyticsChart[]
     summary: string
   }
-  handleChartPointClick: (selection: AiChartPointSelection) => void
+  handleChartPointClick: (selection: AnalyticsChartSelection) => void
   handleDeleteAllClick: () => void
-  handleDeleteClick: (record: AiSavedUrlRecord) => void
+  handleDeleteClick: (record: SavedTabsInsightRecord) => void
   handleOpenAllClick: () => void
   isDeleteActionDisabled: boolean
   isUsingAiCharts: boolean
@@ -123,6 +113,7 @@ const CanvasPane = ({
 }) => {
   const content = ghostPreview ? (
     <AnalyticsGhostPreview
+      ChartRenderer={ChartRenderer}
       chartSpecs={ghostPreview.chartSpecs}
       health={ghostPreview.health}
     />
@@ -147,7 +138,7 @@ const CanvasPane = ({
         data-testid='analytics-sticky-chart-panel'
       >
         <Card className='min-w-0 rounded-3xl border-dashed bg-background/70 p-4 shadow-none'>
-          <AiChartRenderer
+          <ChartRenderer
             charts={
               isUsingAiCharts && aiChartSpecs.length > 0
                 ? aiChartSpecs
@@ -268,7 +259,14 @@ const useAnalyticsGhostPreview = ({
     }
   }, [chartMessages, isUsingAiCharts, loadedAt, query, recordCount])
 
-const useAnalyticsRouteData = () => {
+const useAnalyticsRouteData = ({
+  loadAnalyticsRecords,
+  loadSavedAnalyticsViews,
+  subscribeViews,
+}: AnalyticsRouteProps) => {
+  const { t } = useI18n()
+  const loadError = t('analytics.loadError')
+  const generation = useRef(0)
   const [analyticsData, setAnalyticsData] = useState<{
     loadedAt: number | null
     records: typeof awaitableEmptyRecords
@@ -285,41 +283,148 @@ const useAnalyticsRouteData = () => {
       loadedAt: Date.now(),
     }))
   }, [])
-  const setSavedViews = useCallback((savedViews: SavedAnalyticsView[]) => {
-    setAnalyticsData((current) => ({ ...current, savedViews }))
-  }, [])
+  const refreshViews = useCallback(async () => {
+    const request = ++generation.current
+    try {
+      const savedViews = await loadSavedAnalyticsViews()
+      if (request === generation.current) {
+        setAnalyticsData((current) => ({ ...current, savedViews }))
+      }
+    } catch {
+      if (request === generation.current) {
+        toast.error(loadError)
+      }
+    }
+  }, [loadError, loadSavedAnalyticsViews])
   useEffect(() => {
     let cancelled = false
-    void Promise.all([loadAnalyticsRecords(), loadSavedAnalyticsViews()]).then(
-      ([nextRecords, nextSavedViews]) => {
-        if (cancelled) {
-          return
+    void loadAnalyticsRecords()
+      .then((records) => {
+        if (!cancelled) {
+          setRecords(records)
         }
-        setAnalyticsData({
-          loadedAt: Date.now(),
-          records: nextRecords,
-          savedViews: nextSavedViews,
-        })
-      },
-    )
+      })
+      .catch(() => {
+        if (!cancelled) {
+          toast.error(loadError)
+        }
+      })
     return () => {
       cancelled = true
     }
-  }, [])
-  return { ...analyticsData, setRecords, setSavedViews }
+  }, [loadAnalyticsRecords, loadError, setRecords])
+  useEffect(() => {
+    const reload = () => {
+      void refreshViews()
+    }
+    const unsubscribe = subscribeViews(reload)
+    reload()
+    return () => {
+      generation.current += 1
+      unsubscribe()
+    }
+  }, [refreshViews, subscribeViews])
+  return { ...analyticsData, setRecords, refreshViews }
 }
 
-const useAnalyticsRouteView = () => {
-  const { language, t } = useI18n()
-  const { records, savedViews, loadedAt, setRecords, setSavedViews } =
-    useAnalyticsRouteData()
-  const [query, setQuery] = useState<AnalyticsQuery>(() =>
-    normalizeAnalyticsRouteQuery(defaultAnalyticsQuery),
-  )
+const useViewChanges = (
+  {
+    createSavedAnalyticsView,
+    saveView,
+    deleteSavedAnalyticsView,
+  }: AnalyticsRouteProps,
+  savedViews: SavedAnalyticsView[],
+  query: AnalyticsQuery,
+  refreshViews: () => Promise<void>,
+) => {
+  const { t } = useI18n()
+  const changingView = useRef(false)
   const [viewName, setViewName] = useState('')
   const [viewNameError, setViewNameError] =
     useState<ViewNameValidationError | null>(null)
-  const [aiChartSpecs, setAiChartSpecs] = useState<AiChartSpec[]>([])
+  const commit = useCallback(
+    async (change: () => Promise<void>) => {
+      if (changingView.current) {
+        return
+      }
+      changingView.current = true
+      try {
+        await change()
+      } catch {
+        toast.error(t('analytics.updateViewsError'))
+      } finally {
+        await refreshViews()
+        changingView.current = false
+      }
+    },
+    [refreshViews, t],
+  )
+
+  const handleSaveView = useCallback(() => {
+    const error = getViewNameValidationError({ savedViews, viewName })
+    setViewNameError(error)
+    if (error) {
+      return
+    }
+    void commit(async () => {
+      await saveView(createSavedAnalyticsView({ name: viewName.trim(), query }))
+      setViewName((current) => (current === viewName ? '' : current))
+    })
+  }, [commit, createSavedAnalyticsView, query, savedViews, saveView, viewName])
+
+  const handleDeleteView = useCallback(
+    (id: string) => {
+      void commit(async () => deleteSavedAnalyticsView(id))
+    },
+    [commit, deleteSavedAnalyticsView],
+  )
+
+  const handleViewNameChange = useCallback(
+    (value: string) => {
+      setViewName(value)
+      setViewNameError((currentError) =>
+        currentError
+          ? getViewNameValidationError({ savedViews, viewName: value })
+          : currentError,
+      )
+    },
+    [savedViews],
+  )
+  return {
+    viewName,
+    viewNameError,
+    setViewName,
+    handleSaveView,
+    handleDeleteView,
+    handleViewNameChange,
+  }
+}
+
+const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
+  const {
+    ChartRenderer,
+    ChatWidget,
+    loadAnalyticsRecords,
+    requireUserSettings,
+    prepareDeleteUndo,
+    removeUrlFromStorage,
+    removeUrlRecordsFromStorage,
+  } = props
+  const { language, t } = useI18n()
+  const { records, savedViews, loadedAt, setRecords, refreshViews } =
+    useAnalyticsRouteData(props)
+  const [query, setQuery] = useState<AnalyticsQuery>(() =>
+    normalizeAnalyticsRouteQuery(defaultAnalyticsQuery),
+  )
+  const {
+    viewName,
+    viewNameError,
+    setViewName,
+    handleSaveView,
+    handleDeleteView,
+    handleViewNameChange,
+  } = useViewChanges(props, savedViews, query, refreshViews)
+  const [aiChartSpecs, setAiChartSpecs] = useState<AnalyticsChart[]>([])
   const [chartDrilldownSelection, setChartDrilldownSelection] =
     useState<AnalyticsDrilldownSelection | null>(null)
   const {
@@ -329,9 +434,8 @@ const useAnalyticsRouteView = () => {
     clearHealthReview,
     isReviewingHealth,
   } = useAnalyticsHealth(records, loadedAt, chartDrilldownSelection)
-  const [deleteTarget, setDeleteTarget] = useState<AiSavedUrlRecord | null>(
-    null,
-  )
+  const [deleteTarget, setDeleteTarget] =
+    useState<SavedTabsInsightRecord | null>(null)
   const [deletingUrl, setDeletingUrl] = useState<string | null>(null)
   const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false)
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
@@ -391,42 +495,11 @@ const useAnalyticsRouteView = () => {
         setViewName(nextViewName)
       }
     },
-    [clearHealthReview],
-  )
-
-  const handleSaveView = useCallback(async () => {
-    const trimmedName = viewName.trim()
-    const nextError = getViewNameValidationError({
-      savedViews,
-      viewName,
-    })
-    if (nextError) {
-      setViewNameError(nextError)
-      return
-    }
-
-    setViewNameError(null)
-    const nextView = createSavedAnalyticsView({
-      name: trimmedName,
-      query,
-    })
-    const nextViews = [...savedViews, nextView]
-    setSavedViews(nextViews)
-    await saveSavedAnalyticsViews(nextViews)
-    setViewName('')
-  }, [viewName, savedViews, query, setSavedViews])
-
-  const handleDeleteView = useCallback(
-    async (viewId: string) => {
-      const nextViews = savedViews.filter((view) => view.id !== viewId)
-      setSavedViews(nextViews)
-      await deleteSavedAnalyticsView(viewId)
-    },
-    [savedViews, setSavedViews],
+    [clearHealthReview, setViewName],
   )
 
   const handleMessagesChange = useCallback(
-    (messages: AiChatConversationMessage[]) => {
+    (messages: AnalyticsChatMessage[]) => {
       const latestAssistantCharts = getLatestAssistantCharts(messages)
       if (!latestAssistantCharts) {
         return
@@ -444,7 +517,7 @@ const useAnalyticsRouteView = () => {
   )
 
   const handleChartPointClick = useCallback(
-    ({ label, seriesKey, spec }: AiChartPointSelection) => {
+    ({ label, seriesKey, spec }: AnalyticsChartSelection) => {
       clearHealthReview()
       const matchingRecords = filteredRecords.filter((record) =>
         matchesDrilldownLabel({
@@ -471,10 +544,10 @@ const useAnalyticsRouteView = () => {
     const nextRecords = await loadAnalyticsRecords()
     setRecords(nextRecords)
     return nextRecords
-  }, [setRecords])
+  }, [setRecords, loadAnalyticsRecords])
 
   const rebuildDrilldownSelection = useCallback(
-    (nextRecords: AiSavedUrlRecord[]) => {
+    (nextRecords: SavedTabsInsightRecord[]) => {
       setChartDrilldownSelection((currentSelection) =>
         rebuildAnalyticsDrilldownSelection({
           chartMessages,
@@ -489,13 +562,7 @@ const useAnalyticsRouteView = () => {
   )
 
   const showDeleteUndoToast = useCallback(
-    ({
-      count,
-      snapshot,
-    }: {
-      count: number
-      snapshot: AnalyticsDeleteUndoSnapshot
-    }) => {
+    ({ count, undo }: { count: number; undo: () => Promise<void> }) => {
       toast.info(
         t('savedTabs.undo.deletedTabs', undefined, {
           count: String(count),
@@ -507,9 +574,7 @@ const useAnalyticsRouteView = () => {
             // eslint-disable-next-line typescript/no-misused-promises
             onClick: async () => {
               try {
-                await getBackgroundSavedTabsDataPlane().restoreUndoSnapshot(
-                  createAnalyticsDeleteUndoPayload(snapshot),
-                )
+                await undo()
                 const nextRecords = await refreshRecords()
                 rebuildDrilldownSelection(nextRecords)
                 toast.success(t('savedTabs.undo.restored'))
@@ -529,7 +594,7 @@ const useAnalyticsRouteView = () => {
   )
 
   const performDelete = useCallback(
-    async (record: AiSavedUrlRecord) => {
+    async (record: SavedTabsInsightRecord) => {
       await runSingleDeleteWhenAllowed({
         deletingUrl,
         isBulkDeleting,
@@ -537,14 +602,14 @@ const useAnalyticsRouteView = () => {
           try {
             setDeletingUrl(record.url)
             await requireUserSettings()
-            const undoSnapshot = await getAnalyticsDeleteUndoSnapshot()
+            const undo = await prepareDeleteUndo()
             const nextRecords = await removeUrlFromStorage(record.url).then(
               async () => refreshRecords(),
             )
             rebuildDrilldownSelection(nextRecords)
             showDeleteUndoToast({
               count: 1,
-              snapshot: undoSnapshot,
+              undo,
             })
           } catch (error) {
             console.error('Failed to delete analytics drilldown url:', error)
@@ -562,12 +627,15 @@ const useAnalyticsRouteView = () => {
       refreshRecords,
       rebuildDrilldownSelection,
       showDeleteUndoToast,
+      requireUserSettings,
+      prepareDeleteUndo,
+      removeUrlFromStorage,
       t,
     ],
   )
 
   const handleDeleteClick = useCallback(
-    (record: AiSavedUrlRecord) => {
+    (record: SavedTabsInsightRecord) => {
       if (deleteActionPendingRef.current) {
         return
       }
@@ -596,7 +664,7 @@ const useAnalyticsRouteView = () => {
           deleteActionPendingRef.current = false
         })
     },
-    [deletingUrl, isBulkDeleting, performDelete, t],
+    [deletingUrl, isBulkDeleting, performDelete, requireUserSettings, t],
   )
 
   const handleOpenAllDrilldownRecords = useCallback(() => {
@@ -630,14 +698,14 @@ const useAnalyticsRouteView = () => {
         try {
           setIsBulkDeleting(true)
           await requireUserSettings()
-          const undoSnapshot = await getAnalyticsDeleteUndoSnapshot()
+          const undo = await prepareDeleteUndo()
           const nextRecords = await removeUrlRecordsFromStorage(
             matchingRecords.map((record) => record.id),
           ).then(async () => refreshRecords())
           rebuildDrilldownSelection(nextRecords)
           showDeleteUndoToast({
             count: matchingRecords.length,
-            snapshot: undoSnapshot,
+            undo,
           })
         } catch (error) {
           console.error(
@@ -658,6 +726,9 @@ const useAnalyticsRouteView = () => {
     refreshRecords,
     rebuildDrilldownSelection,
     showDeleteUndoToast,
+    requireUserSettings,
+    prepareDeleteUndo,
+    removeUrlRecordsFromStorage,
     t,
   ])
 
@@ -690,25 +761,20 @@ const useAnalyticsRouteView = () => {
       .finally(() => {
         deleteActionPendingRef.current = false
       })
-  }, [deletingUrl, isBulkDeleting, drilldownSelection, performBulkDelete, t])
+  }, [
+    deletingUrl,
+    isBulkDeleting,
+    drilldownSelection,
+    performBulkDelete,
+    requireUserSettings,
+    t,
+  ])
 
   const isDeleteActionDisabled = deletingUrl !== null || isBulkDeleting
 
   const handleResetQuery = useCallback(() => {
     applyQuery(defaultAnalyticsQuery)
   }, [applyQuery])
-
-  const handleViewNameChange = useCallback(
-    (value: string) => {
-      setViewName(value)
-      setViewNameError((currentError) =>
-        currentError
-          ? getViewNameValidationError({ savedViews, viewName: value })
-          : currentError,
-      )
-    },
-    [savedViews],
-  )
 
   const handleBulkDeleteConfirmOpenChange = useCallback(
     (isOpen: boolean) => {
@@ -755,10 +821,8 @@ const useAnalyticsRouteView = () => {
               analyticsChartTypeOptions={analyticsChartTypeOptions}
               analyticsGroupByOptions={analyticsGroupByOptions}
               onApplyQuery={applyQuery}
-              // eslint-disable-next-line typescript/no-misused-promises
               onDeleteView={handleDeleteView}
               onResetQuery={handleResetQuery}
-              // eslint-disable-next-line typescript/no-misused-promises
               onSaveView={handleSaveView}
               onViewNameChange={handleViewNameChange}
               query={query}
@@ -768,6 +832,7 @@ const useAnalyticsRouteView = () => {
             />
 
             <CanvasPane
+              ChartRenderer={ChartRenderer}
               ghostPreview={ghostPreview}
               health={health}
               isReviewingHealth={isReviewingHealth}
@@ -790,7 +855,7 @@ const useAnalyticsRouteView = () => {
         </div>
       </main>
 
-      <LazySavedTabsChatWidget
+      <ChatWidget
         historyVariant='dropdown'
         onMessagesChange={handleMessagesChange}
       />
@@ -813,6 +878,7 @@ const useAnalyticsRouteView = () => {
   )
 }
 
-const AnalyticsRoute = () => useAnalyticsRouteView()
+const AnalyticsRoute = (props: AnalyticsRouteProps) =>
+  useAnalyticsRouteView(props)
 
 export { AnalyticsRoute }

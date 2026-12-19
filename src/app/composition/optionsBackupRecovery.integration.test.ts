@@ -8,6 +8,7 @@ import {
   createImportBackupV2UseCase,
   createPreImportRecoverySnapshotService,
 } from '@/contexts/backup/public-api'
+import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import { createHealthyPersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/testing/persistenceV2IntegrityFixtures'
@@ -17,7 +18,6 @@ import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/in
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema'
-import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/public-api'
 import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import { BACKUP_RECOVERY_RETENTION_POLICY } from '@/lib/persistence/backupResourcePolicy'
 import { isJsonValue } from '@/lib/persistence/jsonValue'

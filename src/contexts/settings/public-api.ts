@@ -18,4 +18,11 @@ export type {
   UserSettings,
   AiSystemPromptPreset,
 } from './domain/UserSettingsSchema'
-export type { SettingsEditorPort } from './application/SettingsEditorPort'
+export type { SettingsEditorPort } from './application/ports/SettingsEditorPort'
+export {
+  defaultSettings,
+  legacyStartupSettings,
+} from './domain/defaultSettings'
+export { DEFAULT_LINK_CAPTURE_SETTINGS } from './domain/linkCaptureSettings'
+export type { LinkCaptureSettings } from './domain/linkCaptureSettings'
+export type { LinkCaptureShortcut } from './domain/linkCaptureSettings'

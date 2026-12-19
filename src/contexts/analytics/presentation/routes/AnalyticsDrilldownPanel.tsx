@@ -10,19 +10,20 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
-import { AnalyticsRecordActionButtons } from '@/features/analytics/routes/AnalyticsRecordActionButtons'
-import type { AnalyticsDrilldownSelection } from '@/features/analytics/routes/analyticsRoute.helpers'
-import { getAnalyticsDateLocale } from '@/features/analytics/routes/analyticsRoute.helpers'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { formatLocaleDateTime } from '@/utils/localDateTime'
+
+import { AnalyticsRecordActionButtons } from './AnalyticsRecordActionButtons'
+import type { AnalyticsDrilldownSelection } from './analyticsRoute.helpers'
+import { getAnalyticsDateLocale } from './analyticsRoute.helpers'
 
 const deferredDrilldownCardStyle: CSSProperties = {
   containIntrinsicSize: '96px',
   contentVisibility: 'auto',
 }
 
-const getRecordEventKey = (record: AiSavedUrlRecord): string =>
+const getRecordEventKey = (record: SavedTabsInsightRecord): string =>
   'eventId' in record && typeof record.eventId === 'string'
     ? record.eventId
     : record.id
@@ -83,8 +84,8 @@ const DrilldownRecordCard = ({
   deletingUrl: string | null
   isDeleteActionDisabled: boolean
   language: string
-  onDeleteClick: (record: AiSavedUrlRecord) => void
-  record: AiSavedUrlRecord
+  onDeleteClick: (record: SavedTabsInsightRecord) => void
+  record: SavedTabsInsightRecord
 }) => {
   const recordKey = getRecordEventKey(record)
   return (
@@ -150,7 +151,7 @@ type AnalyticsDrilldownPanelProps = {
   onDeleteAllClick: () => void
   isDeleteActionDisabled: boolean
   deletingUrl: string | null
-  onDeleteClick: (record: AiSavedUrlRecord) => void
+  onDeleteClick: (record: SavedTabsInsightRecord) => void
   language: string
 }
 

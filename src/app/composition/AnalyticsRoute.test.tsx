@@ -20,15 +20,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AiChartSpec, AiSavedUrlRecord } from '@/features/ai-chat/types'
-import type { AnalyticsQuery } from '@/features/analytics/lib/analytics'
-import { getDefaultAnalyticsQuery } from '@/features/analytics/lib/analytics'
-import type { SavedAnalyticsView } from '@/lib/storage/analytics'
-import { defaultSettings } from '@/lib/storage/settings'
-
-import { AnalyticsRoute } from './AnalyticsRoute'
 import {
-  createAnalyticsDeleteUndoPayload,
   getAnalyticsChartDatumLabels,
   getAnalyticsDateLocale,
   getDeleteAllAction,
@@ -45,8 +37,6 @@ import {
   noop,
   normalizeAnalyticsRouteQuery,
   rebuildAnalyticsDrilldownSelection,
-  removeUrlFromStorage,
-  removeUrlRecordsFromStorage,
   runBulkDeleteWhenAllowed,
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,
@@ -56,7 +46,19 @@ import {
   shouldSkipBulkDelete,
   shouldSkipOpenAll,
   shouldSkipSingleDelete,
-} from './analyticsRoute.helpers'
+} from '@/contexts/analytics/presentation/routes/analyticsRoute.helpers'
+import type { AnalyticsQuery } from '@/contexts/analytics/public-api'
+import { getDefaultAnalyticsQuery } from '@/contexts/analytics/public-api'
+import type { AiChartSpec, AiSavedUrlRecord } from '@/features/ai-chat/types'
+import type { SavedAnalyticsView } from '@/lib/storage/analytics'
+import { defaultSettings } from '@/lib/storage/settings'
+
+import {
+  prepareDeleteUndo,
+  removeUrlFromStorage,
+  removeUrlRecordsFromStorage,
+} from './analyticsDrilldown'
+import { AnalyticsRoute } from './AnalyticsRoute'
 
 const analyticsRouteMocks = vi.hoisted(() => ({
   deleteViewMock: vi.fn(),
@@ -108,7 +110,7 @@ vi.mock('@/features/i18n/context/I18nProvider', async () => {
   }
 })
 
-vi.mock('@/features/analytics/lib/loadAnalyticsRecords', () => ({
+vi.mock('@/app/composition/loadAnalyticsRecords', () => ({
   loadAnalyticsRecords: analyticsRouteMocks.loadRecordsMock,
 }))
 
@@ -716,6 +718,108 @@ const deleteTabUrlName = 'Delete tab: https://docs.example.com/a'
 const deleteConfirmText = (mode: 'single' | 'bulk') =>
   mode === 'single' ? 'Delete this tab?' : 'Delete all tabs?'
 
+beforeEach(() => {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+  })
+  vi.setSystemTime(new Date(Date.UTC(2026, 2, 14, 0, 0, 0)))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+
+  analyticsRouteMocks.language = 'en'
+  analyticsRouteMocks.deleteViewMock.mockReset()
+  analyticsRouteMocks.loadRecordsMock.mockReset()
+  analyticsRouteMocks.loadSettingsMock.mockReset()
+  analyticsRouteMocks.requireSettingsMock.mockReset()
+  analyticsRouteMocks.loadViewsMock.mockReset()
+  analyticsRouteMocks.readUndoSnapshotMock.mockReset()
+  analyticsRouteMocks.restoreUndoSnapshotMock.mockReset()
+  analyticsRouteMocks.saveViewsMock.mockReset()
+  analyticsRouteMocks.sendMessageMock.mockReset()
+  analyticsRouteMocks.storageGetMock.mockReset()
+  analyticsRouteMocks.storageSetMock.mockReset()
+  analyticsRouteMocks.updateMessagesMock.mockReset()
+  analyticsRouteMocks.loadRecordsMock.mockResolvedValue(records)
+  analyticsRouteMocks.loadSettingsMock.mockResolvedValue(defaultSettings)
+  analyticsRouteMocks.requireSettingsMock.mockImplementation(() =>
+    analyticsRouteMocks.loadSettingsMock(),
+  )
+  analyticsRouteMocks.loadViewsMock.mockResolvedValue([])
+  analyticsRouteMocks.readUndoSnapshotMock.mockResolvedValue({
+    revision: 1,
+    savedTabs: {
+      categories: [],
+      collections: [],
+      groups: [],
+      memberships: [],
+      urls: [],
+    },
+  })
+  analyticsRouteMocks.restoreUndoSnapshotMock.mockResolvedValue(undefined)
+  analyticsRouteMocks.storageGetMock.mockResolvedValue({
+    customProjectOrder: ['project-1'],
+    customProjects: [
+      {
+        id: 'project-1',
+        name: 'Project A',
+        urlIds: ['url-1'],
+        categories: [],
+        createdAt: 1,
+        updatedAt: 2,
+      },
+    ],
+    parentCategories: [],
+    savedTabs: [
+      {
+        id: 'group-1',
+        domain: 'docs.example.com',
+        urlIds: ['url-1'],
+      },
+    ],
+    urls: [
+      {
+        id: 'url-1',
+        savedAt: 1,
+        title: 'Example Docs',
+        url: 'https://docs.example.com/a',
+      },
+    ],
+  })
+  analyticsRouteMocks.sendMessageMock.mockImplementation(
+    (_message: unknown, callback?: (response: { status: string }) => void) => {
+      callback?.({ status: 'removed' })
+    },
+  )
+  vi.mocked(toast.error).mockClear()
+  vi.mocked(toast.info).mockClear()
+  vi.mocked(toast.success).mockClear()
+
+  const chromeGlobal = globalThis as unknown as { chrome: typeof chrome }
+  chromeGlobal.chrome = {
+    runtime: {
+      sendMessage: analyticsRouteMocks.sendMessageMock,
+    },
+    storage: {
+      local: {
+        get: analyticsRouteMocks.storageGetMock,
+        set: analyticsRouteMocks.storageSetMock,
+      },
+    },
+  } as unknown as typeof chrome
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
 describe('AnalyticsRoute', () => {
   it('shows an explained health overview independent of chart filters', async () => {
     analyticsRouteMocks.loadRecordsMock.mockResolvedValue([
@@ -874,111 +978,6 @@ describe('AnalyticsRoute', () => {
     ).toBeInTheDocument()
   })
 
-  beforeEach(() => {
-    vi.useFakeTimers({
-      shouldAdvanceTime: true,
-    })
-    vi.setSystemTime(new Date(Date.UTC(2026, 2, 14, 0, 0, 0)))
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-
-    analyticsRouteMocks.language = 'en'
-    analyticsRouteMocks.deleteViewMock.mockReset()
-    analyticsRouteMocks.loadRecordsMock.mockReset()
-    analyticsRouteMocks.loadSettingsMock.mockReset()
-    analyticsRouteMocks.requireSettingsMock.mockReset()
-    analyticsRouteMocks.loadViewsMock.mockReset()
-    analyticsRouteMocks.readUndoSnapshotMock.mockReset()
-    analyticsRouteMocks.restoreUndoSnapshotMock.mockReset()
-    analyticsRouteMocks.saveViewsMock.mockReset()
-    analyticsRouteMocks.sendMessageMock.mockReset()
-    analyticsRouteMocks.storageGetMock.mockReset()
-    analyticsRouteMocks.storageSetMock.mockReset()
-    analyticsRouteMocks.updateMessagesMock.mockReset()
-    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(records)
-    analyticsRouteMocks.loadSettingsMock.mockResolvedValue(defaultSettings)
-    analyticsRouteMocks.requireSettingsMock.mockImplementation(() =>
-      analyticsRouteMocks.loadSettingsMock(),
-    )
-    analyticsRouteMocks.loadViewsMock.mockResolvedValue([])
-    analyticsRouteMocks.readUndoSnapshotMock.mockResolvedValue({
-      revision: 1,
-      savedTabs: {
-        categories: [],
-        collections: [],
-        groups: [],
-        memberships: [],
-        urls: [],
-      },
-    })
-    analyticsRouteMocks.restoreUndoSnapshotMock.mockResolvedValue(undefined)
-    analyticsRouteMocks.storageGetMock.mockResolvedValue({
-      customProjectOrder: ['project-1'],
-      customProjects: [
-        {
-          id: 'project-1',
-          name: 'Project A',
-          urlIds: ['url-1'],
-          categories: [],
-          createdAt: 1,
-          updatedAt: 2,
-        },
-      ],
-      parentCategories: [],
-      savedTabs: [
-        {
-          id: 'group-1',
-          domain: 'docs.example.com',
-          urlIds: ['url-1'],
-        },
-      ],
-      urls: [
-        {
-          id: 'url-1',
-          savedAt: 1,
-          title: 'Example Docs',
-          url: 'https://docs.example.com/a',
-        },
-      ],
-    })
-    analyticsRouteMocks.sendMessageMock.mockImplementation(
-      (
-        _message: unknown,
-        callback?: (response: { status: string }) => void,
-      ) => {
-        callback?.({ status: 'removed' })
-      },
-    )
-    vi.mocked(toast.error).mockClear()
-    vi.mocked(toast.info).mockClear()
-    vi.mocked(toast.success).mockClear()
-
-    const chromeGlobal = globalThis as unknown as { chrome: typeof chrome }
-    chromeGlobal.chrome = {
-      runtime: {
-        sendMessage: analyticsRouteMocks.sendMessageMock,
-      },
-      storage: {
-        local: {
-          get: analyticsRouteMocks.storageGetMock,
-          set: analyticsRouteMocks.storageSetMock,
-        },
-      },
-    } as unknown as typeof chrome
-  })
-
-  afterEach(() => {
-    cleanup()
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
-
   it('legacy fallbackの履歴でも日時の注意を表示しない', async () => {
     render(<AnalyticsRoute />)
     expect(await screen.findByText(/from 2 saved records\./)).toBeTruthy()
@@ -1049,37 +1048,36 @@ describe('AnalyticsRoute', () => {
         analyticsChartMessages,
       ).length,
     ).toBeGreaterThan(0)
-    expect(
-      getLatestAnalyticsQuery([
-        {
-          input: {},
-          output: null,
-          state: 'output-available',
-          title: 'empty',
-          toolCallId: 'empty',
-          toolName: 'generateSavedTabsAnalytics',
-          type: 'dynamic-tool',
-        },
-        {
-          input: {},
-          output: { query: invalidTraceQuery },
-          state: 'output-available',
-          title: 'invalid',
-          toolCallId: 'invalid',
-          toolName: 'generateSavedTabsAnalytics',
-          type: 'dynamic-tool',
-        },
-        {
-          input: {},
-          output: { query: latestQuery },
-          state: 'output-available',
-          title: 'valid',
-          toolCallId: 'valid',
-          toolName: 'generateSavedTabsAnalytics',
-          type: 'dynamic-tool',
-        },
-      ]),
-    ).toEqual(
+    const traces = [
+      {
+        input: {},
+        output: null,
+        state: 'output-available',
+        title: 'empty',
+        toolCallId: 'empty',
+        toolName: 'generateSavedTabsAnalytics',
+        type: 'dynamic-tool',
+      },
+      {
+        input: {},
+        output: { query: invalidTraceQuery },
+        state: 'output-available',
+        title: 'invalid',
+        toolCallId: 'invalid',
+        toolName: 'generateSavedTabsAnalytics',
+        type: 'dynamic-tool',
+      },
+      {
+        input: {},
+        output: { query: latestQuery },
+        state: 'output-available',
+        title: 'valid',
+        toolCallId: 'valid',
+        toolName: 'generateSavedTabsAnalytics',
+        type: 'dynamic-tool',
+      },
+    ]
+    expect(getLatestAnalyticsQuery(traces)).toEqual(
       expect.objectContaining({
         collectionType: 'domain',
         groupBy: 'collectionCategory',
@@ -1087,22 +1085,21 @@ describe('AnalyticsRoute', () => {
       }),
     )
     expect(getLatestAnalyticsQuery(undefined)).toBeNull()
-    expect(
-      getLatestAssistantCharts([
-        {
-          charts: [],
-          content: 'user',
-          id: 'user',
-          role: 'user',
-        },
-        {
-          charts: [chart],
-          content: 'assistant',
-          id: 'assistant',
-          role: 'assistant',
-        },
-      ]),
-    ).toEqual({
+    const messages = [
+      {
+        charts: [],
+        content: 'user',
+        id: 'user',
+        role: 'user' as const,
+      },
+      {
+        charts: [chart],
+        content: 'assistant',
+        id: 'assistant',
+        role: 'assistant' as const,
+      },
+    ]
+    expect(getLatestAssistantCharts(messages)).toEqual({
       charts: [chart],
       query: null,
     })
@@ -1392,7 +1389,12 @@ describe('AnalyticsRoute', () => {
         urls: [],
       },
     }
-    expect(createAnalyticsDeleteUndoPayload(undoSnapshot)).toBe(undoSnapshot)
+    analyticsRouteMocks.readUndoSnapshotMock.mockResolvedValueOnce(undoSnapshot)
+    const undo = await prepareDeleteUndo()
+    await undo()
+    expect(analyticsRouteMocks.restoreUndoSnapshotMock).toHaveBeenCalledWith(
+      undoSnapshot,
+    )
 
     analyticsRouteMocks.sendMessageMock.mockImplementationOnce(
       (
@@ -1421,19 +1423,28 @@ describe('AnalyticsRoute', () => {
 
   it('shared ui コンポーネントを利用する実装になっている', () => {
     const source = readFileSync(
-      resolve(import.meta.dirname, './AnalyticsRoute.tsx'),
+      resolve(
+        import.meta.dirname,
+        '../../contexts/analytics/presentation/routes/AnalyticsRoute.tsx',
+      ),
       {
         encoding: 'utf8',
       },
     )
     const sidebarSource = readFileSync(
-      resolve(import.meta.dirname, './AnalyticsSidebar.tsx'),
+      resolve(
+        import.meta.dirname,
+        '../../contexts/analytics/presentation/routes/AnalyticsSidebar.tsx',
+      ),
       {
         encoding: 'utf8',
       },
     )
     const drilldownSource = readFileSync(
-      resolve(import.meta.dirname, './AnalyticsDrilldownPanel.tsx'),
+      resolve(
+        import.meta.dirname,
+        '../../contexts/analytics/presentation/routes/AnalyticsDrilldownPanel.tsx',
+      ),
       {
         encoding: 'utf8',
       },
@@ -1996,7 +2007,10 @@ describe('AnalyticsRoute', () => {
     const openLink = screen.getByRole('link', { name: 'Open Example Docs' })
     const deleteButton = screen.getByRole('button', { name: deleteTabName })
     const actionButtonsSource = readFileSync(
-      resolve(import.meta.dirname, './AnalyticsRecordActionButtons.tsx'),
+      resolve(
+        import.meta.dirname,
+        '../../contexts/analytics/presentation/routes/AnalyticsRecordActionButtons.tsx',
+      ),
       {
         encoding: 'utf8',
       },
@@ -2005,7 +2019,10 @@ describe('AnalyticsRoute', () => {
     expect(openLink.className.includes('size-8')).toBe(true)
     expect(deleteButton.className.includes('size-8')).toBe(true)
     const drilldownSource = readFileSync(
-      resolve(import.meta.dirname, './AnalyticsDrilldownPanel.tsx'),
+      resolve(
+        import.meta.dirname,
+        '../../contexts/analytics/presentation/routes/AnalyticsDrilldownPanel.tsx',
+      ),
       {
         encoding: 'utf8',
       },
@@ -2971,5 +2988,83 @@ describe('AnalyticsRoute', () => {
     })
 
     resolveRemoval?.({ status: 'removed' })
+  })
+})
+
+describe('Analytics saved views across windows', () => {
+  const view = {
+    id: 'other',
+    name: 'Other window',
+    query: getDefaultAnalyticsQuery(),
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  it('submits only the new ID and refreshes the committed list', async () => {
+    analyticsRouteMocks.loadViewsMock.mockResolvedValue([view])
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+    await screen.findByRole('button', { name: view.name })
+    await user.type(screen.getByLabelText('View name'), 'Local')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(analyticsRouteMocks.saveViewsMock).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ name: 'Local' }),
+    ])
+    expect(analyticsRouteMocks.loadViewsMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('retains input and the committed view after failed writes', async () => {
+    analyticsRouteMocks.loadViewsMock.mockResolvedValue([view])
+    analyticsRouteMocks.saveViewsMock.mockRejectedValueOnce(
+      new Error('revision conflict'),
+    )
+    analyticsRouteMocks.deleteViewMock.mockRejectedValueOnce(
+      new Error('revision conflict'),
+    )
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+    await screen.findByRole('button', { name: view.name })
+    const input = screen.getByLabelText('View name')
+    await user.type(input, 'Local')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(toast.error).toHaveBeenCalledWith('Unable to update saved views')
+    expect(input).toHaveValue('Local')
+    expect(screen.queryByRole('button', { name: 'Local' })).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Other window' }),
+    )
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: view.name })).toBeInTheDocument()
+  })
+
+  it('does not overwrite a focus refresh with an older pending read', async () => {
+    const pending = Promise.withResolvers<SavedAnalyticsView[]>()
+    analyticsRouteMocks.loadViewsMock
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue([view])
+    const { unmount } = render(<AnalyticsRoute />)
+    window.dispatchEvent(new Event('focus'))
+    await screen.findByRole('button', { name: view.name })
+    await act(async () => {
+      pending.resolve([])
+    })
+    expect(screen.getByRole('button', { name: view.name })).toBeInTheDocument()
+    unmount()
+    window.dispatchEvent(new Event('focus'))
+    expect(analyticsRouteMocks.loadViewsMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports failed reads and never substitutes the empty-library sample', async () => {
+    analyticsRouteMocks.loadRecordsMock.mockRejectedValueOnce(
+      new Error('unavailable'),
+    )
+    analyticsRouteMocks.loadViewsMock.mockRejectedValueOnce(
+      new Error('unavailable'),
+    )
+    render(<AnalyticsRoute />)
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledTimes(2)
+    })
+    expect(screen.queryByTestId('analytics-ghost-preview')).toBeNull()
   })
 })

@@ -46,13 +46,23 @@ artifact 構造を検証する。
 
 Playwright Firefox で実際に Firefox artifact を profile に install し、起動失敗を検出する smoke を用意する。CI の push / pull_request では実行せず、`workflow_dispatch` または `FIREFOX_EXTENSION_SMOKE=1` で実行する manual / nightly gate に置く。
 
-- `e2e/helpers/firefox-extension.ts` が `firefox.launchPersistentContext` で専用 profile を起動し、profile の `extensions/` に Firefox artifact を unpacked copy する。`firefoxUserPrefs` で `extensions.autoDisableScopes = 0` と `xpinstall.signatures.required = false` を立て、`extensions.json` poll で Firefox が割り当てた internal UUID を取り出す。
-- `e2e/firefox.extension.smoke.spec.ts` は取り出した UUID で `moz-extension://UUID/options.html` を開き、render を assert する。環境変数がないと skip する。
+- `firefoxNativeSession` は `tools/scripts/firefoxExtensionSession.ts` の
+  `withFirefoxExtension` で geckodriver と新規 profile を起動し、
+  テスト専用 ID を持つ一時 XPI をインストールする。配布物は書き換えない。
+- 起動時にインストール ID、拡張機能内の `browser.runtime.id` と UUID、
+  初期設定の完了を検証する。`options.html` を実際に開き、ファイルの
+  HTTP ステータスとリダイレクト先の Options 画面を確認する。
+- Academy のテストは検証済みの Firefox ビルドを再利用する。
+  IndexedDB のテスト用ハーネスを毎回バンドルし、実ブラウザでの
+  再起動と証跡検査を含むネイティブテストを実行する。
 - `playwright.firefox.config.ts` が smoke 用の単独 config。`workers=1`、`retries: process.env.CI ? 1 : 0`、`trace: 'on-first-retry'` を維持。
-- `bun run test:firefox:smoke` で実行。`bunx playwright install firefox` 済みの環境が必要。
+- `bun run test:firefox:smoke` で実行。`bunx playwright install firefox` 済みの環境と geckodriver が必要。
 - CI は `.github/workflows/ci.yml` の `firefox-extension-smoke` job が `workflow_dispatch` で発火する。push / pull_request では走らない。nightly cron での自動実行は follow-up issue で整備する。
 
-注意: Firefox release build は `xpinstall.signatures.required=false` を無視し、未署名の unpacked extension を弾く。smoke を動かすには Firefox dev / Unbranded build を使うか、TABBIN に `browser_specific_settings.gecko.id` と署名済み XPI を用意する必要がある。`firefoxExtensionUuid` fixture は install 8 秒以内に `extensions.json` に TABBIN entry が現れないと throw し、その error 文に本 constraint を含める。この直しは次周期で扱う follow-up 候補 (Phase 4)。
+一時 XPI を使った起動検査は配布用署名の検証とは別に扱う。
+Playwright の Page を使用するほかの操作テストには、未署名の展開済み
+拡張機能の読み込みと `moz-extension:` の自動操作に対応した実行環境が
+引き続き必要。起動検査だけでこれらのテストの成功とは判定しない。
 
 ### Phase 3 — UI / storage smoke + Chrome-only API 静的検出
 
@@ -76,7 +86,7 @@ Phase 3 は Phase 2 の helper を前提に UI と storage read/write の煙を�
 
 Phase 2 helper が取り出した UUID を使い、TABBIN の「options 画面」「saved-tabs 画面」「storage read/write contract」を verify する smoke を足す。
 
-- `e2e/firefox.extension.ui-smoke.spec.ts` が `moz-extension://UUID/options.html`、`moz-extension://UUID/app.html#/saved-tabs` を page.goto し、title が非空になることで React mount / artifact 完整性を検証する。
+- `e2e/firefox.extension.ui-smoke.spec.ts` が `moz-extension://UUID/options.html`、`moz-extension://UUID/app.html#/saved-tabs` を WebDriver で開き、title が非空になることで React mount / artifact 完整性を検証する。
 - storage contract は extension page 上で `chrome.storage.local` を経由して `set / get / clear` の round-trip を `page.evaluate` で呼び出し、`{ kind: 'ok', value: 'written' }` を assert する。`chrome.storage.local` は TABBIN が production で使う polyfill alias と同一の code path。
 - 既知の runtime smoke は Phase 2 と同様に dev / Unbranded build または AMO 署名済み XPI が必要(Phase 2 注意欄と同条件)。CI では `FIREFOX_EXTENSION_SMOKE=1` gate で skip 設計。
 
@@ -152,7 +162,7 @@ Issue #722 の受け入れ条件に対する Phase 1 + 2 + 3 の対応と残課�
 - [x] Firefox extension の runtime smoke 方針が決定されている — 本ドキュメント
 - [x] Firefox generated artifact を対象に test する — `verify:firefox-artifact` (Phase 1) +
       `verify:firefox-source` (Phase 3a) + `test:firefox:smoke` (Phase 2/3b)
-- [x] extension startup failure を検出できる — Phase 1 は manifest / artifact contract、Phase 2 は profile install + `extensions.json` poll で install 失敗を throw、Phase 3b は `moz-extension://UUID/options.html` render assert で検出
+- [x] extension startup failure を検出できる — Phase 1 は manifest / artifact contract、Phase 2 は一時 XPI の ID と実際の runtime origin を照合、Phase 3b は `moz-extension://UUID/options.html` render assert で検出
 - [x] storage read / write の最低限の contract を検証する — Phase 3b の `chrome.storage.local` round-trip smoke
 - [x] options または saved tabs の主要画面を開けることを検証する — Phase 3b の title render assertion
 - [x] Chrome 専用 API 利用が混入した場合の検出方法がある — Phase 3a verifier が `chrome-extension://` literal と chrome-only API を CI 常時 enforce
@@ -235,8 +245,8 @@ bun tools/scripts/production-artifact-upgrade-smoke.ts
 
 - Chrome E2E をそのまま Firefox へ全複製しない。browser 差分の risk が高い flow
   (startup, storage API, IndexedDB lifecycle) を優先して smoke 化する。
-- Firefox startup / UI smoke は Playwright firefox と profile に unpacked extension
-  を copy して動かす。IndexedDB smoke は署名不要の temporary XPI を
+- Firefox startup / UI smoke と IndexedDB smoke は一時 XPI を使う。
+  IndexedDB smoke は一時 XPI を
   geckodriverでinstallし、同じprofileを実際にrestartする。CI実行はworkflow_dispatch
   gateに置く。
 - Phase 1 verifier は build された manifest.json と artifact file が前提。build

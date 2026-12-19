@@ -1,4 +1,13 @@
 import {
+  createPromptPolicy,
+  renderSystemPrompt,
+  normalizePromptName,
+  DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
+  MAX_AI_SYSTEM_PROMPT_PRESETS,
+  MAX_AI_SYSTEM_PROMPT_NAME_LENGTH,
+  SAVED_URL_CONTEXT_PLACEHOLDER,
+} from '@/contexts/ai-chat/public-api'
+import {
   getBrowserUiLocale,
   getMessage,
   resolveLanguage,
@@ -6,13 +15,7 @@ import {
 import type { AppLanguage } from '@/features/i18n/messages'
 import type { AiSystemPromptPreset, UserSettings } from '@/types/storage'
 
-const isNonEmptyArray = <T>(arr: T[]): arr is [T, ...T[]] => arr.length > 0
-
-const DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID = 'default-system-prompt'
-const MAX_AI_SYSTEM_PROMPT_PRESETS = 50
-const MAX_AI_SYSTEM_PROMPT_NAME_LENGTH = 25
-const SAVED_URL_CONTEXT_PLACEHOLDER = '{{saved_url_context}}'
-
+// Existing callers supply their settings here until locale and clock are injected by their composition roots.
 const DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE = getMessage(
   'ja',
   'aiChat.systemPrompt.defaultTemplate',
@@ -31,14 +34,13 @@ const getDefaultAiSystemPromptTemplate = (
   language: AppLanguage = getCurrentAppLanguage(),
 ): string => getMessage(language, 'aiChat.systemPrompt.defaultTemplate')
 
-const createDefaultAiSystemPromptPreset = (
-  language: AppLanguage = getCurrentAppLanguage(),
-): AiSystemPromptPreset => ({
-  createdAt: 0,
-  id: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
+const presetText = (language: AppLanguage) => ({
   name: getDefaultAiSystemPromptName(language),
   template: getDefaultAiSystemPromptTemplate(language),
-  updatedAt: 0,
+})
+const normalizePromptPresets = createPromptPolicy({
+  ja: presetText('ja'),
+  en: presetText('en'),
 })
 
 type NonEmptyAiSystemPromptPresets = [
@@ -53,93 +55,6 @@ type NormalizedAiSystemPromptSettings = Omit<
   activeAiSystemPrompt: AiSystemPromptPreset
   activeAiSystemPromptId: string
   aiSystemPrompts: NonEmptyAiSystemPromptPresets
-}
-
-const isValidPromptPreset = (value: unknown): value is AiSystemPromptPreset => {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-
-  if (
-    !(
-      'id' in value &&
-      'name' in value &&
-      'template' in value &&
-      'createdAt' in value &&
-      'updatedAt' in value
-    )
-  ) {
-    return false
-  }
-
-  return (
-    typeof value.id === 'string' &&
-    value.id.length > 0 &&
-    typeof value.name === 'string' &&
-    value.name.trim().length > 0 &&
-    typeof value.template === 'string' &&
-    typeof value.createdAt === 'number' &&
-    typeof value.updatedAt === 'number'
-  )
-}
-
-const normalizePromptName = (name: string): string =>
-  name.trim().slice(0, MAX_AI_SYSTEM_PROMPT_NAME_LENGTH)
-
-const normalizePromptPreset = (
-  preset: AiSystemPromptPreset,
-  language: AppLanguage = getCurrentAppLanguage(),
-): AiSystemPromptPreset => {
-  const normalizedName = normalizePromptName(preset.name)
-  const normalizedTemplate = preset.template.trim()
-  const isBuiltInDefaultPreset =
-    preset.id === DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID &&
-    [
-      getDefaultAiSystemPromptName('ja'),
-      getDefaultAiSystemPromptName('en'),
-    ].includes(normalizedName) &&
-    [
-      getDefaultAiSystemPromptTemplate('ja'),
-      getDefaultAiSystemPromptTemplate('en'),
-    ].includes(normalizedTemplate)
-
-  return {
-    ...preset,
-    name: isBuiltInDefaultPreset
-      ? getDefaultAiSystemPromptName(language)
-      : normalizedName,
-    template: isBuiltInDefaultPreset
-      ? getDefaultAiSystemPromptTemplate(language)
-      : normalizedTemplate,
-  }
-}
-
-const normalizePromptPresets = (
-  presets: UserSettings['aiSystemPrompts'],
-  language: AppLanguage = getCurrentAppLanguage(),
-): NonEmptyAiSystemPromptPresets => {
-  const normalizedPresets = Array.isArray(presets)
-    ? presets
-        .reduce<AiSystemPromptPreset[]>((items, preset) => {
-          if (!isValidPromptPreset(preset)) {
-            return items
-          }
-
-          const normalizedPreset = normalizePromptPreset(preset, language)
-          if (
-            normalizedPreset.name.length > 0 &&
-            normalizedPreset.template.length > 0
-          ) {
-            items.push(normalizedPreset)
-          }
-          return items
-        }, [])
-        .slice(0, MAX_AI_SYSTEM_PROMPT_PRESETS)
-    : []
-
-  return isNonEmptyArray(normalizedPresets)
-    ? normalizedPresets
-    : [createDefaultAiSystemPromptPreset(language)]
 }
 
 const normalizeAiSystemPromptSettings = (
@@ -196,15 +111,11 @@ const buildFinalSystemPrompt = ({
   savedUrlContext: string
   template: string
 }): string => {
-  const normalizedTemplate = template.trim()
-  const prompt = normalizedTemplate.includes(SAVED_URL_CONTEXT_PLACEHOLDER)
-    ? normalizedTemplate.replace(SAVED_URL_CONTEXT_PLACEHOLDER, savedUrlContext)
-    : [normalizedTemplate, savedUrlContext].join('\n\n')
-
-  return [
-    prompt,
+  return renderSystemPrompt(
+    template,
+    savedUrlContext,
     getMessage(language, 'aiChat.systemPrompt.untrustedDataPolicy'),
-  ].join('\n\n')
+  )
 }
 
 const createAiSystemPromptPreset = ({

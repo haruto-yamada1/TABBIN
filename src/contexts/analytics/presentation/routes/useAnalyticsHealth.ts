@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import type { SavedTabsInsightRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
-import { calculateAnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
-import type { AnalyticsDrilldownSelection } from '@/features/analytics/routes/analyticsRoute.helpers'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
+import { calculateAnalyticsHealth } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+
+import type { AnalyticsDrilldownSelection } from './analyticsRoute.helpers'
 
 export const useAnalyticsHealth = (
   records: readonly SavedTabsInsightRecord[],

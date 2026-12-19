@@ -10,5 +10,9 @@ export type AnalyticsReadPorts = {
 
 export type AnalyticsViewsDataPlane = {
   readonly readValues: () => Promise<readonly unknown[]>
-  readonly replaceValues: (values: readonly unknown[]) => Promise<void>
+  /** 欠落したIDを削除とみなさない。変更対象は明示したIDに限る。 */
+  readonly changeValues: (changes: {
+    readonly put?: readonly unknown[]
+    readonly delete?: readonly string[]
+  }) => Promise<void>
 }

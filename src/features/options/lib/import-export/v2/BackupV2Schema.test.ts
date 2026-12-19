@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { BackupSnapshot } from '@/contexts/backup/public-api'
 import {
   BackupMapper,
   BACKUP_V2_SCHEMA_VERSION,
@@ -13,10 +14,7 @@ import {
   PersistenceV2CollectionSchema,
   PersistenceV2UrlSchema,
 } from '@/contexts/backup/public-api'
-import type {
-  PersistenceLogicalSnapshot,
-  PersistenceV2Snapshot,
-} from '@/contexts/saved-tabs/public-api'
+import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/public-api'
 import type { UserSettings } from '@/types/storage'
 
 const userSettings = {
@@ -108,7 +106,7 @@ const createSavedTabs = (reverse = false): PersistenceV2Snapshot => {
   }
 }
 
-const createLogicalSnapshot = (reverse = false): PersistenceLogicalSnapshot => {
+const createLogicalSnapshot = (reverse = false): BackupSnapshot => {
   const conversations = [
     {
       id: 'conversation-z',
@@ -634,6 +632,25 @@ describe('Backup V2 schemas', () => {
 })
 
 describe('BackupMapper', () => {
+  it('preserves special own JSON keys without mutating prototypes', () => {
+    const value = {
+      nested: {
+        ['__proto__']: { extra: true },
+        constructor: 'name',
+        prototype: null,
+      },
+    }
+    const data = BackupMapper.toBackupData(
+      {
+        ...createLogicalSnapshot(),
+        analyticsViews: [{ id: 'view', updatedAt: 1, value }],
+      },
+      userSettings,
+    )
+    const result = BackupMapper.toLogicalSnapshot(data, 2)
+    expect(result.analyticsViews[0]?.value).toStrictEqual(value)
+  })
+
   it('omits revision and canonicalizes unordered containers and JSON keys', () => {
     const forward = BackupMapper.toBackupData(
       createLogicalSnapshot(),
