@@ -140,6 +140,54 @@ describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
     ['Date.now()', 'current-time'],
     ['new Date()', 'current-time'],
     ['Math.random()', 'random'],
+    ['{ const fetch = local; fetch() } fetch()', 'restricted-global-property'],
+    ['if (ok) { let Math = local } Math.random()', 'random'],
+    ['{ { class Date {} } Date.now() }', 'current-time'],
+    ['{ function fetch() {} } fetch()', 'restricted-global-property'],
+    ['const load = function fetch() {}; fetch()', 'restricted-global-property'],
+    ['const load = (fetch) => fetch(); fetch()', 'restricted-global-property'],
+    [
+      'try {} catch ({fetch}) { fetch() } fetch()',
+      'restricted-global-property',
+    ],
+    ['for (let Math of items) { Math.random() } Math.random()', 'random'],
+    ['for (const Date in items) {} Date.now()', 'current-time'],
+    ['for (let fetch = local; ok;) {} fetch()', 'restricted-global-property'],
+    ['switch (Date.now()) { case 1: let Date = local }', 'current-time'],
+    ['switch (x) { case 1: let Math = local } Math.random()', 'random'],
+    [
+      '{ const {port: [fetch]} = source } fetch()',
+      'restricted-global-property',
+    ],
+    [
+      'function f(){ { var fetch = local } } fetch()',
+      'restricted-global-property',
+    ],
+    ['class C { static { var Math = local } } Math.random()', 'random'],
+    ['const C = class Date {}; new Date()', 'current-time'],
+    [
+      'function f(x = fetch()){ var fetch = local }',
+      'restricted-global-property',
+    ],
+    [
+      'function f(x = fetch()){ function fetch() {} }',
+      'restricted-global-property',
+    ],
+    [
+      'import type { fetch } from "./types"; fetch()',
+      'restricted-global-property',
+    ],
+    ['declare const fetch: unknown; fetch()', 'restricted-global-property'],
+    [
+      'const g = globalThis; const a = g; { const g = local; a.fetch() }',
+      'restricted-global-property',
+    ],
+    [
+      'const MathAlias = Math; { const Math = local; MathAlias.random() }',
+      'random',
+    ],
+    ['const D = Date; new (D)()', 'current-time'],
+    ['const C = class { [fetch()](fetch) {} }', 'restricted-global-property'],
     ['crypto.randomUUID()', 'id-generation'],
     ['fetch("https://example.com")', 'restricted-global-property'],
     ['globalThis.fetch("https://example.com")', 'restricted-global-property'],
@@ -201,6 +249,33 @@ describe('issue #1200: 純粋性スキャナの負例 / 正例 fixture', () => {
         `負例 ${index} (${expectedKind}) が検出されませんでした`,
       ).toBe(true)
     }
+  })
+
+  it('resolves shadowing, function-scoped var and lexical declarations at each reference', () => {
+    const cleanCases = [
+      'function f(){ { var fetch = local } fetch() }',
+      'function f({port: [fetch]}) { { const Math = local; Math.random() } fetch() }',
+      'const run = function fetch(){ fetch() }',
+      'const run = ({fetch}) => fetch()',
+      'try {} catch (fetch) { fetch() }',
+      'for (const Math of items) { Math.random() }',
+      'switch (x) { case 1: const fetch = local; fetch() }',
+      '{ class Date {} new Date() }',
+      'const C = class Date { static run(){ return new Date() } }',
+      'class C { fetch() {} }',
+      'function run(globalThis){ const g = globalThis; g.fetch() }',
+      'const g = globalThis; function run(g){ g.fetch() }',
+      'function run(Reflect) { Reflect.get(globalThis, "fetch") }',
+      'const x = { fetch() {} }',
+      'function run(Date) { new Date(); Date.now() }',
+    ]
+    const { violations } = analyzeInnerLayerSources(
+      cleanCases.map((source, index) => ({
+        path: `src/contexts/fixture/domain/clean-${index}.ts`,
+        source,
+      })),
+    )
+    expect(violations).toEqual([])
   })
 
   it('production から test fixture への import を検出する', () => {

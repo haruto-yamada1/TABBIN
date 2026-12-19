@@ -62,7 +62,7 @@ const noCrossContextRules = getContextNames().map((contextName) => {
 // ──────────────────────────────────────────────────────────────────────
 // Dependency allowlist (issue #1192)
 //
-// Domain / application layers are allowlisted: a production file in those
+// All four context layers are allowlisted: a production file in those
 // layers may depend only on the targets listed in the rule's pathNot.
 // Everything else under src/ is an error. The full matrix, the pure-shared
 // approval criteria and the exception baseline live in
@@ -182,6 +182,101 @@ const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
     },
   }
 })
+
+// Context の外層も用途別の公開面だけを許可する。UI の便宜上
+// lib/・features/ 全体や、配線を担当する app/composition/ は公開しない。
+const presentationTargets = [
+  '^src/components/ui/',
+  String.raw`^src/components/KeyboardShortcutKeys\.tsx$`,
+  String.raw`^src/assets/global\.css$`,
+  String.raw`^src/features/i18n/(context/I18n(Context\.ts|Provider\.tsx)|lib/(language|useI18nText)\.ts)$`,
+  String.raw`^src/features/navigation/lib/pageNavigation\.ts$`,
+  String.raw`^src/hooks/(useKeyboardShortcuts|useReducedMotion)\.ts$`,
+  String.raw`^src/lib/(keyboardShortcuts|reducedMotion|ui/createCompoundContext|utils|url-filter|logging/(logger|redact-url))\.ts$`,
+  String.raw`^src/utils/(datetime\.tsx|(domain-normalize|localDateTime|relativeSavedTime)\.ts)$`,
+]
+const infrastructureTargets = [
+  String.raw`^src/lib/browser/(chrome-global|chrome-storage)\.ts$`,
+  String.raw`^src/lib/(persistence/capacity|storage/(settings|zod-storage)|logging/logger)\.ts$`,
+  String.raw`^src/constants/productionNetworkPolicy\.ts$`,
+]
+// Keep exact exceptions bounded when new contexts are added.
+/** @param {string} contextName */
+const contextRoot = (contextName) =>
+  `^src/contexts/${escapeRegExp(contextName)}/`
+
+const outerLayerRules = businessContextNames.flatMap((contextName) => {
+  const own = contextRoot(contextName)
+  const shared = [sharedKernelPattern, ...approvedPureSharedPatterns]
+  const applicationContracts = `${own}application/(dto|ports|commands|queries|errors)/`
+  return [
+    {
+      name: `no-${contextName}-presentation-outside-allowlist`,
+      severity: 'error',
+      from: { path: `${own}presentation/`, pathNot: nonProductionPathNot },
+      to: {
+        path: '^src/',
+        pathNot: [
+          `${own}presentation/`,
+          applicationContracts,
+          `${own}application/use-cases/`,
+          ...shared,
+          ...presentationTargets,
+          ...(contextName === 'saved-tabs'
+            ? [
+                String.raw`${own}application/(createSavedTabsUseCases|SavedTabsUseCases)\.ts$`,
+                String.raw`${own}application/mappers/SavedTabs(Presentation|Snapshot)Mapper\.ts$`,
+                String.raw`${own}application/services/(ParentCategoryReorder|SavedTabsCategorization|SavedTabsSearch|SemanticSearch)Service\.ts$`,
+                String.raw`^src/features/ai-chat/components/LazySavedTabsChatWidget\.tsx$`,
+              ]
+            : []),
+          ...(contextName === 'academy'
+            ? [
+                String.raw`${own}application/academyLessonGuide\.ts$`,
+                String.raw`${own}application/services/(AcademyPractice|AcademyProgress|DomainPracticeAssessment)Service\.ts$`,
+              ]
+            : []),
+        ],
+      },
+    },
+    {
+      name: `no-${contextName}-infrastructure-outside-allowlist`,
+      severity: 'error',
+      from: { path: `${own}infrastructure/`, pathNot: nonProductionPathNot },
+      to: {
+        path: '^src/',
+        pathNot: [
+          `${own}(domain|infrastructure)/`,
+          applicationContracts,
+          ...shared,
+          ...infrastructureTargets,
+          ...(contextName === 'saved-tabs'
+            ? [
+                String.raw`${own}application/(createSavedTabsUseCases|SavedTabsUseCases(Deps)?|IndexedDbSavedTabsDataPlaneDeps)\.ts$`,
+                String.raw`${own}application/services/Persistence(Bootstrap|MutationCoordinator|OperationGate|Recovery|ReleasePolicy)Service\.ts$`,
+              ]
+            : []),
+          ...(contextName === 'academy'
+            ? [String.raw`${contextRoot('saved-tabs')}public-api\.ts$`]
+            : []),
+        ],
+      },
+    },
+    {
+      name: `no-${contextName}-public-api-outside-allowlist`,
+      severity: 'error',
+      from: { path: String.raw`${own}public-api\.ts$` },
+      to: { path: '^src/', pathNot: [`${own}(domain|application)/`] },
+    },
+  ]
+})
+
+// 内層が信頼する shared の推移先も承認済み契約に閉じる。
+const sharedContractTargets = [
+  sharedKernelPattern,
+  ...approvedPureSharedPatterns,
+  String.raw`^src/types/(ai-chat-protocol|capture-preview)\.ts$`,
+]
 
 module.exports = {
   forbidden: [
@@ -428,10 +523,12 @@ module.exports = {
     {
       name: 'no-public-api-to-outer-layer',
       comment:
-        'A context public-api.ts may re-export only domain and application surfaces, never infrastructure or presentation implementations (issue #1192)',
+        'A context public-api.ts may re-export only domain and application surfaces, never infrastructure or presentation implementations, and never the composition or entrypoint wiring layers (issue #1192)',
       severity: 'error',
       from: { path: String.raw`^src/contexts/[^/]+/public-api\.ts$` },
-      to: { path: '^src/contexts/[^/]+/(infrastructure|presentation)/' },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/(infrastructure|presentation)/|^src/(app/composition|entrypoints)/`,
+      },
     },
     {
       name: 'no-pure-shared-to-business',
@@ -439,7 +536,7 @@ module.exports = {
         'Pure shared code (utils, types, constants, hooks) must not depend on business contexts or features (issue #1192)',
       severity: 'error',
       from: {
-        path: '^src/(utils|types|constants|hooks)/',
+        path: String.raw`^src/(utils|types|constants|hooks)/|^src/lib/persistence/jsonValue\.ts$`,
         // Baselined exception (issue #1196): aiChatTools constants read
         // i18n messages until ai-chat becomes a context. Recorded in
         // src/lib/architecture/architecture-exception-baseline.ts and
@@ -456,7 +553,13 @@ module.exports = {
       from: { path: String.raw`^src/constants/aiChatTools\.ts$` },
       to: {
         path: '^src/(contexts|features)/',
-        pathNot: ['^src/features/i18n/'],
+        // Bounded to the two baselined files recorded in
+        // architecture-exception-baseline.ts; any other i18n file is a
+        // violation until it is recorded there.
+        pathNot: [
+          String.raw`^src/features/i18n/lib/language\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
       },
     },
     {
@@ -471,6 +574,73 @@ module.exports = {
       to: {
         path: String.raw`^src/test/|/testing/|\.(test|spec|fixture)\.(ts|tsx|js|jsx)$`,
       },
+    },
+    ...outerLayerRules,
+    {
+      name: 'no-shared-contract-outside-allowlist',
+      severity: 'error',
+      from: { path: sharedContractTargets, pathNot: nonProductionPathNot },
+      to: { path: '^src/', pathNot: sharedContractTargets },
+    },
+    {
+      name: 'no-shared-to-composition',
+      severity: 'error',
+      from: {
+        path: '^src/(shared|components/ui|types|constants|hooks|utils)/',
+        pathNot: nonProductionPathNot,
+      },
+      to: { path: '^src/(app/composition|entrypoints)/' },
+    },
+    {
+      name: 'no-saved-tabs-widget-outside-bridge',
+      severity: 'error',
+      from: {
+        path: String.raw`${contextRoot('saved-tabs')}presentation/(?!components/SavedTabsChatWidgetBridge\.tsx$)`,
+        pathNot: nonProductionPathNot,
+      },
+      to: {
+        path: String.raw`^src/features/ai-chat/components/LazySavedTabsChatWidget\.tsx$`,
+      },
+    },
+    {
+      name: 'no-inner-layer-to-external-runtime',
+      severity: 'error',
+      from: {
+        path: [
+          '^src/(contexts/[^/]+|features/academy)/(domain|application)/',
+          sharedKernelPattern,
+          ...approvedPureSharedPatterns,
+        ],
+        pathNot: nonProductionPathNot,
+      },
+      to: { path: '^(?!src/)', pathNot: ['(^|/)node_modules/zod/'] },
+    },
+    {
+      name: 'no-ui-shared-to-platform',
+      severity: 'error',
+      from: {
+        path: [
+          '^src/components/ui/',
+          String.raw`^src/hooks/(useKeyboardShortcuts|useReducedMotion)\.ts$`,
+          String.raw`^src/lib/(keyboardShortcuts|reducedMotion|ui/createCompoundContext|utils|url-filter|logging/(logger|redact-url))\.ts$`,
+        ],
+        pathNot: nonProductionPathNot,
+      },
+      to: {
+        path: '^src/(app/composition|entrypoints|contexts|lib/(browser|background|persistence|storage))/',
+        pathNot: [String.raw`^src/lib/storage/local-storage-adapter\.ts$`],
+      },
+    },
+    {
+      name: 'no-shared-ui-preferences-outside-sidebar',
+      comment:
+        'Only sidebar.tsx persists the sidebar preference on this UI surface',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/(components/ui/(?!sidebar\.tsx$)|hooks/|lib/(ui/|keyboardShortcuts\.ts$|reducedMotion\.ts$|utils\.ts$|url-filter\.ts$|logging/))`,
+        pathNot: nonProductionPathNot,
+      },
+      to: { path: String.raw`^src/lib/storage/local-storage-adapter\.ts$` },
     },
     ...noDomainAllowlistRules,
     ...noApplicationAllowlistRules,
