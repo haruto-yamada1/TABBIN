@@ -1,6 +1,12 @@
 import type { AnalyticsViewsDataPlane } from '@/contexts/analytics/application/ports/AnalyticsReadPorts'
-import type { PersistenceJsonRecord } from '@/contexts/saved-tabs/public-api'
+import type { JsonValue } from '@/lib/persistence/jsonValue'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
+
+type PersistenceJsonRecord = {
+  readonly id: string
+  readonly updatedAt: number
+  readonly value: JsonValue
+}
 
 type AnalyticsSnapshotReader = {
   readonly readConsistentSnapshot: () => Promise<{
@@ -50,22 +56,20 @@ export const createIndexedDbAnalyticsViewsDataPlane = ({
     const snapshot = await reader.readConsistentSnapshot()
     return snapshot.analyticsViews.map(({ value }) => value)
   },
-  replaceValues: async (values) => {
+  changeValues: async ({ put: values = [], delete: requested = [] }) => {
     const snapshot = await reader.readConsistentSnapshot()
     const next = values.map(toPersistenceRecord)
     const nextIds = new Set(next.map(({ id }) => id))
-    if (nextIds.size !== next.length) {
+    if (
+      nextIds.size !== next.length ||
+      requested.some((id) => nextIds.has(id))
+    ) {
       throw new TypeError('Analytics view IDs must be unique.')
     }
     const currentById = new Map(
       snapshot.analyticsViews.map((record) => [record.id, record]),
     )
-    const deleted = snapshot.analyticsViews.reduce<string[]>((ids, { id }) => {
-      if (!nextIds.has(id)) {
-        ids.push(id)
-      }
-      return ids
-    }, [])
+    const deleted = [...new Set(requested)].filter((id) => currentById.has(id))
     const put = next.filter((record) => {
       const current = currentById.get(record.id)
       return (

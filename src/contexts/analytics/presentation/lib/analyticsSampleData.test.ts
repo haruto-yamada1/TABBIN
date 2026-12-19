@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { calculateAnalyticsHealth } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import {
   generateAnalyticsResult,
   getDefaultAnalyticsQuery,
-} from '@/features/analytics/lib/analytics'
-import { calculateAnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
+} from '@/contexts/analytics/presentation/lib/analytics'
 
 import {
   createAnalyticsSampleRecords,

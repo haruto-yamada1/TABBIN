@@ -8,7 +8,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 const OpenLinkButton = ({
@@ -45,9 +45,9 @@ const DeleteRecordButton = ({
   record,
 }: {
   deletingUrl: string | null
-  handleDeleteClick: (record: AiSavedUrlRecord) => void
+  handleDeleteClick: (record: SavedTabsInsightRecord) => void
   isDeleteActionDisabled: boolean
-  record: AiSavedUrlRecord
+  record: SavedTabsInsightRecord
 }) => {
   const { t } = useI18n()
   const handleDeleteRecord = useCallback(() => {
@@ -77,9 +77,9 @@ const DeleteRecordButton = ({
 
 type AnalyticsRecordActionButtonsProps = {
   deletingUrl: string | null
-  handleDeleteClick: (record: AiSavedUrlRecord) => void
+  handleDeleteClick: (record: SavedTabsInsightRecord) => void
   isDeleteActionDisabled: boolean
-  record: AiSavedUrlRecord
+  record: SavedTabsInsightRecord
 }
 
 export const AnalyticsRecordActionButtons = ({

@@ -1,34 +1,17 @@
 import { z } from 'zod'
 
 import { LINK_CAPTURE_SETTINGS_KEY } from '@/constants/linkCapture'
+import { DEFAULT_LINK_CAPTURE_SETTINGS } from '@/contexts/settings/public-api'
+import type { LinkCaptureSettings } from '@/contexts/settings/public-api'
 import { isObjectLike } from '@/lib/browser/chrome-global'
 import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
 import {
   validateLinkCaptureShortcut,
   validateLinkClickShortcut,
 } from '@/lib/link-capture/shortcut'
-import type { LinkCaptureShortcut } from '@/lib/link-capture/shortcut'
 
-export type LinkCaptureSettings = {
-  enabled: boolean
-  shortcut: LinkCaptureShortcut
-  clickEnabled: boolean
-  clickShortcut: LinkCaptureShortcut
-}
-const DEFAULT_CAPTURE_SHORTCUT: LinkCaptureShortcut = {
-  code: 'KeyZ',
-  key: 'z',
-  ctrlKey: false,
-  altKey: false,
-  shiftKey: false,
-  metaKey: false,
-}
-export const DEFAULT_LINK_CAPTURE_SETTINGS: LinkCaptureSettings = {
-  enabled: false,
-  shortcut: { ...DEFAULT_CAPTURE_SHORTCUT },
-  clickEnabled: false,
-  clickShortcut: { ...DEFAULT_CAPTURE_SHORTCUT },
-}
+export { DEFAULT_LINK_CAPTURE_SETTINGS }
+export type { LinkCaptureSettings }
 const shortcutSchema = z.strictObject({
   code: z.string(),
   key: z.string(),

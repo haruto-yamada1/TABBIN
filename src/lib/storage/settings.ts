@@ -1,23 +1,15 @@
-import { DEFAULT_FONT_SIZE_PERCENT } from '@/constants/fontSize'
-import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
-import {
-  DEFAULT_EXCLUDE_PATTERNS,
-  mergeStoredUserSettingsDefaults,
-  savedTabsActionSettingsDefaults,
-} from '@/contexts/saved-tabs/public-api'
+import { mergeStoredUserSettingsDefaults } from '@/contexts/saved-tabs/public-api'
 import {
   classifyStoredSettings,
+  defaultSettings,
+  legacyStartupSettings,
   requireVerifiedSettings,
 } from '@/contexts/settings/public-api'
 import type {
   SettingsReadResult,
   StoredSettings,
 } from '@/contexts/settings/public-api'
-import {
-  DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-  DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
-  normalizeAiSystemPromptSettings,
-} from '@/features/ai-chat/lib/systemPromptPresets'
+import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import {
   getChromeStorageLocal,
   warnMissingChromeStorage,
@@ -55,48 +47,9 @@ type GetUserSettingsOptions = {
   readonly repairStoredSettings?: boolean
 }
 
-// Missing fields in existing profiles and older Backup V2 files retain the
-// historical boot policy. Only a first install opts into the quieter defaults.
-export const legacyStartupSettings = {
-  startupPageMode: 'foreground',
-  pinStartupPage: true,
-} as const
-
-// デフォルト設定
-export const defaultSettings: UserSettings = {
-  language: 'system',
-  ...legacyStartupSettings,
-  ...savedTabsActionSettingsDefaults,
-  excludePatterns: [...DEFAULT_EXCLUDE_PATTERNS],
-  enableCategories: true,
-  // デフォルトは有効
-  autoDeletePeriod: 'never',
-  // デフォルトでは自動削除しない
-  showRelativeSavedTime: false,
-  showSavedTime: false,
-  // デフォルトでは保存日時を表示しない
-  showOpenTabs: true,
-  clickBehavior: 'saveSameDomainTabs',
-  // デフォルトは「現在開いているドメインのタブをすべて保存」
-  excludePinnedTabs: true,
-  // デフォルトでは固定タブを除外する
-  openUrlInBackground: true,
-  // デフォルト: URLをバックグラウンドで開く
-  fontSizePercent: DEFAULT_FONT_SIZE_PERCENT,
-  colors: {}, // デフォルト: カラー設定まとめ
-  ollamaModel: '',
-  ollamaBaseUrl: OLLAMA_BASE_URL,
-  activeAiSystemPromptId: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-  aiSystemPrompts: [
-    {
-      createdAt: 0,
-      id: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-      name: 'デフォルト',
-      template: DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
-      updatedAt: 0,
-    },
-  ],
-}
+// 既定値の定義は Settings Context（contexts/settings/domain/defaultSettings）
+// へ移設した。既存の呼び出し元向けにここから互換再エクスポートする。
+export { defaultSettings, legacyStartupSettings }
 
 type StoredUserSettings = StoredSettings<UserSettings>
 
@@ -121,7 +74,9 @@ const normalizeStoredSettings = (stored: unknown): UserSettings =>
     ),
   )
 
-const classifyStoredUserSettings = (stored: unknown): StoredUserSettings =>
+export const classifyStoredUserSettings = (
+  stored: unknown,
+): StoredUserSettings =>
   classifyStoredSettings(stored, {
     isValid: (value) => strictStoredUserSettingsSchema.safeParse(value).success,
     normalize: normalizeStoredSettings,

@@ -1,23 +1,18 @@
-import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
-import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/public-api'
 import type {
-  AiChartSpec,
-  AiChatConversationMessage,
-  AiSavedUrlRecord,
-} from '@/features/ai-chat/types'
+  AnalyticsChart,
+  SavedTabsInsightRecord,
+  AnalyticsQuery,
+  SavedAnalyticsView,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import {
   filterAnalyticsRecords,
   generateAnalyticsResult,
   getLabelsForGroup,
   normalizeAnalyticsQuery,
   parseAnalyticsQuery,
-} from '@/features/analytics/lib/analytics'
-import type { AnalyticsQuery } from '@/features/analytics/lib/analytics'
-import type { loadAnalyticsRecords } from '@/features/analytics/lib/loadAnalyticsRecords'
-import { isObjectLike } from '@/lib/browser/chrome-global'
-import { sendRuntimeMessage } from '@/lib/browser/runtime'
-import type { SavedAnalyticsView } from '@/lib/storage/analytics'
-import type { AiChatToolTrace } from '@/types/background'
+} from '@/contexts/analytics/presentation/lib/analytics'
+
+import type { AnalyticsChatMessage } from './AnalyticsRouteProps'
 
 const parseGroupBy = (value: string): AnalyticsQuery['groupBy'] => {
   switch (value) {
@@ -83,7 +78,7 @@ const parseCollectionType = (
 }
 
 const getLatestAnalyticsQuery = (
-  toolTraces: AiChatToolTrace[] | undefined,
+  toolTraces: AnalyticsChatMessage['toolTraces'],
 ): AnalyticsQuery | null => {
   if (!toolTraces) {
     return null
@@ -108,9 +103,9 @@ const getLatestAnalyticsQuery = (
 }
 
 const getLatestAssistantCharts = (
-  messages: AiChatConversationMessage[],
+  messages: AnalyticsChatMessage[],
 ): {
-  charts: AiChartSpec[]
+  charts: AnalyticsChart[]
   query: AnalyticsQuery | null
 } | null => {
   for (const message of [...messages].toReversed()) {
@@ -127,8 +122,7 @@ const getLatestAssistantCharts = (
   return null
 }
 
-const awaitableEmptyRecords: Awaited<ReturnType<typeof loadAnalyticsRecords>> =
-  []
+const awaitableEmptyRecords: SavedTabsInsightRecord[] = []
 
 const BULK_OPEN_THRESHOLD = 10
 
@@ -175,7 +169,7 @@ const shouldIgnoreSingleDeleteDialogClose = ({
 
 const getDrilldownMatchingRecords = (
   selection: AnalyticsDrilldownSelection | null,
-): AiSavedUrlRecord[] => selection?.matchingRecords ?? []
+): SavedTabsInsightRecord[] => selection?.matchingRecords ?? []
 
 const runSingleDeleteWhenAllowed = async ({
   deletingUrl,
@@ -288,10 +282,10 @@ const getNextDeleteTargetAfterDialogOpenChange = ({
   deletingUrl,
   isOpen,
 }: {
-  currentTarget: AiSavedUrlRecord | null
+  currentTarget: SavedTabsInsightRecord | null
   deletingUrl: string | null
   isOpen: boolean
-}): AiSavedUrlRecord | null => {
+}): SavedTabsInsightRecord | null => {
   if (shouldIgnoreSingleDeleteDialogClose({ deletingUrl, isOpen })) {
     return currentTarget
   }
@@ -303,51 +297,8 @@ const getNextDeleteTargetAfterDialogOpenChange = ({
   return null
 }
 
-type RemoveResponse = { error?: string; status?: string }
-
-const isRemoveResponse = (value: unknown): value is RemoveResponse =>
-  isObjectLike(value) &&
-  (typeof Reflect.get(value, 'status') === 'string' ||
-    typeof Reflect.get(value, 'error') === 'string')
-
-const removeUrlFromStorage = async (url: string): Promise<void> => {
-  const response = await sendRuntimeMessage({
-    action: 'removeUrlFromStorage',
-    url,
-  })
-  const typedResponse = isRemoveResponse(response) ? response : undefined
-  if (typedResponse?.status !== 'removed') {
-    throw new Error(typedResponse?.error || 'removeUrlFromStorage failed') // eslint-disable-line typescript/prefer-nullish-coalescing -- `||` needed: empty error string should show default message
-  }
-}
-
 const getAnalyticsDateLocale = (language: string): 'en-US' | 'ja-JP' =>
   language === 'ja' ? 'ja-JP' : 'en-US'
-
-const removeUrlRecordsFromStorage = async (urlIds: string[]): Promise<void> => {
-  const response = await sendRuntimeMessage({
-    action: 'removeUrlRecordsFromStorage',
-    urlIds,
-  })
-  const typedResponse = isRemoveResponse(response) ? response : undefined
-  if (typedResponse?.status !== 'removed') {
-    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- `||` needed: empty error string should show default message
-    const errMsg = typedResponse?.error || 'removeUrlRecordsFromStorage failed'
-    throw new Error(errMsg)
-  }
-}
-
-type AnalyticsDeleteUndoSnapshot = PersistenceVersionedSavedTabsSnapshot
-
-type AnalyticsDeleteUndoPayload = PersistenceVersionedSavedTabsSnapshot
-
-const getAnalyticsDeleteUndoSnapshot =
-  async (): Promise<AnalyticsDeleteUndoSnapshot> =>
-    getBackgroundSavedTabsDataPlane().readUndoSnapshot()
-
-const createAnalyticsDeleteUndoPayload = (
-  snapshot: AnalyticsDeleteUndoSnapshot,
-): AnalyticsDeleteUndoPayload => snapshot
 
 const normalizeAnalyticsRouteQuery = (
   analyticsQuery: AnalyticsQuery,
@@ -358,7 +309,7 @@ const normalizeAnalyticsRouteQuery = (
 
 type AnalyticsDrilldownSelection = {
   label: string
-  matchingRecords: AiSavedUrlRecord[]
+  matchingRecords: SavedTabsInsightRecord[]
   seriesKey?: string
   specTitle: string
 }
@@ -382,7 +333,7 @@ const getAnalyticsChartDatumLabels = (
   }, []) ?? []
 
 const getDrilldownLabelsForRecord = (
-  record: AiSavedUrlRecord,
+  record: SavedTabsInsightRecord,
   query: AnalyticsQuery,
   uncategorizedLabel: string,
   chartMessages: AnalyticsChartMessages,
@@ -412,7 +363,7 @@ const matchesDrilldownMode = ({
   query,
   seriesKey,
 }: {
-  record: AiSavedUrlRecord
+  record: SavedTabsInsightRecord
   query: AnalyticsQuery
   seriesKey?: string
 }): boolean => {
@@ -441,7 +392,7 @@ const matchesDrilldownLabel = ({
 }: {
   label: string
   query: AnalyticsQuery
-  record: AiSavedUrlRecord
+  record: SavedTabsInsightRecord
   seriesKey?: string
   uncategorizedLabel: string
   chartMessages: AnalyticsChartMessages
@@ -478,7 +429,7 @@ const rebuildAnalyticsDrilldownSelection = ({
 }: {
   chartMessages: AnalyticsChartMessages
   currentSelection: AnalyticsDrilldownSelection | null
-  nextRecords: AiSavedUrlRecord[]
+  nextRecords: SavedTabsInsightRecord[]
   query: AnalyticsQuery
   uncategorizedLabel: string
 }): AnalyticsDrilldownSelection | null => {
@@ -508,8 +459,8 @@ const rebuildAnalyticsDrilldownSelection = ({
 }
 
 const runConfirmedDelete = (
-  deleteTarget: AiSavedUrlRecord | null,
-  performDelete: (record: AiSavedUrlRecord) => Promise<void>,
+  deleteTarget: SavedTabsInsightRecord | null,
+  performDelete: (record: SavedTabsInsightRecord) => Promise<void>,
 ): boolean => {
   if (!deleteTarget) {
     return false
@@ -539,8 +490,6 @@ const getViewNameValidationError = ({
 
 export type {
   AnalyticsChartMessages,
-  AnalyticsDeleteUndoPayload,
-  AnalyticsDeleteUndoSnapshot,
   AnalyticsDrilldownSelection,
   DeleteAllAction,
   DeleteClickAction,
@@ -549,10 +498,8 @@ export type {
 }
 export {
   awaitableEmptyRecords,
-  createAnalyticsDeleteUndoPayload,
   getAnalyticsChartDatumLabels,
   getAnalyticsDateLocale,
-  getAnalyticsDeleteUndoSnapshot,
   getDeleteAllAction,
   getDeleteClickAction,
   getDrilldownLabelsForRecord,
@@ -571,8 +518,6 @@ export {
   parseGroupBy,
   parseMetric,
   rebuildAnalyticsDrilldownSelection,
-  removeUrlFromStorage,
-  removeUrlRecordsFromStorage,
   runBulkDeleteWhenAllowed,
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,

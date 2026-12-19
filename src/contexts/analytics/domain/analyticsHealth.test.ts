@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
-
 import { calculateAnalyticsHealth } from './analyticsHealth'
+import type { SavedTabsAnalyticsRecord } from './analyticsRecords'
 
 const now = Date.UTC(2026, 9, 6)
 const day = 86_400_000

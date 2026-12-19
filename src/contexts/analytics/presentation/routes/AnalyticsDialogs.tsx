@@ -10,13 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 type AnalyticsDialogsProps = {
   isBulkDeleteConfirmOpen: boolean
   isOpenAllConfirmOpen: boolean
-  deleteTarget: AiSavedUrlRecord | null
+  deleteTarget: SavedTabsInsightRecord | null
   onBulkDeleteConfirmOpenChange: (isOpen: boolean) => void
   onPerformBulkDelete: () => void
   onOpenAllConfirmOpenChange: (isOpen: boolean) => void

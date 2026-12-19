@@ -68,16 +68,15 @@ export const createSavedAnalyticsViewsService = (
     })
   }
   const save = async (views: SavedAnalyticsView[]): Promise<void> => {
-    await dataPlane.replaceValues(
-      views.map((view) => ({
+    await dataPlane.changeValues({
+      put: views.map((view) => ({
         ...view,
         query: normalizeAnalyticsQuery(view.query),
       })),
-    )
+    })
   }
   const remove = async (viewId: string): Promise<void> => {
-    const currentViews = await load()
-    await save(currentViews.filter((view) => view.id !== viewId))
+    await dataPlane.changeValues({ delete: [viewId] })
   }
   return { load, save, remove }
 }

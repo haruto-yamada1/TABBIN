@@ -1,6 +1,12 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  createAiConversationPersistence,
+  createAnalyticsViewsPersistence,
+  createOrganizationWriter,
+  createSavedTabsWriter,
+} from '@/contexts/saved-tabs/infrastructure/composition/createOwnedPersistence'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
@@ -121,6 +127,40 @@ describe('IndexedDB domain data-plane production composition', () => {
     vi.restoreAllMocks()
   })
 
+  it('rejects foreign stores on all production writer capabilities before opening a transaction', async () => {
+    const runtime = { connectionManager, operationGate }
+    const reader = new IndexedDbPersistenceSnapshotReader(
+      connectionManager,
+      operationGate,
+    )
+    const before = await reader.readConsistentSnapshot()
+    const attempts = [
+      [createAiConversationPersistence().unitOfWork, 'analyticsViews', view.id],
+      [createAnalyticsViewsPersistence().unitOfWork, 'messages', message.id],
+      [createSavedTabsWriter(runtime), 'conversations', conversation.id],
+      [
+        createOrganizationWriter(runtime, { generate: () => 'id' }),
+        'expiredUrls',
+        'expired',
+      ],
+    ] as const
+    await Promise.all(
+      attempts.map(async ([writer, key, id]) => {
+        const plan = {}
+        Object.defineProperty(plan, key, {
+          value: { delete: [id] },
+          enumerable: true,
+        })
+        await expect(writer.commit(plan)).rejects.toThrow(
+          'outside the owned stores',
+        )
+      }),
+    )
+    expect(writes).not.toHaveBeenCalled()
+    expect(mocked.publish).not.toHaveBeenCalled()
+    await expect(reader.readConsistentSnapshot()).resolves.toStrictEqual(before)
+  })
+
   it('keeps existing IndexedDB conversation history and only stores UI selection in Chrome Storage', async () => {
     const storage = {
       get: vi.fn(async (key: string) => ({ [key]: conversation.id })),
@@ -156,7 +196,7 @@ describe('IndexedDB domain data-plane production composition', () => {
 
     await expect(dataPlane.readValues()).resolves.toEqual([view])
     const changed = { ...view, name: 'Updated view', updatedAt: 30 }
-    await dataPlane.replaceValues([changed])
+    await dataPlane.changeValues({ put: [changed] })
     const snapshot = await new IndexedDbPersistenceSnapshotReader(
       connectionManager,
       operationGate,

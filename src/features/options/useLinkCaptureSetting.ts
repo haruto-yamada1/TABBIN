@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { linkCaptureEditor } from '@/app/composition/pageAccessPreferences'
 import {
   LINK_CAPTURE_ORIGINS,
   LINK_CAPTURE_PERMISSIONS,
-  LINK_CAPTURE_SETTINGS_KEY,
 } from '@/constants/linkCapture'
-import { getChromeStorageOnChanged } from '@/lib/browser/chrome-storage'
+import { DEFAULT_LINK_CAPTURE_SETTINGS } from '@/contexts/settings/public-api'
+import type { LinkCaptureSettings } from '@/contexts/settings/public-api'
 import { getSavedTabTitlePermissions } from '@/lib/browser/saved-tab-title-permissions'
-import {
-  DEFAULT_LINK_CAPTURE_SETTINGS,
-  LinkCaptureSettingsReadError,
-  readLinkCaptureSettings,
-  updateLinkCaptureSettings,
-} from '@/lib/storage/link-capture-settings'
-import type { LinkCaptureSettings } from '@/lib/storage/link-capture-settings'
 
 const access = {
   permissions: [...LINK_CAPTURE_PERMISSIONS],
@@ -42,7 +36,7 @@ export const useLinkCaptureSetting = (
       const version = ++revision.current
       try {
         const [value, allowed] = await Promise.all([
-          readLinkCaptureSettings(),
+          linkCaptureEditor.read(),
           permissions.contains(access),
         ])
         if (active && version === revision.current) {
@@ -61,24 +55,16 @@ export const useLinkCaptureSetting = (
     const refreshPermissions = () => {
       void refresh()
     }
-    const changed = (changes: Record<string, unknown>, area: string) => {
-      if (
-        area === 'local' &&
-        Object.hasOwn(changes, LINK_CAPTURE_SETTINGS_KEY)
-      ) {
-        void refresh()
-      }
-    }
-    const storage = getChromeStorageOnChanged()
+    const unsubscribe = linkCaptureEditor.subscribe(refreshPermissions)
     permissions.onAdded.addListener(refreshPermissions)
     permissions.onRemoved.addListener(refreshPermissions)
-    storage?.addListener(changed)
+
     void refresh()
     return () => {
       active = false
       permissions.onAdded.removeListener(refreshPermissions)
       permissions.onRemoved.removeListener(refreshPermissions)
-      storage?.removeListener(changed)
+      unsubscribe()
     }
   }, [permissions])
   const update = useCallback(async (change: Partial<LinkCaptureSettings>) => {
@@ -86,20 +72,18 @@ export const useLinkCaptureSetting = (
     setPending(true)
     setError(null)
     try {
-      const value = await updateLinkCaptureSettings(change)
-      if (version === revision.current) {
-        setSettings(value)
+      const result = await linkCaptureEditor.update(change)
+      if (version !== revision.current) {
+        return result.ok
       }
-      return true
-    } catch (error_) {
-      if (error_ instanceof LinkCaptureSettingsReadError) {
-        if (version === revision.current) {
-          setLoaded(false)
-          setError('loadError')
-        }
-      } else {
-        setError('storageError')
+      if (result.ok) {
+        setSettings(result.value)
+        return true
       }
+      if (result.reason === 'loadError') {
+        setLoaded(false)
+      }
+      setError(result.reason)
       return false
     } finally {
       setPending(false)
