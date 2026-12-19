@@ -67,6 +67,8 @@ const isCurrentProductionLayer = (path: string): boolean =>
   path.startsWith('src/contexts/saved-tabs/domain/') ||
   path.startsWith('src/contexts/saved-tabs/application/') ||
   path.startsWith('src/contexts/saved-tabs/presentation/') ||
+  path.startsWith('src/contexts/settings/presentation/') ||
+  path.startsWith('src/contexts/backup/application/') ||
   path.startsWith('src/features/ai-chat/') ||
   path.startsWith('src/features/analytics/') ||
   path.startsWith('src/features/options/') ||

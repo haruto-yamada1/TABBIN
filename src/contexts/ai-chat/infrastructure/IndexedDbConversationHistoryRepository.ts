@@ -2,11 +2,20 @@ import type {
   AiConversationHistoryDataPlane,
   AiConversationHistoryStorage,
 } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
-import type {
-  PersistenceJsonRecord,
-  PersistenceMessageRecord,
-} from '@/contexts/saved-tabs/public-api'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
+import type { JsonValue } from '@/lib/persistence/jsonValue'
+
+export type PersistenceJsonRecord = {
+  readonly id: string
+  readonly updatedAt: number
+  readonly value: JsonValue
+}
+export type PersistenceMessageRecord = {
+  readonly conversationId: string
+  readonly createdAt: number
+  readonly id: string
+  readonly value: JsonValue
+}
 
 type ConversationSnapshotReader = {
   readonly readConsistentSnapshot: () => Promise<{

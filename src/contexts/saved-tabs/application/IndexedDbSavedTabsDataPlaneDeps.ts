@@ -8,7 +8,7 @@ import type { IdGeneratorPort } from './ports/IdGeneratorPort'
 import type { MessagingPort } from './ports/MessagingPort'
 import type { NotificationPort } from './ports/NotificationPort'
 import type { PersistenceV2QueryPort } from './ports/PersistenceV2QueryPort'
-import type { PersistenceV2UnitOfWorkPort } from './ports/PersistenceV2UnitOfWorkPort'
+import type { SavedTabsUnitOfWork } from './ports/PersistenceV2UnitOfWorkPort'
 import type { StorageChangePort } from './ports/StorageChangePort'
 
 /**
@@ -28,6 +28,6 @@ export type IndexedDbSavedTabsDataPlaneDeps = {
   readonly notificationPort: NotificationPort
   readonly queryPort: PersistenceV2QueryPort
   readonly storageChangePort: StorageChangePort
-  readonly unitOfWorkPort: PersistenceV2UnitOfWorkPort
+  readonly unitOfWorkPort: SavedTabsUnitOfWork
   readonly userSettingsRepository: UserSettingsRepository
 }

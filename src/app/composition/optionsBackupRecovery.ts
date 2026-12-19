@@ -29,7 +29,6 @@ import type {
   PersistenceChangePort,
   PersistenceRecoverySnapshotRepositoryPort,
   PersistenceRecoverySnapshotSummary,
-  PersistenceV2ReplacementPort,
 } from '@/contexts/saved-tabs/public-api'
 import type { PersistenceStorageEstimatePort } from '@/lib/persistence/capacity'
 import {
@@ -66,7 +65,7 @@ export type OptionsBackupRecoveryRuntimeDeps = {
   readonly createReplacement: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,
-  ) => PersistenceV2ReplacementPort
+  ) => ImportBackupV2UseCaseDeps['replacement']
   readonly createSnapshotReader: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,

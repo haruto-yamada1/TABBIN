@@ -69,10 +69,7 @@ const useOptionsRouteView = () => {
     updateSetting,
   } = useSettings()
 
-  const { handleColorChange, handleResetColors } = useColorSettings(
-    settings,
-    setSettings,
-  )
+  const { handleColorChange, handleResetColors } = useColorSettings(setSettings)
   const fontSizePercent = normalizeFontSizePercent(settings.fontSizePercent)
   const [fontSizeValues, setFontSizeValues] = useState({
     fontSizeInputValue: String(fontSizePercent),

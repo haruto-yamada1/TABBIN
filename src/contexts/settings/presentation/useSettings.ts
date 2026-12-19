@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type {
   SettingsEditorPort,
   UserSettings,
-} from '@/contexts/settings/application/SettingsEditorPort'
+} from '@/contexts/settings/application/ports/SettingsEditorPort'
 
 const normalizeExcludePattern = (pattern: string) => pattern.trim()
 const SETTINGS_SAVE_ERROR_MESSAGE = '設定の保存に失敗しました'

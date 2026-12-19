@@ -3,8 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   PersistenceJsonRecord,
   PersistenceMessageRecord,
-} from '@/contexts/saved-tabs/public-api'
-
+} from './IndexedDbConversationHistoryRepository'
 import { createIndexedDbAiConversationHistoryDataPlane } from './IndexedDbConversationHistoryRepository'
 
 type Snapshot = {
