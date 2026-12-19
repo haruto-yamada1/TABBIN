@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  BackupMapper,
+  collectBackupV2ResourceUsage,
+} from '@/contexts/backup/public-api'
+import {
   BACKUP_RESOURCE_LIMITS,
   BackupResourceLimitError,
 } from '@/lib/persistence/backupResourcePolicy'
 import type { JsonValue } from '@/lib/persistence/jsonValue'
 import type { UserSettings } from '@/types/storage'
-
-import { BackupMapper } from './BackupMapper'
-import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData

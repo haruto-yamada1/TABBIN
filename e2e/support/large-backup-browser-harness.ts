@@ -1,5 +1,11 @@
 /* eslint-disable no-restricted-imports -- browser regression exercises production Backup V2 and native persistence */
 
+import {
+  collectBackupV2ResourceUsage,
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import type { PersistenceV2ReplacementTarget } from '@/contexts/saved-tabs/application/ports/PersistenceV2ReplacementPort'
 import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
@@ -8,10 +14,6 @@ import { IndexedDbPersistenceRecoverySnapshotRepository } from '@/contexts/saved
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { assertProductionImportAllowed } from '@/features/options/lib/import-export/productionImportGate'
-import { collectBackupV2ResourceUsage } from '@/features/options/lib/import-export/v2/BackupV2ResourceUsage'
-import type { BackupEnvelopeV2 } from '@/features/options/lib/import-export/v2/BackupV2Schema'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import {
   BACKUP_RESOURCE_LIMITS,
   assertBackupSerializedBytes,

@@ -1,6 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb'
 
 import { createBackgroundSavedTabsIndexedDbDataPlane } from '@/app/composition/backgroundSavedTabsIndexedDbDataPlane'
+import {
+  createExportBackupV2UseCase,
+  createImportBackupV2UseCase,
+} from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import {
   createIndexedDbSavedTabsUseCases,
@@ -10,9 +15,6 @@ import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
-import type { BackupEnvelopeV2 } from '@/features/options/lib/import-export/v2/BackupV2Schema'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
 import type { UserSettings } from '@/types/storage'
 
 export const createPersistenceRuntime = async () => {

@@ -3,6 +3,8 @@ import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
+import { BACKUP_IMPORT_SECTIONS } from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { BACKUP_MAX_SERIALIZED_SIZE_LABEL } from '@/lib/persistence/backupResourcePolicy'
 
@@ -11,8 +13,6 @@ import {
   createBackupExportSelection,
   prepareBackupExport,
 } from './lib/import-export/v2/BackupV2ExportSelection'
-import { BACKUP_IMPORT_SECTIONS } from './lib/import-export/v2/BackupV2ImportDiff'
-import type { BackupEnvelopeV2 } from './lib/import-export/v2/BackupV2Schema'
 
 export const BackupExportPreview = ({
   backup,

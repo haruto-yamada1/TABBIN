@@ -15,6 +15,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { ALL_BACKUP_IMPORT_SECTIONS } from '@/contexts/backup/public-api'
+import type { BackupImportSelection } from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import {
   prepareImportPreview,
@@ -34,8 +36,6 @@ import {
   resetImportFileInput,
 } from './importFileDialog.helpers'
 import type { PreviewData } from './importFileDialog.helpers'
-import { ALL_BACKUP_IMPORT_SECTIONS } from './lib/import-export/v2/BackupV2ImportDiff'
-import type { BackupImportSelection } from './lib/import-export/v2/BackupV2ImportDiff'
 
 type ImportSelectStepProps = {
   isDragActive: boolean

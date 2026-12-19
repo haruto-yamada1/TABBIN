@@ -6,7 +6,7 @@ import type {
   IdGeneratorPort,
   PersistenceChangePort,
 } from '@/contexts/saved-tabs/public-api'
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 import { BackupMapper } from './BackupMapper'
 import { selectBackupImportData } from './BackupV2ImportDiff'

@@ -1,8 +1,8 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { describe, expect, it } from 'vitest'
 
+import { inspectBackupV2 } from '@/contexts/backup/public-api'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
 
 import { IndexedDbConnectionManager } from './IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from './IndexedDbPersistenceSnapshotReader'

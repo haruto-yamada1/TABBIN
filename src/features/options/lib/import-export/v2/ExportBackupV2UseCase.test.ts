@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ZodError } from 'zod'
 
+import { createExportBackupV2UseCase } from '@/contexts/backup/public-api'
+import type {
+  BackupMapper,
+  ExportBackupV2UseCaseDeps,
+} from '@/contexts/backup/public-api'
 import {
   BACKUP_RESOURCE_LIMITS,
   BackupResourceLimitError,
 } from '@/lib/persistence/backupResourcePolicy'
 import type { UserSettings } from '@/types/storage'
-
-import type { BackupMapper } from './BackupMapper'
-import { createExportBackupV2UseCase } from './ExportBackupV2UseCase'
-import type { ExportBackupV2UseCaseDeps } from './ExportBackupV2UseCase'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData

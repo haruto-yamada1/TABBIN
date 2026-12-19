@@ -1,6 +1,8 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createExportBackupV2UseCase } from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import type {
   PersistenceBootstrapPort,
   PersistenceCoordinationPort,
@@ -11,8 +13,6 @@ import { PersistenceOperationGateService } from '@/contexts/saved-tabs/applicati
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { assertProductionImportAllowed } from '@/features/options/lib/import-export/productionImportGate'
-import type { BackupEnvelopeV2 } from '@/features/options/lib/import-export/v2/BackupV2Schema'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
 import { defaultSettings } from '@/lib/storage/settings'
 
 import {

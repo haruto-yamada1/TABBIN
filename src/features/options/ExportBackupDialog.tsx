@@ -13,11 +13,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { downloadAsJson } from '@/features/options/lib/import-export'
 
 import { BackupExportPreview } from './BackupExportPreview'
-import type { BackupEnvelopeV2 } from './lib/import-export/v2/BackupV2Schema'
 
 const ISO_DATE_LENGTH = 10
 
