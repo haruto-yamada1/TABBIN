@@ -42,6 +42,29 @@ describe('TabGroup entity', () => {
     expect(group.savedAt).toBe(1_700_000_000_000)
   })
 
+  it('savedAt の provenance は collection.createdAt であり updatedAt ではない', () => {
+    const seed = createTabGroup(baseInput)
+    const group = createNormalizedTabGroup({
+      collection: { ...seed.collection, createdAt: 100, updatedAt: 200 },
+      collectionCategories: seed.collectionCategories,
+      memberships: seed.memberships,
+    })
+    expect(group.savedAt).toBe(100)
+    expect(group.collection.createdAt).toBe(100)
+    expect(group.collection.updatedAt).toBe(200)
+  })
+
+  it('collection の createdAt が updatedAt より後なら不正な時刻として拒否する', () => {
+    const seed = createTabGroup(baseInput)
+    expect(() =>
+      createNormalizedTabGroup({
+        collection: { ...seed.collection, createdAt: 201, updatedAt: 200 },
+        collectionCategories: seed.collectionCategories,
+        memberships: seed.memberships,
+      }),
+    ).toThrow(SavedTabsDomainError)
+  })
+
   it('normalized collection の undefined groupId を省略する', () => {
     const seed = createTabGroup(baseInput)
     const collection = { ...seed.collection }

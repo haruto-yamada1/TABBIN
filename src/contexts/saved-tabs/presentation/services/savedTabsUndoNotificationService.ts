@@ -3,9 +3,9 @@ import { toast } from 'sonner'
 
 import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import type { OpenedUrlsRestoreSnapshot } from '@/contexts/saved-tabs/application/commands/RestoreOpenedUrlsSnapshotCommand'
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { GetCustomProjectRawsQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectRawsQuery'
 import type { CustomProjectUndoSnapshot } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
+import type { SavedTabsOpeningCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type {
   RestoreCustomProjectsSnapshotPayload,
   RestoreCustomProjectsSnapshotUseCase,
@@ -38,7 +38,10 @@ type UndoNotificationContext = {
   readonly refreshTabGroupsWithUrls: (
     nextGroups?: TabGroup[],
   ) => Promise<TabGroup[] | undefined> | TabGroup[] | undefined
-  readonly savedTabsUseCases: SavedTabsUseCases
+  readonly savedTabsUseCases: Pick<
+    SavedTabsOpeningCapability,
+    'restoreOpenedUrlsSnapshotView'
+  >
   readonly setCategories?: Dispatch<ParentCategory[]>
   readonly setCustomProjects: Dispatch<CustomProject[]>
 }

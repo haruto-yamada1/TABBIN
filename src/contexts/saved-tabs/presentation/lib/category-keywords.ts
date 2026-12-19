@@ -1,4 +1,4 @@
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
+import type { SavedTabsCategoryCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 
 /**
  * キーワードの保存を処理する関数。
@@ -12,7 +12,7 @@ import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/create
  * @param keywords - キーワード一覧
  */
 export const handleSaveKeywords = async (
-  useCases: SavedTabsUseCases,
+  useCases: Pick<SavedTabsCategoryCapability, 'setCategoryKeywords'>,
   groupId: string,
   categoryName: string,
   keywords: string[],
