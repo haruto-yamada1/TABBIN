@@ -108,7 +108,91 @@ afterEach(() => {
 })
 
 describe('dependency-cruiser architecture rules', () => {
+  it(
+    'permits a presentation DTO and infrastructure port in the same context',
+    () => {
+      const result = cruise({
+        'src/contexts/foo/application/ports/Store.ts':
+          'export interface Store {}\n',
+        'src/contexts/foo/application/dto/View.ts':
+          'export interface View {}\n',
+        'src/contexts/foo/infrastructure/store.ts':
+          "import type { Store } from '../application/ports/Store'\nexport type Adapter = Store\n",
+        'src/contexts/foo/presentation/view.ts':
+          "import type { View } from '../application/dto/View'\nexport type Model = View\n",
+      })
+      expect(result).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
+
   it.each([
+    {
+      name: 'presentation reaching composition by a relative path',
+      rule: 'no-foo-presentation-outside-allowlist',
+      files: {
+        'src/contexts/foo/presentation/view.ts':
+          "import '../../../app/composition/root'\n",
+        'src/app/composition/root.ts': 'export const root = 1\n',
+      },
+    },
+    {
+      name: 'presentation reaching a platform adapter through shared UI',
+      rule: 'no-ui-shared-to-platform',
+      files: {
+        'src/contexts/foo/presentation/view.ts':
+          "import '../../../components/ui/barrel'\n",
+        'src/components/ui/barrel.ts':
+          "export * from '../../lib/browser/writer'\n",
+        'src/lib/browser/writer.ts': 'export const write = 1\n',
+      },
+    },
+    {
+      name: 'infrastructure reaching a legacy feature via dynamic import',
+      rule: 'no-foo-infrastructure-outside-allowlist',
+      files: {
+        'src/contexts/foo/infrastructure/adapter.ts':
+          "export const load = () => import('../../../features/other/legacy')\n",
+        'src/features/other/legacy.ts': 'export const value = 1\n',
+      },
+    },
+    {
+      name: 'infrastructure reaching composition',
+      rule: 'no-foo-infrastructure-outside-allowlist',
+      files: {
+        'src/contexts/foo/infrastructure/store.ts':
+          "import '../../../app/composition/root'\n",
+        'src/app/composition/root.ts': 'export const root = 1\n',
+      },
+    },
+    {
+      name: 'a global runtime package in the shared kernel',
+      rule: 'no-inner-layer-to-external-runtime',
+      files: {
+        'src/contexts/shared/escape.ts': "import 'node:fs'\n",
+        'src/contexts/foo/domain/value.ts': "import '../../shared/escape'\n",
+      },
+    },
+    {
+      name: 'shared kernel re-exporting a legacy adapter',
+      rule: 'no-shared-contract-outside-allowlist',
+      files: {
+        'src/contexts/foo/application/reader.ts':
+          "import '../../shared/escape'\n",
+        'src/contexts/shared/escape.ts':
+          "export * from '../../lib/browser/adapter'\n",
+        'src/lib/browser/adapter.ts': 'export const adapter = 1\n',
+      },
+    },
+    {
+      name: 'public API re-exporting legacy services',
+      rule: 'no-foo-public-api-outside-allowlist',
+      files: {
+        'src/contexts/foo/public-api.ts':
+          "export * from '../../features/other/legacy'\n",
+        'src/features/other/legacy.ts': 'export const value = 1\n',
+      },
+    },
     {
       name: 'inner layer to composition',
       rule: 'no-inner-layer-to-composition-or-entrypoints',

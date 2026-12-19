@@ -27,7 +27,7 @@ production で 4 辺のみで、残りはテスト / フィクスチャ起因だ
 | Context Domain                                   | 同一 Context の Domain、shared kernel、承認済み pure shared                                                          |
 | Context Application                              | 同一 Context の Domain / Application、他 Context の public-api、shared kernel、承認済み pure shared                  |
 | Context Presentation                             | Application の公開 use-case / DTO、同一 Context の Presentation、共通 UI（infrastructure へは composition 経由のみ） |
-| Context Infrastructure                           | 同一 Context の Domain / Application 契約、技術 adapter（presentation / React / UI は禁止リストで維持）              |
+| Context Infrastructure                           | 同一 Context の Domain / Application 契約、技術 adapter（presentation / React / UI への依存は禁止）                  |
 | Academy Domain / Application（移行前）           | Context と同じ行列を個別ルールで即時適用（#1195 で移行後に汎用ルールへ一本化）                                       |
 | pure shared（utils / types / constants / hooks） | 業務 Context / feature へ依存しない                                                                                  |
 | shared kernel（`src/contexts/shared/`）          | 業務 Context へ依存しない（public-api 経由も禁止）                                                                   |
@@ -45,8 +45,19 @@ production で 4 辺のみで、残りはテスト / フィクスチャ起因だ
   `no-<context>-domain-outside-allowlist` /
   `no-<context>-application-outside-allowlist`、Academy は
   `no-academy-*`）。`to` が `src/` 配下で許可集合に無い辺は error。
-- Presentation / Infrastructure は禁止リストのまま残す。行列のセルが
-  多く、推移辺の棚卸しが未完のためで、反転は #1201 の最終監査で再判断する。
+- Context の Presentation / Infrastructure にも許可リストを適用する。
+  前者は同じ Context の表示・入力出力契約・use-case、共通 UI、翻訳、
+  ナビゲーション等の個別モジュールを参照できる。後者は同じ Context の
+  Domain・入出力契約と adapter、ブラウザ・保存・ログ等の技術実装に限る。
+  Saved Tabs 固有の公開 mapper・service・factory はファイル名で限定し、
+  AI ウィジェットを表示できるのは SavedTabsChatWidgetBridge のみとする。
+  Academy の演習データ生成に必要な Saved Tabs 公開 API への依存は
+  Infrastructure に限定する（#1195 で Context に移動後）。
+- 公開 API は自 Context 内の Domain / Application のみを参照する。
+  shared kernel・承認済み pure shared の内部依存先も契約に限定する。
+  内層の外部依存はスキーマ検証の zod のみを許可する。
+  共有 UI から配線層やプラットフォームへの逆流を禁止する。
+  sidebar.tsx は開閉設定の専用アダプターのみ利用できる。
 - 2 段階迂回（domain → lib → runtime 等）は、Domain の直接依存先を
   承認済み pure shared の個別 file に限定し、pure shared 側から業務
   コードへの辺を禁止することで辺を局所化して断つ。
@@ -73,9 +84,9 @@ Domain / Application から依存できる pure shared は、型のみ・純粋�
   に辺・理由・所有者・期限・割当 Issue 付きで列挙し、cruiser 側の
   個別除外と 1 対 1 で対応させる。対応のずれ・期限切れ・解消済み
   entry の残置は baseline テストが CI で失敗させる。
-- 「baseline 追加は CI 失敗」の解釈: baseline に無い新規違反は
-  arch:check が失敗させる。baseline file 自体の改変は CI では止められ
-  ないため、追加はレビュー必須とし、無言の増加を認めない。
+- 初期の 5 辺をテストで固定し、未承認の辺の追加・入替を拒否する。
+  専用ルールの禁止対象が一般ルールと同じ集合であること、個別の例外が
+  対象ファイルに完全一致することも検査する。
 - 棚卸しで確認した既存の未承認辺と割当:
   - saved-tabs Domain → `features/ai-chat` preset / storage zod schema
     （baseline 化、#1196 / #1198）

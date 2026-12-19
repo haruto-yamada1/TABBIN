@@ -14,6 +14,7 @@ type CruiserRuleSide = {
 }
 
 type CruiserRule = {
+  readonly severity?: string
   readonly name?: string
   readonly from?: CruiserRuleSide
   readonly to?: CruiserRuleSide
@@ -45,6 +46,12 @@ const unescapePattern = (value: string): string => value.replaceAll('\\', '')
  * character class を含む pattern は範囲指定として扱い、個別例外とは
  * みなさない。
  */
+const canonical = (file: string): string =>
+  path.posix.normalize(file.replaceAll('\\', '/'))
+
+const exactFile = (file: string): string =>
+  `^${canonical(file).replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}$`
+
 const isFilePattern = (pattern: string): boolean => {
   if (!pattern.startsWith('^') || !pattern.endsWith('$')) {
     return false
@@ -52,6 +59,7 @@ const isFilePattern = (pattern: string): boolean => {
   const body = unescapePattern(pattern.slice(1, -1))
   const metacharacters = ['[', ']', '(', ')', '{', '}', '|', '*', '+', '?']
   return (
+    pattern === exactFile(body) &&
     !metacharacters.some((character) => body.includes(character)) &&
     body.includes('/')
   )
@@ -94,38 +102,67 @@ const checkFromExclusion = (
   return failures
 }
 
+// 専用 rule が元の禁止対象を狭めると pathNot に関係なく依存が通ってしまう。
+// to.path が対象辺を含み、同じ禁止集合全体を維持することを確認する。
+const coversTarget = (
+  rule: CruiserRule,
+  target: string,
+  general: CruiserRule | undefined,
+): boolean => {
+  const pattern = rule.to?.path
+  if (
+    !pattern ||
+    rule.severity !== 'error' ||
+    general?.severity !== 'error' ||
+    pattern !== general.to?.path ||
+    rule.from?.pathNot !== undefined
+  ) {
+    return false
+  }
+  try {
+    return matchesPattern(pattern, canonical(target))
+  } catch {
+    return false
+  }
+}
+
 /** allowed-target entry と専用 rule の対応を検証し、失敗理由を返す。 */
 const checkAllowedTarget = (
   entry: BaselineEntry,
   rule: CruiserRule,
   rules: readonly CruiserRule[],
+  ledger: readonly BaselineEntry[] = ARCHITECTURE_EXCEPTION_BASELINE,
 ): string[] => {
   const failures: string[] = []
+  const generalName =
+    entry.rule === 'no-ai-chat-tools-to-business-outside-i18n'
+      ? 'no-pure-shared-to-business'
+      : entry.rule.split('-exception-')[0]
+  const general = rules.find((candidate) => candidate.name === generalName)
+  if (!coversTarget(rule, entry.to, general)) {
+    failures.push(`${entry.rule} must cover target ${entry.to}`)
+  }
   // 専用 rule の from がこの file だけを指すこと。
   const fromPattern = rule.from?.path ?? ''
-  if (!isFilePattern(fromPattern) || patternFile(fromPattern) !== entry.from) {
+  if (fromPattern !== exactFile(entry.from)) {
     failures.push(`${entry.rule} from must name exactly ${entry.from}`)
   } else if (matchesPattern(fromPattern, siblingProbe(entry.from))) {
     failures.push(`${entry.rule} from ${fromPattern} is too broad`)
   }
 
   const pathNot = rule.to?.pathNot ?? []
-  if (!pathNot.some((pattern) => matchesPattern(pattern, entry.to))) {
+  if (!pathNot.includes(exactFile(entry.to))) {
     failures.push(`${entry.rule} must allow ${entry.to}`)
   }
 
   // 一般 rule と共通の許可先（自 domain・shared kernel・承認済み pure
   // shared）を除いた追加許可先は、すべて台帳に記録された file でなければ
   // ならない（未記録の許可拡大を拒否する）。
-  const generalRuleName = entry.rule.slice(0, entry.rule.indexOf('-exception-'))
-  const generalRule = rules.find(
-    (candidate) => candidate.name === generalRuleName,
-  )
-  const generalPathNot: ReadonlySet<string> = new Set(generalRule?.to?.pathNot)
+  const generalPathNot: ReadonlySet<string> = new Set(general?.to?.pathNot)
   const recordedTargets = new Set(
-    ARCHITECTURE_EXCEPTION_BASELINE.filter(
-      (candidate) => candidate.rule === entry.rule,
-    ).map((candidate) => candidate.to),
+    ledger
+      .filter((candidate) => candidate.rule === entry.rule)
+      .map((candidate) => canonical(candidate.to)),
   )
   for (const pattern of pathNot) {
     if (generalPathNot.has(pattern)) {
@@ -139,6 +176,56 @@ const checkAllowedTarget = (
 }
 
 describe('architecture exception baseline (issue #1192)', () => {
+  it('requires the entire target scope and an exact allowlist entry', () => {
+    const general = {
+      name: 'no-foo-domain-outside-allowlist',
+      severity: 'error',
+      to: { path: '^src/' },
+    }
+    const entry: BaselineEntry = {
+      rule: `${general.name}-exception-a`,
+      from: 'src/contexts/foo/domain/A.ts',
+      to: 'src/lib/legacy.ts',
+      owner: 'foo',
+      reason: 'fixture',
+      expires: '2099-01-01',
+      kind: 'allowed-target',
+      issue: 1192,
+    }
+    const rule = {
+      name: entry.rule,
+      severity: 'error',
+      from: { path: exactFile(entry.from) },
+      to: { path: '^src/', pathNot: [exactFile(entry.to)] },
+    }
+    const rules = [
+      general,
+      { ...rule, name: `${general.name}-exception-b` },
+      rule,
+    ]
+    const verify = (to: CruiserRuleSide, target = entry.to) =>
+      checkAllowedTarget({ ...entry, to: target }, { ...rule, to }, rules, [
+        entry,
+      ])
+
+    expect(verify(rule.to)).toEqual([])
+    expect(verify(rule.to, String.raw`src\lib\legacy.ts`)).toEqual([])
+    expect(verify(rule.to, './src/lib/./legacy.ts')).toEqual([])
+    for (const scope of ['^src/other/', '^src/lib/', '[', '']) {
+      expect(verify({ ...rule.to, path: scope })).toContain(
+        `${entry.rule} must cover target ${entry.to}`,
+      )
+    }
+    expect(verify({ pathNot: rule.to.pathNot })).not.toEqual([])
+    expect(verify({ ...rule.to, pathNot: ['^src/lib/'] })).not.toEqual([])
+    expect(
+      verify({ ...rule.to, pathNot: ['^src/lib/legacy.ts$'] }),
+    ).not.toEqual([])
+    expect(
+      verify({ ...rule.to, pathNot: [...rule.to.pathNot, '^src/lib/'] }),
+    ).not.toEqual([])
+  })
+
   it('records every exception with reason, owner, expiry and issue', () => {
     // 台帳が空でもよい（全例外を解消した状態が最終形）。残っている
     // entry は全項目が必須。
@@ -156,6 +243,17 @@ describe('architecture exception baseline (issue #1192)', () => {
       (entry) => `${entry.rule}|${entry.from}|${entry.to}`,
     )
     expect(new Set(keys).size).toBe(keys.length)
+    // 既存 5 辺を上限とし、別ファイルへの差し替えも許可しない。
+    const approved = new Set([
+      'src/features/academy/application/lib/domainPracticeAssessment.test.ts -> src/app/composition/createPracticeComposition.ts',
+      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/features/ai-chat/lib/systemPromptPresets.ts',
+      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/lib/storage/zod-storage.ts',
+      'src/constants/aiChatTools.ts -> src/features/i18n/lib/language.ts',
+      'src/constants/aiChatTools.ts -> src/features/i18n/messages.ts',
+    ])
+    for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
+      expect(approved.delete(`${entry.from} -> ${entry.to}`)).toBe(true)
+    }
 
     const today = new Date().toISOString().slice(0, 10)
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
@@ -165,6 +263,8 @@ describe('architecture exception baseline (issue #1192)', () => {
 
   it('matches a bounding rule in the dependency-cruiser configuration', () => {
     const rules = loadForbiddenRules()
+    const names = rules.map((rule) => rule.name)
+    expect(new Set(names).size).toBe(names.length)
     const failures: string[] = []
 
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
