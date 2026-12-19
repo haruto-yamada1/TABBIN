@@ -5,13 +5,16 @@ import type {
   PersistenceV2CollectionMembership,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import {
+  normalizeCollectionCategories,
+  normalizeCollectionMemberships,
+} from '@/contexts/saved-tabs/domain/services/normalizeCollectionMemberships'
 import { createCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import type { CategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import type { CustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import type { SavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
-import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -85,59 +88,27 @@ export const createCustomProject = (
   const name = createCategoryName(input.collection.name)
   const createdAt = createSavedAt(input.collection.createdAt)
   const updatedAt = createSavedAt(input.collection.updatedAt)
-  const { groupId, ...inputCollection } = input.collection
-  const seenUrlIds = new Set<string>()
-  const memberships: CustomProjectMembership[] = []
-  const inputMemberships: readonly PersistenceV2CollectionMembership[] =
-    input.memberships
-  for (const membership of inputMemberships) {
-    if (membership.collectionId !== id) {
-      throw new SavedTabsDomainError(
-        'CustomProject の membership が別の collection を参照しています',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    const urlId = createUrlRecordId(membership.urlId)
-    if (seenUrlIds.has(urlId)) {
-      throw new SavedTabsDomainError(
-        'CustomProject の memberships に重複した URL ID があります',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    seenUrlIds.add(urlId)
-    const { addedAtProvenance, categoryId, notes, ...requiredMembership } =
-      membership
-    memberships.push({
-      ...requiredMembership,
-      ...(addedAtProvenance === undefined ? {} : { addedAtProvenance }),
-      ...(categoryId === undefined ? {} : { categoryId }),
-      collectionId: id,
-      ...(notes === undefined ? {} : { notes }),
-      urlId,
-    })
+  if (
+    !Number.isSafeInteger(input.collection.sortOrder) ||
+    createdAt > updatedAt
+  ) {
+    throw new SavedTabsDomainError(
+      'CustomProject の順序または時刻が不正です',
+      'INVALID_CUSTOM_PROJECT',
+    )
   }
-  const seenCategoryIds = new Set<string>()
-  const collectionCategories = input.collectionCategories.map((category) => {
-    if (category.collectionId !== id) {
-      throw new SavedTabsDomainError(
-        'CustomProject の category が別の collection を参照しています',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    if (seenCategoryIds.has(category.id)) {
-      throw new SavedTabsDomainError(
-        'CustomProject の categories に重複があります',
-        'INVALID_CUSTOM_PROJECT',
-      )
-    }
-    seenCategoryIds.add(category.id)
-    return {
-      ...category,
-      collectionId: id,
-      keywords: [...category.keywords],
-      name: createCategoryName(category.name),
-    }
-  })
+  const { groupId, ...inputCollection } = input.collection
+  const memberships = normalizeCollectionMemberships(
+    'CustomProject',
+    id,
+    input.memberships,
+  )
+  const collectionCategories = normalizeCollectionCategories(
+    'CustomProject',
+    id,
+    input.collectionCategories,
+    memberships,
+  )
   return {
     collection: {
       ...inputCollection,
