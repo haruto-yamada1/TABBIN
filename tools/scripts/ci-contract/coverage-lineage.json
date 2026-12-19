@@ -293,6 +293,7 @@
       "src/contexts/saved-tabs/application/services/SavedTabsOrganizationService.ts",
       "src/contexts/saved-tabs/application/services/SavedTabsSearchService.ts",
       "src/contexts/saved-tabs/application/services/SemanticSearchService.ts",
+      "src/contexts/saved-tabs/application/testing/FakeSavedTabsSearchHistory.ts",
       "src/contexts/saved-tabs/application/testing/PersistenceOperationGateStub.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationFixtures.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationStubs.ts",
