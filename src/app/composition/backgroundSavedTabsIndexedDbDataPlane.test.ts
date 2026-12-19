@@ -223,6 +223,41 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
     ).toHaveLength(1)
   })
 
+  it('refreshes the custom membership timestamp without losing manual metadata', async () => {
+    const state = createState()
+    const membership = state.memberships.find(
+      (item) => item.collectionId === 'project-1',
+    )
+    assert.isDefined(membership)
+    state.categories.push({
+      collectionId: 'project-1',
+      id: 'manual',
+      createdAt: 1,
+      updatedAt: 1,
+      keywords: [],
+      name: 'Manual',
+      sortOrder: 1,
+    })
+    Object.assign(membership, {
+      categoryId: 'manual',
+      sortOrder: 7,
+      notes: 'keep',
+    })
+    const expected = {
+      ...structuredClone(membership),
+      addedAt: 10,
+      addedAtProvenance: 'exact',
+      updatedAt: 10,
+    }
+    const { dataPlane } = createDataPlane(state)
+    await dataPlane.saveTabs([
+      { title: 'Docs', url: 'https://example.com/docs' },
+    ])
+    expect(
+      state.memberships.filter((item) => item.collectionId === 'project-1'),
+    ).toEqual([expected])
+  })
+
   it('reports a re-save whose matching project changed as moved (#923)', async () => {
     const state = createState()
     const { dataPlane } = createDataPlane(state)
