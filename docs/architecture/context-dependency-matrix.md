@@ -20,9 +20,9 @@ Domain / Application の面に限る。Legacy Academy も移行前から同じ�
 tools/scripts/ci-contract/coverage-policy.ts との整合を取る。
 既存 Context の所有権は #1191 の tracker に従う。
 
-Domain / Application は許可リスト化済み（許可集合外の `src/` 依存は
+Context の 4 層は許可リスト化済み（許可集合外の `src/` 依存は
 error）。内側から composition/entrypoint、shared kernel から業務
 Context、pure shared から業務コード、production から test fixture への
 依存も error とする。移行例外は
 `src/lib/architecture/architecture-exception-baseline.ts` に理由・期限・
-割当 Issue 付きで列挙し、増加はレビュー必須とする。
+割当 Issue 付きで列挙し、初期の 5 辺以外の追加は CI で拒否する。
