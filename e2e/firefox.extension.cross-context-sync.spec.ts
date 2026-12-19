@@ -14,7 +14,7 @@ import {
 } from './helpers/cross-context-sync'
 import { createBaseSeed } from './helpers/extension'
 import { test, expect } from './helpers/firefox-extension'
-import { seedFirefox } from './helpers/firefox-native'
+import { clickFirefox, seedFirefox } from './helpers/firefox-native'
 import {
   selection,
   button,
@@ -69,20 +69,29 @@ const download = async (session: FirefoxExtensionSession) => {
       ),
     )
     .toBe('Export Preview')
-  const choose = async (name: string) => {
-    const label = `${preview} label::text=${name}`
-    await ui.visible(label)
-    if (!(await ui.read(label, 'el.querySelector("input").checked'))) {
-      await click(label)
-    }
+  // The dialog moves during its entrance and grows as sections are enabled.
+  // WebDriver's element click checks hit testing and scrolls the input itself.
+  await ui.read(
+    preview,
+    'Promise.all(el.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>undefined)))',
+  )
+  const choose = async (section: string, name: string) => {
+    const input = `${preview} input[type="checkbox"][name="${section}"]`
     await expect
-      .poll(async () => ui.read(label, 'el.querySelector("input").checked'))
+      .poll(async () => ui.read(input, 'el.labels[0]?.textContent.trim()'))
+      .toBe(name)
+    await expect
+      .poll(async () => ui.read(input, 'el.matches(":enabled")'))
       .toBe(true)
+    if (!(await ui.read(input, 'el.checked'))) {
+      await clickFirefox(session, input)
+    }
+    await expect.poll(async () => ui.read(input, 'el.checked')).toBe(true)
   }
-  await choose('Saved tabs')
-  await choose('Settings')
-  await choose('AI chat history')
-  await choose('Analytics views')
+  await choose('savedTabs', 'Saved tabs')
+  await choose('userSettings', 'Settings')
+  await choose('aiChat', 'AI chat history')
+  await choose('analyticsViews', 'Analytics views')
   await click(button('Download JSON backup'))
   const files = async () =>
     (await readdir(session.downloads)).filter((name) => name.endsWith('.json'))
