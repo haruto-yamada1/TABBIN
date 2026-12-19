@@ -23,7 +23,7 @@ export type GetCustomProjectsQuery = () => Promise<
  * `GetCustomProjectsQuery` が依存する repository 群。
  */
 export type GetCustomProjectsQueryDeps = {
-  readonly customProjectRepository: CustomProjectRepository
+  readonly customProjectRepository: Pick<CustomProjectRepository, 'findAll'>
 }
 
 /**

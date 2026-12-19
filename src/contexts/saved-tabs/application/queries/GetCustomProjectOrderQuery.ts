@@ -20,7 +20,7 @@ export type GetCustomProjectOrderQuery = () => Promise<readonly string[]>
  * `GetCustomProjectOrderQuery` が依存する repository 群。
  */
 export type GetCustomProjectOrderQueryDeps = {
-  readonly customProjectRepository: CustomProjectRepository
+  readonly customProjectRepository: Pick<CustomProjectRepository, 'findOrder'>
 }
 
 /**
