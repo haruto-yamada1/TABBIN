@@ -1,18 +1,19 @@
 import type {
-  PersistenceJsonRecord,
-  PersistenceLogicalSnapshot,
-  PersistenceMessageRecord,
   PersistenceV2Collection,
   PersistenceV2CollectionDefinition,
   PersistenceV2Snapshot,
 } from '@/contexts/saved-tabs/public-api'
-import type { JsonObject, JsonValue } from '@/lib/persistence/jsonValue'
+import type { JsonValue } from '@/lib/persistence/jsonValue'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 import { UserSettingsSchema } from '@/lib/storage/zod-storage'
 import type { UserSettings } from '@/types/storage'
 
 import { BackupDataV2Schema } from './BackupV2Schema'
-import type { BackupDataV2 } from './BackupV2Schema'
+import type {
+  BackupDataV2,
+  BackupSnapshot,
+  BackupReplacement,
+} from './BackupV2Schema'
 
 const compareCodePointStrings = (left: string, right: string): number => {
   const leftCodePoints = Array.from(left)
@@ -58,13 +59,12 @@ const canonicalizeJsonValue = (value: JsonValue): JsonValue => {
     return value.map(canonicalizeJsonValue)
   }
 
-  const canonical: Record<string, JsonValue> = {}
-  for (const [key, entry] of Object.entries(value).toSorted(([left], [right]) =>
-    compareCodePointStrings(left, right),
-  )) {
-    canonical[key] = canonicalizeJsonValue(entry)
-  }
-  return canonical satisfies JsonObject
+  // Define own data properties even for a JSON key named "__proto__".
+  return Object.fromEntries<JsonValue>(
+    Object.entries(value)
+      .toSorted(([left], [right]) => compareCodePointStrings(left, right))
+      .map(([key, entry]) => [key, canonicalizeJsonValue(entry)]),
+  )
 }
 
 const canonicalizeRecordValue = (value: JsonValue): JsonValue => {
@@ -75,16 +75,16 @@ const canonicalizeRecordValue = (value: JsonValue): JsonValue => {
 }
 
 const canonicalizeJsonRecord = (
-  record: PersistenceJsonRecord,
-): PersistenceJsonRecord => ({
+  record: BackupDataV2['analyticsViews'][number],
+): BackupDataV2['analyticsViews'][number] => ({
   id: record.id,
   updatedAt: record.updatedAt,
   value: canonicalizeRecordValue(record.value),
 })
 
 const canonicalizeMessageRecord = (
-  record: PersistenceMessageRecord,
-): PersistenceMessageRecord => ({
+  record: BackupDataV2['messages'][number],
+): BackupDataV2['messages'][number] => ({
   conversationId: record.conversationId,
   createdAt: record.createdAt,
   id: record.id,
@@ -206,7 +206,7 @@ const canonicalizeBackupData = (data: BackupDataV2): BackupDataV2 =>
   })
 
 const toBackupData = (
-  snapshot: PersistenceLogicalSnapshot,
+  snapshot: BackupSnapshot,
   userSettings: UserSettings,
 ): BackupDataV2 => {
   const canonicalUserSettings = canonicalizeUserSettings(userSettings)
@@ -223,7 +223,7 @@ const toBackupData = (
 const toLogicalSnapshot = (
   data: BackupDataV2,
   revision: number,
-): PersistenceLogicalSnapshot => {
+): BackupSnapshot => {
   if (!Number.isSafeInteger(revision) || revision < 0) {
     throw new RangeError('Persistence revision must be a non-negative integer')
   }
@@ -238,7 +238,17 @@ const toLogicalSnapshot = (
   }
 }
 
+const createReplacementTarget = (
+  snapshot: BackupSnapshot,
+): BackupReplacement => ({
+  analyticsViews: snapshot.analyticsViews,
+  conversations: snapshot.conversations,
+  messages: snapshot.messages,
+  savedTabs: snapshot.savedTabs,
+})
+
 export const BackupMapper = {
+  createReplacementTarget,
   toBackupData,
   toLogicalSnapshot,
 } as const

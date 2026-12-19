@@ -227,6 +227,40 @@ module.exports = {
       },
     },
     {
+      name: 'no-unowned-indexeddb-writer',
+      comment:
+        'Production code must use a writer with a fixed set of owned stores',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/contexts/[^/]+/infrastructure/composition/createOwnedPersistence\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/(indexed-db/benchmarkIndexedDbPersistence|stateful/persistenceRuntime\.fixture)\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork\.ts$`,
+      },
+    },
+    {
+      name: 'no-unowned-indexeddb-replacement',
+      comment:
+        'Only backup recovery may replace the whole model or save a recovery snapshot',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/app/composition/optionsBackupRecovery\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/stateful/persistenceRuntime\.fixture\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistence(ReplacementAdapter|RecoverySnapshotRepository)\.ts$`,
+      },
+    },
+    {
       name: 'no-legacy-features-to-context-internals',
       comment:
         'Legacy feature code must not depend on context internals (domain, application, infrastructure). Use the context public API (public-api.ts), a facade, or a presentation entry point instead. See issue #588.',
