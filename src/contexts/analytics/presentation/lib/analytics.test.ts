@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 
 import {
   filterAnalyticsRecords,
@@ -18,10 +18,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const NOW = Date.UTC(2026, 2, 14, 0, 0, 0)
 
 const records: [
-  AiSavedUrlRecord,
-  AiSavedUrlRecord,
-  AiSavedUrlRecord,
-  AiSavedUrlRecord,
+  SavedTabsInsightRecord,
+  SavedTabsInsightRecord,
+  SavedTabsInsightRecord,
+  SavedTabsInsightRecord,
 ] = [
   {
     id: '1',
@@ -846,7 +846,7 @@ describe('analytics', () => {
   })
 
   it('interprets custom date ranges using the local date', () => {
-    const localDateRecord: AiSavedUrlRecord = {
+    const localDateRecord: SavedTabsInsightRecord = {
       id: 'local-date-1',
       url: 'https://calendar.example.com/a',
       title: 'Local Date Entry',

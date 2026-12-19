@@ -1,0 +1,56 @@
+import type {
+  AnalyticsQuery,
+  AnalyticsResult,
+} from '@/contexts/analytics/domain/analytics'
+import {
+  filterAnalyticsRecords,
+  generateAnalyticsResult,
+} from '@/contexts/analytics/domain/analytics'
+
+export type { AnalyticsQuery } from '@/contexts/analytics/domain/analytics'
+export type { AnalyticsHealth } from '@/contexts/analytics/domain/analyticsHealth'
+export type { SavedTabsInsightRecord } from '@/contexts/analytics/domain/analyticsRecords'
+export type { SavedAnalyticsView } from '@/contexts/analytics/application/services/SavedAnalyticsViewsService'
+export type AnalyticsChart = AnalyticsResult['chartSpecs'][number]
+
+export {
+  getAnalyticsPresets,
+  getDefaultAnalyticsQuery,
+  getLabelsForGroup,
+  getNormalizedCount,
+  getSingleSeriesTitle,
+  isCollectionScopedGroupBy,
+  normalizeAnalyticsQuery,
+  parseAnalyticsQuery,
+} from '@/contexts/analytics/domain/analytics'
+export { calculateAnalyticsHealth } from '@/contexts/analytics/domain/analyticsHealth'
+
+/** 集計と絞り込みで同じ基準時刻、タイムゾーンを使う。 */
+export const createAnalyticsPresentationQuery = (
+  clock: () => { now: number; timeZone: string },
+) => {
+  const resolve = (
+    options: Partial<Parameters<typeof generateAnalyticsResult>[2]>,
+  ) => {
+    const current = clock()
+    const override = options.timeZone?.trim()
+    return {
+      ...options,
+      now: options.now ?? current.now,
+      timeZone:
+        override !== undefined && override !== '' ? override : current.timeZone,
+    }
+  }
+  return {
+    filterAnalyticsRecords: (
+      records: Parameters<typeof filterAnalyticsRecords>[0],
+      query: AnalyticsQuery,
+      options: Partial<Parameters<typeof filterAnalyticsRecords>[2]> = {},
+    ) => filterAnalyticsRecords(records, query, resolve(options)),
+    generateAnalyticsResult: (
+      records: Parameters<typeof generateAnalyticsResult>[0],
+      query: AnalyticsQuery,
+      options: Partial<Parameters<typeof generateAnalyticsResult>[2]> = {},
+    ) => generateAnalyticsResult(records, query, resolve(options)),
+  }
+}

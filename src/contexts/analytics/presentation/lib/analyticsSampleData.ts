@@ -1,4 +1,4 @@
-import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
+import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 
 const DAY_MS = 86_400_000
 const SAMPLE_SPREAD_DAYS = 14
@@ -57,8 +57,10 @@ const SAMPLE_GROUPS: AnalyticsSampleGroup[] = [
   },
 ]
 
-const createAnalyticsSampleRecords = (now: number): AiSavedUrlRecord[] => {
-  const records: AiSavedUrlRecord[] = []
+const createAnalyticsSampleRecords = (
+  now: number,
+): SavedTabsInsightRecord[] => {
+  const records: SavedTabsInsightRecord[] = []
   let index = 0
   for (const group of SAMPLE_GROUPS) {
     for (let offset = 0; offset < group.count; offset += 1) {

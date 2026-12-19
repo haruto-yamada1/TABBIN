@@ -1,21 +1,26 @@
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { AiChartRenderer } from '@/features/ai-chat/components/AiChartRenderer'
-import type { AiChartSpec } from '@/features/ai-chat/types'
-import type { AnalyticsHealth } from '@/features/analytics/lib/analyticsHealth'
-import { AnalyticsHealthPanel } from '@/features/analytics/routes/AnalyticsHealthPanel'
-import { noop } from '@/features/analytics/routes/analyticsRoute.helpers'
+import type {
+  AnalyticsChart,
+  AnalyticsHealth,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import {
   getAppEntryHref,
   getSavedTabsHrefForMode,
 } from '@/features/navigation/lib/pageNavigation'
 
+import { AnalyticsHealthPanel } from './AnalyticsHealthPanel'
+import { noop } from './analyticsRoute.helpers'
+import type { AnalyticsRouteProps } from './AnalyticsRouteProps'
+
 const AnalyticsGhostPreview = ({
+  ChartRenderer,
   chartSpecs,
   health,
 }: {
-  chartSpecs: AiChartSpec[]
+  ChartRenderer: AnalyticsRouteProps['ChartRenderer']
+  chartSpecs: AnalyticsChart[]
   health: AnalyticsHealth
 }) => {
   const { t } = useI18n()
@@ -49,7 +54,7 @@ const AnalyticsGhostPreview = ({
       >
         <AnalyticsHealthPanel health={health} onReview={noop} />
         <Card className='min-w-0 rounded-3xl border-dashed bg-background/70 p-4 shadow-none'>
-          <AiChartRenderer charts={chartSpecs} />
+          <ChartRenderer charts={chartSpecs} />
         </Card>
       </div>
     </section>

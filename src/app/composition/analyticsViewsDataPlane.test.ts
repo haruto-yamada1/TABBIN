@@ -36,7 +36,7 @@ describe('analyticsViewsDataPlane', () => {
 
     await expect(dataPlane.readValues()).resolves.toEqual([keep, remove])
     const add = { id: 'add', name: 'Add', updatedAt: 3 }
-    await dataPlane.replaceValues([keep, add])
+    await dataPlane.changeValues({ put: [keep, add], delete: ['remove'] })
 
     expect(commit).toHaveBeenCalledWith(
       {
@@ -47,6 +47,43 @@ describe('analyticsViewsDataPlane', () => {
       },
       { expectedRevision: 7 },
     )
+  })
+
+  it('preserves concurrent additions and deletes only named view IDs', async () => {
+    const first = { id: 'first', updatedAt: 1 }
+    const other = { id: 'other', updatedAt: 2 }
+    const local = { id: 'local', updatedAt: 3 }
+    const views = [first]
+    const commit = vi.fn()
+    const dataPlane = createIndexedDbAnalyticsViewsDataPlane({
+      reader: {
+        readConsistentSnapshot: async () => ({
+          analyticsViews: views.map((value) => ({ ...value, value })),
+          revision: views.length,
+        }),
+      },
+      unitOfWork: { commit },
+    })
+    await expect(dataPlane.readValues()).resolves.toEqual([first])
+    views.push(other)
+    await dataPlane.changeValues({ put: [local] })
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      { analyticsViews: { put: [{ ...local, value: local }] } },
+      { expectedRevision: 2 },
+    )
+    await dataPlane.changeValues({ delete: ['first', 'missing', 'first'] })
+    expect(commit).toHaveBeenLastCalledWith(
+      { analyticsViews: { delete: ['first'] } },
+      { expectedRevision: 2 },
+    )
+    await expect(
+      dataPlane.changeValues({ put: [first], delete: ['first'] }),
+    ).rejects.toThrow('IDs must be unique')
+    expect(commit).toHaveBeenCalledTimes(2)
+    const failure = new Error('revision conflict')
+    commit.mockRejectedValueOnce(failure)
+    await expect(dataPlane.changeValues({ put: [local] })).rejects.toBe(failure)
+    expect(commit).toHaveBeenCalledTimes(3)
   })
 
   it('skips an unchanged IndexedDB replacement', async () => {
@@ -70,7 +107,7 @@ describe('analyticsViewsDataPlane', () => {
       unitOfWork: { commit },
     })
 
-    await dataPlane.replaceValues([value])
+    await dataPlane.changeValues({ put: [value] })
 
     expect(commit).not.toHaveBeenCalled()
   })
@@ -95,14 +132,16 @@ describe('analyticsViewsDataPlane', () => {
       unitOfWork: { commit },
     })
 
-    await expect(dataPlane.replaceValues([{ id: 'invalid' }])).rejects.toThrow(
-      'not a valid persistence record',
-    )
     await expect(
-      dataPlane.replaceValues([
-        { id: 'duplicate', updatedAt: 1 },
-        { id: 'duplicate', updatedAt: 2 },
-      ]),
+      dataPlane.changeValues({ put: [{ id: 'invalid' }] }),
+    ).rejects.toThrow('not a valid persistence record')
+    await expect(
+      dataPlane.changeValues({
+        put: [
+          { id: 'duplicate', updatedAt: 1 },
+          { id: 'duplicate', updatedAt: 2 },
+        ],
+      }),
     ).rejects.toThrow('IDs must be unique')
     expect(commit).not.toHaveBeenCalled()
   })

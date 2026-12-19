@@ -20,17 +20,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { isCollectionScopedGroupBy } from '@/features/analytics/lib/analytics'
-import type { AnalyticsQuery } from '@/features/analytics/lib/analytics'
+import type {
+  AnalyticsQuery,
+  SavedAnalyticsView,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
+import { isCollectionScopedGroupBy } from '@/contexts/analytics/presentation/lib/analytics'
+import { useI18n } from '@/features/i18n/context/I18nProvider'
+
 import {
   parseChartType,
   parseCollectionType,
   parseGroupBy,
   parseMetric,
-} from '@/features/analytics/routes/analyticsRoute.helpers'
-import type { ViewNameValidationError } from '@/features/analytics/routes/analyticsRoute.helpers'
-import { useI18n } from '@/features/i18n/context/I18nProvider'
-import type { SavedAnalyticsView } from '@/lib/storage/analytics'
+} from './analyticsRoute.helpers'
+import type { ViewNameValidationError } from './analyticsRoute.helpers'
 
 type AnalyticsSidebarProps = {
   query: AnalyticsQuery

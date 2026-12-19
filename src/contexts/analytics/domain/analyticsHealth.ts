@@ -1,7 +1,7 @@
 import type {
   SavedTabsAnalyticsRecord,
   SavedTabsInsightRecord,
-} from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
+} from './analyticsRecords'
 
 type HealthSourceRecord = SavedTabsInsightRecord &
   Partial<Pick<SavedTabsAnalyticsRecord, 'metric' | 'timestampAccuracy'>>

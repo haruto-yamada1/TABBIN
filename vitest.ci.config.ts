@@ -188,19 +188,6 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
-        'src/features/options/lib/import-export/**': {
-          statements: 95,
-          branches: 90,
-          functions: 95,
-          lines: 95,
-        },
-        // AI chat core logic — route parsing, history management.
-        'src/features/ai-chat/lib/**': {
-          statements: 95,
-          branches: 85,
-          functions: 95,
-          lines: 95,
-        },
         'src/contexts/ai-chat/domain/conversation.ts': {
           statements: 95,
           branches: 90,
@@ -228,6 +215,52 @@ export default defineConfig({
             functions: 95,
             lines: 95,
           },
+        'src/contexts/analytics/domain/analytics.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts':
+          {
+            statements: 95,
+            branches: 88,
+            functions: 90,
+            lines: 95,
+          },
+        'src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts':
+          {
+            statements: 95,
+            branches: 88,
+            functions: 90,
+            lines: 95,
+          },
+        'src/contexts/analytics/public-api.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        // Import/export flows — user data round-trip integrity.
+        'src/features/options/lib/import-export/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        // AI chat core logic — route parsing, history management.
+        'src/features/ai-chat/lib/**': {
+          statements: 95,
+          branches: 85,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/ai-chat/**': {
           statements: 95,
           branches: 90,

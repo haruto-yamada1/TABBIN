@@ -221,6 +221,14 @@ describe('Firefox IndexedDB persistence smoke contract', () => {
       'bun tools/scripts/firefox-persistence-indexeddb-smoke.ts',
     ])
 
+    expect(
+      scripts?.['test:firefox:prepared-indexeddb-smoke']?.split(' && '),
+    ).toEqual([
+      'bun run verify:firefox-smoke-environment',
+      'bun run build:firefox:indexeddb-smoke-harness',
+      'bun tools/scripts/firefox-persistence-indexeddb-smoke.ts',
+    ])
+
     const ci = readRequired(requiredFiles.ci)
     expect(ci).toContain('bun run test:firefox:indexeddb-smoke')
   })
@@ -275,7 +283,10 @@ describe('Academy Firefox Playwright smoke contract', () => {
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('"expected": 1')
-    expect(result.commandArgs).toEqual(['run', 'test:firefox:indexeddb-smoke'])
+    expect(result.commandArgs).toEqual([
+      'run',
+      'test:firefox:prepared-indexeddb-smoke',
+    ])
   }, 20_000)
 
   it('fails on a nonzero native command even when stdout claims success', () => {

@@ -1,18 +1,16 @@
-import type {
-  SavedTabsAnalyticsMetric,
-  SavedTabsAnalyticsRecord,
-} from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
-import type {
-  AiChartSpec,
-  AiChartType,
-  AiSavedUrlRecord,
-} from '@/features/ai-chat/types'
+import type { AiChartSpec, AiChartType } from '@/types/chart-spec'
 import {
   getLocalDateKey,
   getLocalMonthKey,
   getLocalWeekStartKey,
   isTimestampInLocalDateRange,
 } from '@/utils/localDateTime'
+
+import type {
+  SavedTabsAnalyticsMetric,
+  SavedTabsAnalyticsRecord,
+  SavedTabsInsightRecord as AiSavedUrlRecord,
+} from './analyticsRecords'
 
 type AnalyticsMode = 'both' | 'custom' | 'domain'
 type AnalyticsGroupBy =
@@ -98,10 +96,10 @@ type AnalyticsResult = {
   summary: string
 }
 
-type GenerateAnalyticsResultOptions = {
+export type GenerateAnalyticsResultOptions = {
   messages?: Partial<AnalyticsMessages>
-  now?: number
-  timeZone?: string
+  now: number
+  timeZone: string
 }
 
 type AnalyticsMessages = {
@@ -1009,10 +1007,10 @@ const createModeComparisonChart = (
 const filterAnalyticsRecords = (
   records: AiSavedUrlRecord[],
   query: AnalyticsQueryInput,
-  options: GenerateAnalyticsResultOptions = {},
+  options: GenerateAnalyticsResultOptions,
 ): AiSavedUrlRecord[] => {
   const normalizedQuery = normalizeAnalyticsQuery(query)
-  const now = options.now ?? Date.now()
+  const now = options.now
   const messages = {
     ...DEFAULT_ANALYTICS_MESSAGES,
     ...options.messages,
@@ -1026,9 +1024,7 @@ const filterAnalyticsRecords = (
         customDateRange: normalizedQuery.customDateRange,
         now,
         timeRange: normalizedQuery.timeRange,
-        ...(options.timeZone !== undefined
-          ? { timeZone: options.timeZone }
-          : {}),
+        timeZone: options.timeZone,
       }) &&
       matchesFilters(
         record,
@@ -1041,10 +1037,10 @@ const filterAnalyticsRecords = (
 const generateAnalyticsResult = (
   records: AiSavedUrlRecord[],
   query: AnalyticsQueryInput,
-  options: GenerateAnalyticsResultOptions = {},
+  options: GenerateAnalyticsResultOptions,
 ): AnalyticsResult => {
   const normalizedQuery = normalizeAnalyticsQuery(query)
-  const now = options.now ?? Date.now()
+  const now = options.now
   const messages = {
     ...DEFAULT_ANALYTICS_MESSAGES,
     ...options.messages,

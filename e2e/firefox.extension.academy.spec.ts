@@ -1,6 +1,7 @@
 /* eslint-disable playwright/no-skipped-test -- Firefox Academy smoke is gated by FIREFOX_EXTENSION_SMOKE=1 */
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
+import { promisify } from 'node:util'
 
 import {
   expect,
@@ -16,13 +17,20 @@ test.beforeAll(() => {
 })
 
 test('Firefox Academy verifies read-only screen guides and Japanese keyboard revisit in the real extension DOM', async () => {
-  // Firefox's profile-copy loader does not install the unsigned addon on all
-  // supported builds. Reuse the release smoke's temporary-XPI WebDriver session.
-  const output = execFileSync('bun', ['run', 'test:firefox:indexeddb-smoke'], {
-    cwd: process.cwd(),
-    env: process.env,
-    encoding: 'utf8',
-  })
+  // The smoke job already built and verified the extension. Only the test
+  // harness needs bundling. The native runner starts three Firefox sessions,
+  // including a real restart, so give it its own bounded process deadline.
+  test.setTimeout(120_000)
+  const { stdout: output } = await promisify(execFile)(
+    'bun',
+    ['run', 'test:firefox:prepared-indexeddb-smoke'],
+    {
+      cwd: process.cwd(),
+      env: process.env,
+      encoding: 'utf8',
+      timeout: 110_000,
+    },
+  )
   // The package command prints build logs before the runner's final JSON.
   const result: unknown = JSON.parse(
     output.slice(output.lastIndexOf('\n{') + 1),
