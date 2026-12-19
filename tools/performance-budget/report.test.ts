@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { evaluateSamples } from './report'
+import { evaluateSamples, REQUIRED_CASES, WORK_BUDGETS } from './report'
 import type { BudgetSample } from './report'
 
 function sampleAt(values: BudgetSample[], index: number): BudgetSample {
@@ -240,5 +240,66 @@ describe('evaluateSamples', () => {
         repeat: 0,
       }),
     )
+  })
+})
+
+describe('approved performance matrix', () => {
+  it('retains all fourteen case identities independently of the baseline', () => {
+    expect(REQUIRED_CASES.map(({ id }) => id).toSorted()).toStrictEqual(
+      completeSamples()
+        .map(({ scenario, size, mode }) => [scenario, size, mode].join('/'))
+        .toSorted(),
+    )
+  })
+
+  it('retains the approved work budgets independently of observations', () => {
+    expect(WORK_BUDGETS).toStrictEqual({
+      initial: {
+        domain: {
+          readonlyTransactions: 12,
+          sessionCalls: 12,
+          pageQueries: 2,
+          pendingOperations: 0,
+        },
+        custom: {
+          readonlyTransactions: 37,
+          sessionCalls: 37,
+          pageQueries: 2,
+          pendingOperations: 0,
+        },
+      },
+      search: {
+        domain: {
+          readonlyTransactions: 1,
+        },
+        custom: {
+          readonlyTransactions: 6,
+        },
+      },
+      'category-switch': {
+        domain: {
+          readonlyTransactions: 0,
+          sessionCalls: 0,
+          pageQueries: 0,
+          pendingOperations: 0,
+        },
+        custom: {
+          readonlyTransactions: 0,
+          sessionCalls: 0,
+          pageQueries: 0,
+          pendingOperations: 0,
+        },
+      },
+      'bulk-open': {
+        backgroundTabs: {
+          peakPendingCreates: 5,
+          createdTabs: 'size',
+          opened: 'size',
+          failed: 0,
+          remaining: 'size',
+          pendingOperations: 0,
+        },
+      },
+    })
   })
 })
