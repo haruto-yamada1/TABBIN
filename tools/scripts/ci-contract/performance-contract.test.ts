@@ -205,3 +205,51 @@ describe('validatePerformanceBaseline', () => {
     expect(validatePerformanceBaseline(remeasured)).toEqual([])
   })
 })
+
+describe('effective Playwright performance settings', () => {
+  const errors = (properties: string, before = '') =>
+    validatePerformanceSources(
+      reportSource,
+      `${before}\n${configSource.replace('retries: 0,', properties)}`,
+    ).filter((issue) => issue.code === 'gate-performance-config')
+
+  it.each([
+    'retries: 0, ...unknownConfig, retries: Number(1),',
+    'retries: 0, ...{retries: Number(1)},',
+    'retries: 0, ...{ ...{ retries: dynamic() } },',
+    'retries: 0, ...unknownConfig,',
+    'retries: 0, ...{retries: missing}, ...{name:"budget"},',
+    'retries: 0, ...{retries:1}, ...{workers:1},',
+    'retries: 0, ...{[key]: 1},',
+    'retries: 0, get retries(){return 1},',
+    'retries: 0, retries,',
+  ])('rejects unknown or relaxed final values: %s', (properties) => {
+    expect(errors(properties)).toHaveLength(1)
+  })
+
+  it('respects explicit final properties and transparent spreads', () => {
+    expect(
+      errors(
+        '...defaults, ...{retries: 2}, retries: 0, ...{name:"ok"},',
+        'const defaults = {retries: 1} as const',
+      ),
+    ).toEqual([])
+    expect(errors('retries: 2, ...{retries:0},')).toEqual([])
+  })
+
+  it('rejects project overrides and mutations of config constants', () => {
+    const changed = configSource.replace(
+      "name: 'budget-chromium',",
+      "name: 'budget-chromium', retries: 1,",
+    )
+    expect(validatePerformanceSources(reportSource, changed)).toContainEqual(
+      expect.objectContaining({ code: 'gate-performance-config' }),
+    )
+    expect(
+      errors(
+        '...defaults,',
+        'const defaults = {retries: 0}; defaults.retries = 1',
+      ),
+    ).toHaveLength(1)
+  })
+})

@@ -1,5 +1,6 @@
 import * as ts from '#typescript-parser'
 
+import { parsePlaywrightConfig } from './playwright-test-ignore.ts'
 import { diagnostic, isRecord } from './types.ts'
 import type { Diagnostic } from './types.ts'
 
@@ -530,85 +531,63 @@ const requiredCaseIds = (source: ts.SourceFile): string[] | undefined => {
   return ids
 }
 
-/**
- * オブジェクトリテラルのプロパティを記述順に評価し、key の実効値を返す。
- * 直接指定と spread の双方で後勝ちとし、解決できない spread は
- * fail closed として undefined を返す。
- */
-const effectiveProperty = (
-  properties: ts.NodeArray<ts.ObjectLiteralElementLike>,
-  source: ts.SourceFile,
-  key: string,
-  depth: number,
-): { readonly resolved: boolean; readonly value: unknown } => {
-  let resolved = true
-  let value: unknown
-  for (const item of properties) {
-    if (ts.isSpreadAssignment(item)) {
-      const spread = item.expression
-      let target: ts.ObjectLiteralExpression | undefined
-      if (ts.isObjectLiteralExpression(spread)) {
-        target = spread
-      } else if (ts.isIdentifier(spread)) {
-        target = objectLiteralDeclaration(source, spread.text)
-      }
-      if (!target || depth > 5) {
-        resolved = false
-        continue
-      }
-      const inner = effectiveProperty(target.properties, source, key, depth + 1)
-      if (!inner.resolved) {
-        resolved = false
-      }
-      if (inner.value !== undefined) {
-        value = inner.value
-      }
-      continue
-    }
-    if (
-      ts.isPropertyAssignment(item) &&
-      (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
-      item.name.text === key
-    ) {
-      value = literal(item.initializer, source)
-    }
+// A missing project key inherits the global default. An explicit expression
+// that cannot be evaluated must never fall back to that default.
+const unknownSetting = Symbol('unknown Playwright setting')
+type Settings = ReadonlyMap<string, ts.Expression>
+const settingValue = (
+  value: ts.Expression | undefined,
+  constants: Settings,
+  depth = 0,
+): unknown => {
+  if (!value || depth > 12) {
+    return unknownSetting
   }
-  return { resolved, value }
+  if (
+    ts.isAsExpression(value) ||
+    ts.isSatisfiesExpression(value) ||
+    ts.isParenthesizedExpression(value)
+  ) {
+    return settingValue(value.expression, constants, depth + 1)
+  }
+  if (ts.isIdentifier(value)) {
+    return settingValue(constants.get(value.text), constants, depth + 1)
+  }
+  return primitiveValue(value) ?? unknownSetting
 }
 
-/** トップレベルの const 宣言からオブジェクトリテラル初期化子を探す。 */
-const objectLiteralDeclaration = (
-  source: ts.SourceFile,
-  name: string,
-): ts.ObjectLiteralExpression | undefined => {
-  for (const statement of source.statements) {
-    if (!ts.isVariableStatement(statement)) {
-      continue
+const performanceSettings = new Map<string, number | boolean>([
+  ['workers', 1],
+  ['retries', 0],
+  ['forbidOnly', true],
+  ['fullyParallel', false],
+])
+
+const validPerformanceConfig = (source: string, file: string): boolean => {
+  const parsed = parsePlaywrightConfig(source, file)
+  if (
+    !parsed?.resolved ||
+    !parsed.config ||
+    parsed.ignores.some((value) => value === null || value.length > 0)
+  ) {
+    return false
+  }
+  const { config, projects, constants } = parsed
+  for (const [key, expected] of performanceSettings) {
+    if (settingValue(config.get(key), constants) !== expected) {
+      return false
     }
-    for (const item of statement.declarationList.declarations) {
+    for (const project of projects) {
       if (
-        ts.isIdentifier(item.name) &&
-        item.name.text === name &&
-        item.initializer &&
-        ts.isObjectLiteralExpression(item.initializer)
+        !project ||
+        (project.has(key) &&
+          settingValue(project.get(key), constants) !== expected)
       ) {
-        return item.initializer
+        return false
       }
     }
   }
-  return undefined
-}
-
-const configProperty = (source: ts.SourceFile, key: string): unknown => {
-  const exported = source.statements.find(ts.isExportAssignment)
-  const call = exported?.expression
-  const argument =
-    call && ts.isCallExpression(call) ? call.arguments[0] : undefined
-  if (!argument || !ts.isObjectLiteralExpression(argument)) {
-    return undefined
-  }
-  const effective = effectiveProperty(argument.properties, source, key, 0)
-  return effective.resolved ? effective.value : undefined
+  return true
 }
 
 /** Work 上限とPlaywright設定の弱体化を独立CLIで拒否する。 */
@@ -621,8 +600,6 @@ export const validatePerformanceSources = (
   const work = literal(declaration(reportAst, 'WORK_BUDGETS'), reportAst)
   const caseIds = requiredCaseIds(reportAst)
   const configFile = 'playwright.budget.config.ts'
-  const configAst = parse(configFile, config)
-  const property = (key: string): unknown => configProperty(configAst, key)
   return [
     ...(caseIds &&
     caseIds.length === requiredIds.length &&
@@ -644,10 +621,7 @@ export const validatePerformanceSources = (
             'Approved work limits changed',
           ),
         ]),
-    ...(property('workers') === 1 &&
-    property('retries') === 0 &&
-    property('forbidOnly') === true &&
-    property('fullyParallel') === false
+    ...(validPerformanceConfig(config, configFile)
       ? []
       : [
           diagnostic(

@@ -6,6 +6,7 @@ type Command = {
   readonly run: string
   readonly if?: string
   readonly shell?: string
+  readonly env?: Readonly<Record<string, string>>
 }
 type JobContract = {
   readonly id: string
@@ -14,6 +15,7 @@ type JobContract = {
   readonly needs: readonly string[]
   readonly tolerated: boolean
   readonly commands: readonly Command[]
+  readonly permissions?: Readonly<Record<string, string>>
 }
 
 /** 承認済みの必須実行入口。複数行の環境構築は既存CI auditに委ねる。 */
@@ -144,6 +146,10 @@ const approvedJobs: readonly JobContract[] = [
     commands: [
       {
         run: 'if [[ "$BUILD_RESULT" != success || "$FIREFOX_RESULT" != success ]]; then\n  printf \'::error::Build, Chromium release checks (%s) and native Firefox release checks (%s) must pass.\\n\' "$BUILD_RESULT" "$FIREFOX_RESULT"\n  exit 1\nfi\n',
+        env: {
+          BUILD_RESULT: `\${{ needs.build-artifacts.result }}`,
+          FIREFOX_RESULT: `\${{ needs.firefox-native-release.result }}`,
+        },
       },
     ],
   },
@@ -156,6 +162,9 @@ const approvedJobs: readonly JobContract[] = [
     commands: [
       {
         run: 'test "$COVERAGE_RESULT" = success',
+        env: {
+          COVERAGE_RESULT: `\${{ needs.coverage.result }}`,
+        },
       },
     ],
   },
@@ -342,6 +351,7 @@ const approvedJobs: readonly JobContract[] = [
       'firefox-extension-smoke',
     ],
     tolerated: true,
+    permissions: { contents: 'read', actions: 'read' },
     commands: [
       {
         run: 'bun run verify:toolchain-versions',
@@ -375,6 +385,20 @@ const sameList = (actual: unknown, expected: readonly string[]): boolean => {
   )
 }
 
+const hasEnv = (
+  step: Readonly<Record<string, unknown>>,
+  expected: Readonly<Record<string, string>> | undefined,
+): boolean => {
+  if (expected === undefined) {
+    return true
+  }
+  const env = step.env
+  return (
+    isRecord(env) &&
+    Object.entries(expected).every(([key, value]) => env[key] === value)
+  )
+}
+
 const findStepIndex = (
   values: readonly unknown[],
   command: Command,
@@ -387,7 +411,8 @@ const findStepIndex = (
       step.run === command.run &&
       step.if === command.if &&
       step.shell === command.shell &&
-      step['continue-on-error'] === undefined,
+      step['continue-on-error'] === undefined &&
+      hasEnv(step, command.env),
   )
 
 const checkCommands = (
@@ -409,6 +434,20 @@ const checkCommands = (
   return issues
 }
 
+const samePermissions = (
+  actual: unknown,
+  expected: Readonly<Record<string, string>> | undefined,
+): boolean => {
+  if (expected === undefined) {
+    return actual === undefined
+  }
+  return (
+    isRecord(actual) &&
+    Object.keys(actual).length === Object.keys(expected).length &&
+    Object.entries(expected).every(([key, value]) => actual[key] === value)
+  )
+}
+
 const verifyJob = (expected: JobContract, job: unknown): Diagnostic[] => {
   if (!isRecord(job)) {
     return [issue('gate-job', expected.id)]
@@ -425,28 +464,17 @@ const verifyJob = (expected: JobContract, job: unknown): Diagnostic[] => {
   ) {
     issues.push(issue('gate-job-condition', expected.id))
   }
+  // zizmor の excessive-permissions fixture は workflow 単位の write-all のみで、
+  // job 単位の権限付与 (例: contents: write) を拒否する保証がないため、
+  // 必須 job の permissions はこの契約で直接照合する。
+  if (!samePermissions(job.permissions, expected.permissions)) {
+    issues.push(issue('gate-job-permissions', expected.id))
+  }
   return [
     ...issues,
     ...checkCommands(expected.id, job.steps, expected.commands),
   ]
 }
-
-const aggregateEnv = (
-  job: unknown,
-  command: string,
-  expected: Readonly<Record<string, string>>,
-): boolean =>
-  isRecord(job) &&
-  Array.isArray(job.steps) &&
-  job.steps.some(
-    (step: unknown) =>
-      isRecord(step) &&
-      step.run === command &&
-      isRecord(step.env) &&
-      Object.entries(expected).every(
-        ([key, value]) => isRecord(step.env) && step.env[key] === value,
-      ),
-  )
 
 /** YAML の job/step を構造で照合し、required check の失敗伝播も検査する。 */
 export const validateRequiredWorkflow = (
@@ -455,27 +483,16 @@ export const validateRequiredWorkflow = (
   const issues = approvedJobs.flatMap((expected) =>
     verifyJob(expected, jobs[expected.id]),
   )
+  // 失敗伝播 env (COVERAGE_RESULT / BUILD_RESULT / FIREFOX_RESULT) は
+  // approvedJobs の Command.env として、run / if / shell / continue-on-error と
+  // 同一 step で照合する (checkCommands)。別 step の env では受理しない。
   if (
-    !aggregateEnv(jobs['run-tests'], 'test "$COVERAGE_RESULT" = success', {
-      COVERAGE_RESULT: `\${{ needs.coverage.result }}`,
-    }) ||
     !sameList(
       isRecord(jobs['run-tests']) ? jobs['run-tests'].needs : undefined,
       ['coverage'],
     )
   ) {
     issues.push(issue('gate-failure-propagation', 'run-tests'))
-  }
-  const buildCommand = approvedJobs.find(({ id }) => id === 'verify-build')
-    ?.commands[0]?.run
-  if (
-    buildCommand === undefined ||
-    !aggregateEnv(jobs['verify-build'], buildCommand, {
-      BUILD_RESULT: `\${{ needs.build-artifacts.result }}`,
-      FIREFOX_RESULT: `\${{ needs.firefox-native-release.result }}`,
-    })
-  ) {
-    issues.push(issue('gate-failure-propagation', 'verify-build'))
   }
   return issues
 }

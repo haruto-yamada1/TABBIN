@@ -264,6 +264,332 @@ void describe('independent Vitest CI contract', () => {
     )
   })
 
+  void it('rejects a story glob that only remains in a comment at the actual CLI', () => {
+    editFile(
+      root,
+      '.storybook/main.ts',
+      (source) =>
+        source.replace(
+          "    '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+          "    // '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',",
+        ),
+      () => assertFailure(runContract(root), '[gate-storybook]'),
+    )
+  })
+
+  void it('rejects aggregate env split across steps and job permission grants at the actual CLI', () => {
+    const file = '.github/workflows/ci.yml'
+    // 実行 step の env を誤値にし、正しい env は if: false の別 step にだけ置く。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+          [
+            '      - name: Require the complete covered suite to pass',
+            '        env:',
+            '          COVERAGE_RESULT: success',
+            '        run: test "$COVERAGE_RESULT" = success',
+            '      - name: Decoy aggregation step',
+            '        if: false',
+            '        env:',
+            `          COVERAGE_RESULT: \${{ needs.coverage.result }}`,
+            '        run: test "$COVERAGE_RESULT" = success',
+          ].join('\n'),
+        ),
+      () => assertFailure(runContract(root), '[gate-required-step]'),
+    )
+    // 必須 job への job 単位の書込み権限付与を拒否する。
+    editFile(
+      root,
+      file,
+      (source) =>
+        source.replace(
+          '      contents: read\n      # Read only retained normalized artifacts',
+          '      contents: write\n      # Read only retained normalized artifacts',
+        ),
+      () => assertFailure(runContract(root), '[gate-job-permissions]'),
+    )
+  })
+
+  void it('rejects Academy and release targets dropped from the inventory at the actual CLI', () => {
+    const drop = (file: string, diagnostic: string): void => {
+      const target = path.join(root, file)
+      rmSync(target)
+      try {
+        assertFailure(runContract(root), diagnostic)
+      } finally {
+        writeFileSync(target, '')
+      }
+    }
+    drop('e2e/academy-ui.extension.spec.ts', '[gate-playwright-academy]')
+    drop('e2e/options.extension.spec.ts', '[gate-playwright-release]')
+  })
+
+  void it('rejects exported overrides and testIgnore exclusions at the actual CLI', () => {
+    // defaults の承認値を export 側で上書きすると、実効対象が変わる。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace("  testMatch: '**/academy-*.extension.spec.ts',\n", '')
+          .replace(
+            'export default defineConfig({',
+            [
+              'const defaults = {',
+              "  testDir: './e2e',",
+              "  testMatch: '**/academy-*.extension.spec.ts',",
+              '}',
+              'export default defineConfig({',
+              '  ...defaults,',
+              "  testMatch: '**/academy-fixtures.extension.spec.ts',",
+            ].join('\n'),
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    // testIgnore で必須対象を1件だけ除外しても拒否する。
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          "  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: '**/academy-ui.extension.spec.ts',",
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+  })
+
+  void it('resolves and fails closed for testIgnore values at the actual CLI', () => {
+    const reject = (declarations: string, expression: string): void => {
+      editFile(
+        root,
+        'playwright.academy.config.ts',
+        (source) =>
+          source
+            .replace(
+              'export default defineConfig({',
+              declarations === ''
+                ? 'export default defineConfig({'
+                : `${declarations}\nexport default defineConfig({`,
+            )
+            .replace(
+              "  testMatch: '**/academy-*.extension.spec.ts',",
+              `  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: ${expression},`,
+            ),
+        () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+      )
+    }
+
+    reject(
+      "const ignoredPatterns = ['**/academy-ui.extension.spec.ts']",
+      'ignoredPatterns',
+    )
+    reject('', '[/academy-ui[.]extension[.]spec[.]ts/]')
+    reject('', "'**/academy-{ui,practice}.extension.spec.ts'")
+    reject(
+      [
+        'const firstPatterns = [/academy-ui[.]extension[.]spec[.]ts/]',
+        "const secondPatterns = [...firstPatterns, '**/academy-progress.extension.spec.ts']",
+        'const ignoredPatterns = [...secondPatterns]',
+      ].join('\n'),
+      'ignoredPatterns',
+    )
+    reject('', 'missingPatterns')
+    reject('', 'process.env.CI_TEST_IGNORE')
+    reject('', "new RegExp('^/.*academy-ui[.]extension[.]spec[.]ts')")
+    reject('', "'**/ACADEMY-UI.EXTENSION.SPEC.TS'")
+    reject(
+      [
+        'const ignoredPatterns: (string | RegExp)[] = []',
+        "ignoredPatterns.push('**/academy-ui.extension.spec.ts')",
+      ].join('\n'),
+      'ignoredPatterns',
+    )
+    reject(
+      [
+        'const ignoredPatterns: (string | RegExp)[] = []',
+        "ignoredPatterns['push']('**/academy-ui.extension.spec.ts')",
+      ].join('\n'),
+      'ignoredPatterns',
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace(
+            'export default defineConfig({',
+            "const ignoreKey = 'testIgnore'\nexport default defineConfig({",
+          )
+          .replace(
+            "  testMatch: '**/academy-*.extension.spec.ts',",
+            "  testMatch: '**/academy-*.extension.spec.ts',\n  [ignoreKey]: '**/academy-ui.extension.spec.ts',",
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) => {
+        const exportStart = source.indexOf('export default defineConfig({')
+        return (
+          source.slice(0, exportStart) +
+          [
+            "const defaults = { testDir: './e2e', testMatch: '**/not-academy-*.extension.spec.ts' }",
+            'function nestedScope() {',
+            "  const defaults = { testDir: './e2e', testMatch: '**/academy-*.extension.spec.ts' }",
+            '  return defaults',
+            '}',
+            'export default defineConfig({ ...defaults })',
+          ].join('\n')
+        )
+      },
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          String.raw`  testMatch: '**/academy-*.extension.spec.ts',
+  'test\u0049gnore': '**/academy-ui.extension.spec.ts',`,
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace(
+            'export default defineConfig({',
+            String.raw`const projectConfig = {}
+projectConfig.testIgnore = '**/academy-ui.extension.spec.ts'
+export default defineConfig({`,
+          )
+          .replace(
+            "  projects: [{ name: 'academy-chromium', use: devices['Desktop Chrome'] }],",
+            '  projects: [projectConfig],',
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace(
+            'export default defineConfig({',
+            "const projectConfig = { testIgnore: [] }\nprojectConfig.testIgnore.push('**/academy-ui.extension.spec.ts')\nexport default defineConfig({",
+          )
+          .replace(
+            "  projects: [{ name: 'academy-chromium', use: devices['Desktop Chrome'] }],",
+            '  projects: [projectConfig],',
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  projects: [{ name: 'academy-chromium', use: devices['Desktop Chrome'] }],",
+          "  projects: [{ name: 'academy-chromium', use: devices['Desktop Chrome'], testIgnore: '**/academy-ui.extension.spec.ts' }],",
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    editFile(
+      root,
+      'playwright.release.config.ts',
+      (source) =>
+        source.replace(
+          "      name: 'release-chromium',",
+          "      name: 'release-chromium',\n      testIgnore: '**/options.extension.spec.ts',",
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-release]'),
+    )
+    editFile(
+      root,
+      'playwright.release.config.ts',
+      (source) =>
+        source
+          .replace(
+            'export default defineConfig({',
+            "const hiddenProjects = [{ testIgnore: '**/options.extension.spec.ts' }]\nexport default defineConfig({",
+          )
+          .replace('  projects: [', '  projects: hiddenProjects,'),
+      () => {
+        const result = runContract(root)
+        assertFailure(result, '[gate-playwright-release]')
+        assert.ok(
+          result.output.includes(
+            'Unable to safely resolve Playwright projects',
+          ),
+        )
+      },
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          `  testMatch: '**/academy-*.extension.spec.ts',\n  'test\u0049gnore': '**/academy-ui.extension.spec.ts',`,
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source
+          .replace(
+            'export default defineConfig({',
+            `const projectConfig = {}\nprojectConfig.testIgnore = '**/academy-ui.extension.spec.ts'\nexport default defineConfig({`,
+          )
+          .replace(
+            "  projects: [{ name: 'academy-chromium', use: devices['Desktop Chrome'] }],",
+            '  projects: [projectConfig],',
+          ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    const absolutePattern = `^${root}/e2e/academy-ui[.]extension[.]spec[.]ts$`
+    const absoluteRegExp = `new RegExp(${JSON.stringify(absolutePattern)})`
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          `  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: ${absoluteRegExp},`,
+        ),
+      () => assertFailure(runContract(root), '[gate-playwright-academy]'),
+    )
+    reject('', "new RegExp('[')")
+
+    editFile(
+      root,
+      'playwright.academy.config.ts',
+      (source) =>
+        source.replace(
+          "  testMatch: '**/academy-*.extension.spec.ts',",
+          `  testMatch: '**/academy-*.extension.spec.ts',\n  testIgnore: '**/not-required/**',`,
+        ),
+      () => assertSuccess(runContract(root)),
+    )
+  })
+
   void it('rejects fixed-path targets dropped after a Context migration at the actual CLI', () => {
     // G7: writer inventory の配線が quality:check から外れる。
     editFile(
@@ -326,6 +652,13 @@ void describe('independent Vitest CI contract', () => {
       root,
       'playwright.budget.config.ts',
       (source) => source.replace('retries: 0', 'retries: 1'),
+      () => assertFailure(runContract(root), '[gate-performance-config]'),
+    )
+    editFile(
+      root,
+      'playwright.budget.config.ts',
+      (source) =>
+        source.replace('retries: 0', 'retries: 0, ...{ retries: Number(1) }'),
       () => assertFailure(runContract(root), '[gate-performance-config]'),
     )
     editFile(
