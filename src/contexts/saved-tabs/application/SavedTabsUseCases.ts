@@ -314,6 +314,94 @@ export type SavedTabsQueryCapability = Pick<
   | 'loadTabGroupsWithUrls'
 >
 
+/** カテゴリ操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsCategoryCapability = Pick<
+  SavedTabsUseCases,
+  | 'addDomainToParentCategory'
+  | 'assignDomainToCategory'
+  | 'createParentCategory'
+  | 'deleteParentCategory'
+  | 'moveDomainBetweenCategories'
+  | 'removeDomainFromParentCategory'
+  | 'removeDomainsFromParentCategories'
+  | 'removeSubCategoryFromTabGroups'
+  | 'renameParentCategory'
+  | 'reorderDomainsInCategory'
+  | 'reorderParentCategories'
+  | 'setCategoryKeywords'
+  | 'syncCategoryAssignments'
+>
+
+/** プロジェクト操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsProjectCapability = Pick<
+  SavedTabsUseCases,
+  | 'addCategoryToCustomProject'
+  | 'addUrlToCustomProject'
+  | 'createCustomProject'
+  | 'deleteCustomProject'
+  | 'getCustomProjectOrder'
+  | 'getCustomProjectRaws'
+  | 'getCustomProjectUndoSnapshot'
+  | 'getCustomProjects'
+  | 'getProjectSearchUrls'
+  | 'getProjectUrls'
+  | 'moveUrlBetweenCustomProjects'
+  | 'removeCategoryFromCustomProject'
+  | 'removeUrlFromCustomProject'
+  | 'removeUrlsFromCustomProject'
+  | 'renameCustomProjectCategory'
+  | 'reorderCustomProjectUrls'
+  | 'restoreCustomProjectsSnapshot'
+  | 'saveCustomProjectOrder'
+  | 'saveCustomProjects'
+  | 'setCustomProjectUrlCategory'
+  | 'updateCustomProjectCategoryOrder'
+  | 'updateCustomProjectKeywords'
+  | 'updateCustomProjectName'
+>
+
+/** 保存 URL の開閉と復元だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsOpeningCapability = Pick<
+  SavedTabsUseCases,
+  | 'openAllSavedUrls'
+  | 'openSavedUrl'
+  | 'restoreOpenedUrlsSnapshot'
+  | 'restoreOpenedUrlsSnapshotView'
+>
+
+/**
+ * 検索 capability。`semanticSearch` は optional feature として明示し、
+ * 未提供時は呼び出し側が可用性を判定する。
+ */
+export type SavedTabsSearchCapability = Pick<
+  SavedTabsUseCases,
+  'getProjectSearchUrls'
+> & {
+  readonly semanticSearch?: SavedTabsUseCases['semanticSearch']
+}
+
+export type OpeningActions = Pick<
+  SavedTabsOpeningCapability,
+  'openSavedUrl' | 'openAllSavedUrls' | 'restoreOpenedUrlsSnapshotView'
+> &
+  Pick<
+    SavedTabsQueryCapability,
+    'buildSavedTabsSnapshot' | 'findUrlRecordByUrl'
+  >
+
+/** A structural Pick alone still exposes the original object at runtime. */
+export const selectSavedTabsActions = (useCases: SavedTabsUseCases) => ({
+  categorySync: { syncCategoryAssignments: useCases.syncCategoryAssignments },
+  opening: {
+    buildSavedTabsSnapshot: useCases.buildSavedTabsSnapshot,
+    findUrlRecordByUrl: useCases.findUrlRecordByUrl,
+    openSavedUrl: useCases.openSavedUrl,
+    openAllSavedUrls: useCases.openAllSavedUrls,
+    restoreOpenedUrlsSnapshotView: useCases.restoreOpenedUrlsSnapshotView,
+  } satisfies OpeningActions,
+  projectSearch: { getProjectSearchUrls: useCases.getProjectSearchUrls },
+})
+
 type OperationPolicy =
   | 'query'
   | 'atomic-command'

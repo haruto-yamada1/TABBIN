@@ -15,57 +15,14 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
-import type {
-  SavedTabsCustomProjectDto as CustomProject,
-  SavedTabsTabGroupDto as TabGroup,
-  SavedTabsUserSettingsDto as UserSettingsDto,
-} from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import type {
-  AddCategoryToCustomProjectUseCase,
-  AddUrlToCustomProjectUseCase,
-  CreateCustomProjectUseCase,
-  DeleteCustomProjectUseCase,
-  GetCustomProjectOrderQuery,
-  GetCustomProjectRawsQuery,
-  GetCustomProjectsQuery,
-  GetCustomProjectUndoSnapshotQuery,
-  RemoveCategoryFromCustomProjectUseCase,
-  RemoveUrlFromCustomProjectUseCase,
-  RemoveUrlsFromCustomProjectUseCase,
-  RenameCustomProjectCategoryUseCase,
-  ReorderCustomProjectUrlsUseCase,
-  RestoreCustomProjectsSnapshotUseCase,
-  SaveCustomProjectOrderUseCase,
-  SetCustomProjectUrlCategoryUseCase,
-  UpdateCustomProjectCategoryOrderUseCase,
-  UpdateCustomProjectKeywordsUseCase,
-  UpdateCustomProjectNameUseCase,
+  UseProjectManagementDeps,
   UseProjectManagementReturn,
 } from './projectManagementDefaults'
-import {
-  asyncNoopAddCategoryToCustomProject,
-  asyncNoopAddUrlToCustomProject,
-  asyncNoopCreate,
-  asyncNoopDelete,
-  asyncNoopGetCustomProjectOrder,
-  asyncNoopGetCustomProjectRaws,
-  asyncNoopGetCustomProjects,
-  asyncNoopGetCustomProjectUndoSnapshot,
-  asyncNoopRemoveCategoryFromCustomProject,
-  asyncNoopRemoveUrlFromCustomProject,
-  asyncNoopRemoveUrlsFromCustomProject,
-  asyncNoopRename,
-  asyncNoopRenameCustomProjectCategory,
-  asyncNoopReorderCustomProjectUrls,
-  asyncNoopRestore,
-  asyncNoopSaveOrder,
-  asyncNoopSetCustomProjectUrlCategory,
-  asyncNoopUpdateCustomProjectCategoryOrder,
-  asyncNoopUpdateCustomProjectKeywords,
-  toRawStorageCustomProject,
-} from './projectManagementDefaults'
+import { toRawStorageCustomProject } from './projectManagementDefaults'
 import { useProjectCategoryHandlers } from './useProjectCategoryHandlers'
 import { useProjectCrudHandlers } from './useProjectCrudHandlers'
 import { useProjectManagementRefs } from './useProjectManagementRefs'
@@ -100,55 +57,14 @@ import { useProjectManagementRefs } from './useProjectManagementRefs'
  * 層から完全に撤去した (受け入れ条件「useProjectManagement へ渡す
  * CustomProject 依存が use-case / query 中心になっている」)。
  *
- * @param getCustomProjectsQuery - `CustomProject` 一覧 query
- * @param getCustomProjectOrderQuery - 表示順 query
- * @param getCustomProjectUndoSnapshotQuery - undo 用途 snapshot query
- * @param getCustomProjectRawsQuery - rich フィールド付き raw snapshot query
- * @param _tabGroups - 現在のタブグループ一覧（ドメインモードのデータ）
- * @param _settings - ユーザー設定（将来の拡張用）
- * @param initialViewMode - 初期表示モード
- * @param createCustomProjectUseCase - プロジェクト作成 use-case
- * @param deleteCustomProjectUseCase - プロジェクト削除 use-case
- * @param updateCustomProjectNameUseCase - プロジェクト名変更 use-case
- * @param saveCustomProjectOrderUseCase - 表示順保存 use-case
- * @param restoreCustomProjectsSnapshotUseCase - undo 復元 use-case
- * @param addUrlToCustomProjectUseCase - プロジェクト URL 追加 use-case
- * @param removeUrlFromCustomProjectUseCase - プロジェクト URL 削除 use-case
- * @param removeUrlsFromCustomProjectUseCase - プロジェクト URL 一括削除 use-case
- * @param setCustomProjectUrlCategoryUseCase - プロジェクト URL カテゴリ設定 use-case
- * @param updateCustomProjectCategoryOrderUseCase - カテゴリ順序更新 use-case
- * @param reorderCustomProjectUrlsUseCase - URL 順序更新 use-case
- * @param renameCustomProjectCategoryUseCase - カテゴリ名変更 use-case
- * @param updateCustomProjectKeywordsUseCase - キーワード更新 use-case
- * @param addCategoryToCustomProjectUseCase - カテゴリ追加 use-case (issue #540)
- * @param removeCategoryFromCustomProjectUseCase - カテゴリ削除 use-case (issue #540)
+ * @param deps - プロジェクト capability と初期表示モードの名前付き依存。
+ * 必須 operation は型で必須とし、未注入時に落ちる default は置かない (#1203)。
  * @returns UseProjectManagementReturn
  */
-// eslint-disable-next-line eslint/max-params, eslint/complexity -- presentation 入口でフック引数を束ねるため
-const useProjectManagement = (
-  getCustomProjectsQuery: GetCustomProjectsQuery = asyncNoopGetCustomProjects,
-  getCustomProjectOrderQuery: GetCustomProjectOrderQuery = asyncNoopGetCustomProjectOrder,
-  getCustomProjectUndoSnapshotQuery: GetCustomProjectUndoSnapshotQuery = asyncNoopGetCustomProjectUndoSnapshot,
-  getCustomProjectRawsQuery: GetCustomProjectRawsQuery = asyncNoopGetCustomProjectRaws,
-  _tabGroups: TabGroup[] = [],
-  _settings?: UserSettingsDto,
-  initialViewMode?: ViewMode,
-  createCustomProjectUseCase: CreateCustomProjectUseCase = asyncNoopCreate,
-  deleteCustomProjectUseCase: DeleteCustomProjectUseCase = asyncNoopDelete,
-  updateCustomProjectNameUseCase: UpdateCustomProjectNameUseCase = asyncNoopRename,
-  saveCustomProjectOrderUseCase: SaveCustomProjectOrderUseCase = asyncNoopSaveOrder,
-  restoreCustomProjectsSnapshotUseCase: RestoreCustomProjectsSnapshotUseCase = asyncNoopRestore,
-  addUrlToCustomProjectUseCase: AddUrlToCustomProjectUseCase = asyncNoopAddUrlToCustomProject,
-  removeUrlFromCustomProjectUseCase: RemoveUrlFromCustomProjectUseCase = asyncNoopRemoveUrlFromCustomProject,
-  removeUrlsFromCustomProjectUseCase: RemoveUrlsFromCustomProjectUseCase = asyncNoopRemoveUrlsFromCustomProject,
-  setCustomProjectUrlCategoryUseCase: SetCustomProjectUrlCategoryUseCase = asyncNoopSetCustomProjectUrlCategory,
-  updateCustomProjectCategoryOrderUseCase: UpdateCustomProjectCategoryOrderUseCase = asyncNoopUpdateCustomProjectCategoryOrder,
-  reorderCustomProjectUrlsUseCase: ReorderCustomProjectUrlsUseCase = asyncNoopReorderCustomProjectUrls,
-  renameCustomProjectCategoryUseCase: RenameCustomProjectCategoryUseCase = asyncNoopRenameCustomProjectCategory,
-  updateCustomProjectKeywordsUseCase: UpdateCustomProjectKeywordsUseCase = asyncNoopUpdateCustomProjectKeywords,
-  addCategoryToCustomProjectUseCase: AddCategoryToCustomProjectUseCase = asyncNoopAddCategoryToCustomProject,
-  removeCategoryFromCustomProjectUseCase: RemoveCategoryFromCustomProjectUseCase = asyncNoopRemoveCategoryFromCustomProject,
-): UseProjectManagementReturn => {
+const useProjectManagement = ({
+  useCases,
+  initialViewMode,
+}: UseProjectManagementDeps): UseProjectManagementReturn => {
   const { t } = useI18n()
   const [customProjects, setCustomProjects] = useState<CustomProject[]>([])
   const [viewMode, setViewMode] = useState<ViewMode>(
@@ -158,26 +74,7 @@ const useProjectManagement = (
   const viewModeRef = useRef<ViewMode>(initialViewMode ?? 'domain')
   const creatingProjectNamesRef = useRef<Set<string>>(new Set())
 
-  const refs = useProjectManagementRefs(
-    getCustomProjectOrderQuery,
-    getCustomProjectUndoSnapshotQuery,
-    getCustomProjectRawsQuery,
-    createCustomProjectUseCase,
-    deleteCustomProjectUseCase,
-    updateCustomProjectNameUseCase,
-    saveCustomProjectOrderUseCase,
-    restoreCustomProjectsSnapshotUseCase,
-    addUrlToCustomProjectUseCase,
-    removeUrlFromCustomProjectUseCase,
-    removeUrlsFromCustomProjectUseCase,
-    setCustomProjectUrlCategoryUseCase,
-    updateCustomProjectCategoryOrderUseCase,
-    reorderCustomProjectUrlsUseCase,
-    renameCustomProjectCategoryUseCase,
-    updateCustomProjectKeywordsUseCase,
-    addCategoryToCustomProjectUseCase,
-    removeCategoryFromCustomProjectUseCase,
-  )
+  const refs = useProjectManagementRefs(useCases)
 
   useEffect(() => {
     customProjectsRef.current = customProjects
