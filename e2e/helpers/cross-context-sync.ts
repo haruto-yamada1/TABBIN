@@ -30,65 +30,67 @@ declare global {
 }
 
 // Keep native transport and committed data; disturb delivery only in this page.
-export const holdPersistenceNotifications = async (page: Page) => {
-  await page.addInitScript(() => {
-    const NativeChannel = BroadcastChannel
-    const pending: (() => void)[] = []
-    const relevantRevisions: number[] = []
-    let holding = true
-    Object.assign(globalThis, {
-      BroadcastChannel: class extends NativeChannel {
-        override addEventListener(
-          type: string,
-          listener: EventListenerOrEventListenerObject | null,
-          options?: AddEventListenerOptions | boolean,
-        ) {
-          super.addEventListener(
-            type,
-            (event) => {
-              const deliver = () => {
-                if (typeof listener === 'function') {
-                  listener.call(this, event)
-                } else {
-                  listener?.handleEvent(event)
-                }
-              }
-              if (holding && this.name === 'tabbin:persistence-change:v1') {
-                const data: unknown =
-                  event instanceof MessageEvent ? event.data : undefined
-                if (
-                  typeof data === 'object' &&
-                  data !== null &&
-                  'revision' in data &&
-                  typeof data.revision === 'number' &&
-                  'scopes' in data &&
-                  Array.isArray(data.scopes) &&
-                  data.scopes.includes('urls')
-                ) {
-                  relevantRevisions.push(data.revision)
-                }
-                pending.push(deliver)
+export const interceptNotifications = () => {
+  const NativeChannel = BroadcastChannel
+  const pending: (() => void)[] = []
+  const relevantRevisions: number[] = []
+  let holding = true
+  Object.assign(globalThis, {
+    BroadcastChannel: class extends NativeChannel {
+      override addEventListener(
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: AddEventListenerOptions | boolean,
+      ) {
+        super.addEventListener(
+          type,
+          (event) => {
+            const deliver = () => {
+              if (typeof listener === 'function') {
+                listener.call(this, event)
               } else {
-                deliver()
+                listener?.handleEvent(event)
               }
-            },
-            options,
-          )
-        }
-      },
-    })
-    window.__syncNotifications = {
-      deliverReversedTwice: () => {
-        holding = false
-        for (const deliver of pending.splice(0).toReversed()) {
-          deliver()
-          deliver()
-        }
-      },
-      queued: () => pending.length,
-      relevantRevisions: () => [...relevantRevisions],
-    }
+            }
+            if (holding && this.name === 'tabbin:persistence-change:v1') {
+              const data: unknown =
+                event instanceof MessageEvent ? event.data : undefined
+              if (
+                typeof data === 'object' &&
+                data !== null &&
+                'revision' in data &&
+                typeof data.revision === 'number' &&
+                'scopes' in data &&
+                Array.isArray(data.scopes) &&
+                data.scopes.includes('urls')
+              ) {
+                relevantRevisions.push(data.revision)
+              }
+              pending.push(deliver)
+            } else {
+              deliver()
+            }
+          },
+          options,
+        )
+      }
+    },
   })
+  window.__syncNotifications = {
+    deliverReversedTwice: () => {
+      holding = false
+      for (const deliver of pending.splice(0).toReversed()) {
+        deliver()
+        deliver()
+      }
+    },
+    queued: () => pending.length,
+    relevantRevisions: () => [...relevantRevisions],
+  }
+}
+
+export const holdPersistenceNotifications = async (page: Page) => {
+  await page.addInitScript(interceptNotifications)
 }
 
 export const verifyMissedNotificationRecovery = async (
@@ -112,7 +114,7 @@ export const verifyMissedNotificationRecovery = async (
       })
       return response
     }),
-  ).toEqual({ status: 'removed' })
+  ).toEqual({ status: 'removed', removedCount: 1 })
   await expect
     .poll(async () =>
       domain.evaluate(() => window.__syncNotifications.queued()),
@@ -130,15 +132,9 @@ export const verifyMissedNotificationRecovery = async (
   return domain
 }
 
-// Run the same real extension UI contract on Chrome and Firefox.
-export const verifyCrossContextSync = async (
-  context: BrowserContext,
-  options: Page,
-  appUrl: string,
-  delivery: 'normal' | 'reversed' = 'normal',
-) => {
+export const createSyncFixture = () => {
   const fixture = createExamplePersistenceFixture(1)
-  await seedSavedTabsFixture(options, {
+  return {
     persistence: {
       ...fixture,
       collections: [
@@ -163,7 +159,42 @@ export const verifyCrossContextSync = async (
       ],
     },
     storage: createBaseSeed(),
-  })
+  }
+}
+
+export const importedSyncFixture = (
+  backup: ReturnType<typeof BackupEnvelopeV2Schema.parse>,
+) => ({
+  ...backup,
+  data: {
+    ...backup.data,
+    savedTabs: {
+      ...backup.data.savedTabs,
+      urls: backup.data.savedTabs.urls.map((url) => ({
+        ...url,
+        title: 'Imported Home',
+      })),
+      groups: backup.data.savedTabs.groups.map((group) => ({
+        ...group,
+        name: 'After category',
+      })),
+      collections: backup.data.savedTabs.collections.map((collection) =>
+        collection.definition.type === 'custom'
+          ? { ...collection, name: 'Imported project' }
+          : collection,
+      ),
+    },
+  },
+})
+
+// Run the same real extension UI contract on Chrome and Firefox.
+export const verifyCrossContextSync = async (
+  context: BrowserContext,
+  options: Page,
+  appUrl: string,
+  delivery: 'normal' | 'reversed' = 'normal',
+) => {
+  await seedSavedTabsFixture(options, createSyncFixture())
   await options.goto(`${appUrl}#/options`)
   await options.evaluate(() => {
     window.__syncEvents = []
@@ -188,28 +219,7 @@ export const verifyCrossContextSync = async (
   const backup = BackupEnvelopeV2Schema.parse(
     JSON.parse(await readFile(await (await download).path(), 'utf8')),
   )
-  const importedBackup = {
-    ...backup,
-    data: {
-      ...backup.data,
-      savedTabs: {
-        ...backup.data.savedTabs,
-        urls: backup.data.savedTabs.urls.map((url) => ({
-          ...url,
-          title: 'Imported Home',
-        })),
-        groups: backup.data.savedTabs.groups.map((group) => ({
-          ...group,
-          name: 'After category',
-        })),
-        collections: backup.data.savedTabs.collections.map((collection) =>
-          collection.definition.type === 'custom'
-            ? { ...collection, name: 'Imported project' }
-            : collection,
-        ),
-      },
-    },
-  }
+  const importedBackup = importedSyncFixture(backup)
 
   expect(
     await options.evaluate(async () => {
@@ -219,7 +229,7 @@ export const verifyCrossContextSync = async (
       })
       return response
     }),
-  ).toEqual({ status: 'removed' })
+  ).toEqual({ status: 'removed', removedCount: 1 })
   const deleted = await readPersistenceV2SavedTabsSnapshot(options)
   if (delivery === 'normal') {
     await expect(domain.getByText('Example Home', { exact: true })).toBeHidden()

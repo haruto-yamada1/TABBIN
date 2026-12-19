@@ -60,9 +60,19 @@ Playwright Firefox で実際に Firefox artifact を profile に install し、�
 - CI は `.github/workflows/ci.yml` の `firefox-extension-smoke` job が `workflow_dispatch` で発火する。push / pull_request では走らない。nightly cron での自動実行は follow-up issue で整備する。
 
 一時 XPI を使った起動検査は配布用署名の検証とは別に扱う。
-Playwright の Page を使用するほかの操作テストには、未署名の展開済み
-拡張機能の読み込みと `moz-extension:` の自動操作に対応した実行環境が
-引き続き必要。起動検査だけでこれらのテストの成功とは判定しない。
+Playwright はテストの実行・結果集計を担当する。拡張機能の画面操作には
+geckodriver の WebDriver コマンドを使う。展開版をプロファイルに配置して
+`extensions.json` を待つ方式は使用しない。WebDriver は localhost の
+一時ポートを使い、プロファイルとダウンロード先をテストごとに分離する。
+
+- 実タブ・キーボード・選択・検索・履歴・保存日時・画面間同期も、同じ一時
+  インストールで検証する。外部タブの遷移はループバックの HTTP サーバーで
+  再現し、実際の URL とフラグメント、永続化内容を確認する。
+- 検索の計測は Chromium と同じデータ・入力イベント・描画・IndexedDB
+  の観測処理を使う。入力の信頼性と DOM の変化を検証する。
+- 変更通知の逆順配信とタブ照会回数を制御する場合のみ、テスト用にコピーした
+  XPI の app.html からアプリ起動前に観測スクリプトを読み込む。配布用の
+  JS、manifest、CSP は変更しない。
 
 ### Phase 3 — UI / storage smoke + Chrome-only API 静的検出
 
@@ -87,8 +97,11 @@ Phase 3 は Phase 2 の helper を前提に UI と storage read/write の煙を�
 Phase 2 helper が取り出した UUID を使い、TABBIN の「options 画面」「saved-tabs 画面」「storage read/write contract」を verify する smoke を足す。
 
 - `e2e/firefox.extension.ui-smoke.spec.ts` が `moz-extension://UUID/options.html`、`moz-extension://UUID/app.html#/saved-tabs` を WebDriver で開き、title が非空になることで React mount / artifact 完整性を検証する。
-- storage contract は extension page 上で `chrome.storage.local` を経由して `set / get / clear` の round-trip を `page.evaluate` で呼び出し、`{ kind: 'ok', value: 'written' }` を assert する。`chrome.storage.local` は TABBIN が production で使う polyfill alias と同一の code path。
-- 既知の runtime smoke は Phase 2 と同様に dev / Unbranded build または AMO 署名済み XPI が必要(Phase 2 注意欄と同条件)。CI では `FIREFOX_EXTENSION_SMOKE=1` gate で skip 設計。
+- ストレージは Firefox のコールバック形式の `chrome.storage.local` と
+  Promise 形式の `browser.storage.local` の両方で、同じ値の書き込み・
+  読み取り・消去を検証する。
+- `FIREFOX_EXTENSION_SMOKE=1 bun run test:firefox:smoke` で全件を確認する。
+  Firefox と geckodriver のパス指定は CI の手動ジョブと共通。
 
 ### Phase 4 — IndexedDB fresh / restart smoke
 
