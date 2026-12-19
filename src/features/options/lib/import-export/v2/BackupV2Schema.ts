@@ -1,8 +1,6 @@
 import { z } from 'zod'
 
 import type {
-  PersistenceJsonRecord,
-  PersistenceMessageRecord,
   PersistenceV2Collection,
   PersistenceV2CollectionCategory,
   PersistenceV2CollectionGroup,
@@ -174,20 +172,18 @@ export const PersistenceV2SnapshotSchema: z.ZodType<PersistenceV2Snapshot> =
     urls: z.array(PersistenceV2UrlSchema),
   })
 
-export const PersistenceJsonRecordSchema: z.ZodType<PersistenceJsonRecord> =
-  z.strictObject({
-    id: z.string(),
-    updatedAt: BackupV2EpochMillisecondsSchema,
-    value: jsonValueSchema,
-  })
+export const PersistenceJsonRecordSchema = z.strictObject({
+  id: z.string(),
+  updatedAt: BackupV2EpochMillisecondsSchema,
+  value: jsonValueSchema,
+})
 
-export const PersistenceMessageRecordSchema: z.ZodType<PersistenceMessageRecord> =
-  z.strictObject({
-    conversationId: z.string(),
-    createdAt: BackupV2EpochMillisecondsSchema,
-    id: z.string(),
-    value: jsonValueSchema,
-  })
+export const PersistenceMessageRecordSchema = z.strictObject({
+  conversationId: z.string(),
+  createdAt: BackupV2EpochMillisecondsSchema,
+  id: z.string(),
+  value: jsonValueSchema,
+})
 
 const backupAiSystemPromptPresetSchema = z.strictObject({
   ...aiSystemPromptPresetSchema.shape,
@@ -220,6 +216,24 @@ export const BackupDataV2Schema = z.strictObject({
 })
 
 export type BackupDataV2 = z.infer<typeof BackupDataV2Schema>
+
+// バックアップはファイル形式に基づく読み取りモデルを所有する。
+// IndexedDB の型や書込計画は表に出さず、設定と revision は別に扱う。
+export type BackupReplacement = {
+  readonly analyticsViews: readonly BackupDataV2['analyticsViews'][number][]
+  readonly conversations: readonly BackupDataV2['conversations'][number][]
+  readonly messages: readonly BackupDataV2['messages'][number][]
+  readonly savedTabs: BackupDataV2['savedTabs']
+}
+
+export type BackupSnapshot = BackupReplacement & { readonly revision: number }
+
+export type BackupReplacementPort = {
+  readonly replaceAll: (
+    target: BackupReplacement,
+    options?: { readonly expectedRevision: number },
+  ) => Promise<{ readonly revision: number }>
+}
 
 export const BackupEnvelopeV2Schema = z.strictObject({
   appVersion: z.string().min(1),
