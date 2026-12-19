@@ -1,19 +1,20 @@
 /**
  * Background script - メインエントリーポイント
- * リファクタリング後のモジュラー構造
+ * イベント登録と DI の配線のみを行い、install / startup の判断は
+ * Extension Runtime の lifecycle handler へ委譲する。
  */
 
 import { browser } from 'wxt/browser'
 import { defineBackground } from 'wxt/utils/define-background'
 
 import { getPersistenceBootstrapRuntime } from '@/app/composition/persistenceBootstrap'
+import { createLifecycleHandlers } from '@/contexts/extension-runtime/public-api'
 import {
   registerExpiredTabsAlarmListener,
   setupExpiredTabsCheckAlarm,
   setupExpiredUrlRecoveryPurgeAlarm,
 } from '@/lib/background/alarm-notification'
 import { registerCapturePreviewCleanup } from '@/lib/background/capture-preview'
-// 分離したモジュールをインポート
 import {
   reconcileContextMenus,
   registerContextMenuClickListener,
@@ -47,91 +48,52 @@ export default defineBackground(() => {
   registerCapturePreviewCleanup()
   registerContextMenuClickListener()
   registerContextMenuSettingsListener()
-  // 拡張機能インストール・更新時の処理
-  // eslint-disable-next-line typescript/no-misused-promises
-  chrome.runtime.onInstalled.addListener(async (details) => {
-    if (details.reason === 'install' || details.reason === 'update') {
-      // A definition change may remove old IDs. Ordinary worker wakes never
-      // remove menus, which persist in Chrome but not Firefox's persistent MV2.
-      void reconcileContextMenus({ reset: true })
-    }
-    const manifestVersion = chrome.runtime.getManifest().version
 
-    try {
-      if (details.reason !== 'install' && details.reason !== 'update') {
-        return
-      }
+  const lifecycle = createLifecycleHandlers({
+    getManifestVersion: () => chrome.runtime.getManifest().version,
+    getStorageLocal: () => {
       const storageLocal = getChromeStorageLocal()
       if (!storageLocal) {
-        throw new Error('Extension storage is unavailable')
+        return undefined
       }
-      if (details.reason === 'install') {
-        let userSettingsInstallPending = false
-        try {
-          await initializeUserSettingsForInstall()
-        } catch (error) {
-          userSettingsInstallPending = true
-          logger.error('background_initial_settings_failed', error)
-        }
-        await openSavedTabsPage({
-          automatic: { active: true, pinned: false },
-        })
-        await storageLocal.set({
-          changelogShown: true,
-          seenVersion: manifestVersion,
-          ...(userSettingsInstallPending ? { userSettingsInstallPending } : {}),
-        })
-      } else {
-        // バージョンアップ時に変更点を表示（一度だけ）
-        const items = await storageLocal.get({
-          changelogShown: false,
-          seenVersion: '',
-        })
-
-        if (items.seenVersion !== manifestVersion && !items.changelogShown) {
-          // まだ表示していない場合のみ開く
-          await browser.tabs.create({
-            url: browser.runtime.getURL('/changelog.html'),
-            active: false,
-          })
-          await storageLocal.set({
-            changelogShown: true, // 表示したことをマークする
-            seenVersion: manifestVersion,
-          })
-          logger.debug('background_changelog_displayed')
-        }
-        if (items.seenVersion !== manifestVersion && items.changelogShown) {
-          // ただしバージョンは更新する
-          await storageLocal.set({ seenVersion: manifestVersion })
-          logger.debug('background_changelog_already_displayed')
-        }
+      return {
+        get: async (defaults: {
+          changelogShown: boolean
+          seenVersion: string
+        }) => {
+          const items = await storageLocal.get(defaults)
+          return {
+            changelogShown: items.changelogShown === true,
+            seenVersion:
+              typeof items.seenVersion === 'string' ? items.seenVersion : '',
+          }
+        },
+        set: async (values: Record<string, unknown>) => {
+          await storageLocal.set(values)
+        },
       }
-    } catch (error) {
-      logger.error('background_install_update_failed', error)
-    }
+    },
+    initializeUserSettingsForInstall,
+    legacyStartupSettings,
+    logger,
+    openChangelogPage: async () => {
+      await browser.tabs.create({
+        url: browser.runtime.getURL('/changelog.html'),
+        active: false,
+      })
+    },
+    openSavedTabsPage,
+    reconcileContextMenus,
+    requireUserSettingsForStartup,
   })
+
+  // 拡張機能インストール・更新時の処理
+  // eslint-disable-next-line typescript/no-misused-promises
+  chrome.runtime.onInstalled.addListener(lifecycle.handleInstalled)
 
   // Read the latest stored policy on each browser startup.
   // eslint-disable-next-line typescript/no-misused-promises
-  chrome.runtime.onStartup.addListener(async () => {
-    try {
-      const {
-        startupPageMode = legacyStartupSettings.startupPageMode,
-        pinStartupPage = legacyStartupSettings.pinStartupPage,
-      } = await requireUserSettingsForStartup()
-      if (startupPageMode !== 'off') {
-        logger.debug('background_saved_tabs_open_started')
-        await openSavedTabsPage({
-          automatic: {
-            active: startupPageMode === 'foreground',
-            pinned: pinStartupPage,
-          },
-        })
-      }
-    } catch (error) {
-      logger.error('background_saved_tabs_open_failed', error)
-    }
-  })
+  chrome.runtime.onStartup.addListener(lifecycle.handleStartup)
 
   void reconcileContextMenus()
   // IndexedDBのschemaとintegrityを確認してから定期処理を開始する。
