@@ -380,6 +380,28 @@ export type SavedTabsSearchCapability = Pick<
   readonly semanticSearch?: SavedTabsUseCases['semanticSearch']
 }
 
+export type OpeningActions = Pick<
+  SavedTabsOpeningCapability,
+  'openSavedUrl' | 'openAllSavedUrls' | 'restoreOpenedUrlsSnapshotView'
+> &
+  Pick<
+    SavedTabsQueryCapability,
+    'buildSavedTabsSnapshot' | 'findUrlRecordByUrl'
+  >
+
+/** A structural Pick alone still exposes the original object at runtime. */
+export const selectSavedTabsActions = (useCases: SavedTabsUseCases) => ({
+  categorySync: { syncCategoryAssignments: useCases.syncCategoryAssignments },
+  opening: {
+    buildSavedTabsSnapshot: useCases.buildSavedTabsSnapshot,
+    findUrlRecordByUrl: useCases.findUrlRecordByUrl,
+    openSavedUrl: useCases.openSavedUrl,
+    openAllSavedUrls: useCases.openAllSavedUrls,
+    restoreOpenedUrlsSnapshotView: useCases.restoreOpenedUrlsSnapshotView,
+  } satisfies OpeningActions,
+  projectSearch: { getProjectSearchUrls: useCases.getProjectSearchUrls },
+})
+
 type OperationPolicy =
   | 'query'
   | 'atomic-command'

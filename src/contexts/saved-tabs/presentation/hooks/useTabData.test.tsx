@@ -338,6 +338,48 @@ describe('useTabData', () => {
     expect(result.current.tabGroups).toStrictEqual([])
   })
 
+  it.each(['query', 'repair'])(
+    '初回 %s の完了後も直近の refresh 結果を維持する',
+    async (phase) => {
+      const stale = { id: 'old', domain: 'old.example.com' }
+      const fresh = { id: 'recent', domain: 'recent.example.com' }
+      const initial = buildPageData({ tabGroups: [stale] })
+      const deferred = Promise.withResolvers<typeof initial>()
+      if (phase === 'query') {
+        getSavedTabsPageDataQueryMock.mockReturnValueOnce(deferred.promise)
+      } else {
+        getSavedTabsPageDataQueryMock.mockResolvedValueOnce(initial)
+        repairTabGroupParentCategoryIdsUseCaseMock.mockReturnValueOnce(
+          deferred.promise,
+        )
+      }
+      const { result } = renderUseTabData()
+      await waitFor(() =>
+        expect(
+          repairTabGroupParentCategoryIdsUseCaseMock,
+        ).toHaveBeenCalledTimes(phase === 'repair' ? 1 : 0),
+      )
+      loadTabGroupsWithUrlsUseCaseMock.mockResolvedValueOnce({
+        tabGroups: toCurrentTabGroups([fresh]),
+      })
+      await act(async () => {
+        await result.current.refreshTabGroupsWithUrls([fresh])
+        deferred.resolve(initial)
+        await deferred.promise
+      })
+      expect(result.current.isLoading).toBe(false)
+      expect(result.current.tabGroups.map((group) => group.id)).toEqual([
+        'recent',
+      ])
+      expect(result.current.tabGroupsWithUrls.map((group) => group.id)).toEqual(
+        ['recent'],
+      )
+      expect(repairTabGroupParentCategoryIdsUseCaseMock).toHaveBeenCalledTimes(
+        phase === 'repair' ? 1 : 0,
+      )
+    },
+  )
+
   it('refresh の古い応答は新しい応答で更新した状態を上書きしない', async () => {
     const { result } = renderUseTabData()
     await waitFor(() => expect(result.current.isLoading).toBe(false))

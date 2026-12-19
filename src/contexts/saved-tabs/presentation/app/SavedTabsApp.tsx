@@ -8,9 +8,10 @@ import {
 } from 'react'
 
 import { Toaster } from '@/components/ui/sonner'
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { savedTabsDefaultUserSettings as defaultUserSettings } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
+import { selectSavedTabsActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { CategoryReorderFooter } from '@/contexts/saved-tabs/presentation/components/Footer'
 import { CustomModeContainer } from '@/contexts/saved-tabs/presentation/containers/CustomModeContainer'
 import { DomainModeContainer } from '@/contexts/saved-tabs/presentation/containers/DomainModeContainer'
@@ -120,6 +121,10 @@ const useSavedTabsAppView = ({
     setSearchQuery('')
   }, [setSearchQuery])
 
+  const actions = useMemo(
+    () => selectSavedTabsActions(savedTabsUseCases),
+    [savedTabsUseCases],
+  )
   const handleSaveAllOpenTabs = useSaveAllOpenTabs(deps.messagingPort)
   // 未分類ドメインの並び替えモード状態管理
   const [isUncategorizedReorderMode, setIsUncategorizedReorderMode] =
@@ -220,8 +225,8 @@ const useSavedTabsAppView = ({
   )
   const { handleOpenTab, handleOpenSavedTab, handleOpenAllTabs } =
     useTabOpeningHandlers({
-      savedTabsUseCases,
-      deps,
+      savedTabsUseCases: actions.opening,
+      deps: { browserTabPort: deps.browserTabPort },
       settings,
       categories,
       refreshTabGroupsWithUrls,
@@ -287,7 +292,7 @@ const useSavedTabsAppView = ({
   // `useCategorySync` 側に切り出してあり、effect 内のクロージャに catch 句の
   // `error` 変数が残らないため `react-doctor/no-pass-data-to-parent` が誤検出
   // しない設計。
-  const syncCategoryAssignments = useCategorySync(savedTabsUseCases)
+  const syncCategoryAssignments = useCategorySync(actions.categorySync)
   useEffect(() => {
     if (!settings.enableCategories) {
       return
@@ -331,7 +336,7 @@ const useSavedTabsAppView = ({
 
   const [customSearchRevision, setCustomSearchRevision] = useState(0)
   const filteredCustomProjectsResult = useFilteredCustomProjects(
-    savedTabsUseCases,
+    actions.projectSearch,
     customProjects,
     viewMode === 'custom' ? searchQuery : '',
     {

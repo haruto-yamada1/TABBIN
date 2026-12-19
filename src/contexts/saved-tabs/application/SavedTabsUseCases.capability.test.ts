@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { selectSavedTabsActions } from './SavedTabsUseCases'
 import type {
   SavedTabsCategoryCapability,
   SavedTabsProjectCapability,
@@ -38,6 +39,37 @@ describe('SavedTabs capability 契約 (#1203)', () => {
 
     await expect(queryCapability.getSavedTabs()).resolves.toEqual([])
     expect(getSavedTabs).toHaveBeenCalledOnce()
+  })
+
+  it('用途ごとに必要な操作だけを実際に渡す', async () => {
+    const getProjectSearchUrls = vi.fn(async () => new Map())
+    const syncCategoryAssignments = vi.fn(async () => ({
+      assignedTabGroupIds: [],
+      unassignedTabGroupIds: [],
+      updatedCategoryIds: [],
+    }))
+    const useCases = createSavedTabsUseCasesStub({
+      getProjectSearchUrls,
+      syncCategoryAssignments,
+    })
+    const actions = selectSavedTabsActions(useCases)
+    expect(Object.keys(actions.opening).toSorted()).toEqual([
+      'buildSavedTabsSnapshot',
+      'findUrlRecordByUrl',
+      'openAllSavedUrls',
+      'openSavedUrl',
+      'restoreOpenedUrlsSnapshotView',
+    ])
+    expect(actions.opening.openSavedUrl).toBe(useCases.openSavedUrl)
+    expect(Object.keys(actions.projectSearch)).toEqual(['getProjectSearchUrls'])
+    expect(actions.projectSearch.getProjectSearchUrls).toBe(
+      getProjectSearchUrls,
+    )
+    expect(Object.keys(actions.categorySync)).toEqual([
+      'syncCategoryAssignments',
+    ])
+    await actions.categorySync.syncCategoryAssignments({})
+    expect(syncCategoryAssignments).toHaveBeenCalledWith({})
   })
 
   it('未 stub の必須 operation は名前付きで fail-fast する', () => {

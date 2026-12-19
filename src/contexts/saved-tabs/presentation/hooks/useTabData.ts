@@ -238,6 +238,9 @@ const useTabData = ({
     let cancelled = false
     // cleanup 後の代入は型 narrowing で追跡できないため、関数経由で判定する。
     const isCancelled = () => cancelled
+    // 初回 query と修復も refresh / 楽観更新と同じ世代で照合する。
+    const generation = refreshGenerationRef.current
+    const superseded = () => generation !== refreshGenerationRef.current
     const loadSavedTabs = async () => {
       try {
         // データ読み込み: page data query 経由 (issue #510)
@@ -257,6 +260,11 @@ const useTabData = ({
         console.log('読み込まれた親カテゴリ:', parentCategories)
         onCategoriesLoadedRef.current(parentCategories)
 
+        if (superseded()) {
+          setTabData((prev) => ({ ...prev, isLoading: false }))
+          return
+        }
+
         // parentCategoryId 修復は application use-case 経由 (issue #517)。
         // 修復があった場合のみ use-case 内で `tabGroupRepository.saveAll` が
         // 走り、storage への副作用は use-case 側に閉じている。
@@ -275,7 +283,7 @@ const useTabData = ({
         setTabData((prev) => ({
           ...prev,
           isLoading: false,
-          tabGroups: finalTabGroups,
+          tabGroups: superseded() ? prev.tabGroups : finalTabGroups,
         }))
       } catch (error) {
         if (isCancelled()) {

@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { SavedTabsProjectCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import {
   toCustomProjectFromViewModel,
   toSavedTabsCustomProjectViewModel,
@@ -50,6 +51,36 @@ const projectManagementMocks = vi.hoisted(() => ({
   restoreCustomProjectsSnapshot: vi.fn(),
   getCustomProjectRaws: vi.fn(),
 }))
+
+const createProjectCapability = (): SavedTabsProjectCapability => ({
+  getCustomProjects: projectManagementMocks.getCustomProjects,
+  getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
+  getCustomProjectUndoSnapshot:
+    projectManagementMocks.getCustomProjectUndoSnapshot,
+  getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
+  getProjectSearchUrls: vi.fn(),
+  getProjectUrls: vi.fn(),
+  moveUrlBetweenCustomProjects: vi.fn(),
+  saveCustomProjects: vi.fn(),
+  createCustomProject: projectManagementMocks.createCustomProject,
+  deleteCustomProject: projectManagementMocks.deleteCustomProject,
+  updateCustomProjectName: projectManagementMocks.updateCustomProjectName,
+  saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
+  restoreCustomProjectsSnapshot:
+    projectManagementMocks.restoreCustomProjectsSnapshot,
+  addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
+  removeUrlFromCustomProject: projectManagementMocks.removeUrlFromCustomProject,
+  removeUrlsFromCustomProject:
+    projectManagementMocks.removeUrlsFromCustomProject,
+  setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
+  updateCustomProjectCategoryOrder: projectManagementMocks.updateCategoryOrder,
+  reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
+  renameCustomProjectCategory: projectManagementMocks.renameCategoryInProject,
+  updateCustomProjectKeywords: projectManagementMocks.updateProjectKeywords,
+  addCategoryToCustomProject: projectManagementMocks.addCategoryToCustomProject,
+  removeCategoryFromCustomProject:
+    projectManagementMocks.removeCategoryFromCustomProject,
+})
 
 vi.mock('sonner', () => ({
   toast: {
@@ -338,41 +369,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'domain',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -399,41 +396,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -456,41 +419,7 @@ describe('useProjectManagement', () => {
     const { result: pendingResult, unmount } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
     unmount()
@@ -511,41 +440,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'domain',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -569,41 +464,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'domain',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -629,41 +490,7 @@ describe('useProjectManagement', () => {
   it('initialViewMode 未指定なら domain モードで初期化する', async () => {
     const { result } = renderHook(() =>
       useProjectManagement({
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -695,41 +522,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -771,41 +564,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -843,41 +602,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -942,41 +667,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1068,41 +759,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1185,41 +842,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1291,41 +914,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1406,41 +995,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1522,41 +1077,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1618,41 +1139,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1704,41 +1191,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1824,41 +1277,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -1929,41 +1348,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -2016,41 +1401,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
@@ -2117,41 +1468,7 @@ describe('useProjectManagement', () => {
     const { result } = renderHook(() =>
       useProjectManagement({
         initialViewMode: 'custom',
-        useCases: {
-          getCustomProjects: projectManagementMocks.getCustomProjects,
-          getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
-          getCustomProjectUndoSnapshot:
-            projectManagementMocks.getCustomProjectUndoSnapshot,
-          getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
-          getProjectSearchUrls: vi.fn(),
-          getProjectUrls: vi.fn(),
-          moveUrlBetweenCustomProjects: vi.fn(),
-          saveCustomProjects: vi.fn(),
-          createCustomProject: projectManagementMocks.createCustomProject,
-          deleteCustomProject: projectManagementMocks.deleteCustomProject,
-          updateCustomProjectName:
-            projectManagementMocks.updateCustomProjectName,
-          saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
-          restoreCustomProjectsSnapshot:
-            projectManagementMocks.restoreCustomProjectsSnapshot,
-          addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
-          removeUrlFromCustomProject:
-            projectManagementMocks.removeUrlFromCustomProject,
-          removeUrlsFromCustomProject:
-            projectManagementMocks.removeUrlsFromCustomProject,
-          setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
-          updateCustomProjectCategoryOrder:
-            projectManagementMocks.updateCategoryOrder,
-          reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
-          renameCustomProjectCategory:
-            projectManagementMocks.renameCategoryInProject,
-          updateCustomProjectKeywords:
-            projectManagementMocks.updateProjectKeywords,
-          addCategoryToCustomProject:
-            projectManagementMocks.addCategoryToCustomProject,
-          removeCategoryFromCustomProject:
-            projectManagementMocks.removeCategoryFromCustomProject,
-        },
+        useCases: createProjectCapability(),
       }),
     )
 
