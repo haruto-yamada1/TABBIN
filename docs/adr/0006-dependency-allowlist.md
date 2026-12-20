@@ -112,3 +112,19 @@ Domain / Application から依存できる pure shared は、型のみ・純粋�
   許可辺・禁止辺・2 段階迂回・barrel / type-only / dynamic import・
   shared 逆流・未分類相当の新規 Context 自動適用・production →
   fixture が、実 cruiser 実行で意図通り成功 / 失敗する。
+
+### 統合時の共有契約と永続化所有権
+
+`layerContracts` は Context とレイヤーの組ごとに参照できる契約を限定する。
+URL とドメイン名の純粋な正規化、ネットワーク許可値の定数、チャート型、
+Capture のメッセージ検証、バックアップ形式と容量見積もりが対象となる。
+容量判定は見積もりポートを引数で受け取り、ブラウザのストレージに接続しない。
+`contractImports` が各契約の依存先も個別に検査する。再エクスポートや型のみの
+参照を含め、登録していない保存実装や業務層へ転送する変更は拒否する。
+環境の時刻、翻訳、ストレージの操作はこの分類に含めない。
+
+全体置換と復旧スナップショットの本番の所有者は
+`src/app/composition/optionsBackupRecovery.ts` に限定する。これは機能を
+削除するまで必要な書き込み権限である。移行中の一時例外とは分けて、
+`architectureExceptionBaseline.test.ts` で両方の書き込み先、対象範囲、
+テスト用の除外、本番の所有者を完全一致で検査する。
