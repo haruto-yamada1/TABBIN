@@ -213,3 +213,13 @@ ratchet は `thresholds.break: 85` とした。拡張直後の実測 85.01% を�
 `Mutation Quality` は週次（月曜 04:30 JST）・手動実行専用で、通常 PR の
 必須 gate には加えない。CI は source/replacement を含む raw output を公開せず、
 検証済みの集計のみを出力し、report は実行後に削除する。
+
+### Context 移行時の検査対象
+
+`tools/scripts/mutation-targets.ts` が Capture と Backup の実装を特定する。
+移行先 Context がある場合は旧パスに戻らず、実装ファイルがないと失敗する。
+Backup の時刻検証と三つの変換範囲は宣言の構文木から決め直す。
+対象の宣言、refine、transform が失われても、古い行番号を使い続けない。
+集約の正規化処理を切り出した後は両方の実装を追加し、対応するプロパティ
+テストも実行する。レポートには対象の全ファイルが必要で、ファイルの
+欠落や空の結果はスコアとは別に失敗とする。

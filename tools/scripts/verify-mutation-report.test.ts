@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { backupMutationRanges, mutationTargets } from './mutation-targets'
 import { verifyMutationReport } from './verify-mutation-report'
 
 const PRIVATE_SOURCE = 'private source and replacement content'
@@ -140,5 +141,55 @@ describe('verifyMutationReport', () => {
 
     expect(caughtError).toBeInstanceOf(Error)
     expect(String(caughtError)).not.toContain(PRIVATE_SOURCE)
+  })
+})
+
+describe('required mutation scope', () => {
+  it('rejects a report when a configured policy produced no mutants', () => {
+    const report = createReport([{ status: 'Killed' }])
+    expect(() =>
+      verifyMutationReport(report, ['src/domain.ts:10-20']),
+    ).not.toThrow()
+    expect(() =>
+      verifyMutationReport(report, ['src/domain.ts', 'src/missing.ts']),
+    ).toThrow('omits a required')
+  })
+
+  it('includes all four executable backup ranges and the actual capture policy', () => {
+    const targets = mutationTargets()
+    expect(
+      targets.filter((t) => t.includes('BackupV2Schema.ts:')),
+    ).toHaveLength(4)
+    expect(targets.filter((t) => /capture-?plan\.ts$/iu.test(t))).toHaveLength(
+      1,
+    )
+  })
+
+  it('tracks shifted schema declarations and fails on missing transforms and refinements', () => {
+    const source = [
+      'const BackupV2EpochMillisecondsSchema = z.number().refine(isTime)',
+      ...['Url', 'Collection', 'CollectionMembership'].map(
+        (name) =>
+          `const PersistenceV2${name}Schema = z.object({}).refine(verify).transform(copy)`,
+      ),
+    ].join('\n')
+    expect(backupMutationRanges('fixture.ts', `\n${source}`)).toEqual([
+      'fixture.ts:2-2',
+      'fixture.ts:3-3',
+      'fixture.ts:4-4',
+      'fixture.ts:5-5',
+    ])
+    expect(() =>
+      backupMutationRanges(
+        'fixture.ts',
+        source.replace('.transform(copy)', ''),
+      ),
+    ).toThrow('transform')
+    expect(() =>
+      backupMutationRanges('fixture.ts', source.replace('.refine(isTime)', '')),
+    ).toThrow('refinement')
+    expect(() => backupMutationRanges('fixture.ts', '')).toThrow(
+      'initialized mutation target',
+    )
   })
 })

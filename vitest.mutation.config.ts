@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import { defineConfig } from 'vitest/config'
@@ -9,6 +10,15 @@ export default defineConfig({
     environment: 'node',
     isolate: true,
     include: [
+      ...(existsSync(
+        'src/contexts/saved-tabs/domain/services/normalizeAggregateRecords.ts',
+      )
+        ? [
+            'src/contexts/saved-tabs/domain/services/normalizeAggregateRecords.property.test.ts',
+            'src/contexts/saved-tabs/domain/services/normalizeCollectionMemberships.property.test.ts',
+            'src/contexts/saved-tabs/infrastructure/composition/NativeSavedTabsPersistenceAdapters.test.ts',
+          ]
+        : []),
       'src/contexts/saved-tabs/domain/value-objects/Url.test.ts',
       'src/contexts/saved-tabs/domain/services/UrlIdentityPolicy.test.ts',
       'src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.test.ts',

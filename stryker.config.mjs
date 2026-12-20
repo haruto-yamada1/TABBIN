@@ -1,22 +1,7 @@
+import { mutationTargets } from './tools/scripts/mutation-targets.ts'
+
 export default {
-  mutate: [
-    'src/contexts/saved-tabs/domain/value-objects/Url.ts',
-    'src/contexts/saved-tabs/domain/services/UrlIdentityPolicy.ts',
-    'src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.ts',
-    'src/lib/background/capture-plan.ts',
-    'src/contexts/saved-tabs/domain/entities/TabGroup.ts',
-    'src/contexts/saved-tabs/domain/entities/CustomProject.ts',
-    'src/contexts/saved-tabs/infrastructure/composition/IndexedDbSavedTabsSessionService.ts',
-    'src/contexts/saved-tabs/infrastructure/composition/createNotifyingPersistenceV2UnitOfWork.ts',
-    'src/lib/persistence/jsonValue.ts',
-    // Pilot the executable timestamp refinement and lossless transforms.
-    // Mutating Zod discriminator constructors can prevent test collection;
-    // those declarations are outside this initial measurement scope.
-    'src/features/options/lib/import-export/v2/BackupV2Schema.ts:25-30',
-    'src/features/options/lib/import-export/v2/BackupV2Schema.ts:68-82',
-    'src/features/options/lib/import-export/v2/BackupV2Schema.ts:104-112',
-    'src/features/options/lib/import-export/v2/BackupV2Schema.ts:131-147',
-  ],
+  mutate: mutationTargets(),
   // Ratchet measured for Issue #1208 (2026-12-02): the expanded scope scored
   // 85.01% before the survivor-driven test additions and 91.47% after.
   // `break` is fixed at the pre-improvement baseline so the weekly/manual
