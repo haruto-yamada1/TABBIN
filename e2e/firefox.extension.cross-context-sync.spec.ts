@@ -45,7 +45,58 @@ const watch = async (
   const expectHome = async (present: boolean) =>
     expect.poll(async () => visible('Example Home')).toBe(present)
   await expectHome(true)
-  return { activate, expectHome, visible }
+  // Only the Options tab sends commands. Reading a consumer through
+  // WebDriver's window switch would itself cause a focus/visibility repair.
+  const channelName = `test:observe-saved-tabs:${mode}`
+  await evaluate(
+    `
+    const channel = new BroadcastChannel(arguments[0])
+    const visible = text => Array.from(document.querySelectorAll('a,h2,h3,span,button,div'))
+      .some(el => el.textContent.trim() === text && el.checkVisibility() && el.getBoundingClientRect().height > 0)
+    let repairs = 0
+    window.addEventListener('focus',()=>{repairs++})
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')repairs++})
+    channel.onmessage = ({data}) => {
+      if(data==='begin') repairs=0
+      if (data === 'deliver') window.__syncNotifications.deliverReversedTwice()
+      channel.postMessage({
+        repairs,
+        original: visible('Example Home'),
+        imported: visible('Imported Home'),
+        updatedName: visible(arguments[1]),
+        originalName: visible(arguments[2]),
+        revisions: window.__syncNotifications?.relevantRevisions() ?? []
+      })
+    }
+  `,
+    [
+      channelName,
+      mode === 'domain' ? 'After category' : 'Imported project',
+      mode === 'domain' ? 'Before category' : 'Shared project',
+    ],
+  )
+  const observe = async (action: 'begin' | 'read' | 'deliver' = 'read') => {
+    const response = await evaluate(
+      `return new Promise((resolve,reject)=>{
+      const channel=new BroadcastChannel(arguments[0])
+      const timer=setTimeout(()=>{channel.close(); reject(new Error('Background tab did not answer'))},4000)
+      channel.onmessage=({data})=>{clearTimeout(timer);channel.close();resolve(data)}
+      channel.postMessage(arguments[1])
+    })`,
+      [channelName, action],
+    )
+    return z
+      .object({
+        repairs: z.literal(0),
+        original: z.boolean(),
+        imported: z.boolean(),
+        updatedName: z.boolean(),
+        originalName: z.boolean(),
+        revisions: z.array(z.number()),
+      })
+      .parse(response)
+  }
+  return { expectHome, observe }
 }
 
 const deleteHome = async (session: FirefoxExtensionSession) => {
@@ -145,33 +196,61 @@ const sync = async (session: FirefoxExtensionSession, hold: boolean) => {
   const activateOptions = async () => webdriver('/window', { handle: options })
   await activateOptions()
   const backup = await download(session)
+  // Assert that no lifecycle-triggered repair happens between mutation and observation.
+  expect((await domain.observe('begin')).original).toBe(true)
+  expect((await custom.observe('begin')).original).toBe(true)
   await deleteHome(session)
   const deleted = await readSelectedData(session)
-  if (!hold) {
-    await domain.activate()
-    await domain.expectHome(false)
-    await custom.activate()
-    await custom.expectHome(false)
-    await activateOptions()
+  if (hold) {
+    const beforeImport = async (consumer: typeof domain) => {
+      await expect
+        .poll(async () => consumer.observe())
+        .toMatchObject({
+          original: true,
+          imported: false,
+          revisions: expect.arrayContaining([deleted.revision]),
+        })
+    }
+    await beforeImport(domain)
+    await beforeImport(custom)
+  } else {
+    await expect.poll(async () => (await domain.observe()).original).toBe(false)
+    await expect.poll(async () => (await custom.observe()).original).toBe(false)
   }
   await importFile(session, backup)
   const committed = await readSelectedData(session)
-  const check = async (consumer: typeof domain, name: string) => {
-    await consumer.activate()
-    if (hold) {
+  // Import can also refresh per-URL metadata through settings changes.
+  // The project/category labels must still be stale until delivery.
+  if (hold) {
+    const beforeDelivery = async (consumer: typeof domain) => {
       await expect
-        .poll(async () =>
-          evaluate('return window.__syncNotifications.relevantRevisions()'),
-        )
-        .toEqual(expect.arrayContaining([deleted.revision, committed.revision]))
-      await evaluate('window.__syncNotifications.deliverReversedTwice()')
+        .poll(async () => consumer.observe())
+        .toMatchObject({
+          originalName: true,
+          updatedName: false,
+          revisions: expect.arrayContaining([
+            deleted.revision,
+            committed.revision,
+          ]),
+        })
     }
-    await expect.poll(async () => consumer.visible('Imported Home')).toBe(true)
-    await expect.poll(async () => consumer.visible(name)).toBe(true)
+    await beforeDelivery(domain)
+    await beforeDelivery(custom)
+    await domain.observe('deliver')
+    await custom.observe('deliver')
   }
-  await check(domain, 'After category')
-  await check(custom, 'Imported project')
-  await activateOptions()
+  const check = async (consumer: typeof domain) => {
+    await expect
+      .poll(async () => consumer.observe())
+      .toMatchObject({
+        original: false,
+        imported: true,
+        updatedName: true,
+        originalName: false,
+      })
+  }
+  await check(domain)
+  await check(custom)
   expect(await readSelectedData(session)).toEqual(committed)
   const events = z
     .array(
