@@ -175,6 +175,25 @@ const checkAllowedTarget = (
   return failures
 }
 
+// A single production owner is an invariant, not an expiring migration edge.
+// Verify the complete source and target, including exclusions for test fixtures.
+const replacementRule = 'no-unowned-indexeddb-replacement'
+const replacementOwner = 'src/app/composition/optionsBackupRecovery.ts'
+const replacementTarget = String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistence(ReplacementAdapter|RecoverySnapshotRepository)\.ts$`
+const ownerExclusions = [
+  exactFile(replacementOwner),
+  String.raw`^src/contexts/[^/]+/infrastructure/persistence/stateful/persistenceRuntime\.fixture\.ts$`,
+  String.raw`\.test\.tsx?$`,
+]
+const checkOwnership = (rule: CruiserRule): boolean =>
+  rule.name === replacementRule &&
+  rule.severity === 'error' &&
+  rule.from?.path === '^src/' &&
+  rule.to?.path === replacementTarget &&
+  rule.to.pathNot === undefined &&
+  rule.from.pathNot?.length === ownerExclusions.length &&
+  ownerExclusions.every((pattern) => rule.from?.pathNot?.includes(pattern))
+
 describe('architecture exception baseline (issue #1192)', () => {
   it('requires the entire target scope and an exact allowlist entry', () => {
     const general = {
@@ -284,6 +303,30 @@ describe('architecture exception baseline (issue #1192)', () => {
     expect(failures).toEqual([])
   })
 
+  it('requires the exact recovery owner and both replacement endpoints', () => {
+    const rule = {
+      name: replacementRule,
+      severity: 'error',
+      from: { path: '^src/', pathNot: ownerExclusions },
+      to: { path: replacementTarget },
+    }
+    expect(checkOwnership(rule)).toBe(true)
+    expect(
+      checkOwnership({
+        ...rule,
+        from: { path: '^src/', pathNot: [...ownerExclusions, '^src/app/'] },
+      }),
+    ).toBe(false)
+    expect(checkOwnership({ ...rule, to: { path: '^src/' } })).toBe(false)
+    expect(
+      checkOwnership({
+        ...rule,
+        to: { path: replacementTarget, pathNot: ['.*'] },
+      }),
+    ).toBe(false)
+    expect(checkOwnership({ ...rule, name: 'unrelated' })).toBe(false)
+  })
+
   it('has a ledger entry for every exception defined in the configuration', () => {
     const rules = loadForbiddenRules()
     const recordedFroms = new Set(
@@ -292,10 +335,14 @@ describe('architecture exception baseline (issue #1192)', () => {
 
     const failures: string[] = []
     for (const rule of rules) {
-      // from.pathNot の file 単位除外はすべて台帳に記録されていること。
+      if (rule.name === replacementRule && !checkOwnership(rule)) {
+        failures.push('Whole-model replacement owner changed')
+      }
+      // All migration exceptions must have a matching ledger entry.
       for (const pattern of rule.from?.pathNot ?? []) {
         if (
           isFilePattern(pattern) &&
+          !(pattern === exactFile(replacementOwner) && checkOwnership(rule)) &&
           !recordedFroms.has(patternFile(pattern))
         ) {
           failures.push(

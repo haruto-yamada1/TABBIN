@@ -90,6 +90,69 @@ const approvedPureSharedPatterns = [
   String.raw`^src/utils/handlePromiseSettlement\.ts$`,
 ]
 
+// A contract is visible only to its declared layer. Every local edge out
+// of the contract is checked, including type-only imports and re-exports.
+/** @param {string} name */
+const exactModule = (name) => `^src/${escapeRegExp(name)}\\.ts$`
+const zodModule = '(^|/)node_modules/zod/'
+/** @type {Record<string, string[]>} */
+const contractImports = {
+  'types/chart-spec': [],
+  'types/capture-preview': [zodModule],
+  'types/link-capture': [zodModule, exactModule('constants/linkCapture')],
+  'constants/linkCapture': [],
+  'constants/aiChatLimits': [],
+  'constants/productionNetworkPolicy': [],
+  'utils/domain-normalize': [],
+  'lib/url-filter': [],
+  'lib/persistence/backupSchema': [],
+  'lib/persistence/backupMigrationPipeline': [
+    zodModule,
+    exactModule('lib/persistence/backupSchema'),
+  ],
+  'lib/persistence/backupResourcePolicy': [
+    exactModule('constants/aiChatLimits'),
+  ],
+  'lib/persistence/capacity': [exactModule('lib/persistence/jsonValue')],
+}
+const contractRules = Object.entries(contractImports).map(
+  ([name, imports]) => ({
+    name: `closed-contract-${name.replaceAll('/', '-')}`,
+    severity: 'error',
+    from: { path: exactModule(name) },
+    to: { path: '.', ...(imports.length ? { pathNot: imports } : {}) },
+  }),
+)
+/** @type {Record<string, string[]>} */
+const layerContracts = {
+  'analytics/domain': ['types/chart-spec'],
+  'analytics/application': ['lib/url-filter'],
+  'settings/domain': ['constants/productionNetworkPolicy'],
+  'saved-tabs/application': [
+    'utils/domain-normalize',
+    'lib/persistence/backupResourcePolicy',
+  ],
+  'extension-runtime/domain': ['lib/url-filter', 'types/capture-preview'],
+  'extension-runtime/application': [
+    'types/capture-preview',
+    'types/link-capture',
+  ],
+  'backup/application': [
+    'lib/persistence/backupResourcePolicy',
+    'lib/persistence/backupSchema',
+    'lib/persistence/backupMigrationPipeline',
+    'lib/persistence/capacity',
+  ],
+}
+/** @param {string} layer */
+const contractsFor = (layer) =>
+  (layerContracts[layer] ?? []).map((name) => {
+    if (!Object.hasOwn(contractImports, name)) {
+      throw new Error(`Missing contract rule for ${name}`)
+    }
+    return exactModule(name)
+  })
+
 const publicApiPattern = String.raw`^src/contexts/[^/]+/public-api\.ts$`
 const sharedKernelPattern = '^src/contexts/shared/'
 
@@ -126,6 +189,7 @@ const noDomainAllowlistRules = businessContextNames.flatMap((contextName) => {
     `^src/contexts/${escapedContextName}/domain/`,
     sharedKernelPattern,
     ...approvedPureSharedPatterns,
+    ...contractsFor(`${contextName}/domain`),
   ]
 
   return [
@@ -178,6 +242,7 @@ const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
         publicApiPattern,
         sharedKernelPattern,
         ...approvedPureSharedPatterns,
+        ...contractsFor(`${contextName}/application`),
       ],
     },
   }
@@ -275,11 +340,13 @@ const outerLayerRules = businessContextNames.flatMap((contextName) => {
 const sharedContractTargets = [
   sharedKernelPattern,
   ...approvedPureSharedPatterns,
+  exactModule('types/chart-spec'),
   String.raw`^src/types/(ai-chat-protocol|capture-preview)\.ts$`,
 ]
 
 module.exports = {
   forbidden: [
+    ...contractRules,
     {
       name: 'no-jsx-preview-outside-storybook',
       comment:
