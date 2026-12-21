@@ -61,24 +61,9 @@ import type { UpdateCustomProjectCategoryOrderUseCase } from './use-cases/Update
 import type { UpdateCustomProjectKeywordsUseCase } from './use-cases/UpdateCustomProjectKeywordsUseCase'
 import type { UpdateCustomProjectNameUseCase } from './use-cases/UpdateCustomProjectNameUseCase'
 
-/**
- * `saved-tabs` の優先 use-case を 1 つに束ねたバンドル interface。
- *
- * presentation / composition 層はこの interface 越しに use-case を受け取り、
- * UI からは個別関数を呼び出す。`domain` 層・`application` 層には
- * React / chrome.* / storage への直接依存を持ち込まない方針のため、
- * この interface も pure な関数シグネチャだけを公開する。
- *
- * バンドル化することで:
- * - composition root からの取得窓口を 1 つに絞り、
- *   個別 use-case を presentation 各所から個別 import する散らかりを防ぐ。
- * - presentation hook の dependency array に use-case オブジェクトを 1 個
- *   渡せば済む形にして、テスト時の差し替えを簡単にする。
- * - 新しい use-case を追加するときに presentation 側の import 修正を
- *   最小化（必要なら interface に追加するだけ）する。
- *
- * 実装は `src/contexts/saved-tabs/infrastructure/composition/createSavedTabsUseCases.ts`
- * および `src/app/composition/createSavedTabsUseCases.ts` が提供する。
+/** Application の全操作を網羅する配線用の契約。
+ * UI には呼び出し元ごとに必要な操作を選び、オブジェクトも分けて注入する。
+ * 実行方法と問い合わせの分類は SavedTabsOperationPolicy が検証する。
  */
 export type SavedTabsUseCases = {
   readonly semanticSearch?: SemanticSearchService
@@ -401,81 +386,3 @@ export const selectSavedTabsActions = (useCases: SavedTabsUseCases) => ({
   } satisfies OpeningActions,
   projectSearch: { getProjectSearchUrls: useCases.getProjectSearchUrls },
 })
-
-type OperationPolicy =
-  | 'query'
-  | 'atomic-command'
-  | 'external-effect'
-  | 'undoable-command'
-  | 'optional-search'
-
-/** 全 operation の分類をコンパイラで網羅する。 */
-export const savedTabsOperationPolicy = {
-  semanticSearch: 'optional-search',
-  setSavedUrlFavorite: 'atomic-command',
-  openSavedUrl: 'external-effect',
-  openAllSavedUrls: 'external-effect',
-  deleteTabGroup: 'atomic-command',
-  deleteTabGroups: 'atomic-command',
-  prepareTabGroupDeletion: 'atomic-command',
-  prepareTabGroupsDeletion: 'atomic-command',
-  deleteSavedUrl: 'atomic-command',
-  deleteSavedUrls: 'atomic-command',
-  deleteSelectedSavedUrls: 'atomic-command',
-  restoreOpenedUrlsSnapshot: 'atomic-command',
-  restoreOpenedUrlsSnapshotView: 'atomic-command',
-  syncCategoryAssignments: 'atomic-command',
-  removeUnreferencedUrlRecords: 'atomic-command',
-  removeUrlsFromCustomProjects: 'atomic-command',
-  buildSavedTabsSnapshot: 'query',
-  reorderTabGroups: 'atomic-command',
-  reorderParentCategories: 'atomic-command',
-  removeSubCategoryFromTabGroups: 'atomic-command',
-  reorderTabGroupUrls: 'atomic-command',
-  loadTabGroupsWithUrls: 'query',
-  loadTabGroupUrls: 'query',
-  findUrlRecordByUrl: 'query',
-  setCategoryKeywords: 'atomic-command',
-  renameParentCategory: 'atomic-command',
-  addDomainToParentCategory: 'atomic-command',
-  removeDomainFromParentCategory: 'atomic-command',
-  moveDomainBetweenCategories: 'atomic-command',
-  reorderDomainsInCategory: 'atomic-command',
-  removeDomainsFromParentCategories: 'atomic-command',
-  createParentCategory: 'atomic-command',
-  deleteParentCategory: 'atomic-command',
-  assignDomainToCategory: 'atomic-command',
-  createCustomProject: 'atomic-command',
-  deleteCustomProject: 'atomic-command',
-  updateCustomProjectName: 'atomic-command',
-  addUrlToCustomProject: 'atomic-command',
-  removeUrlFromCustomProject: 'atomic-command',
-  removeUrlsFromCustomProject: 'atomic-command',
-  setCustomProjectUrlCategory: 'atomic-command',
-  updateCustomProjectCategoryOrder: 'atomic-command',
-  reorderCustomProjectUrls: 'atomic-command',
-  renameCustomProjectCategory: 'atomic-command',
-  updateCustomProjectKeywords: 'atomic-command',
-  addCategoryToCustomProject: 'atomic-command',
-  removeCategoryFromCustomProject: 'atomic-command',
-  moveUrlBetweenCustomProjects: 'undoable-command',
-  getCustomProjects: 'query',
-  getCustomProjectOrder: 'query',
-  getCustomProjectUndoSnapshot: 'query',
-  getCustomProjectRaws: 'query',
-  saveCustomProjectOrder: 'atomic-command',
-  saveCustomProjects: 'atomic-command',
-  restoreCustomProjectsSnapshot: 'atomic-command',
-  getProjectSearchUrls: 'query',
-  getProjectUrls: 'query',
-  getSavedTabsPageData: 'query',
-  getSavedTabs: 'query',
-  repairTabGroupParentCategoryIds: 'atomic-command',
-} as const satisfies Record<keyof SavedTabsUseCases, OperationPolicy>
-
-export const isSavedTabsQuery = (
-  name: string,
-): name is keyof SavedTabsQueryCapability =>
-  Object.entries(savedTabsOperationPolicy).some(
-    ([key, policy]) => key === name && policy === 'query',
-  )
