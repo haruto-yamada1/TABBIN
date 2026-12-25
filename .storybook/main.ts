@@ -17,6 +17,7 @@ export default {
     '../src/app/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/components/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../src/features/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../src/contexts/**/*.stories.@(js|jsx|mjs|ts|tsx)',
   ],
   typescript: {
     reactDocgen: false,
