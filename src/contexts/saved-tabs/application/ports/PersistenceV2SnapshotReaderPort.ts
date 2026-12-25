@@ -28,3 +28,12 @@ export type PersistenceV2SnapshotReaderPort = {
   readonly readConsistentSnapshot: () => Promise<PersistenceLogicalSnapshot>
   readonly readVerifiedSavedTabsSnapshot: () => Promise<PersistenceVersionedSavedTabsSnapshot>
 }
+
+/** 所有する read projection と revision のみを consumer に公開する。 */
+export type OwnedPersistenceSnapshotReader<
+  Key extends Exclude<keyof PersistenceLogicalSnapshot, 'revision'>,
+> = {
+  readonly readConsistentSnapshot: () => Promise<
+    Pick<PersistenceLogicalSnapshot, Key | 'revision'>
+  >
+}
