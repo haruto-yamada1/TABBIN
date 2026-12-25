@@ -97,7 +97,7 @@ vi.mock('@/features/periodic-execution/routes/PeriodicExecutionRoute', () => ({
   PeriodicExecutionRoute: () => <div>periodic-execution-route</div>,
 }))
 
-vi.mock('@/features/academy/presentation/AcademyRoute', () => {
+vi.mock('@/app/composition/AcademyRoute', () => {
   routeModuleLoads.academy += 1
   return { AcademyRoute: () => <div>academy-route</div> }
 })

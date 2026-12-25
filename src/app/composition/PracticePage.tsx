@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
+import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
+import { PracticeLessonGuide } from '@/contexts/academy/presentation/PracticeLessonGuide'
+import { practiceMessages } from '@/contexts/academy/public-api'
 import { SavedTabsApp } from '@/contexts/saved-tabs/presentation/app/SavedTabsApp'
 import {
   useSavedTabsLeftPaneWidth,
@@ -10,10 +14,6 @@ import { SavedTabsResponsiveLayoutProvider } from '@/contexts/saved-tabs/present
 import { SavedTabsUseCasesProvider } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import { useSavedTabsController } from '@/contexts/saved-tabs/presentation/controllers/useSavedTabsController'
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
-import { canPracticeWithSamples } from '@/features/academy/application/services/AcademyPracticeService'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { PracticeLessonGuide } from '@/features/academy/presentation/PracticeLessonGuide'
-import { practiceMessages } from '@/features/academy/presentation/practiceMessages'
 import { useI18n } from '@/features/i18n/context/I18nContext'
 import { RenderErrorBoundary } from '@/lib/react/RenderErrorBoundary'
 
