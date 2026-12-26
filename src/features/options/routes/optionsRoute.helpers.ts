@@ -1,8 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { z } from 'zod'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { getExtensionUrl } from '@/lib/browser/runtime'
-import type { UserSettings } from '@/types/storage'
 
 export const openOptionsReleaseNotes = () => {
   window.open(

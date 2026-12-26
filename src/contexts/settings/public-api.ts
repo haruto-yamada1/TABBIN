@@ -20,7 +20,7 @@ export type {
 } from './domain/UserSettingsSchema'
 export type { SettingsEditorPort } from './application/ports/SettingsEditorPort'
 export {
-  defaultSettings,
+  createDefaultSettings,
   legacyStartupSettings,
 } from './domain/defaultSettings'
 export { DEFAULT_LINK_CAPTURE_SETTINGS } from './domain/linkCaptureSettings'

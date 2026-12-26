@@ -1,7 +1,7 @@
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
-import type { UserSettings } from '@/types/storage'
 
 type OptionsColorPickerRowProps = {
   colorKey: keyof NonNullable<UserSettings['colors']>

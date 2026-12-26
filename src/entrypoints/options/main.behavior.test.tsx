@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { Children, createElement, isValidElement } from 'react'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { OptionsPage } from '@/features/options/routes/OptionsRoute'
-import type { UserSettings } from '@/types/storage'
 
 const mocked = vi.hoisted(() => ({
   addExcludePattern: vi.fn(),

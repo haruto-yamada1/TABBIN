@@ -10,8 +10,8 @@ import type {
   ImportBackupV2UseCaseDeps,
   OverwriteRecoveryCapability,
 } from '@/contexts/backup/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { BACKUP_RESOURCE_LIMITS } from '@/lib/persistence/backupResourcePolicy'
-import type { UserSettings } from '@/types/storage'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData
@@ -653,6 +653,25 @@ describe('createImportBackupV2UseCase', () => {
 
     expect(error.code).toBe('RECOVERY_RESTORE_FAILED')
     expect(events).toEqual(['capture', 'replace', 'restore'])
+  })
+
+  it('redacts a mapper failure before recovery capture or any write', async () => {
+    const events: string[] = []
+    const deps = createDeps(events)
+    const inspection = createInspection()
+    using mapper = vi.spyOn(BackupMapper, 'toLogicalSnapshot')
+    mapper.mockImplementationOnce(() => {
+      throw new Error(SECRET_VALUES[3])
+    })
+
+    const error = await captureImportError(async () =>
+      createImportBackupV2UseCase(deps)(inspection),
+    )
+
+    expect(mapper).toHaveBeenCalledTimes(1)
+    expect(error.code).toBe('INVALID_BACKUP')
+    expect(error.message).not.toContain(SECRET_VALUES[3])
+    expectNoImportSideEffects(deps, events)
   })
 
   it('rejects logical resource excess before recovery capture', async () => {

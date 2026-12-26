@@ -270,6 +270,29 @@ describe('ThemeProvider', () => {
     ).toBe('1')
   })
 
+  it('不正な色設定をCSS変数へ渡さず、正常な変更で復帰する', async () => {
+    storageValues.userSettings = { colors: { accent: ['invalid'] } }
+    render(
+      <ThemeProvider defaultTheme='user'>
+        <div>user-theme</div>
+      </ThemeProvider>,
+    )
+    const root = document.documentElement
+    await waitFor(() =>
+      expect(root.style.getPropertyValue('--app-font-scale')).toBe('1'),
+    )
+    expect(root.style.getPropertyValue('--accent')).toBe('')
+    const listener = storageListeners[1]
+    assert.isDefined(listener)
+    act(() =>
+      listener(
+        { userSettings: { newValue: { colors: { accent: '#123456' } } } },
+        'local',
+      ),
+    )
+    expect(root.style.getPropertyValue('--accent')).toBe('#123456')
+  })
+
   it('user テーマの色適用と userSettings 変更イベントを反映する', async () => {
     const user = userEvent.setup()
     storageValues.userSettings = {

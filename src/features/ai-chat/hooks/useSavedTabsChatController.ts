@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { mergeChatMessage } from '@/features/ai-chat/components/savedTabsChat/messages'
 import type {
   ChatMessage,
@@ -33,7 +34,6 @@ import {
   fromStorageChange,
 } from '@/lib/storage/zod-storage'
 import type { OllamaErrorDetails } from '@/types/background'
-import type { UserSettings } from '@/types/storage'
 
 import { useChatSidebarResize } from './useChatSidebarResize'
 import { useConversationClipboard } from './useConversationClipboard'

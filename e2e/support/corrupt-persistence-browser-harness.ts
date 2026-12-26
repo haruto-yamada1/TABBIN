@@ -15,13 +15,13 @@ import { readSavedTabsRecoveryData } from '@/contexts/saved-tabs/infrastructure/
 import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema'
 import { readIndexedDbRequestResult } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/PersistenceRecordDecoders'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { BackupSchemaError } from '@/lib/persistence/backupSchema'
 import {
   createDomainCollectionFixture,
   createMembershipFixture,
   createUrlFixture,
 } from '@/test/fixtures/persistenceBrowserFixtures'
-import type { UserSettings } from '@/types/storage'
 
 export type CorruptionScenario =
   | 'missing-url'

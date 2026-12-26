@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 type StorageStore = Record<string, unknown>
 

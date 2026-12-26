@@ -4,12 +4,12 @@ import {
   BackupMapper,
   collectBackupV2ResourceUsage,
 } from '@/contexts/backup/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   BACKUP_RESOURCE_LIMITS,
   BackupResourceLimitError,
 } from '@/lib/persistence/backupResourcePolicy'
 import type { JsonValue } from '@/lib/persistence/jsonValue'
-import type { UserSettings } from '@/types/storage'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData

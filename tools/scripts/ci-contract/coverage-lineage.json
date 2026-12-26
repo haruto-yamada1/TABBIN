@@ -50,7 +50,11 @@
       "src/contexts/backup/application/BackupV2Schema.ts",
       "src/contexts/backup/application/ExportBackupV2UseCase.ts",
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts",
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts",
       "src/contexts/backup/public-api.ts",
       "src/features/options/lib/import-export/flows.ts",
       "src/features/options/lib/import-export/index.ts",
@@ -606,10 +610,14 @@
       "src/contexts/backup/application/ExportBackupV2UseCase.ts"
     ],
     "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
-      "src/contexts/backup/application/ImportBackupV2UseCase.ts"
+      "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts"
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
-      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
+      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts"
     ]
   }
 }
