@@ -20,7 +20,7 @@ const secondTitle = 'Second saved tab'
 const titles = [firstTitle, secondTitle]
 const categoryNames = ['Alpha', 'Beta']
 
-const createSeed = (mode: 'domain' | 'custom', categorized = false) => {
+export const createSeed = (mode: 'domain' | 'custom', categorized = false) => {
   const collectionId = mode === 'domain' ? 'domain-a' : 'project-a'
   const urls = titles.map((title, index) =>
     createUrlFixture(
@@ -64,7 +64,7 @@ const createSeed = (mode: 'domain' | 'custom', categorized = false) => {
   }
 }
 
-const createParentCategorySeed = () => ({
+export const createParentCategorySeed = () => ({
   persistence: {
     categories: [],
     collections: categoryNames.map((_, index) => ({
@@ -194,6 +194,33 @@ export const waitForRestoredFocus = async (
   await expect(handle).toBeFocused()
 }
 
+export const readKeyboardState = () => ({
+  focusedElement: document.activeElement?.outerHTML.slice(0, 500),
+  visibility: document.visibilityState,
+  hasFocus: document.hasFocus(),
+  live: [...document.querySelectorAll('[aria-live]')].map((node) => ({
+    text: node.textContent,
+    role: node.getAttribute('role'),
+  })),
+  items: [
+    ...document.querySelectorAll(
+      '[data-testid=sortable-url-item], [data-testid=sortable-category-section], [data-testid=card-group-title], [data-testid=domain-scroll-target], [data-saved-tabs-scroll-target], [data-testid=project-url-item], [aria-roledescription=sortable]',
+    ),
+  ].map((node) => {
+    const rect = node.getBoundingClientRect()
+    const style = getComputedStyle(node)
+    return {
+      text: node.textContent.slice(0, 100),
+      testId: node.getAttribute('data-testid'),
+      label: node.getAttribute('aria-label'),
+      pressed: node.getAttribute('aria-pressed'),
+      active: node === document.activeElement,
+      rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      transform: style.transform,
+    }
+  }),
+})
+
 export const recordKeyboardState = async (
   page: Page,
   testInfo: TestInfo,
@@ -202,32 +229,7 @@ export const recordKeyboardState = async (
   if (testInfo.status === testInfo.expectedStatus) {
     return
   }
-  const state = await page.evaluate(() => ({
-    focusedElement: document.activeElement?.outerHTML.slice(0, 500),
-    visibility: document.visibilityState,
-    hasFocus: document.hasFocus(),
-    live: [...document.querySelectorAll('[aria-live]')].map((node) => ({
-      text: node.textContent,
-      role: node.getAttribute('role'),
-    })),
-    items: [
-      ...document.querySelectorAll(
-        '[data-testid=sortable-url-item], [data-testid=sortable-category-section], [data-testid=card-group-title], [data-testid=domain-scroll-target], [data-saved-tabs-scroll-target], [data-testid=project-url-item], [aria-roledescription=sortable]',
-      ),
-    ].map((node) => {
-      const rect = node.getBoundingClientRect()
-      const style = getComputedStyle(node)
-      return {
-        text: node.textContent.slice(0, 100),
-        testId: node.getAttribute('data-testid'),
-        label: node.getAttribute('aria-label'),
-        pressed: node.getAttribute('aria-pressed'),
-        active: node === document.activeElement,
-        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        transform: style.transform,
-      }
-    }),
-  }))
+  const state = await page.evaluate(readKeyboardState)
   await testInfo.attach(label, {
     body: JSON.stringify(state, null, 2),
     contentType: 'application/json',
@@ -639,16 +641,12 @@ export const verifyKeyboardCustomCategories = async ({
   await expect(headings).toHaveText(categoryNames.toReversed())
 }
 
-export const verifyKeyboardCustomHierarchy = async ({
-  page,
-  serviceWorker,
-  appUrl,
-}: KeyboardScenario): Promise<void> => {
+export const createTransferSeed = () => {
   const title = 'Transfer saved tab'
   const sourceProjectId = 'transfer-source'
   const targetProjectId = 'transfer-target'
   const categoryId = 'transfer-source:archive'
-  await seedSavedTabsFixture(serviceWorker, {
+  return {
     persistence: {
       categories: [
         {
@@ -692,7 +690,19 @@ export const verifyKeyboardCustomHierarchy = async ({
       ],
     },
     storage: createBaseSeed({ viewMode: 'custom' }),
-  })
+  }
+}
+
+export const verifyKeyboardCustomHierarchy = async ({
+  page,
+  serviceWorker,
+  appUrl,
+}: KeyboardScenario): Promise<void> => {
+  const title = 'Transfer saved tab'
+  const sourceProjectId = 'transfer-source'
+  const targetProjectId = 'transfer-target'
+  const categoryId = 'transfer-source:archive'
+  await seedSavedTabsFixture(serviceWorker, createTransferSeed())
   await page.goto(appUrl)
 
   const row = page.getByTestId('project-url-item')

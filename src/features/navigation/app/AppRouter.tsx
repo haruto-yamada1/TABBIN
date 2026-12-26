@@ -65,11 +65,9 @@ const AiChatRoutePage = lazy(async () =>
 )
 
 const AnalyticsRoutePage = lazy(async () =>
-  import('@/features/analytics/routes/AnalyticsRoute').then(
-    ({ AnalyticsRoute }) => ({
-      default: AnalyticsRoute,
-    }),
-  ),
+  import('@/app/composition/AnalyticsRoute').then(({ AnalyticsRoute }) => ({
+    default: AnalyticsRoute,
+  })),
 )
 
 const OptionsRoutePage = lazy(async () =>

@@ -250,6 +250,8 @@ const coreMessagesEn = {
   'analytics.savedViewsTitle': 'Saved views',
   'analytics.summary': 'Created {{title}} from {{count}} saved records.',
   'analytics.uncategorized': 'Uncategorized',
+  'analytics.loadError': 'Unable to load analytics data',
+  'analytics.updateViewsError': 'Unable to update saved views',
   'analytics.viewName': 'View name',
   'analytics.viewNameDuplicate': 'A view with this name already exists',
   'analytics.viewNameRequired': 'Enter a view name',
