@@ -2,10 +2,10 @@
 // changing policy metadata alone cannot authorize a different resolution.
 // Keep this module dependency-free: patch policy also runs before installation.
 export const reviewedNodeForgeRelease = {
-  version: '1.4.3',
-  source: 'npm:node-forge@1.4.3',
+  version: '1.4.4',
+  source: 'npm:node-forge@1.4.4',
   integrity:
-    'sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==',
+    'sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==',
 } as const
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -56,7 +56,7 @@ function isApprovedResolution(entry: unknown): boolean {
   return (
     Array.isArray(entry) &&
     entry.length === 4 &&
-    entry[0] === 'node-forge@1.4.3' &&
+    entry[0] === 'node-forge@1.4.4' &&
     (entry[1] === '' || entry[1] === 'https://registry.npmjs.org') &&
     isRecord(entry[2]) &&
     Object.keys(entry[2]).length === 0 &&

@@ -41,13 +41,13 @@ const releasePolicySchema = z.strictObject({
     owner: z.literal('dependency maintenance / @haruto-yamada1'),
     rationale: text,
     upstreamEvidence: z.literal(
-      'https://github.com/digitalbazaar/forge/blob/v1.4.3/CHANGELOG.md',
+      'https://github.com/digitalbazaar/forge/blob/v1.4.4/CHANGELOG.md',
     ),
     verification: z.literal('bun run verify:node-forge-backport'),
     trackingIssue: z.literal(
       'https://github.com/haruto-yamada1/TABBIN/issues/1067',
     ),
-    reviewedAt: z.literal('2026-11-10'),
+    reviewedAt: z.literal('2026-12-18'),
   }),
 })
 const policySchema = z.discriminatedUnion('schemaVersion', [

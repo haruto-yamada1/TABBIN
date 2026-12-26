@@ -6,6 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,11 +26,10 @@ import type { PatchChange } from './verify-dependency-patches'
 const id = '@stryker-mutator/vitest-runner@10.0.0'
 const path = 'patches/@stryker-mutator%2Fvitest-runner@10.0.0.patch'
 const content = readFileSync(path, 'utf8')
-const entry = z
+const lockedPackages = z
   .object({ packages: z.record(z.string(), z.unknown()) })
-  .parse(JSON5.parse<unknown>(readFileSync('bun.lock', 'utf8'))).packages[
-  '@stryker-mutator/vitest-runner'
-]
+  .parse(JSON5.parse<unknown>(readFileSync('bun.lock', 'utf8'))).packages
+const entry = lockedPackages['@stryker-mutator/vitest-runner']
 const base = { packages: { runner: entry }, patchedDependencies: {} }
 const head = { ...base, patchedDependencies: { [id]: path } }
 const change: PatchChange = { path, content, status: 'A', mode: '100644' }
@@ -88,10 +88,10 @@ const verifyForge = (
   )
 
 const releasedForgeEntry = [
-  'node-forge@1.4.3',
+  'node-forge@1.4.4',
   '',
   {},
-  'sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==',
+  'sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==',
 ]
 const retirementBase = {
   ...forgeHead,
@@ -104,8 +104,8 @@ const retirementBase = {
   patchedDependencies: { ...forgeHead.patchedDependencies, [id]: path },
 }
 const retirementHead = {
-  workspaces: { '': { devDependencies: { 'node-forge': '1.4.3' } } },
-  overrides: { 'node-forge': '1.4.3' },
+  workspaces: { '': { devDependencies: { 'node-forge': '1.4.4' } } },
+  overrides: { 'node-forge': '1.4.4' },
   packages: {
     'node-forge': releasedForgeEntry,
     'nested/node-forge': releasedForgeEntry,
@@ -231,7 +231,7 @@ describe('reviewed node-forge backport retirement', () => {
     for (const snapshot of [
       { ...retirementHead, packages: {} },
       { ...retirementHead, workspaces: {} },
-      { ...retirementHead, overrides: { 'node-forge': '^1.4.3' } },
+      { ...retirementHead, overrides: { 'node-forge': '^1.4.4' } },
       {
         ...retirementHead,
         packages: { ...retirementHead.packages, alias: forgeEntry },
@@ -470,6 +470,60 @@ describe('reviewed node-forge backport patch boundaries', () => {
     ]) {
       expect(() => verifyForge([forgeChange], snapshot)).toThrow(/patch/)
     }
+  })
+})
+
+describe('domutils compatibility for the Firefox linter', () => {
+  it('keeps the selector API used by the installed web-ext dependency chain', () => {
+    const fromWebExt = createRequire(
+      createRequire(import.meta.url).resolve('web-ext'),
+    )
+    const fromLinter = createRequire(fromWebExt.resolve('addons-linter'))
+    const selector = z.function({ input: [z.string()] })
+    const { load } = z
+      .object({
+        load: z.function({ input: [z.string()], output: selector }),
+      })
+      .parse(fromLinter('cheerio'))
+    const select = load(
+      '<main><a href="options.html">Options</a><a>Empty</a></main>',
+    )
+    expect(select('main > a[href]')).toMatchObject({
+      length: 1,
+      0: { attribs: { href: 'options.html' } },
+    })
+  })
+
+  it('binds the compatibility export to the exact patch and distribution', () => {
+    const file = 'patches/domutils@4.1.2.patch'
+    const bytes = readFileSync(file, 'utf8')
+    const check = (patch: string, resolution: unknown) =>
+      verifyReviewedPatchAdditions(
+        { packages: {} },
+        {
+          packages: { domutils: resolution },
+          patchedDependencies: { 'domutils@4.1.2': file },
+        },
+        { [file]: patch },
+      )
+    const actual = z
+      .tuple([z.string(), z.string(), z.unknown(), z.string()])
+      .parse(lockedPackages.domutils)
+    expect(check(bytes, actual)).toEqual(['domutils@4.1.2'])
+    expect(() => check(`${bytes} `, actual)).toThrow(
+      'Dependency patch changes require a security review',
+    )
+    expect(() =>
+      check(bytes, [...actual.slice(0, 3), 'sha512-untrusted']),
+    ).toThrow('Dependency patch changes require a security review')
+    expect(() =>
+      check(bytes, [
+        actual[0],
+        'https://example.invalid',
+        actual[2],
+        actual[3],
+      ]),
+    ).toThrow('Dependency patch changes require a security review')
   })
 })
 
