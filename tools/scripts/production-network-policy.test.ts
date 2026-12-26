@@ -504,11 +504,15 @@ describe('production network call-site inventory', () => {
       {
         detail: 'ai-sdk-ollama',
         kind: 'network-client-import',
-        path: 'src/lib/background/ai-chat.ts',
+        path: 'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts',
       },
       {
         kind: 'fetch',
         path: 'src/components/ai-elements/prompt-input.tsx',
+      },
+      {
+        kind: 'fetch',
+        path: 'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts',
       },
       {
         kind: 'fetch',
