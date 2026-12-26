@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import type { OpeningActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import { openByUrl } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import {
   showOpenedUrlsUndoToast,
   toDomainParentCategories,
@@ -131,12 +132,14 @@ export const useTabOpeningHandlers = ({
   const handleOpenTab = useCallback(
     async (url: string) => {
       await runOpening([url], 'single', async () => {
-        const lookup = await savedTabsUseCases.findUrlRecordByUrl({ url })
-        if (lookup.record) {
-          await openSaved(lookup.record.id)
-        } else {
-          await deps.browserTabPort.open({ url })
-        }
+        await openByUrl(
+          {
+            find: savedTabsUseCases.findUrlRecordByUrl,
+            browser: deps.browserTabPort,
+            openSaved,
+          },
+          url,
+        )
       })
     },
     [deps.browserTabPort, openSaved, runOpening, savedTabsUseCases],

@@ -1,5 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 
+import {
+  openByUrl,
+  openUrlList,
+} from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsParentCategoryDto as ParentCategory,
@@ -203,19 +207,23 @@ export const useDomainModeController = (
 
   const openTab = useCallback(
     async (url: string) => {
-      const { record } = await controller.useCases.findUrlRecordByUrl({ url })
-      if (!record) {
-        await controller.deps.browserTabPort.open({ url })
-        return
-      }
-      await openSavedUrl({
-        origin: 'click',
-        settings: {
-          removeTabAfterExternalDrop: false,
-          removeTabAfterOpen: false,
+      await openByUrl(
+        {
+          find: controller.useCases.findUrlRecordByUrl,
+          browser: controller.deps.browserTabPort,
+          openSaved: async (id) => {
+            await openSavedUrl({
+              origin: 'click',
+              settings: {
+                removeTabAfterExternalDrop: false,
+                removeTabAfterOpen: false,
+              },
+              urlRecordId: id,
+            })
+          },
         },
-        urlRecordId: record.id,
-      })
+        url,
+      )
     },
     [controller.deps.browserTabPort, controller.useCases, openSavedUrl],
   )
@@ -228,31 +236,9 @@ export const useDomainModeController = (
         readonly openUrlInBackground: boolean
       },
     ) => {
-      if (urls.length === 0) {
-        return
-      }
-      // controller 内で `chrome.*` を直接呼ばず、`BrowserTabPort` 経由で
-      // 1 URL ずつ開く。複数タブを 1 ウィンドウで開く挙動も port の
-      // 単一 URL open を並列呼び出しで実現する。
-      if (options.openAllInNewWindow) {
-        // 1 ウィンドウに複数 URL をまとめて開く用途は port の単一 open では
-        // 完全再現できないため、port に `openMany` 相当の API を生やす
-        // follow-up が必要。暫定で port の open を並列呼び出しする
-        // フォールバックを採る。
-        await Promise.all(
-          urls.map(async (item) =>
-            controller.deps.browserTabPort.open({ url: item.url }),
-          ),
-        )
-        return
-      }
-      await Promise.all(
-        urls.map(async (item) =>
-          controller.deps.browserTabPort.open({ url: item.url }),
-        ),
-      )
+      await openUrlList(controller.deps, urls, options)
     },
-    [controller.deps.browserTabPort],
+    [controller.deps],
   )
 
   const deleteGroup = useCallback(

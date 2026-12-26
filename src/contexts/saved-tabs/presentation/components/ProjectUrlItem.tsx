@@ -13,6 +13,7 @@ import {
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { signalUrlDrag } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import { useSavedTabsUseCases } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import { useUrlReorderAvailable } from '@/contexts/saved-tabs/presentation/controllers/UrlReorderAvailabilityContext'
 import { useOpenSavedTab } from '@/contexts/saved-tabs/presentation/controllers/useOpenSavedTab'
@@ -320,11 +321,7 @@ const ProjectUrlItemComponent = ({
     if (!messagingPort || !drag) {
       return
     }
-    void messagingPort.send({
-      action: 'urlDropped',
-      fromExternal: true,
-      ...drag,
-    })
+    void signalUrlDrag(messagingPort, 'drop', drag)
   }, [messagingPort])
 
   const handleWindowBlur = useCallback(() => {
@@ -351,7 +348,7 @@ const ProjectUrlItemComponent = ({
           ...(item.id !== undefined ? { urlRecordId: item.id } : {}),
         }
         dragSnapshotRef.current = drag
-        void messagingPort.send({ action: 'urlDragStarted', ...drag })
+        void signalUrlDrag(messagingPort, 'start', drag)
       }
     },
     [originalUrl, item.id, messagingPort, projectId, handleWindowBlur],

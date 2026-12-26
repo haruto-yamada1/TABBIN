@@ -545,9 +545,9 @@ export const createPracticeComposition = (
         run(async (_session, repos) =>
           repos.categoryAssignmentPort.saveParentCategories(categories),
         ),
-      saveTabGroups: async (groups) =>
+      saveTabGroups: async (groups, expectedGroup) =>
         run(async (_session, repos) =>
-          repos.categoryAssignmentPort.saveTabGroups(groups),
+          repos.categoryAssignmentPort.saveTabGroups(groups, expectedGroup),
         ),
     },
     messagingPort: { send: async () => undefined },
