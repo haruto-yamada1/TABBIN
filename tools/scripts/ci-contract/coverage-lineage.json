@@ -560,5 +560,9 @@
       "src/contexts/saved-tabs/presentation/view-models/TabGroupViewModel.ts"
     ]
   },
-  "successors": {}
+  "successors": {
+    "src/contexts/saved-tabs/application/ports/NotificationPort.ts": [
+      "src/contexts/saved-tabs/infrastructure/browser/NotificationPort.ts"
+    ]
+  }
 }

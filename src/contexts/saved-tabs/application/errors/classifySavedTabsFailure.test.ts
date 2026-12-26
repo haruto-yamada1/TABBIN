@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 
 import { BrowserOpenError } from './BrowserOpenError'
@@ -9,6 +10,19 @@ import { SavedTabsOrganizationError } from './SavedTabsOrganizationError'
 import { UrlOpeningPostProcessingError } from './UrlOpeningPostProcessingError'
 
 describe('classifySavedTabsFailure', () => {
+  it('requires a fresh read after revision conflicts and hides revision metadata', () => {
+    expect(
+      classifySavedTabsFailure(new PersistenceRevisionConflictError(4, 5)),
+    ).toStrictEqual({ kind: 'conflict', retry: 'after-resolution' })
+    expect(
+      classifySavedTabsFailure({
+        name: 'PersistenceRevisionConflictError',
+        expectedRevision: 4,
+        actualRevision: 5,
+      }),
+    ).toStrictEqual({ kind: 'unknown', retry: 'reconcile-first' })
+  })
+
   it.each([
     ['INVALID_URL', 'invalid-input'],
     ['INVALID_DOMAIN_NAME', 'invalid-input'],

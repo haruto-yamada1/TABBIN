@@ -15,7 +15,6 @@ import { createChromeBrowserTabAdapter } from '@/contexts/saved-tabs/infrastruct
 import { createChromeBrowserWindowAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserWindowAdapter'
 import { createChromeStorageChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeStorageChangeAdapter'
 import type { ChromeStorageOnChangedLike } from '@/contexts/saved-tabs/infrastructure/browser/ChromeStorageChangeAdapter'
-import { createSonnerNotificationAdapter } from '@/contexts/saved-tabs/infrastructure/browser/SonnerNotificationAdapter'
 import type {
   SavedTabsCustomProjectDto as ProjectView,
   SavedTabsParentCategoryDto as ParentView,
@@ -265,7 +264,6 @@ export const createSavedTabsUiTestDeps = ({
     }),
     clock: { now: () => Date.now() },
     idGenerator: { generate: () => crypto.randomUUID() },
-    notificationPort: createSonnerNotificationAdapter(),
     messagingPort: { send: async () => undefined },
     categoriesCommandService: {
       updateCollectionCategories: async () => undefined,

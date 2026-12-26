@@ -113,8 +113,9 @@ Primary usage sites:
 
 - `src/lib/background/alarm-notification.ts` — creates expiration and
   auto-delete notifications.
-- `src/contexts/saved-tabs/application/ports/NotificationPort.ts` — application
-  port abstraction consumed by the saved-tabs feature.
+
+The Saved Tabs toast adapter displays in-page messages. It does not use
+the browser notifications permission.
 
 Review notes: notifications are local OS/browser notifications only. No payload
 is sent anywhere; the notification text is generated locally.

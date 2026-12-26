@@ -130,7 +130,6 @@ const renderWithMessagingPort = (
     domainCategorySettingsRepository: {} as never,
     migrationPort: {} as never,
     messagingPort,
-    notificationPort: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
     parentCategoryRepository: {} as never,
     removeSubCategoryFromTabGroupPort: {
       removeSubCategoryFromTabGroup: vi.fn(),

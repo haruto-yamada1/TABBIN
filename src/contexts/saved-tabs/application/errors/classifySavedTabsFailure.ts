@@ -1,4 +1,5 @@
 import type { PersistenceBootstrapErrorCode } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
+import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 import type { SavedTabsDomainErrorCode } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
 
@@ -89,6 +90,9 @@ const classifyKind = (error: unknown): FailureKind => {
   }
   if (error instanceof BrowserOpenError) {
     return browserKinds[error.reason]
+  }
+  if (error instanceof PersistenceRevisionConflictError) {
+    return 'conflict'
   }
   if (error instanceof PersistenceUnavailableError) {
     return persistenceKinds[error.code]
