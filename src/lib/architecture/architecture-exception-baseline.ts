@@ -45,48 +45,4 @@ export const ARCHITECTURE_EXCEPTION_BASELINE: readonly ArchitectureExceptionBase
       issue: 1195,
       kind: 'from-exclusion',
     },
-    {
-      rule: 'no-saved-tabs-domain-outside-allowlist-exception-user-settings-defaults',
-      from: 'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts',
-      to: 'src/features/ai-chat/lib/systemPromptPresets.ts',
-      reason:
-        'ユーザー設定の既定値が AI チャットの system prompt preset を参照する legacy 依存。ai-chat Context 分離で解消する',
-      owner: 'saved-tabs',
-      expires: '2027-03-31',
-      issue: 1196,
-      kind: 'allowed-target',
-    },
-    {
-      rule: 'no-saved-tabs-domain-outside-allowlist-exception-user-settings-defaults',
-      from: 'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts',
-      to: 'src/lib/storage/zod-storage.ts',
-      reason:
-        'ユーザー設定の既定値検証が storage の zod schema を再利用する legacy 依存。設定の所有権分離で解消する',
-      owner: 'saved-tabs',
-      expires: '2027-03-31',
-      issue: 1198,
-      kind: 'allowed-target',
-    },
-    {
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
-      from: 'src/constants/aiChatTools.ts',
-      to: 'src/features/i18n/lib/language.ts',
-      reason:
-        'AI チャットツール定数が i18n の言語解決を参照する legacy 依存。ai-chat Context 分離で解消する',
-      owner: 'ai-chat',
-      expires: '2027-03-31',
-      issue: 1196,
-      kind: 'allowed-target',
-    },
-    {
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
-      from: 'src/constants/aiChatTools.ts',
-      to: 'src/features/i18n/messages.ts',
-      reason:
-        'AI チャットツール定数が i18n のメッセージ型を参照する legacy 依存。ai-chat Context 分離で解消する',
-      owner: 'ai-chat',
-      expires: '2027-03-31',
-      issue: 1196,
-      kind: 'allowed-target',
-    },
   ]

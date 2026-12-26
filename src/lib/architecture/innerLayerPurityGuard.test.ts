@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 
@@ -41,25 +42,70 @@ const collectProductionSources = (dir: string): InnerLayerSource[] => {
 const collectInnerLayerSources = (): InnerLayerSource[] => {
   const result: InnerLayerSource[] = []
   for (const context of readdirSync(contextsRoot)) {
+    const layers = readdirSync(resolve(contextsRoot, context))
     for (const layer of ['domain', 'application']) {
       const layerRoot = resolve(contextsRoot, context, layer)
-      try {
-        if (statSync(layerRoot).isDirectory()) {
-          result.push(...collectProductionSources(layerRoot))
-        }
-      } catch {
-        // レイヤーを持たない Context は対象外
+      if (layers.includes(layer)) {
+        result.push(...collectProductionSources(layerRoot))
       }
     }
   }
   return result
 }
 
+const matchesSource = (source: string, digest: string) =>
+  createHash('sha256').update(source).digest('hex') === digest
+
 describe('issue #1200: 内層純粋性ガード', () => {
-  const analysis = analyzeInnerLayerSources(collectInnerLayerSources())
+  const sources = collectInnerLayerSources()
+  const analysis = analyzeInnerLayerSources(sources)
+  const activeExceptions = INNER_LAYER_PURITY_EXCEPTIONS.filter((entry) => {
+    if (entry.sourceSha256 === undefined) {
+      return true
+    }
+    const source = sources.find((file) => file.path === entry.file)
+    if (!source) {
+      throw new Error(`例外元のファイルがありません: ${entry.file}`)
+    }
+    return matchesSource(source.source, entry.sourceSha256)
+  })
+
+  it('移行したファイルへ同数の assertion を再追加しても旧例外を使えない', () => {
+    const original = 'const value = input as Value'
+    const digest = createHash('sha256').update(original).digest('hex')
+    expect(matchesSource(original, digest)).toBe(true)
+    expect(matchesSource('const value = input', digest)).toBe(false)
+    expect(matchesSource('const value = unsafe as Value', digest)).toBe(false)
+  })
 
   it('走査対象の内層 production ファイルが存在する', () => {
     expect(analysis.files.length).toBeGreaterThan(200)
+  })
+
+  it('内層が利用する共有契約も禁止APIを呼ばない', () => {
+    const shared = [
+      'types/ai-chat-protocol',
+      // Analytics splits chart-spec out of the protocol in #1197.
+      ...readdirSync(resolve(repoRoot, 'src/types'))
+        .filter((file) => file === 'chart-spec.ts')
+        .map(() => 'types/chart-spec'),
+      'types/capture-preview',
+      'types/link-capture',
+      'constants/aiChatLimits',
+      'constants/linkCapture',
+      'constants/productionNetworkPolicy',
+      'utils/domain-normalize',
+      'lib/url-filter',
+      'lib/persistence/backupSchema',
+      'lib/persistence/backupMigrationPipeline',
+      'lib/persistence/backupResourcePolicy',
+      'lib/persistence/capacity',
+      'lib/persistence/jsonValue',
+    ].map((name) => {
+      const path = `src/${name}.ts`
+      return { path, source: readFileSync(resolve(repoRoot, path), 'utf8') }
+    })
+    expect(analyzeInnerLayerSources(shared).violations).toEqual([])
   })
 
   it('実コードに純粋性違反が無い（迂回経路を含む）', () => {
@@ -73,9 +119,9 @@ describe('issue #1200: 内層純粋性ガード', () => {
         .map((file) => [file.path, file.assertionCount]),
     )
     const expected = new Map(
-      INNER_LAYER_PURITY_EXCEPTIONS.filter(
-        (entry) => entry.kind === 'assertion',
-      ).map((entry) => [entry.file, entry.count]),
+      activeExceptions
+        .filter((entry) => entry.kind === 'assertion')
+        .map((entry) => [entry.file, entry.count]),
     )
     expect(actual).toEqual(expected)
   })
@@ -87,9 +133,9 @@ describe('issue #1200: 内層純粋性ガード', () => {
         .map((file) => [file.path, file.suppressionCount]),
     )
     const expected = new Map(
-      INNER_LAYER_PURITY_EXCEPTIONS.filter(
-        (entry) => entry.kind === 'suppression',
-      ).map((entry) => [entry.file, entry.count]),
+      activeExceptions
+        .filter((entry) => entry.kind === 'suppression')
+        .map((entry) => [entry.file, entry.count]),
     )
     expect(actual).toEqual(expected)
     const withoutReason = analysis.files.reduce(

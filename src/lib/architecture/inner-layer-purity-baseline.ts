@@ -20,6 +20,8 @@ export type InnerLayerPurityExceptionEntry = {
   readonly file: string
   /** 例外の種類。 */
   readonly kind: 'assertion' | 'suppression'
+  /** 移行前の実装だけに適用する場合のソース全文の SHA-256。 */
+  readonly sourceSha256?: string
   /** 実測件数。これを超える増加は失敗する。 */
   readonly count: number
   /** 例外を認める理由。 */
@@ -88,6 +90,9 @@ export const INNER_LAYER_PURITY_EXCEPTIONS: readonly InnerLayerPurityExceptionEn
     },
     {
       file: 'src/contexts/saved-tabs/application/testing/SavedTabsPresentationStubs.ts',
+      // #1203 で Proxy が消えた時点で許容量は 0。後から追加した cast は許可しない。
+      sourceSha256:
+        'ef773b6b0de8124aacba27cd43c1100e40c399982a79045f060f6828a0bed9d0',
       kind: 'assertion',
       count: 1,
       reason:

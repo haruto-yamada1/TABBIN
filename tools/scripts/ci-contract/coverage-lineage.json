@@ -58,6 +58,7 @@
       "src/features/ai-chat/lib/untrustedSavedUrlData.ts"
     ],
     "i18n": [
+      "src/features/i18n/lib/aiChatTools.ts",
       "src/features/i18n/aiChatComposerMessages.en.ts",
       "src/features/i18n/aiChatComposerMessages.ja.ts",
       "src/features/i18n/aiChatTrustMessages.en.ts",

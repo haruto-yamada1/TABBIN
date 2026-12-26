@@ -90,74 +90,95 @@ const approvedPureSharedPatterns = [
   String.raw`^src/utils/handlePromiseSettlement\.ts$`,
 ]
 
+// A contract is visible only to its declared layer. Every local edge out
+// of the contract is checked, including type-only imports and re-exports.
+/** @param {string} name */
+const exactModule = (name) => `^src/${escapeRegExp(name)}\\.ts$`
+const zodModule = '(^|/)node_modules/zod/'
+/** @type {Record<string, string[]>} */
+const contractImports = {
+  'types/chart-spec': [],
+  'types/capture-preview': [zodModule],
+  'types/link-capture': [zodModule, exactModule('constants/linkCapture')],
+  'constants/linkCapture': [],
+  'constants/aiChatLimits': [],
+  'constants/productionNetworkPolicy': [],
+  'utils/domain-normalize': [],
+  'lib/url-filter': [],
+  'lib/persistence/backupSchema': [],
+  'lib/persistence/backupMigrationPipeline': [
+    zodModule,
+    exactModule('lib/persistence/backupSchema'),
+  ],
+  'lib/persistence/backupResourcePolicy': [
+    exactModule('constants/aiChatLimits'),
+  ],
+  'lib/persistence/capacity': [exactModule('lib/persistence/jsonValue')],
+}
+const contractRules = Object.entries(contractImports).map(
+  ([name, imports]) => ({
+    name: `closed-contract-${name.replaceAll('/', '-')}`,
+    severity: 'error',
+    from: { path: exactModule(name) },
+    to: { path: '.', ...(imports.length ? { pathNot: imports } : {}) },
+  }),
+)
+/** @type {Record<string, string[]>} */
+const layerContracts = {
+  'analytics/domain': ['types/chart-spec'],
+  'analytics/application': ['lib/url-filter'],
+  'settings/domain': ['constants/productionNetworkPolicy'],
+  'saved-tabs/application': [
+    'utils/domain-normalize',
+    'lib/persistence/backupResourcePolicy',
+  ],
+  'extension-runtime/domain': ['lib/url-filter', 'types/capture-preview'],
+  'extension-runtime/application': [
+    'types/capture-preview',
+    'types/link-capture',
+  ],
+  'backup/application': [
+    'lib/persistence/backupResourcePolicy',
+    'lib/persistence/backupSchema',
+    'lib/persistence/backupMigrationPipeline',
+    'lib/persistence/capacity',
+  ],
+}
+/** @param {string} layer */
+const contractsFor = (layer) =>
+  (layerContracts[layer] ?? []).map((name) => {
+    if (!Object.hasOwn(contractImports, name)) {
+      throw new Error(`Missing contract rule for ${name}`)
+    }
+    return exactModule(name)
+  })
+
 const publicApiPattern = String.raw`^src/contexts/[^/]+/public-api\.ts$`
 const sharedKernelPattern = '^src/contexts/shared/'
-
-// Individual migration exceptions to the domain allowlist. Every entry
-// must also be recorded in
-// src/lib/architecture/architecture-exception-baseline.ts with a reason,
-// an owner, an expiry date and a follow-up issue; the baseline test
-// fails when the two drift apart.
-const domainAllowlistExceptions = [
-  {
-    context: 'saved-tabs',
-    file: 'domain/services/UserSettingsDefaults.ts',
-    allowedTargets: [
-      String.raw`^src/features/ai-chat/lib/systemPromptPresets\.ts$`,
-      String.raw`^src/lib/storage/zod-storage\.ts$`,
-    ],
-  },
-]
-
-/** @param {{ context: string, file: string }} exception */
-const exceptionFilePattern = (exception) =>
-  `^src/contexts/${escapeRegExp(exception.context)}/${exception.file.replaceAll('.', String.raw`\.`)}$`
 
 const businessContextNames = getContextNames().filter(
   (contextName) => contextName !== 'shared',
 )
 
-const noDomainAllowlistRules = businessContextNames.flatMap((contextName) => {
+const noDomainAllowlistRules = businessContextNames.map((contextName) => {
   const escapedContextName = escapeRegExp(contextName)
-  const exceptions = domainAllowlistExceptions.filter(
-    (exception) => exception.context === contextName,
-  )
-  const allowedTargets = [
-    `^src/contexts/${escapedContextName}/domain/`,
-    sharedKernelPattern,
-    ...approvedPureSharedPatterns,
-  ]
-
-  return [
-    {
-      name: `no-${contextName}-domain-outside-allowlist`,
-      comment: `${contextName} domain may depend only on its own domain, the shared kernel and approved pure shared (issue #1192)`,
-      severity: 'error',
-      from: {
-        path: `^src/contexts/${escapedContextName}/domain/`,
-        pathNot: [
-          ...nonProductionPathNot,
-          ...exceptions.map(exceptionFilePattern),
-        ],
-      },
-      to: { path: '^src/', pathNot: allowedTargets },
+  return {
+    name: `no-${contextName}-domain-outside-allowlist`,
+    severity: 'error',
+    from: {
+      path: `^src/contexts/${escapedContextName}/domain/`,
+      pathNot: nonProductionPathNot,
     },
-    ...exceptions.map((exception) => ({
-      name: `no-${contextName}-domain-outside-allowlist-exception-${(
-        exception.file.split('/').at(-1) ?? ''
-      )
-        .replace(/\.ts$/u, '')
-        .replaceAll(/([a-z0-9])([A-Z])/gu, '$1-$2')
-        .toLowerCase()}`,
-      comment: `Baselined domain allowlist exception for ${exception.file}; see architecture-exception-baseline.ts (issue #1192)`,
-      severity: 'error',
-      from: { path: exceptionFilePattern(exception) },
-      to: {
-        path: '^src/',
-        pathNot: [...allowedTargets, ...exception.allowedTargets],
-      },
-    })),
-  ]
+    to: {
+      path: '^src/',
+      pathNot: [
+        `^src/contexts/${escapedContextName}/domain/`,
+        sharedKernelPattern,
+        ...approvedPureSharedPatterns,
+        ...contractsFor(`${contextName}/domain`),
+      ],
+    },
+  }
 })
 
 const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
@@ -178,6 +199,7 @@ const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
         publicApiPattern,
         sharedKernelPattern,
         ...approvedPureSharedPatterns,
+        ...contractsFor(`${contextName}/application`),
       ],
     },
   }
@@ -275,11 +297,13 @@ const outerLayerRules = businessContextNames.flatMap((contextName) => {
 const sharedContractTargets = [
   sharedKernelPattern,
   ...approvedPureSharedPatterns,
+  exactModule('types/chart-spec'),
   String.raw`^src/types/(ai-chat-protocol|capture-preview)\.ts$`,
 ]
 
 module.exports = {
   forbidden: [
+    ...contractRules,
     {
       name: 'no-jsx-preview-outside-storybook',
       comment:
@@ -537,30 +561,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: String.raw`^src/(utils|types|constants|hooks)/|^src/lib/persistence/jsonValue\.ts$`,
-        // Baselined exception (issue #1196): aiChatTools constants read
-        // i18n messages until ai-chat becomes a context. Recorded in
-        // src/lib/architecture/architecture-exception-baseline.ts and
-        // bounded by no-ai-chat-tools-to-business-outside-i18n below.
-        pathNot: [String.raw`^src/constants/aiChatTools\.ts$`],
       },
       to: { path: '^src/(contexts|features)/' },
-    },
-    {
-      name: 'no-ai-chat-tools-to-business-outside-i18n',
-      comment:
-        'Baselined exception bound: aiChatTools may depend only on the i18n feature until ai-chat becomes a context (issues #1192, #1196)',
-      severity: 'error',
-      from: { path: String.raw`^src/constants/aiChatTools\.ts$` },
-      to: {
-        path: '^src/(contexts|features)/',
-        // Bounded to the two baselined files recorded in
-        // architecture-exception-baseline.ts; any other i18n file is a
-        // violation until it is recorded there.
-        pathNot: [
-          String.raw`^src/features/i18n/lib/language\.ts$`,
-          String.raw`^src/features/i18n/messages\.ts$`,
-        ],
-      },
     },
     {
       name: 'no-production-to-test-fixtures',

@@ -126,7 +126,57 @@ describe('dependency-cruiser architecture rules', () => {
     CRUISE_TEST_TIMEOUT_MS,
   )
 
+  it(
+    'permits the reviewed URL policy from Analytics application only',
+    () => {
+      expect(
+        cruise({
+          'src/contexts/analytics/application/read.ts':
+            "import '../../../lib/url-filter'",
+          'src/lib/url-filter.ts': 'export const filter = true',
+        }),
+      ).toEqual({ status: 0, output: '' })
+    },
+    CRUISE_TEST_TIMEOUT_MS,
+  )
+
   it.each([
+    {
+      name: 'unrelated Domain importing the Analytics URL policy',
+      rule: 'no-foo-domain-outside-allowlist',
+      files: {
+        'src/contexts/foo/domain/use.ts': "import '../../../lib/url-filter'",
+        'src/lib/url-filter.ts': 'export const filter = true',
+      },
+    },
+    {
+      name: 'accepted URL policy re-exporting storage',
+      rule: 'closed-contract-lib-url-filter',
+      files: {
+        'src/contexts/analytics/application/read.ts':
+          "import '../../../lib/url-filter'",
+        'src/lib/url-filter.ts': "export * from './storage/raw'",
+        'src/lib/storage/raw.ts': 'export const secret = 1',
+      },
+    },
+    {
+      name: 'backup schema importing a platform module',
+      rule: 'closed-contract-lib-persistence-backupSchema',
+      files: {
+        'src/lib/persistence/backupSchema.ts':
+          "import type {Api} from '../browser/raw';export type Value=Api",
+        'src/lib/browser/raw.ts': 'export type Api = string',
+      },
+    },
+    {
+      name: 'lookalike capture schema file',
+      rule: 'no-extension-runtime-application-outside-allowlist',
+      files: {
+        'src/contexts/extension-runtime/application/a.ts':
+          "import '../../../types/link-capture-old'",
+        'src/types/link-capture-old.ts': 'export const x=true',
+      },
+    },
     {
       name: 'presentation reaching composition by a relative path',
       rule: 'no-foo-presentation-outside-allowlist',
@@ -312,16 +362,34 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
-      name: 'baselined aiChatTools dependencies on a feature outside i18n',
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      name: 'retired settings parser dependency',
+      rule: 'no-saved-tabs-domain-outside-allowlist',
+      files: {
+        'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts':
+          "import '../../../../lib/storage/zod-storage'\n",
+        'src/lib/storage/zod-storage.ts': 'export const parse = 1\n',
+      },
+    },
+    {
+      name: 'retired i18n dependency in shared constants',
+      rule: 'no-pure-shared-to-business',
+      files: {
+        'src/constants/aiChatTools.ts':
+          "import '../features/i18n/lib/language'\n",
+        'src/features/i18n/lib/language.ts': 'export const language = 1\n',
+      },
+    },
+    {
+      name: 'aiChatTools dependencies on a feature outside i18n',
+      rule: 'no-pure-shared-to-business',
       files: {
         'src/features/other/thing.ts': 'export const thing = 1\n',
         'src/constants/aiChatTools.ts': "import '../features/other/thing'\n",
       },
     },
     {
-      name: 'baselined aiChatTools dependencies on an unrecorded i18n file',
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      name: 'aiChatTools dependencies on an unrecorded i18n file',
+      rule: 'no-pure-shared-to-business',
       files: {
         'src/features/i18n/lib/other.ts': 'export const other = 1\n',
         'src/constants/aiChatTools.ts': "import '../features/i18n/lib/other'\n",
