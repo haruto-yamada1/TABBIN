@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { UserSettingsReadError } from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 
 vi.mock('wxt/browser', () => ({
   get browser() {

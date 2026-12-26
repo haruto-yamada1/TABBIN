@@ -16,6 +16,7 @@ import type {
   LlmProviderMessagePart,
   SavedUrlReadPort,
 } from '@/contexts/ai-chat/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { buildTextAttachmentContext } from '@/features/ai-chat/lib/attachments'
 import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
 import {
@@ -37,7 +38,6 @@ import {
 import type { AppLanguage } from '@/features/i18n/messages'
 import { defaultSettings, getUserSettings } from '@/lib/storage/settings'
 import type { AiChatToolTrace, OllamaErrorDetails } from '@/types/background'
-import type { UserSettings } from '@/types/storage'
 
 import { createAiChatTools } from './ai-chat-tools'
 

@@ -4,20 +4,20 @@ type ThemePreference = 'dark' | 'light' | 'system' | 'user'
 
 interface LocalStorageSchema {
   // eslint-disable-next-line typescript/consistent-type-imports
-  savedTabs: import('./storage').TabGroup[]
+  savedTabs: import('@/types/storage').TabGroup[]
   // eslint-disable-next-line typescript/consistent-type-imports
-  parentCategories: import('./storage').ParentCategory[]
+  parentCategories: import('@/types/storage').ParentCategory[]
   // eslint-disable-next-line typescript/consistent-type-imports
-  customProjects: import('./storage').CustomProject[]
+  customProjects: import('@/types/storage').CustomProject[]
   customProjectOrder: string[]
   // eslint-disable-next-line typescript/consistent-type-imports
-  urls: import('./storage').UrlRecord[]
+  urls: import('@/types/storage').UrlRecord[]
   // eslint-disable-next-line typescript/consistent-type-imports
-  userSettings: import('./storage').UserSettings
+  userSettings: import('@/contexts/settings/public-api').UserSettings
   // eslint-disable-next-line typescript/consistent-type-imports
-  domainCategorySettings: import('./storage').DomainCategorySettings[]
+  domainCategorySettings: import('@/types/storage').DomainCategorySettings[]
   // eslint-disable-next-line typescript/consistent-type-imports
-  domainCategoryMappings: import('./storage').DomainParentCategoryMapping[]
+  domainCategoryMappings: import('@/types/storage').DomainParentCategoryMapping[]
   urlsMigrationCompleted: boolean
   'tab-manager-theme': ThemePreference
   seenVersion: string

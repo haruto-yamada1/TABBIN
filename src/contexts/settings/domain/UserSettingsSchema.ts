@@ -84,62 +84,62 @@ export const strictStoredUserSettingsSchema = UserSettingsSchema.partial()
  * `parseStoredUserSettings` が undefined 値を取り除いて `Partial<UserSettings>`
  * を返すため、merge 先の default が上書きされない。
  */
-/* eslint-disable unicorn/prefer-top-level-await -- Zod .catch() not Promise .catch() */
-export const storedUserSettingsSchema = z.object({
-  language: z.enum(['system', 'ja', 'en']).optional().catch(undefined),
-  removeTabAfterOpen: z.boolean().optional().catch(undefined),
-  removeTabAfterExternalDrop: z.boolean().optional().catch(undefined),
-  focusExistingOpenTab: z.boolean().optional().catch(undefined),
-  protectFavoriteFromAutoRemoval: z.boolean().optional().catch(undefined),
-  excludePatterns: z
-    .preprocess(
-      (val) =>
-        Array.isArray(val)
-          ? val.filter((v): v is string => typeof v === 'string')
-          : undefined,
-      z.array(z.string()).optional(),
-    )
-    .catch(undefined),
-  enableCategories: z.boolean().optional().catch(undefined),
-  autoDeletePeriod: autoDeletePeriodField.catch(undefined),
-  showRelativeSavedTime: z.boolean().optional().catch(undefined),
-  showSavedTime: z.boolean().optional().catch(undefined),
-  showOpenTabs: z.boolean().optional().catch(undefined),
-  clickBehavior: z
-    .enum([
-      'saveCurrentTab',
-      'saveWindowTabs',
-      'saveSameDomainTabs',
-      'saveAllWindowsTabs',
-    ])
-    .optional()
-    .catch(undefined),
-  excludePinnedTabs: z.boolean().optional().catch(undefined),
-  openUrlInBackground: z.boolean().optional().catch(undefined),
-  startupPageMode: startupPageModeSchema.optional().catch(undefined),
-  pinStartupPage: z.boolean().optional().catch(undefined),
-  openAllInNewWindow: z.boolean().optional().catch(undefined),
-  confirmDeleteAll: z.boolean().optional().catch(undefined),
-  confirmDeleteEach: z.boolean().optional().catch(undefined),
-  fontSizePercent: z.number().optional().catch(undefined),
-  colors: z.record(z.string(), z.string()).optional().catch(undefined),
-  ollamaModel: z.string().optional().catch(undefined),
-  ollamaBaseUrl: z.enum(OLLAMA_BASE_URL_VALUES).optional().catch(undefined),
-  aiSystemPrompts: z
-    .preprocess((val) => {
-      if (!Array.isArray(val)) {
-        return undefined
-      }
-      const filtered = val.filter(
-        (item): item is z.infer<typeof aiSystemPromptPresetSchema> =>
-          aiSystemPromptPresetSchema.safeParse(item).success,
+const createStoredSettingsSchema = () =>
+  z.object({
+    language: z.enum(['system', 'ja', 'en']).optional().catch(undefined),
+    removeTabAfterOpen: z.boolean().optional().catch(undefined),
+    removeTabAfterExternalDrop: z.boolean().optional().catch(undefined),
+    focusExistingOpenTab: z.boolean().optional().catch(undefined),
+    protectFavoriteFromAutoRemoval: z.boolean().optional().catch(undefined),
+    excludePatterns: z
+      .preprocess(
+        (val) =>
+          Array.isArray(val)
+            ? val.filter((v): v is string => typeof v === 'string')
+            : undefined,
+        z.array(z.string()).optional(),
       )
-      return filtered.length > 0 ? filtered : undefined
-    }, z.array(aiSystemPromptPresetSchema).optional())
-    .catch(undefined),
-  activeAiSystemPromptId: z.string().optional().catch(undefined),
-})
-/* eslint-enable unicorn/prefer-top-level-await */
+      .catch(undefined),
+    enableCategories: z.boolean().optional().catch(undefined),
+    autoDeletePeriod: autoDeletePeriodField.catch(undefined),
+    showRelativeSavedTime: z.boolean().optional().catch(undefined),
+    showSavedTime: z.boolean().optional().catch(undefined),
+    showOpenTabs: z.boolean().optional().catch(undefined),
+    clickBehavior: z
+      .enum([
+        'saveCurrentTab',
+        'saveWindowTabs',
+        'saveSameDomainTabs',
+        'saveAllWindowsTabs',
+      ])
+      .optional()
+      .catch(undefined),
+    excludePinnedTabs: z.boolean().optional().catch(undefined),
+    openUrlInBackground: z.boolean().optional().catch(undefined),
+    startupPageMode: startupPageModeSchema.optional().catch(undefined),
+    pinStartupPage: z.boolean().optional().catch(undefined),
+    openAllInNewWindow: z.boolean().optional().catch(undefined),
+    confirmDeleteAll: z.boolean().optional().catch(undefined),
+    confirmDeleteEach: z.boolean().optional().catch(undefined),
+    fontSizePercent: z.number().optional().catch(undefined),
+    colors: z.record(z.string(), z.string()).optional().catch(undefined),
+    ollamaModel: z.string().optional().catch(undefined),
+    ollamaBaseUrl: z.enum(OLLAMA_BASE_URL_VALUES).optional().catch(undefined),
+    aiSystemPrompts: z
+      .preprocess((val) => {
+        if (!Array.isArray(val)) {
+          return undefined
+        }
+        const filtered = val.filter(
+          (item): item is z.infer<typeof aiSystemPromptPresetSchema> =>
+            aiSystemPromptPresetSchema.safeParse(item).success,
+        )
+        return filtered.length > 0 ? filtered : undefined
+      }, z.array(aiSystemPromptPresetSchema).optional())
+      .catch(undefined),
+    activeAiSystemPromptId: z.string().optional().catch(undefined),
+  })
+export const storedUserSettingsSchema = createStoredSettingsSchema()
 
 /**
  * unknown 値を `storedUserSettingsSchema` で safeParse し、
@@ -166,8 +166,7 @@ export const parseStoredUserSettings = (
       filtered[key] = value
     }
   }
-  // eslint-disable-next-line typescript/no-unnecessary-type-assertion, typescript/consistent-type-assertions -- Zod 検証済みの Record を Partial<UserSettings> へ変換
-  return filtered as Partial<z.infer<typeof UserSettingsSchema>>
+  return filtered
 }
 
 export type UserSettings = z.infer<typeof UserSettingsSchema>

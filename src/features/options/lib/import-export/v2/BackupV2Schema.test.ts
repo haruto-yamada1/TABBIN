@@ -15,7 +15,7 @@ import {
   PersistenceV2UrlSchema,
 } from '@/contexts/backup/public-api'
 import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/public-api'
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 const userSettings = {
   clickBehavior: 'saveCurrentTab',

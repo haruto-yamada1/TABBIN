@@ -1,35 +1,25 @@
-/* eslint-disable typescript/require-await -- AI SDK tool() の execute シグネチャは async を要求するが、本ファイルでは同期値を返すだけ */
 import { tool } from 'ai'
 import { z } from 'zod'
 
-import { getAiChatToolDescription } from '@/constants/aiChatTools'
-import type { AiChatToolCallStart } from '@/contexts/ai-chat/application/ports/AiChatToolPort'
+import type {
+  AiChatToolCallStartHandler,
+  OrganizationToolPort,
+} from '@/contexts/ai-chat/application/ports/AiChatToolPort'
+import type { AiChartSpec } from '@/contexts/ai-chat/domain/chartSpec'
 import { validateOrganizationProposal } from '@/contexts/ai-chat/domain/organizationProposal'
+import type {
+  SavedUrlPage,
+  SavedUrlRecord,
+} from '@/contexts/ai-chat/domain/savedUrlQuery'
 import {
   DEFAULT_SAVED_URL_PAGE,
   DEFAULT_SAVED_URL_PAGE_SIZE,
   MAX_SAVED_URL_PAGE_SIZE,
-  findSavedUrlsAddedInMonthPage,
+  createSavedUrlMonthQueries,
   listSavedUrlPage,
   paginateValues,
   searchSavedUrlsPage,
 } from '@/contexts/ai-chat/domain/savedUrlQuery'
-import type { SavedTabsAnalyticsRecord } from '@/contexts/analytics/public-api'
-import {
-  generateAnalyticsResult,
-  getDefaultAnalyticsQuery,
-  normalizeAnalyticsQuery,
-} from '@/contexts/analytics/public-api'
-import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
-import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
-import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
-import type {
-  AiSavedUrlPage,
-  AiSavedUrlRecord,
-  AiSavedUrlToolItem,
-} from '@/features/ai-chat/types'
-import { getMessage } from '@/features/i18n/lib/language'
-import type { AppLanguage } from '@/features/i18n/messages'
 
 const paginationSchema = z.object({
   page: z.number().int().min(1).default(DEFAULT_SAVED_URL_PAGE),
@@ -42,29 +32,6 @@ const paginationSchema = z.object({
   sortDirection: z.enum(['desc', 'asc']).default('desc'),
 })
 
-// Ollama's ToolFunctionParameters retains root type/properties/required;
-// a root oneOf loses the parameters. Keep variant validation at execute.
-const [moveProposal, categoryProposal, deleteProposal, createProposal] =
-  savedTabsOrganizationProposalSchema.options
-const organizationToolInputSchema = z.strictObject({
-  kind: z
-    .enum([
-      moveProposal.shape.kind.value,
-      categoryProposal.shape.kind.value,
-      deleteProposal.shape.kind.value,
-      createProposal.shape.kind.value,
-    ])
-    .describe(
-      'move_urls requires urlIds, sourceProjectId, targetProjectId; set_category requires urlIds, projectId, categoryId (null clears); delete_urls requires urlIds; create_project requires name. Omit unrelated fields.',
-    ),
-  urlIds: moveProposal.shape.urlIds.optional(),
-  sourceProjectId: moveProposal.shape.sourceProjectId.optional(),
-  targetProjectId: moveProposal.shape.targetProjectId.optional(),
-  projectId: categoryProposal.shape.projectId.optional(),
-  categoryId: categoryProposal.shape.categoryId.optional(),
-  name: createProposal.shape.name.optional(),
-})
-
 const TOOL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   day: '2-digit',
   hour: '2-digit',
@@ -75,9 +42,17 @@ const TOOL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 })
 
-const mapRecordForToolOutput = (
-  record: AiSavedUrlRecord,
-): AiSavedUrlToolItem => ({
+type SavedUrlToolItem = Pick<
+  SavedUrlRecord,
+  | 'domain'
+  | 'id'
+  | 'parentCategories'
+  | 'savedAt'
+  | 'savedInProjects'
+  | 'title'
+  | 'url'
+>
+const mapRecordForToolOutput = (record: SavedUrlRecord): SavedUrlToolItem => ({
   domain: record.domain,
   id: record.id,
   parentCategories: record.parentCategories,
@@ -88,8 +63,8 @@ const mapRecordForToolOutput = (
 })
 
 const mapPageForToolOutput = (
-  page: AiSavedUrlPage<AiSavedUrlRecord>,
-): AiSavedUrlPage<AiSavedUrlToolItem> => ({
+  page: SavedUrlPage<SavedUrlRecord>,
+): SavedUrlPage<SavedUrlToolItem> => ({
   ...page,
   items: page.items.map(mapRecordForToolOutput),
 })
@@ -131,290 +106,254 @@ const createCurrentDateTimeOutput = (now = new Date()) => {
   }
 }
 
-const createAnalyticsMessages = (language: AppLanguage) => ({
-  chartDailySavedTrend: getMessage(language, 'analytics.chart.dailySavedTrend'),
-  chartDescriptionAggregated: getMessage(
-    language,
-    'analytics.chart.descriptionAggregated',
-  ),
-  chartDescriptionCompareMode: getMessage(
-    language,
-    'analytics.chart.descriptionCompareMode',
-  ),
-  chartMonthlySavedTrend: getMessage(
-    language,
-    'analytics.chart.monthlySavedTrend',
-  ),
-  chartSavedCountByDomain: getMessage(
-    language,
-    'analytics.chart.savedCountByDomain',
-  ),
-  chartSavedCountByParentCategory: getMessage(
-    language,
-    'analytics.chart.savedCountByParentCategory',
-  ),
-  chartSavedCountByProject: getMessage(
-    language,
-    'analytics.chart.savedCountByProject',
-  ),
-  chartSavedCountByProjectCategory: getMessage(
-    language,
-    'analytics.chart.savedCountByProjectCategory',
-  ),
-  chartSavedCountBySubCategory: getMessage(
-    language,
-    'analytics.chart.savedCountBySubCategory',
-  ),
-  chartSeriesCustomMode: getMessage(
-    language,
-    'analytics.chart.seriesCustomMode',
-  ),
-  chartSeriesDomainMode: getMessage(
-    language,
-    'analytics.chart.seriesDomainMode',
-  ),
-  chartSeriesSavedCount: getMessage(
-    language,
-    'analytics.chart.seriesSavedCount',
-  ),
-  chartSeriesShare: getMessage(language, 'analytics.chart.seriesShare'),
-  chartSummary: getMessage(language, 'analytics.summary'),
-  chartWeeklySavedTrend: getMessage(
-    language,
-    'analytics.chart.weeklySavedTrend',
-  ),
-  uncategorizedLabel: getMessage(language, 'analytics.uncategorized'),
-})
-
 const MIN_MONTH = 1
 const MAX_MONTH = 12
 const MAX_ANALYTICS_LIMIT = 20
 const DEFAULT_ANALYTICS_LIMIT = 8
 
-// eslint-disable-next-line eslint/max-params -- ツール生成の入力は位置引数で固定されており、開始フックは5番目の引数として追加する
-const createAiChatTools = (
-  records: AiSavedUrlRecord[],
-  language: AppLanguage = 'ja',
-  analyticsRecords: readonly SavedTabsAnalyticsRecord[] = [],
-  organizationCatalog: SavedTabsOrganizationCatalogDto = {
-    memberships: [],
-    projects: [],
-    revision: 0,
-  },
-  // ツール呼び出しの開始時に呼ばれる。background 側で実行中のトレースを
-  // Panel へ届け、ステップ完了を待たずに進捗表示するためのフック。
-  onToolCallStart?: (toolCall: AiChatToolCallStart) => void,
-) => ({
-  findUrlsByMonth: tool({
-    description: getAiChatToolDescription(language, 'findUrlsByMonth'),
-    inputSchema: paginationSchema.extend({
-      year: z.number().int(),
-      month: z.number().int().min(MIN_MONTH).max(MAX_MONTH),
-    }),
-
-    execute: async (input) =>
-      mapPageForToolOutput(findSavedUrlsAddedInMonthPage(records, input)),
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({ input, toolCallId, toolName: 'findUrlsByMonth' })
-    },
-  }),
-  generateSavedTabsAnalytics: tool({
-    description: getAiChatToolDescription(
-      language,
-      'generateSavedTabsAnalytics',
-    ),
-    inputSchema: z.object({
-      chartType: z.enum(['area', 'bar', 'line', 'pie', 'radar']).default('bar'),
-      collectionType: z.enum(['all', 'custom', 'domain']).optional(),
-      compareBy: z.enum(['mode', 'none']).default('none'),
-      customDateRange: z
-        .object({
-          from: z.string().optional(),
-          to: z.string().optional(),
-        })
-        .optional(),
-      filters: z
-        .object({
-          excludedDomains: z.array(z.string()).default([]),
-          excludedParentCategories: z.array(z.string()).default([]),
-          excludedProjectCategories: z.array(z.string()).default([]),
-          excludedProjects: z.array(z.string()).default([]),
-          excludedSubCategories: z.array(z.string()).default([]),
-          includedDomains: z.array(z.string()).default([]),
-          includedParentCategories: z.array(z.string()).default([]),
-          includedProjectCategories: z.array(z.string()).default([]),
-          includedProjects: z.array(z.string()).default([]),
-          includedSubCategories: z.array(z.string()).default([]),
-        })
-        .default(getDefaultAnalyticsQuery().filters),
-      groupBy: z
-        .enum([
-          'domain',
-          'parentCategory',
-          'project',
-          'projectCategory',
-          'subCategory',
-          'time',
-          'timeRecent',
-          'timeTop',
-        ])
-        .default('domain'),
-      limit: z
-        .number()
-        .int()
-        .min(1)
-        .max(MAX_ANALYTICS_LIMIT)
-        .default(DEFAULT_ANALYTICS_LIMIT),
-      metric: z
-        .enum(['first-saved', 'last-saved', 'membership-added'])
-        .optional(),
-      mode: z.enum(['both', 'custom', 'domain']).default('both'),
-      normalize: z.boolean().default(false),
-      sort: z
-        .enum(['label-asc', 'label-desc', 'value-asc', 'value-desc'])
-        .default('value-desc'),
-      stacked: z.boolean().default(false),
-      timeBucket: z.enum(['day', 'month', 'week']).default('day'),
-      timeRange: z
-        .enum(['30d', '365d', '7d', '90d', 'all', 'custom'])
-        .default('all'),
-      title: z.string().trim().optional(),
-    }),
-
-    execute: async (input) => {
-      const { collectionType, customDateRange, metric, title, ...required } =
-        input
-      const normalizedInput: Parameters<typeof normalizeAnalyticsQuery>[0] = {
-        ...required,
-        ...(collectionType !== undefined ? { collectionType } : {}),
-        ...(customDateRange !== undefined
-          ? {
-              customDateRange: {
-                ...(customDateRange.from !== undefined
-                  ? { from: customDateRange.from }
-                  : {}),
-                ...(customDateRange.to !== undefined
-                  ? { to: customDateRange.to }
-                  : {}),
-              },
-            }
-          : {}),
-        ...(metric !== undefined ? { metric } : {}),
-        ...(title !== undefined ? { title } : {}),
-      }
-      return generateAnalyticsResult(
-        analyticsRecords.length > 0 ? [...analyticsRecords] : records,
-        normalizeAnalyticsQuery(normalizedInput),
-        {
-          messages: createAnalyticsMessages(language),
-          now: Date.now(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        },
-      )
-    },
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({
-        input,
-        toolCallId,
-        toolName: 'generateSavedTabsAnalytics',
-      })
-    },
-  }),
-  getCurrentDateTime: tool({
-    description: getAiChatToolDescription(language, 'getCurrentDateTime'),
-    inputSchema: z.object({}),
-
-    execute: async () => createCurrentDateTimeOutput(),
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({ input, toolCallId, toolName: 'getCurrentDateTime' })
-    },
-  }),
-
-  inferUserInterests: tool({
-    description: getAiChatToolDescription(language, 'inferUserInterests'),
-    inputSchema: z.object({}),
-
-    execute: async () => inferUserInterests(records, language),
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({ input, toolCallId, toolName: 'inferUserInterests' })
-    },
-  }),
-  listOrganizationTargets: tool({
-    description: getAiChatToolDescription(language, 'listOrganizationTargets'),
-    inputSchema: paginationSchema
-      .pick({ page: true, pageSize: true })
-      .extend({
-        projectId: categoryProposal.shape.projectId.optional(),
-        urlIds: moveProposal.shape.urlIds.optional(),
-      })
-      .strict(),
-
-    execute: async (input) => {
-      const selectedIds =
-        input.urlIds === undefined ? undefined : new Set(input.urlIds)
-      const memberships = organizationCatalog.memberships.filter(
-        (membership) =>
-          (input.projectId === undefined ||
-            membership.projectId === input.projectId) &&
-          (selectedIds === undefined || selectedIds.has(membership.urlId)),
-      )
-      const { items, ...metadata } = paginateValues(memberships, input)
-      return {
-        ...metadata,
-        memberships: structuredClone(items),
-        projects: structuredClone(organizationCatalog.projects),
-      }
-    },
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({
-        input,
-        toolCallId,
-        toolName: 'listOrganizationTargets',
-      })
-    },
-  }),
-  listSavedUrls: tool({
-    description: getAiChatToolDescription(language, 'listSavedUrls'),
-    inputSchema: paginationSchema,
-
-    execute: async (input) =>
-      mapPageForToolOutput(listSavedUrlPage(records, input)),
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({ input, toolCallId, toolName: 'listSavedUrls' })
-    },
-  }),
-
-  proposeSavedTabsAction: tool({
-    description: getAiChatToolDescription(language, 'proposeSavedTabsAction'),
-    inputSchema: organizationToolInputSchema,
-
-    execute: async (input) => {
-      const proposal = savedTabsOrganizationProposalSchema.parse(input)
-      validateOrganizationProposal(proposal, records, organizationCatalog)
-      return { proposal }
-    },
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({
-        input,
-        toolCallId,
-        toolName: 'proposeSavedTabsAction',
-      })
-    },
-  }),
-
-  searchSavedUrls: tool({
-    description: getAiChatToolDescription(language, 'searchSavedUrls'),
-    inputSchema: paginationSchema.extend({
-      query: z.string().min(1),
-    }),
-
-    execute: async (input) =>
-      mapPageForToolOutput(searchSavedUrlsPage(records, input)),
-    onInputAvailable: ({ input, toolCallId }) => {
-      onToolCallStart?.({ input, toolCallId, toolName: 'searchSavedUrls' })
-    },
-  }),
+const filtersSchema = z.object({
+  excludedDomains: z.array(z.string()).default([]),
+  excludedParentCategories: z.array(z.string()).default([]),
+  excludedProjectCategories: z.array(z.string()).default([]),
+  excludedProjects: z.array(z.string()).default([]),
+  excludedSubCategories: z.array(z.string()).default([]),
+  includedDomains: z.array(z.string()).default([]),
+  includedParentCategories: z.array(z.string()).default([]),
+  includedProjectCategories: z.array(z.string()).default([]),
+  includedProjects: z.array(z.string()).default([]),
+  includedSubCategories: z.array(z.string()).default([]),
 })
 
-export { createAiChatTools }
-export type { AiChatToolCallStart }
+const createAnalyticsInput = (defaultFilters: z.output<typeof filtersSchema>) =>
+  z.object({
+    chartType: z.enum(['area', 'bar', 'line', 'pie', 'radar']).default('bar'),
+    collectionType: z.enum(['all', 'custom', 'domain']).optional(),
+    compareBy: z.enum(['mode', 'none']).default('none'),
+    customDateRange: z
+      .object({
+        from: z.string().optional(),
+        to: z.string().optional(),
+      })
+      .optional(),
+    filters: filtersSchema.default(defaultFilters),
+    groupBy: z
+      .enum([
+        'domain',
+        'parentCategory',
+        'project',
+        'projectCategory',
+        'subCategory',
+        'time',
+        'timeRecent',
+        'timeTop',
+      ])
+      .default('domain'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_ANALYTICS_LIMIT)
+      .default(DEFAULT_ANALYTICS_LIMIT),
+    metric: z
+      .enum(['first-saved', 'last-saved', 'membership-added'])
+      .optional(),
+    mode: z.enum(['both', 'custom', 'domain']).default('both'),
+    normalize: z.boolean().default(false),
+    sort: z
+      .enum(['label-asc', 'label-desc', 'value-asc', 'value-desc'])
+      .default('value-desc'),
+    stacked: z.boolean().default(false),
+    timeBucket: z.enum(['day', 'month', 'week']).default('day'),
+    timeRange: z
+      .enum(['30d', '365d', '7d', '90d', 'all', 'custom'])
+      .default('all'),
+    title: z.string().trim().optional(),
+  })
+
+type ChartOutput = {
+  readonly chartSpecs: readonly AiChartSpec[]
+  readonly summary: string
+}
+type ToolDependencies = {
+  records: SavedUrlRecord[]
+  organization: OrganizationToolPort
+  describe: (name: string) => string
+  matchesMonth: Parameters<typeof createSavedUrlMonthQueries>[0]
+  defaultFilters: z.output<typeof filtersSchema>
+  generate: (
+    input: z.output<ReturnType<typeof createAnalyticsInput>>,
+  ) => ChartOutput
+  infer: () => ChartOutput
+  onToolCallStart: AiChatToolCallStartHandler | undefined
+}
+
+export const createAiChatToolSet = ({
+  records,
+  organization,
+  describe,
+  matchesMonth,
+  defaultFilters,
+  generate,
+  infer,
+  onToolCallStart,
+}: ToolDependencies) => {
+  const {
+    catalog: organizationCatalog,
+    proposalSchema: savedTabsOrganizationProposalSchema,
+  } = organization
+  const { findSavedUrlsAddedInMonthPage } =
+    createSavedUrlMonthQueries(matchesMonth)
+  // Ollama's ToolFunctionParameters retains root type/properties/required;
+  // a root oneOf loses the parameters. Keep variant validation at execute.
+  const [moveProposal, categoryProposal, deleteProposal, createProposal] =
+    savedTabsOrganizationProposalSchema.options
+  const organizationToolInputSchema = z.strictObject({
+    kind: z
+      .enum([
+        moveProposal.shape.kind.value,
+        categoryProposal.shape.kind.value,
+        deleteProposal.shape.kind.value,
+        createProposal.shape.kind.value,
+      ])
+      .describe(
+        'move_urls requires urlIds, sourceProjectId, targetProjectId; set_category requires urlIds, projectId, categoryId (null clears); delete_urls requires urlIds; create_project requires name. Omit unrelated fields.',
+      ),
+    urlIds: moveProposal.shape.urlIds.optional(),
+    sourceProjectId: moveProposal.shape.sourceProjectId.optional(),
+    targetProjectId: moveProposal.shape.targetProjectId.optional(),
+    projectId: categoryProposal.shape.projectId.optional(),
+    categoryId: categoryProposal.shape.categoryId.optional(),
+    name: createProposal.shape.name.optional(),
+  })
+
+  return {
+    findUrlsByMonth: tool({
+      description: describe('findUrlsByMonth'),
+      inputSchema: paginationSchema.extend({
+        year: z.number().int(),
+        month: z.number().int().min(MIN_MONTH).max(MAX_MONTH),
+      }),
+
+      execute: async (input) =>
+        Promise.resolve().then(() =>
+          mapPageForToolOutput(findSavedUrlsAddedInMonthPage(records, input)),
+        ),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({ input, toolCallId, toolName: 'findUrlsByMonth' })
+      },
+    }),
+    generateSavedTabsAnalytics: tool({
+      description: describe('generateSavedTabsAnalytics'),
+      inputSchema: createAnalyticsInput(defaultFilters),
+      execute: async (input) => Promise.resolve().then(() => generate(input)),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({
+          input,
+          toolCallId,
+          toolName: 'generateSavedTabsAnalytics',
+        })
+      },
+    }),
+    getCurrentDateTime: tool({
+      description: describe('getCurrentDateTime'),
+      inputSchema: z.object({}),
+
+      execute: async () =>
+        Promise.resolve().then(() => createCurrentDateTimeOutput()),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({ input, toolCallId, toolName: 'getCurrentDateTime' })
+      },
+    }),
+
+    inferUserInterests: tool({
+      description: describe('inferUserInterests'),
+      inputSchema: z.object({}),
+
+      execute: async () => Promise.resolve().then(infer),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({ input, toolCallId, toolName: 'inferUserInterests' })
+      },
+    }),
+    listOrganizationTargets: tool({
+      description: describe('listOrganizationTargets'),
+      inputSchema: paginationSchema
+        .pick({ page: true, pageSize: true })
+        .extend({
+          projectId: categoryProposal.shape.projectId.optional(),
+          urlIds: moveProposal.shape.urlIds.optional(),
+        })
+        .strict(),
+
+      execute: async (input) =>
+        Promise.resolve().then(() => {
+          const selectedIds =
+            input.urlIds === undefined ? undefined : new Set(input.urlIds)
+          const memberships = organizationCatalog.memberships.filter(
+            (membership) =>
+              (input.projectId === undefined ||
+                membership.projectId === input.projectId) &&
+              (selectedIds === undefined || selectedIds.has(membership.urlId)),
+          )
+          const { items, ...metadata } = paginateValues(memberships, input)
+          return {
+            ...metadata,
+            memberships: structuredClone(items),
+            projects: structuredClone(organizationCatalog.projects),
+          }
+        }),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({
+          input,
+          toolCallId,
+          toolName: 'listOrganizationTargets',
+        })
+      },
+    }),
+    listSavedUrls: tool({
+      description: describe('listSavedUrls'),
+      inputSchema: paginationSchema,
+
+      execute: async (input) =>
+        Promise.resolve().then(() =>
+          mapPageForToolOutput(listSavedUrlPage(records, input)),
+        ),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({ input, toolCallId, toolName: 'listSavedUrls' })
+      },
+    }),
+
+    proposeSavedTabsAction: tool({
+      description: describe('proposeSavedTabsAction'),
+      inputSchema: organizationToolInputSchema,
+
+      execute: async (input) => {
+        const proposal =
+          await savedTabsOrganizationProposalSchema.parseAsync(input)
+        validateOrganizationProposal(proposal, records, organizationCatalog)
+        return { proposal }
+      },
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({
+          input,
+          toolCallId,
+          toolName: 'proposeSavedTabsAction',
+        })
+      },
+    }),
+
+    searchSavedUrls: tool({
+      description: describe('searchSavedUrls'),
+      inputSchema: paginationSchema.extend({
+        query: z.string().min(1),
+      }),
+
+      execute: async (input) =>
+        Promise.resolve().then(() =>
+          mapPageForToolOutput(searchSavedUrlsPage(records, input)),
+        ),
+      onInputAvailable: ({ input, toolCallId }) => {
+        onToolCallStart?.({ input, toolCallId, toolName: 'searchSavedUrls' })
+      },
+    }),
+  }
+}

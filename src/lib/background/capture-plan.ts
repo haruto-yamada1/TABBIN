@@ -1,9 +1,9 @@
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { filterItemsBySavableUrl, toSafeSavedUrlHref } from '@/lib/url-filter'
 import type {
   CaptureExclusionReason,
   CapturePreviewRow,
 } from '@/types/capture-preview'
-import type { UserSettings } from '@/types/storage'
 
 export type CaptureScope = UserSettings['clickBehavior'] | 'selectedTabs'
 

@@ -205,3 +205,11 @@ export {
   isTimestampInLocalDateRange,
   isTimestampInLocalMonth,
 }
+
+/** Date calculations use the time zone supplied by each caller. */
+export const zonedCalendar = {
+  getLocalDateKey,
+  getLocalMonthKey,
+  getLocalWeekStartKey,
+  isTimestampInLocalDateRange,
+}

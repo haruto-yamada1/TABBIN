@@ -1,9 +1,9 @@
+import { defaultSettings } from '@/app/composition/defaultSettings'
 import { prepareBackupExport as prepare } from '@/contexts/backup/public-api'
 import type {
   BackupEnvelopeV2,
   BackupExportSelection,
 } from '@/contexts/backup/public-api'
-import { defaultSettings } from '@/contexts/settings/public-api'
 
 export { createBackupExportSelection } from '@/contexts/backup/public-api'
 export type { BackupExportSelection } from '@/contexts/backup/public-api'

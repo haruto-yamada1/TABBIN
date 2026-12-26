@@ -6,11 +6,11 @@ import type {
   BackupMapper,
   ExportBackupV2UseCaseDeps,
 } from '@/contexts/backup/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   BACKUP_RESOURCE_LIMITS,
   BackupResourceLimitError,
 } from '@/lib/persistence/backupResourcePolicy'
-import type { UserSettings } from '@/types/storage'
 
 type PersistenceLogicalSnapshot = Parameters<
   typeof BackupMapper.toBackupData

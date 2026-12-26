@@ -1,11 +1,12 @@
+import { defaultSettings } from '@/app/composition/defaultSettings'
 import { mergeStoredUserSettingsDefaults } from '@/contexts/saved-tabs/public-api'
 import {
   classifyStoredSettings,
-  defaultSettings,
   legacyStartupSettings,
   requireVerifiedSettings,
 } from '@/contexts/settings/public-api'
 import type {
+  UserSettings,
   SettingsReadResult,
   StoredSettings,
 } from '@/contexts/settings/public-api'
@@ -19,7 +20,6 @@ import {
   strictStoredUserSettingsSchema,
   UserSettingsSchema,
 } from '@/lib/storage/zod-storage'
-import type { UserSettings } from '@/types/storage'
 
 const stripLegacyUserSettings = (settings: unknown): Partial<UserSettings> => {
   if (!isStrippableSettings(settings)) {
@@ -197,7 +197,11 @@ export const initializeUserSettingsForInstall = async (): Promise<void> => {
   // Keep the install intent across browser restarts if the following read or
   // write fails. The defaults and completion flag are committed together.
   await storageLocal.set({ userSettingsInstallPending: true })
-  const { userSettings } = await storageLocal.get('userSettings')
+  const stored: unknown = await storageLocal.get('userSettings')
+  if (!isStrippableSettings(stored)) {
+    throw new UserSettingsReadError('unavailable')
+  }
+  const userSettings = stored.userSettings
   await finishUserSettingsInstall(
     storageLocal,
     classifyStoredUserSettings(userSettings),

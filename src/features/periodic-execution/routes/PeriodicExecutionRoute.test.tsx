@@ -5,9 +5,9 @@ import { createElement } from 'react'
 import type { ComponentPropsWithoutRef, useState } from 'react'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { getMessage } from '@/features/i18n/lib/language'
 import { defaultReviewReminderSettings } from '@/features/review-reminders/lib/reviewReminderSettings'
-import type { UserSettings } from '@/types/storage'
 
 const mocked = vi.hoisted(() => ({
   confirmationConfirm: vi.fn(),
