@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { PersistenceV2UnitOfWorkPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
-import { savedTabsOperationPolicy } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import {
+  isSavedTabsQuery,
+  savedTabsOperationPolicy,
+} from '@/contexts/saved-tabs/application/SavedTabsOperationPolicy'
 
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 
@@ -442,6 +445,9 @@ describe('saved tabs operation policy', () => {
       'loadTabGroupUrls',
       'loadTabGroupsWithUrls',
     ])
+    expect(isSavedTabsQuery('openSavedUrl')).toBe(false)
+    expect(isSavedTabsQuery('getSavedTabs')).toBe(true)
+    expect(isSavedTabsQuery('unsupported')).toBe(false)
     expect(savedTabsOperationPolicy.openSavedUrl).toBe('external-effect')
     expect(savedTabsOperationPolicy.openAllSavedUrls).toBe('external-effect')
     expect(savedTabsOperationPolicy.moveUrlBetweenCustomProjects).toBe(
