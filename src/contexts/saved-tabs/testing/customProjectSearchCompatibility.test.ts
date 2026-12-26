@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 
 import { createGetProjectSearchUrlsUseCase } from '@/contexts/saved-tabs/application/use-cases/GetProjectUrlsUseCase'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
@@ -29,9 +29,6 @@ it('matches the assigned category on URL-only compatibility projects', async () 
   }
   const read = createGetProjectSearchUrlsUseCase({
     findAll: async () => urls.map(createUrlRecord),
-    findById: vi.fn(),
-    removeByIds: vi.fn(),
-    saveAll: vi.fn(),
   })
   const search = createCustomProjectSearch([project], async (projects) =>
     read(projects.map(toCustomProjectFromViewModel)),

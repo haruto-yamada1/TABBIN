@@ -9,13 +9,24 @@ import {
 import type { TabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repositories/CustomProjectRepository'
+import type { ParentCategoryRepository } from '@/contexts/saved-tabs/domain/repositories/ParentCategoryRepository'
+import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
+import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
 import { collectReferencedUrlRecordIds } from '@/contexts/saved-tabs/domain/services/UrlReferenceService'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
-import type { BuildSavedTabsSnapshotUseCaseDeps } from './BuildSavedTabsSnapshotUseCase'
-
-export type DeleteSelectedSavedUrlsUseCaseDeps =
-  BuildSavedTabsSnapshotUseCaseDeps
+/**
+ * 選択削除は複数 repository へ書き込む atomic command のため、
+ * 読み取り専用に絞った snapshot query の Deps を流用せず、
+ * 書き込みメソッドを含む完全な repository 契約を要求する。
+ */
+export type DeleteSelectedSavedUrlsUseCaseDeps = {
+  readonly tabGroupRepository: TabGroupRepository
+  readonly customProjectRepository: CustomProjectRepository
+  readonly parentCategoryRepository: ParentCategoryRepository
+  readonly urlRecordRepository: UrlRecordRepository
+}
 
 export type DeleteSelectedSavedUrlsUseCase = (
   command: DeleteSelectedSavedUrlsCommand,

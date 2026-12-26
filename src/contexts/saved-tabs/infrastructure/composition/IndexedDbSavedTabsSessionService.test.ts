@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { PersistenceV2UnitOfWorkPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import { savedTabsOperationPolicy } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 
@@ -169,6 +170,65 @@ describe('IndexedDbSavedTabsSessionService', () => {
     ).resolves.toBe(collection.id)
 
     expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('rejects a query mutation without committing', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    await expect(
+      service.runQuery((state) => {
+        state.urls = []
+      }),
+    ).rejects.toThrow('Read-only Saved Tabs query attempted to mutate state.')
+    expect(commit).not.toHaveBeenCalled()
+    await expect(service.runQuery((state) => state.urls)).resolves.toEqual([
+      url,
+    ])
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('propagates a query failure without committing or notifying', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    const failure = new Error('query failed')
+    await expect(
+      service.runQuery(() => {
+        throw failure
+      }),
+    ).rejects.toBe(failure)
+    // commit は commit 後通知も担うため、query では一切呼ばれない。
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('does not retry an external-effect operation when its commit conflicts', async () => {
+    const error = new PersistenceRevisionConflictError(7, 9)
+    const unitOfWork: PersistenceV2UnitOfWorkPort = {
+      commit: vi.fn(async () => {
+        throw error
+      }),
+      readRevision: vi.fn(async () => 7),
+    }
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    // ブラウザタブ生成のような rollback 不能な副作用を模す。
+    const externalEffect = vi.fn()
+    await expect(
+      service.run((state) => {
+        externalEffect()
+        state.urls = []
+      }),
+    ).rejects.toBe(error)
+    // 副作用済み operation を自動再試行すると二重生成になるため 1 回だけ。
+    expect(externalEffect).toHaveBeenCalledOnce()
+    expect(unitOfWork.commit).toHaveBeenCalledOnce()
   })
 
   it('undoes only the committed changes against the committed revision', async () => {
@@ -358,5 +418,34 @@ describe('IndexedDbSavedTabsSessionService', () => {
       snapshotReaderPort.readVerifiedSavedTabsSnapshot,
     ).toHaveBeenCalledOnce()
     expect(unitOfWork.commit).toHaveBeenCalledOnce()
+  })
+})
+
+describe('saved tabs operation policy', () => {
+  it('classifies all read operations and nonrollbackable browser effects', () => {
+    expect(
+      Object.entries(savedTabsOperationPolicy)
+        .filter(([, policy]) => policy === 'query')
+        .map(([name]) => name)
+        .toSorted(),
+    ).toStrictEqual([
+      'buildSavedTabsSnapshot',
+      'findUrlRecordByUrl',
+      'getCustomProjectOrder',
+      'getCustomProjectRaws',
+      'getCustomProjectUndoSnapshot',
+      'getCustomProjects',
+      'getProjectSearchUrls',
+      'getProjectUrls',
+      'getSavedTabs',
+      'getSavedTabsPageData',
+      'loadTabGroupUrls',
+      'loadTabGroupsWithUrls',
+    ])
+    expect(savedTabsOperationPolicy.openSavedUrl).toBe('external-effect')
+    expect(savedTabsOperationPolicy.openAllSavedUrls).toBe('external-effect')
+    expect(savedTabsOperationPolicy.moveUrlBetweenCustomProjects).toBe(
+      'undoable-command',
+    )
   })
 })

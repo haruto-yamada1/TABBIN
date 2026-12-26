@@ -10,7 +10,7 @@ import { resolveTabGroupsWithUrls } from '@/contexts/saved-tabs/domain/services/
  * 依存を排除した unit test を書けるように、interface のみを公開する。
  */
 export type LoadTabGroupsWithUrlsUseCaseDeps = {
-  readonly urlRecordRepository: UrlRecordRepository
+  readonly urlRecordRepository: Pick<UrlRecordRepository, 'findAll'>
 }
 
 /**
