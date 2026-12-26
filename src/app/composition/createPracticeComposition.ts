@@ -25,7 +25,6 @@ type ExternalDeps = Pick<
   | 'clock'
   | 'idGenerator'
   | 'messagingPort'
-  | 'notificationPort'
   | 'storageChangePort'
   | 'userSettingsRepository'
 >
@@ -137,11 +136,6 @@ export const createPracticeComposition = (
     clock: { now: () => PRACTICE_TIME },
     idGenerator: { generate: () => `practice-created-${session.nextId++}` },
     messagingPort: { send: async () => undefined },
-    notificationPort: {
-      error: () => undefined,
-      info: () => undefined,
-      success: () => undefined,
-    },
     storageChangePort,
     userSettingsRepository: {
       findAll: async () => structuredClone(session.settings),

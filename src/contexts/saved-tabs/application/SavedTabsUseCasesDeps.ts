@@ -15,7 +15,6 @@ import type { CustomProjectsCommandService } from './ports/CustomProjectsCommand
 import type { ExistingTabActivationPort } from './ports/ExistingTabActivationPort'
 import type { IdGeneratorPort } from './ports/IdGeneratorPort'
 import type { MessagingPort } from './ports/MessagingPort'
-import type { NotificationPort } from './ports/NotificationPort'
 import type { RemoveSubCategoryFromTabGroupPort } from './ports/RemoveSubCategoryFromTabGroupPort'
 import type { SavedTabsTabGroupReadPort } from './ports/SavedTabsTabGroupReadPort'
 import type { SetCategoryKeywordsPort } from './ports/SetCategoryKeywordsPort'
@@ -37,7 +36,6 @@ export type SavedTabsUseCasesDeps = {
   readonly domainCategoryMappingRepository: DomainCategoryMappingRepository
   readonly domainCategorySettingsRepository: DomainCategorySettingsRepository
   readonly messagingPort: MessagingPort
-  readonly notificationPort: NotificationPort
   readonly parentCategoryRepository: ParentCategoryRepository
   readonly removeSubCategoryFromTabGroupPort: RemoveSubCategoryFromTabGroupPort
   readonly setCategoryKeywordsPort: SetCategoryKeywordsPort

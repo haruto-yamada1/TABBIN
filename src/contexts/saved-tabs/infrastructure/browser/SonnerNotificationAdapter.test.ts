@@ -88,7 +88,9 @@ describe('createSonnerNotificationAdapter', () => {
     // microtask: 内部 Promise の catch が resolve するのを待つ
     await new Promise<void>((resolve) => {
       setTimeout(() => {
-        expect(errorSpy).toHaveBeenCalled()
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+          'Notification action failed',
+        )
         resolve()
       }, 0)
     })
@@ -118,7 +120,9 @@ describe('createSonnerNotificationAdapter', () => {
     expect(() => action?.onClick()).not.toThrow()
     await new Promise<void>((resolve) => {
       setTimeout(() => {
-        expect(errorSpy).toHaveBeenCalled()
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+          'Notification action failed',
+        )
         resolve()
       }, 0)
     })
@@ -132,7 +136,7 @@ describe('createSonnerNotificationAdapter', () => {
       toastOverride: createMissingToastOverride(),
     })
     port.error({ message: 'failed without toast' })
-    expect(errorSpy).toHaveBeenCalledWith('failed without toast')
+    expect(errorSpy).toHaveBeenCalledExactlyOnceWith('Notification unavailable')
   })
 
   it('toast が無い場合 info は console.warn にフォールバックする', () => {
@@ -143,7 +147,22 @@ describe('createSonnerNotificationAdapter', () => {
       toastOverride: createMissingToastOverride(),
     })
     port.info({ message: 'informational' })
-    expect(warnSpy).toHaveBeenCalledWith('informational')
+    expect(warnSpy).toHaveBeenCalledExactlyOnceWith('Notification unavailable')
+  })
+
+  it('does not expose the notification or propagate a renderer failure', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const port = createSonnerNotificationAdapter({
+      toastOverride: {
+        success: () => {
+          throw new Error('private prompt')
+        },
+      },
+    })
+    expect(() =>
+      port.success({ message: 'https://secret.example/backup' }),
+    ).not.toThrow()
+    expect(warn).toHaveBeenCalledExactlyOnceWith('Notification unavailable')
   })
 
   it('deps を省略した場合は sonner の toast を使う', () => {
