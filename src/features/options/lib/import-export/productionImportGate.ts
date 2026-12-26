@@ -1,7 +1,6 @@
+import { inspectBackupV2 } from '@/contexts/backup/public-api'
+import type { BackupV2Inspection } from '@/contexts/backup/public-api'
 import { BackupSchemaError } from '@/lib/persistence/backupSchema'
-
-import { inspectBackupV2 } from './v2/BackupV2Inspector'
-import type { BackupV2Inspection } from './v2/BackupV2Inspector'
 
 export const PRODUCTION_BACKUP_IMPORT_ERROR_CODES = [
   'UNSUPPORTED_LEGACY_BACKUP',

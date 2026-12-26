@@ -1,7 +1,7 @@
 import * as fc from 'fast-check'
 
+import { inspectBackupV2 } from '@/contexts/backup/public-api'
 import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
 
 import {
   assertPersistenceModel,

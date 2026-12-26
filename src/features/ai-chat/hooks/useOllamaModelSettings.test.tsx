@@ -4,9 +4,9 @@ import { useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { defaultSettings } from '@/lib/storage/settings'
 import type { OllamaErrorDetails } from '@/types/background'
-import type { UserSettings } from '@/types/storage'
 
 const mocked = vi.hoisted(() => ({
   getRuntimePlatform: vi.fn(),

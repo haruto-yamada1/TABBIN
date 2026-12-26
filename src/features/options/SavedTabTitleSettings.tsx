@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { titleEditor } from '@/app/composition/pageAccessPreferences'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import {
-  SAVED_TAB_TITLE_ENABLED_KEY,
-  SAVED_TAB_TITLE_ORIGINS,
-} from '@/constants/savedTabTitleIndicator'
+import { SAVED_TAB_TITLE_ORIGINS } from '@/constants/savedTabTitleIndicator'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
-import { getChromeStorageOnChanged } from '@/lib/browser/chrome-storage'
 import { getSavedTabTitlePermissions } from '@/lib/browser/saved-tab-title-permissions'
 import type { SavedTabTitlePermissions } from '@/lib/browser/saved-tab-title-permissions'
-import {
-  readSavedTabTitleEnabled,
-  setSavedTabTitleEnabled,
-} from '@/lib/storage/saved-tab-title-indicator'
 
 const requestedAccess = {
   permissions: ['scripting' as const],
@@ -51,7 +44,7 @@ const useSavedTabTitleSetting = () => {
       const version = ++refreshVersion
       try {
         const [preference, granted] = await Promise.all([
-          readSavedTabTitleEnabled(),
+          titleEditor.read(),
           permissions.contains(requestedAccess),
         ])
         if (active && version === refreshVersion) {
@@ -69,24 +62,15 @@ const useSavedTabTitleSetting = () => {
     const onPermissionChanged = () => {
       void refresh()
     }
-    const onStorageChanged = (
-      changes: Record<string, unknown>,
-      areaName: string,
-    ) => {
-      if (areaName === 'local' && SAVED_TAB_TITLE_ENABLED_KEY in changes) {
-        void refresh()
-      }
-    }
     void refresh()
     permissions.onAdded.addListener(onPermissionChanged)
     permissions.onRemoved.addListener(onPermissionChanged)
-    const storageChanges = getChromeStorageOnChanged()
-    storageChanges?.addListener(onStorageChanged)
+    const unsubscribe = titleEditor.subscribe(onPermissionChanged)
     return () => {
       active = false
       permissions.onAdded.removeListener(onPermissionChanged)
       permissions.onRemoved.removeListener(onPermissionChanged)
-      storageChanges?.removeListener(onStorageChanged)
+      unsubscribe()
     }
   }, [permissions])
 
@@ -102,7 +86,7 @@ const useSavedTabTitleSetting = () => {
           setErrorKey('options.savedTabTitle.permissionError')
           return
         }
-        setEnabled(await setSavedTabTitleEnabled(nextEnabled))
+        setEnabled(await titleEditor.save(nextEnabled))
       } catch {
         setErrorKey('options.savedTabTitle.storageError')
       } finally {

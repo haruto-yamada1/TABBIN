@@ -2,8 +2,8 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import type { ChatMessage } from '@/features/ai-chat/components/savedTabsChat/messages'
-import type { UserSettings } from '@/types/storage'
 
 const mocked = vi.hoisted(() => ({
   connectRuntimePort: vi.fn(),

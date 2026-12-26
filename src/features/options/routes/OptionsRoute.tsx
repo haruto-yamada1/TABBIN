@@ -14,6 +14,7 @@ import {
   MIN_FONT_SIZE_PERCENT,
   normalizeFontSizePercent,
 } from '@/constants/fontSize'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { LanguageSelect } from '@/features/i18n/components/LanguageSelect'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { ClickBehaviorSelect } from '@/features/options/ClickBehaviorSelect'
@@ -31,7 +32,6 @@ import {
   SettingsCrossLink,
 } from '@/features/options/OptionsTableOfContents'
 import { PageAccessSettings } from '@/features/options/PageAccessSettings'
-import type { UserSettings } from '@/types/storage'
 
 import {
   openOptionsReleaseNotes as handleClickReleaseNotes,
@@ -69,10 +69,7 @@ const useOptionsRouteView = () => {
     updateSetting,
   } = useSettings()
 
-  const { handleColorChange, handleResetColors } = useColorSettings(
-    settings,
-    setSettings,
-  )
+  const { handleColorChange, handleResetColors } = useColorSettings(setSettings)
   const fontSizePercent = normalizeFontSizePercent(settings.fontSizePercent)
   const [fontSizeValues, setFontSizeValues] = useState({
     fontSizeInputValue: String(fontSizePercent),

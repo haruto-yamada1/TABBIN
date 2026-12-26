@@ -1,3 +1,7 @@
+import {
+  inspectBackupV2,
+  createExportBackupV2UseCase,
+} from '@/contexts/backup/public-api'
 /* eslint-disable no-restricted-imports -- browser harness exercises production persistence recovery boundaries */
 import { PersistenceUnavailableError } from '@/contexts/saved-tabs/application/errors/PersistenceUnavailableError'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
@@ -11,15 +15,13 @@ import { readSavedTabsRecoveryData } from '@/contexts/saved-tabs/infrastructure/
 import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema'
 import { readIndexedDbRequestResult } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/PersistenceRecordDecoders'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { BackupSchemaError } from '@/lib/persistence/backupSchema'
 import {
   createDomainCollectionFixture,
   createMembershipFixture,
   createUrlFixture,
 } from '@/test/fixtures/persistenceBrowserFixtures'
-import type { UserSettings } from '@/types/storage'
 
 export type CorruptionScenario =
   | 'missing-url'

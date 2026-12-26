@@ -2,9 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import { inspectBackupV2 } from '@/contexts/backup/public-api'
 import type { BackupSchemaError } from '@/lib/persistence/backupSchema'
-
-import { inspectBackupV2 } from './BackupV2Inspector'
 
 const readFixture = (name: string): string =>
   readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8')

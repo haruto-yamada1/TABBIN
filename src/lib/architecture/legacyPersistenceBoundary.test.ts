@@ -67,6 +67,8 @@ const isCurrentProductionLayer = (path: string): boolean =>
   path.startsWith('src/contexts/saved-tabs/domain/') ||
   path.startsWith('src/contexts/saved-tabs/application/') ||
   path.startsWith('src/contexts/saved-tabs/presentation/') ||
+  path.startsWith('src/contexts/settings/presentation/') ||
+  path.startsWith('src/contexts/backup/application/') ||
   path.startsWith('src/features/ai-chat/') ||
   path.startsWith('src/features/analytics/') ||
   path.startsWith('src/features/options/') ||
@@ -329,7 +331,9 @@ describe('Issue #861 IndexedDB-only persistence boundary', () => {
     }
 
     expect(violations).toStrictEqual([])
-  })
+    // 全productionファイルを走査する重い検査のため、coverage並列実行時の
+    // 既定15秒では不足する（CI実測15.5秒）。走査範囲は変えず制限時間のみ延長する。
+  }, 60000)
 
   it('production composition injects only the native IndexedDB connection and operation gate', () => {
     const sourceFile = parseSourceFile(

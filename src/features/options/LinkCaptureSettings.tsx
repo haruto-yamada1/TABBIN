@@ -3,13 +3,13 @@ import { useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { DEFAULT_LINK_CAPTURE_SETTINGS } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import {
   formatLinkCaptureShortcut,
   validateLinkCaptureShortcut,
   validateLinkClickShortcut,
 } from '@/lib/link-capture/shortcut'
-import { DEFAULT_LINK_CAPTURE_SETTINGS } from '@/lib/storage/link-capture-settings'
 
 import { useLinkCaptureRecorder } from './useLinkCaptureRecorder'
 import { useLinkCaptureSetting } from './useLinkCaptureSetting'

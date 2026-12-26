@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 import type { Worker } from '@playwright/test'
 
-import { BackupEnvelopeV2Schema } from '@/features/options/lib/import-export/v2/BackupV2Schema'
+import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
 import {
   createCustomCollectionFixture,
   createDomainCollectionFixture,

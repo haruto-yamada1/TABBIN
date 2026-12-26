@@ -1,15 +1,16 @@
-import { DEFAULT_FONT_SIZE_PERCENT } from '@/constants/fontSize'
-import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
+import { defaultSettings } from '@/app/composition/defaultSettings'
+import { mergeStoredUserSettingsDefaults } from '@/contexts/saved-tabs/public-api'
 import {
-  DEFAULT_EXCLUDE_PATTERNS,
-  mergeStoredUserSettingsDefaults,
-  savedTabsActionSettingsDefaults,
-} from '@/contexts/saved-tabs/public-api'
-import {
-  DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-  DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
-  normalizeAiSystemPromptSettings,
-} from '@/features/ai-chat/lib/systemPromptPresets'
+  classifyStoredSettings,
+  legacyStartupSettings,
+  requireVerifiedSettings,
+} from '@/contexts/settings/public-api'
+import type {
+  UserSettings,
+  SettingsReadResult,
+  StoredSettings,
+} from '@/contexts/settings/public-api'
+import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import {
   getChromeStorageLocal,
   warnMissingChromeStorage,
@@ -19,7 +20,6 @@ import {
   strictStoredUserSettingsSchema,
   UserSettingsSchema,
 } from '@/lib/storage/zod-storage'
-import type { UserSettings } from '@/types/storage'
 
 const stripLegacyUserSettings = (settings: unknown): Partial<UserSettings> => {
   if (!isStrippableSettings(settings)) {
@@ -47,57 +47,13 @@ type GetUserSettingsOptions = {
   readonly repairStoredSettings?: boolean
 }
 
-// Missing fields in existing profiles and older Backup V2 files retain the
-// historical boot policy. Only a first install opts into the quieter defaults.
-export const legacyStartupSettings = {
-  startupPageMode: 'foreground',
-  pinStartupPage: true,
-} as const
+// 既定値の定義は Settings Context（contexts/settings/domain/defaultSettings）
+// へ移設した。既存の呼び出し元向けにここから互換再エクスポートする。
+export { defaultSettings, legacyStartupSettings }
 
-// デフォルト設定
-export const defaultSettings: UserSettings = {
-  language: 'system',
-  ...legacyStartupSettings,
-  ...savedTabsActionSettingsDefaults,
-  excludePatterns: [...DEFAULT_EXCLUDE_PATTERNS],
-  enableCategories: true,
-  // デフォルトは有効
-  autoDeletePeriod: 'never',
-  // デフォルトでは自動削除しない
-  showRelativeSavedTime: false,
-  showSavedTime: false,
-  // デフォルトでは保存日時を表示しない
-  showOpenTabs: true,
-  clickBehavior: 'saveSameDomainTabs',
-  // デフォルトは「現在開いているドメインのタブをすべて保存」
-  excludePinnedTabs: true,
-  // デフォルトでは固定タブを除外する
-  openUrlInBackground: true,
-  // デフォルト: URLをバックグラウンドで開く
-  fontSizePercent: DEFAULT_FONT_SIZE_PERCENT,
-  colors: {}, // デフォルト: カラー設定まとめ
-  ollamaModel: '',
-  ollamaBaseUrl: OLLAMA_BASE_URL,
-  activeAiSystemPromptId: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-  aiSystemPrompts: [
-    {
-      createdAt: 0,
-      id: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-      name: 'デフォルト',
-      template: DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
-      updatedAt: 0,
-    },
-  ],
-}
+type StoredUserSettings = StoredSettings<UserSettings>
 
-type StoredUserSettings =
-  | { readonly status: 'available'; readonly settings: UserSettings }
-  | { readonly status: 'missing'; readonly settings: UserSettings }
-  | { readonly status: 'invalid' }
-
-export type UserSettingsReadResult =
-  | StoredUserSettings
-  | { readonly status: 'unavailable' }
+export type UserSettingsReadResult = SettingsReadResult<UserSettings>
 
 export class UserSettingsReadError extends Error {
   public readonly status: 'unavailable' | 'invalid'
@@ -118,15 +74,13 @@ const normalizeStoredSettings = (stored: unknown): UserSettings =>
     ),
   )
 
-const classifyStoredUserSettings = (stored: unknown): StoredUserSettings => {
-  if (stored === undefined) {
-    return { status: 'missing', settings: normalizeStoredSettings({}) }
-  }
-  if (!strictStoredUserSettingsSchema.safeParse(stored).success) {
-    return { status: 'invalid' }
-  }
-  return { status: 'available', settings: normalizeStoredSettings(stored) }
-}
+export const classifyStoredUserSettings = (
+  stored: unknown,
+): StoredUserSettings =>
+  classifyStoredSettings(stored, {
+    isValid: (value) => strictStoredUserSettingsSchema.safeParse(value).success,
+    normalize: normalizeStoredSettings,
+  })
 
 /** Reads policy without repair writes. Missing legacy fields retain their defaults. */
 export const readUserSettingsStrict =
@@ -147,12 +101,8 @@ export const readUserSettingsStrict =
 
 const getVerifiedUserSettings = (
   result: UserSettingsReadResult,
-): UserSettings => {
-  if (result.status === 'invalid' || result.status === 'unavailable') {
-    throw new UserSettingsReadError(result.status)
-  }
-  return result.settings
-}
+): UserSettings =>
+  requireVerifiedSettings(result, (status) => new UserSettingsReadError(status))
 
 /** Use at mutation boundaries; never treat a display fallback as policy. */
 export const requireUserSettings = async (): Promise<UserSettings> =>
@@ -247,7 +197,11 @@ export const initializeUserSettingsForInstall = async (): Promise<void> => {
   // Keep the install intent across browser restarts if the following read or
   // write fails. The defaults and completion flag are committed together.
   await storageLocal.set({ userSettingsInstallPending: true })
-  const { userSettings } = await storageLocal.get('userSettings')
+  const stored: unknown = await storageLocal.get('userSettings')
+  if (!isStrippableSettings(stored)) {
+    throw new UserSettingsReadError('unavailable')
+  }
+  const userSettings = stored.userSettings
   await finishUserSettingsInstall(
     storageLocal,
     classifyStoredUserSettings(userSettings),

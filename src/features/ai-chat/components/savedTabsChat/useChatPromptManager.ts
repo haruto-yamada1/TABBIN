@@ -1,5 +1,9 @@
 import { useState } from 'react'
 
+import type {
+  AiSystemPromptPreset,
+  UserSettings,
+} from '@/contexts/settings/public-api'
 import {
   createAiSystemPromptPreset,
   getActiveAiSystemPrompt,
@@ -8,7 +12,6 @@ import {
 } from '@/features/ai-chat/lib/systemPromptPresets'
 import type { AppLanguage } from '@/features/i18n/messages'
 import { requireUserSettings, saveUserSettings } from '@/lib/storage/settings'
-import type { AiSystemPromptPreset, UserSettings } from '@/types/storage'
 
 import type { TranslateFn } from './messages'
 import {

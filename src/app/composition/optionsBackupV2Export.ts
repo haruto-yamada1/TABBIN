@@ -1,13 +1,13 @@
 import { getAppVersion } from '@/constants/app-version'
+import { createExportBackupV2UseCase } from '@/contexts/backup/public-api'
+import type {
+  ExportBackupV2UseCase,
+  ExportBackupV2UseCaseDeps,
+} from '@/contexts/backup/public-api'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import { getPersistenceBootstrapRuntime } from '@/contexts/saved-tabs/infrastructure/composition/persistenceBootstrapRuntime'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import type {
-  ExportBackupV2UseCase,
-  ExportBackupV2UseCaseDeps,
-} from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
 import { requireUserSettings } from '@/lib/storage/settings'
 
 export type OptionsBackupV2ExportRuntime = {
