@@ -2,9 +2,9 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
+import type { OpeningActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import {
   showOpenedUrlsUndoToast,
   toDomainParentCategories,
@@ -18,8 +18,8 @@ import type {
 import type { TranslateFn } from '@/features/i18n/context/I18nProvider'
 
 type UseTabOpeningHandlersDeps = {
-  savedTabsUseCases: SavedTabsUseCases
-  deps: SavedTabsPresentationPorts
+  savedTabsUseCases: OpeningActions
+  deps: Pick<SavedTabsPresentationPorts, 'browserTabPort'>
   settings: UserSettingsDto
   categories: ParentCategory[]
   refreshTabGroupsWithUrls: (tabGroups?: TabGroup[]) => Promise<TabGroup[]>

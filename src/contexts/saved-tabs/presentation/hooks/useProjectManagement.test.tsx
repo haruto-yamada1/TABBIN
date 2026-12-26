@@ -2,15 +2,13 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { SavedTabsProjectCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import {
   toCustomProjectFromViewModel,
   toSavedTabsCustomProjectViewModel,
 } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
 // @vitest-environment jsdom
-import type {
-  SavedTabsCustomProjectDto as CustomProject,
-  SavedTabsUserSettingsDto as UserSettingsDto,
-} from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
 import { useProjectManagement } from './useProjectManagement'
 
@@ -54,6 +52,36 @@ const projectManagementMocks = vi.hoisted(() => ({
   getCustomProjectRaws: vi.fn(),
 }))
 
+const createProjectCapability = (): SavedTabsProjectCapability => ({
+  getCustomProjects: projectManagementMocks.getCustomProjects,
+  getCustomProjectOrder: projectManagementMocks.getCustomProjectOrder,
+  getCustomProjectUndoSnapshot:
+    projectManagementMocks.getCustomProjectUndoSnapshot,
+  getCustomProjectRaws: projectManagementMocks.getCustomProjectRaws,
+  getProjectSearchUrls: vi.fn(),
+  getProjectUrls: vi.fn(),
+  moveUrlBetweenCustomProjects: vi.fn(),
+  saveCustomProjects: vi.fn(),
+  createCustomProject: projectManagementMocks.createCustomProject,
+  deleteCustomProject: projectManagementMocks.deleteCustomProject,
+  updateCustomProjectName: projectManagementMocks.updateCustomProjectName,
+  saveCustomProjectOrder: projectManagementMocks.saveCustomProjectOrder,
+  restoreCustomProjectsSnapshot:
+    projectManagementMocks.restoreCustomProjectsSnapshot,
+  addUrlToCustomProject: projectManagementMocks.addUrlToCustomProject,
+  removeUrlFromCustomProject: projectManagementMocks.removeUrlFromCustomProject,
+  removeUrlsFromCustomProject:
+    projectManagementMocks.removeUrlsFromCustomProject,
+  setCustomProjectUrlCategory: projectManagementMocks.setUrlCategory,
+  updateCustomProjectCategoryOrder: projectManagementMocks.updateCategoryOrder,
+  reorderCustomProjectUrls: projectManagementMocks.reorderProjectUrls,
+  renameCustomProjectCategory: projectManagementMocks.renameCategoryInProject,
+  updateCustomProjectKeywords: projectManagementMocks.updateProjectKeywords,
+  addCategoryToCustomProject: projectManagementMocks.addCategoryToCustomProject,
+  removeCategoryFromCustomProject:
+    projectManagementMocks.removeCategoryFromCustomProject,
+})
+
 vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),
@@ -85,25 +113,6 @@ vi.mock('@/features/i18n/context/I18nProvider', async () => {
     }),
   }
 })
-
-const defaultSettings: UserSettingsDto = {
-  removeTabAfterOpen: true,
-  removeTabAfterExternalDrop: true,
-  focusExistingOpenTab: false,
-  protectFavoriteFromAutoRemoval: true,
-  excludePatterns: [],
-  enableCategories: true,
-  autoDeletePeriod: 'never',
-  showRelativeSavedTime: false,
-  showSavedTime: false,
-  clickBehavior: 'saveSameDomainTabs',
-  excludePinnedTabs: false,
-  openUrlInBackground: true,
-  openAllInNewWindow: false,
-  confirmDeleteAll: false,
-  confirmDeleteEach: false,
-  colors: {},
-}
 
 const projectSnapshot: [CustomProject] = [
   {
@@ -358,32 +367,10 @@ describe('useProjectManagement', () => {
       .mockResolvedValueOnce(latestProjects)
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'domain',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'domain',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -407,32 +394,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitFor(() => {
@@ -452,32 +417,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result: pendingResult, unmount } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
     unmount()
 
@@ -495,32 +438,10 @@ describe('useProjectManagement', () => {
       .mockRejectedValueOnce(new Error('second failure'))
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'domain',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'domain',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -541,32 +462,10 @@ describe('useProjectManagement', () => {
       .mockResolvedValueOnce([projectWithCategories])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'domain',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'domain',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -590,32 +489,9 @@ describe('useProjectManagement', () => {
 
   it('initialViewMode 未指定なら domain モードで初期化する', async () => {
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        undefined,
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -644,32 +520,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -708,32 +562,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -768,32 +600,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result, [projectSnapshot[0], untouchedProject])
@@ -855,32 +665,10 @@ describe('useProjectManagement', () => {
       .mockResolvedValueOnce(updatedProjects)
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -969,32 +757,10 @@ describe('useProjectManagement', () => {
     ]
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result, [
@@ -1074,32 +840,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result, [
@@ -1168,32 +912,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1271,32 +993,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1375,30 +1075,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1457,30 +1137,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1529,30 +1189,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result, projects)
@@ -1635,30 +1275,10 @@ describe('useProjectManagement', () => {
     ])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1726,32 +1346,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     // 初期ロード時に `getCustomProjectRaws` (= `findAllRaw`) 経由で rich な
@@ -1801,32 +1399,10 @@ describe('useProjectManagement', () => {
       .mockResolvedValueOnce([])
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
@@ -1890,32 +1466,10 @@ describe('useProjectManagement', () => {
     )
 
     const { result } = renderHook(() =>
-      useProjectManagement(
-        projectManagementMocks.getCustomProjects,
-        projectManagementMocks.getCustomProjectOrder,
-        projectManagementMocks.getCustomProjectUndoSnapshot,
-        projectManagementMocks.getCustomProjectRaws,
-        [],
-        defaultSettings,
-        'custom',
-        projectManagementMocks.createCustomProject,
-        projectManagementMocks.deleteCustomProject,
-        projectManagementMocks.updateCustomProjectName,
-        projectManagementMocks.saveCustomProjectOrder,
-        projectManagementMocks.restoreCustomProjectsSnapshot,
-        // issue #539: 8 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addUrlToCustomProject,
-        projectManagementMocks.removeUrlFromCustomProject,
-        projectManagementMocks.removeUrlsFromCustomProject,
-        projectManagementMocks.setUrlCategory,
-        projectManagementMocks.updateCategoryOrder,
-        projectManagementMocks.reorderProjectUrls,
-        projectManagementMocks.renameCategoryInProject,
-        projectManagementMocks.updateProjectKeywords,
-        // issue #540: 2 つの use-case を独立した deps として渡す。
-        projectManagementMocks.addCategoryToCustomProject,
-        projectManagementMocks.removeCategoryFromCustomProject,
-      ),
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
     )
 
     await waitForLoadedProjects(result)
