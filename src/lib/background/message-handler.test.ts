@@ -525,6 +525,59 @@ describe('setupMessageListener', () => {
     })
   })
 
+  it('runAiChat は履歴の添付ファイルをそのまま渡す', async () => {
+    const { listener } = setupListener()
+    mocked.runAiChatRequest.mockResolvedValue({
+      answer: 'assistant answer',
+      charts: [],
+      recordCount: 0,
+      reasoning: '',
+      toolTraces: [],
+    })
+    const sendResponse = vi.fn()
+    listener(
+      {
+        action: 'runAiChat',
+        history: [
+          {
+            attachments: [
+              {
+                content: '添付内容',
+                filename: 'a.txt',
+                kind: 'text',
+                mediaType: 'text/plain',
+              },
+            ],
+            content: '質問',
+            role: 'user',
+          },
+        ],
+        prompt: 'test',
+      },
+      trustedSender,
+      sendResponse,
+    )
+    await vi.waitFor(() => {
+      expect(mocked.runAiChatRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          history: [
+            expect.objectContaining({
+              attachments: [
+                {
+                  content: '添付内容',
+                  filename: 'a.txt',
+                  kind: 'text',
+                  mediaType: 'text/plain',
+                },
+              ],
+            }),
+          ],
+        }),
+        expect.anything(),
+      )
+    })
+  })
+
   it('runAiChat の user content を log context に含めない', () => {
     const infoSpy = vi.spyOn(logger, 'info').mockImplementation(() => {})
     const { listener } = setupListener()
