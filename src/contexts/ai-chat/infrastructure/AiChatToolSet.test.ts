@@ -1,9 +1,8 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import { createAiChatTools } from '@/app/composition/aiChatTools'
 import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
 import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
-
-import { createAiChatTools } from './AiChatToolSet'
 
 const createRecord = (
   overrides: Partial<AiSavedUrlRecord> = {},

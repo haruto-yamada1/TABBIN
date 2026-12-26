@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AiSavedUrlRecord } from '@/features/ai-chat/types'
 
 import {
+  findUrlsAddedInMonth,
   findSavedUrlsAddedInMonthPage,
   listSavedUrlPage,
   searchSavedUrlsPage,
@@ -113,6 +114,14 @@ describe('listSavedUrlPage', () => {
 })
 
 describe('findSavedUrlsAddedInMonthPage', () => {
+  it('respects the selected local month at a UTC boundary', () => {
+    const record = createRecord('edge', Date.UTC(2026, 1, 28, 16))
+    expect(findUrlsAddedInMonth([record], 2026, 3, 'Asia/Tokyo')).toEqual([
+      record,
+    ])
+    expect(findUrlsAddedInMonth([record], 2026, 3, 'UTC')).toEqual([])
+  })
+
   it('filter -> sort -> paginate の順で月別結果を返す', () => {
     const records = [
       createRecord('url-1', Date.UTC(2026, 2, 1, 0, 0, 0), 'March A'),

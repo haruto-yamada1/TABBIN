@@ -4,6 +4,7 @@ import type {
 } from '@/contexts/analytics/domain/analytics'
 import {
   filterAnalyticsRecords,
+  getLabelsForGroup,
   generateAnalyticsResult,
 } from '@/contexts/analytics/domain/analytics'
 
@@ -16,7 +17,6 @@ export type AnalyticsChart = AnalyticsResult['chartSpecs'][number]
 export {
   getAnalyticsPresets,
   getDefaultAnalyticsQuery,
-  getLabelsForGroup,
   getNormalizedCount,
   getSingleSeriesTitle,
   isCollectionScopedGroupBy,
@@ -28,29 +28,40 @@ export { calculateAnalyticsHealth } from '@/contexts/analytics/domain/analyticsH
 /** 集計と絞り込みで同じ基準時刻、タイムゾーンを使う。 */
 export const createAnalyticsPresentationQuery = (
   clock: () => { now: number; timeZone: string },
+  calendar: Parameters<typeof generateAnalyticsResult>[2]['calendar'],
 ) => {
   const resolve = (
-    options: Partial<Parameters<typeof generateAnalyticsResult>[2]>,
+    options: Partial<
+      Omit<Parameters<typeof generateAnalyticsResult>[2], 'calendar'>
+    >,
   ) => {
     const current = clock()
     const override = options.timeZone?.trim()
     return {
       ...options,
+      calendar,
       now: options.now ?? current.now,
       timeZone:
         override !== undefined && override !== '' ? override : current.timeZone,
     }
   }
   return {
+    getLabelsForGroup: (
+      ...args: Parameters<ReturnType<typeof getLabelsForGroup>>
+    ) => getLabelsForGroup({ calendar, timeZone: clock().timeZone })(...args),
     filterAnalyticsRecords: (
       records: Parameters<typeof filterAnalyticsRecords>[0],
       query: AnalyticsQuery,
-      options: Partial<Parameters<typeof filterAnalyticsRecords>[2]> = {},
+      options: Partial<
+        Omit<Parameters<typeof filterAnalyticsRecords>[2], 'calendar'>
+      > = {},
     ) => filterAnalyticsRecords(records, query, resolve(options)),
     generateAnalyticsResult: (
       records: Parameters<typeof generateAnalyticsResult>[0],
       query: AnalyticsQuery,
-      options: Partial<Parameters<typeof generateAnalyticsResult>[2]> = {},
+      options: Partial<
+        Omit<Parameters<typeof generateAnalyticsResult>[2], 'calendar'>
+      > = {},
     ) => generateAnalyticsResult(records, query, resolve(options)),
   }
 }

@@ -11,7 +11,7 @@ import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 import { OptionsRoute } from './OptionsRoute'
 import {

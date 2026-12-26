@@ -2,6 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   getActiveAiSystemPrompt,
   normalizeAiSystemPromptSettings,
@@ -12,7 +13,6 @@ import {
   saveUserSettings,
 } from '@/lib/storage/settings'
 import { aiSystemPromptPresetSchema } from '@/lib/storage/zod-storage'
-import type { UserSettings } from '@/types/storage'
 
 import { useChatPromptManager } from './useChatPromptManager'
 

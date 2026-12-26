@@ -1,8 +1,22 @@
 import { expect, it, vi } from 'vitest'
 
-import { defaultSettings } from '@/contexts/settings/domain/defaultSettings'
+import { createDefaultSettings } from '@/contexts/settings/domain/defaultSettings'
 
 import { createOptionsActions } from './editOptions'
+
+const defaultSettings = createDefaultSettings(
+  {
+    confirmDeleteAll: false,
+    confirmDeleteEach: false,
+    openAllInNewWindow: false,
+    protectFavoriteFromAutoRemoval: true,
+    removeTabAfterExternalDrop: false,
+    removeTabAfterOpen: true,
+    focusExistingOpenTab: false,
+  },
+  [],
+  { id: 'prompt', template: 'test' },
+)
 
 it('merges only the changed setting and waits for persistence before resetting the theme', async () => {
   const readCurrent = async () => ({

@@ -14,8 +14,7 @@ export const RECENT_SAVED_URL_CONTEXT_LIMIT = 20
 // Control, bidi, zero-width, and line-separator characters could make saved
 // data look like new prompt instructions or spoof how the text is displayed.
 const UNSAFE_UNTRUSTED_TEXT_CHARACTERS =
-  // eslint-disable-next-line eslint/no-control-regex -- The control range is the boundary being normalized.
-  /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g
+  /[\p{Cc}\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/gu
 const BOUNDARY_MARKER_PATTERN = /\[(?:BEGIN|END) UNTRUSTED SAVED URL DATA\]/gi
 
 const truncateCodePoints = (value: string, maxLength: number): string => {

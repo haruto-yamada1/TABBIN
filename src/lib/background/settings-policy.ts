@@ -1,10 +1,10 @@
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   getBrowserUiLocale,
   getMessage,
   resolveUiLanguage,
 } from '@/features/i18n/lib/language'
 import { requireUserSettings } from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 
 import { showNotification } from './notification'
 

@@ -1,5 +1,3 @@
-import { isTimestampInLocalMonth } from '@/utils/localDateTime'
-
 /**
  * 保存済みURLの読み取り専用レコード。
  * AI Chat の tool / context 構築が必要とする構造だけを持ち、
@@ -130,29 +128,42 @@ export const listSavedUrlPage = (
   options: SavedUrlPageOptions = {},
 ): SavedUrlPage<SavedUrlRecord> => paginateSavedUrlRecords(records, options)
 
-/** 指定したローカル月へ保存されたレコードだけを返す。 */
-export const findUrlsAddedInMonth = (
-  records: SavedUrlRecord[],
+type MatchesMonth = (
+  timestamp: number,
   year: number,
   month: number,
   timeZone?: string,
-): SavedUrlRecord[] =>
-  records.filter((record) =>
-    isTimestampInLocalMonth(record.savedAt, year, month, timeZone),
-  )
+) => boolean
 
-/** 指定月のレコードのページを返す。 */
-export const findSavedUrlsAddedInMonthPage = (
-  records: SavedUrlRecord[],
-  options: SavedUrlPageOptions & {
-    month: number
-    year: number
-  },
-): SavedUrlPage<SavedUrlRecord> =>
-  paginateSavedUrlRecords(
-    findUrlsAddedInMonth(records, options.year, options.month),
-    options,
-  )
+export const createSavedUrlMonthQueries = (
+  isTimestampInLocalMonth: MatchesMonth,
+) => {
+  /** 指定したローカル月へ保存されたレコードだけを返す。 */
+  const findUrlsAddedInMonth = (
+    records: SavedUrlRecord[],
+    year: number,
+    month: number,
+    timeZone?: string,
+  ): SavedUrlRecord[] =>
+    records.filter((record) =>
+      isTimestampInLocalMonth(record.savedAt, year, month, timeZone),
+    )
+
+  /** 指定月のレコードのページを返す。 */
+  const findSavedUrlsAddedInMonthPage = (
+    records: SavedUrlRecord[],
+    options: SavedUrlPageOptions & {
+      month: number
+      year: number
+    },
+  ): SavedUrlPage<SavedUrlRecord> =>
+    paginateSavedUrlRecords(
+      findUrlsAddedInMonth(records, options.year, options.month),
+      options,
+    )
+
+  return { findUrlsAddedInMonth, findSavedUrlsAddedInMonthPage }
+}
 
 /** タイトル・URL・分類へ部分一致するレコードだけを返す。 */
 export const searchSavedUrls = (

@@ -7,6 +7,13 @@
       "src/contexts/analytics/application/queries/loadAnalyticsRecordsQuery.ts",
       "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
       "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/domain/analyticsChart.ts",
+      "src/contexts/analytics/domain/analyticsDefaults.ts",
+      "src/contexts/analytics/domain/analyticsFilters.ts",
+      "src/contexts/analytics/domain/analyticsLabels.ts",
+      "src/contexts/analytics/domain/analyticsModel.ts",
+      "src/contexts/analytics/domain/analyticsPresets.ts",
+      "src/contexts/analytics/domain/analyticsQuery.ts",
       "src/contexts/analytics/domain/analyticsHealth.ts",
       "src/contexts/analytics/domain/analyticsRecords.ts",
       "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
@@ -56,6 +63,7 @@
       "src/contexts/ai-chat/domain/systemPromptPolicy.ts",
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
@@ -108,7 +116,11 @@
       "src/contexts/backup/application/BackupV2Schema.ts",
       "src/contexts/backup/application/ExportBackupV2UseCase.ts",
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts",
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts",
       "src/contexts/backup/public-api.ts",
       "src/features/options/lib/import-export/flows.ts",
       "src/features/options/lib/import-export/index.ts",
@@ -139,6 +151,7 @@
       "src/contexts/ai-chat/domain/systemPromptPolicy.ts",
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
@@ -668,6 +681,13 @@
     ],
     "src/lib/storage/analytics.ts": [
       "src/contexts/analytics/domain/analytics.ts",
+      "src/contexts/analytics/domain/analyticsChart.ts",
+      "src/contexts/analytics/domain/analyticsDefaults.ts",
+      "src/contexts/analytics/domain/analyticsFilters.ts",
+      "src/contexts/analytics/domain/analyticsLabels.ts",
+      "src/contexts/analytics/domain/analyticsModel.ts",
+      "src/contexts/analytics/domain/analyticsPresets.ts",
+      "src/contexts/analytics/domain/analyticsQuery.ts",
       "src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts",
       "src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts",
       "src/contexts/analytics/public-api.ts"
@@ -704,10 +724,14 @@
       "src/contexts/backup/application/ExportBackupV2UseCase.ts"
     ],
     "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
-      "src/contexts/backup/application/ImportBackupV2UseCase.ts"
+      "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts"
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
-      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
+      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts"
     ],
     "src/lib/background/capture-plan.ts": [
       "src/contexts/extension-runtime/domain/capturePlan.ts"
@@ -747,6 +771,7 @@
     ],
     "src/lib/background/ai-chat-tools.ts": [
       "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/domain/organizationProposal.ts",
       "src/contexts/ai-chat/public-api.ts"

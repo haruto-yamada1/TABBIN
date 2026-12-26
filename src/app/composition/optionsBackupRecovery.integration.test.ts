@@ -18,6 +18,7 @@ import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/in
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import { BACKUP_RECOVERY_RETENTION_POLICY } from '@/lib/persistence/backupResourcePolicy'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
@@ -28,7 +29,6 @@ import {
   saveUserSettings,
 } from '@/lib/storage/settings'
 import { canonicalUserSettings } from '@/test/arbitraries/persistence/backupArbitrary'
-import type { UserSettings } from '@/types/storage'
 
 import {
   getOptionsBackupRecoveryRuntime,
