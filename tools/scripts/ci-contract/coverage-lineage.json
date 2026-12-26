@@ -35,6 +35,7 @@
       "src/contexts/ai-chat/domain/systemPromptPolicy.ts",
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
@@ -69,7 +70,11 @@
       "src/contexts/backup/application/BackupV2Schema.ts",
       "src/contexts/backup/application/ExportBackupV2UseCase.ts",
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts",
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts",
       "src/contexts/backup/public-api.ts",
       "src/features/options/lib/import-export/flows.ts",
       "src/features/options/lib/import-export/index.ts",
@@ -100,6 +105,7 @@
       "src/contexts/ai-chat/domain/systemPromptPolicy.ts",
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/domain/untrustedSavedUrlData.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
@@ -644,10 +650,14 @@
       "src/contexts/backup/application/ExportBackupV2UseCase.ts"
     ],
     "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
-      "src/contexts/backup/application/ImportBackupV2UseCase.ts"
+      "src/contexts/backup/application/ImportBackupV2UseCase.ts",
+      "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportPreflight.ts"
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [
-      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts"
+      "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
+      "src/contexts/backup/application/RecoverySnapshotContracts.ts",
+      "src/contexts/backup/application/recoverySnapshotValidation.ts"
     ],
     "src/lib/storage/settings.ts": [
       "src/contexts/settings/application/readSettings.ts",
@@ -678,6 +688,7 @@
     ],
     "src/lib/background/ai-chat-tools.ts": [
       "src/contexts/ai-chat/application/ports/AiChatToolPort.ts",
+      "src/app/composition/aiChatTools.ts",
       "src/contexts/ai-chat/infrastructure/AiChatToolSet.ts",
       "src/contexts/ai-chat/domain/organizationProposal.ts",
       "src/contexts/ai-chat/public-api.ts"

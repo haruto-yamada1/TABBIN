@@ -1,13 +1,5 @@
 import { DEFAULT_FONT_SIZE_PERCENT } from '@/constants/fontSize'
 import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
-import {
-  DEFAULT_EXCLUDE_PATTERNS,
-  savedTabsActionSettingsDefaults,
-} from '@/contexts/saved-tabs/public-api'
-import {
-  DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
-  DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
-} from '@/features/ai-chat/lib/systemPromptPresets'
 
 import type { UserSettings } from './UserSettingsSchema'
 
@@ -19,11 +11,27 @@ export const legacyStartupSettings = {
 } as const
 
 // デフォルト設定
-export const defaultSettings: UserSettings = {
+export const createDefaultSettings = (
+  actions: Pick<
+    UserSettings,
+    | 'confirmDeleteAll'
+    | 'confirmDeleteEach'
+    | 'openAllInNewWindow'
+    | 'protectFavoriteFromAutoRemoval'
+    | 'removeTabAfterExternalDrop'
+    | 'removeTabAfterOpen'
+    | 'focusExistingOpenTab'
+  >,
+  excludePatterns: readonly string[],
+  prompt: Pick<
+    NonNullable<UserSettings['aiSystemPrompts']>[number],
+    'id' | 'template'
+  >,
+): UserSettings => ({
   language: 'system',
   ...legacyStartupSettings,
-  ...savedTabsActionSettingsDefaults,
-  excludePatterns: [...DEFAULT_EXCLUDE_PATTERNS],
+  ...actions,
+  excludePatterns: [...excludePatterns],
   enableCategories: true,
   // デフォルトは有効
   autoDeletePeriod: 'never',
@@ -42,14 +50,14 @@ export const defaultSettings: UserSettings = {
   colors: {}, // デフォルト: カラー設定まとめ
   ollamaModel: '',
   ollamaBaseUrl: OLLAMA_BASE_URL,
-  activeAiSystemPromptId: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
+  activeAiSystemPromptId: prompt.id,
   aiSystemPrompts: [
     {
       createdAt: 0,
-      id: DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,
+      id: prompt.id,
       name: 'デフォルト',
-      template: DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE,
+      template: prompt.template,
       updatedAt: 0,
     },
   ],
-}
+})

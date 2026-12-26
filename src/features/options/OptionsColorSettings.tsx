@@ -3,9 +3,9 @@ import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { colorOptions } from '@/constants/colorOptions'
 import { getDefaultColor } from '@/constants/defaultColors'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { OptionsColorPickerRow } from '@/features/options/OptionsColorPickerRow'
-import type { UserSettings } from '@/types/storage'
 
 const createThemeColorChangeHandler =
   (

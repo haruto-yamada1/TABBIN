@@ -17,12 +17,12 @@ import {
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   createDomainCollectionFixture,
   createMembershipFixture,
   createUrlFixture,
 } from '@/test/fixtures/persistenceBrowserFixtures'
-import type { UserSettings } from '@/types/storage'
 
 const serializeFailure = (error: unknown) => ({
   name: error instanceof Error ? error.name : 'UnknownError',

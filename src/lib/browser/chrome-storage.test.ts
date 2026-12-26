@@ -1,4 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from 'vitest'
+
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 import {
   getChromeStorage,
@@ -146,4 +156,11 @@ describe('chrome-storage helpers', () => {
       'chrome-storage.test/context-b',
     )
   })
+})
+
+it('Chrome storage uses the settings public contract', () => {
+  expectTypeOf<LocalStorageSchema['userSettings']>().not.toBeAny()
+  expectTypeOf<
+    LocalStorageSchema['userSettings']
+  >().toEqualTypeOf<UserSettings>()
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 import {
   DEFAULT_AI_SYSTEM_PROMPT_PRESET_ID,

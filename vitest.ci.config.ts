@@ -176,6 +176,30 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/backup/application/BackupImportError.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/backupImportPreflight.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/RecoverySnapshotContracts.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/recoverySnapshotValidation.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/backup/application/ImportBackupV2UseCase.ts': {
           statements: 95,
           branches: 90,
@@ -301,6 +325,12 @@ export default defineConfig({
           lines: 95,
         },
         'src/contexts/ai-chat/domain/untrustedSavedUrlData.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/app/composition/aiChatTools.ts': {
           statements: 95,
           branches: 90,
           functions: 95,

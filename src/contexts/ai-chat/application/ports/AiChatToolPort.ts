@@ -1,3 +1,14 @@
+import type {
+  SavedTabsOrganizationCatalogDto,
+  savedTabsOrganizationProposalSchema,
+} from '@/contexts/saved-tabs/public-api'
+
+/** Only the public validation and read contracts are available to the proposal tool. */
+export type OrganizationToolPort = {
+  readonly catalog: SavedTabsOrganizationCatalogDto
+  readonly proposalSchema: typeof savedTabsOrganizationProposalSchema
+}
+
 /**
  * Tool 呼び出し開始の通知契約。
  * 実行中トレースを即時に表示するため、完了を待たずに呼ばれる。

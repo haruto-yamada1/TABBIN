@@ -1,8 +1,33 @@
 import type { SavedUrlRecord } from '@/contexts/ai-chat/domain/savedUrlQuery'
-import type {
-  SavedTabsOrganizationCatalogDto,
-  SavedTabsOrganizationProposal,
-} from '@/contexts/saved-tabs/public-api'
+// The proposal validator only needs the catalog identifiers and names.
+// The write model and the parsing schema stay with Saved Tabs.
+type OrganizationCatalog = {
+  readonly projects: readonly {
+    readonly id: string
+    readonly name: string
+    readonly categories: readonly { readonly id: string }[]
+  }[]
+  readonly memberships: readonly {
+    readonly projectId: string
+    readonly urlId: string
+  }[]
+}
+
+type OrganizationProposal =
+  | { readonly kind: 'create_project'; readonly name: string }
+  | { readonly kind: 'delete_urls'; readonly urlIds: readonly string[] }
+  | {
+      readonly kind: 'move_urls'
+      readonly sourceProjectId: string
+      readonly targetProjectId: string
+      readonly urlIds: readonly string[]
+    }
+  | {
+      readonly kind: 'set_category'
+      readonly categoryId: string | null
+      readonly projectId: string
+      readonly urlIds: readonly string[]
+    }
 
 /**
  * 整理提案の権限・整合性検証。
@@ -10,9 +35,9 @@ import type {
  * 未知の URL / project / category、同一 project 間移動、重複所属を拒否する。
  */
 export const validateOrganizationProposal = (
-  proposal: SavedTabsOrganizationProposal,
+  proposal: OrganizationProposal,
   records: readonly SavedUrlRecord[],
-  catalog: SavedTabsOrganizationCatalogDto,
+  catalog: OrganizationCatalog,
 ): void => {
   if (proposal.kind === 'create_project') {
     const name = proposal.name.toLowerCase()

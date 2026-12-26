@@ -7,13 +7,16 @@ import {
   MAX_AI_SYSTEM_PROMPT_NAME_LENGTH,
   SAVED_URL_CONTEXT_PLACEHOLDER,
 } from '@/contexts/ai-chat/public-api'
+import type {
+  AiSystemPromptPreset,
+  UserSettings,
+} from '@/contexts/settings/public-api'
 import {
   getBrowserUiLocale,
   getMessage,
   resolveLanguage,
 } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
-import type { AiSystemPromptPreset, UserSettings } from '@/types/storage'
 
 // Existing callers supply their settings here until locale and clock are injected by their composition roots.
 const DEFAULT_AI_SYSTEM_PROMPT_TEMPLATE = getMessage(

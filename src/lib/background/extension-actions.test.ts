@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { UserSettingsReadError } from '@/lib/storage/settings'
 import type * as UserSettingsModule from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 
 const mocked = vi.hoisted(() => ({
   dataPlaneSaveTabs: vi.fn(),

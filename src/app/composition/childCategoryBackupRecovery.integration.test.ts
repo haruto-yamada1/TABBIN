@@ -15,8 +15,8 @@ import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure
 import { IndexedDbPersistenceRecoverySnapshotRepository } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceRecoverySnapshotRepository'
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { canonicalUserSettings } from '@/test/arbitraries/persistence/backupArbitrary'
-import type { UserSettings } from '@/types/storage'
 
 describe('Child category Backup V2 recovery', () => {
   it('preserves uncategorized position through IndexedDB import and recovery after reopening', async () => {
