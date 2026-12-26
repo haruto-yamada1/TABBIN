@@ -172,6 +172,8 @@
       "src/contexts/saved-tabs/domain/value-objects/UrlRecordId.ts"
     ],
     "saved-tabs-application": [
+      "src/contexts/saved-tabs/application/use-cases/EditGroupCategoriesUseCase.ts",
+      "src/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase.ts",
       "src/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps.ts",
       "src/contexts/saved-tabs/application/SavedTabsUseCases.ts",
       "src/contexts/saved-tabs/application/SavedTabsOperationPolicy.ts",

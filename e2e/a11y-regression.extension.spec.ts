@@ -291,7 +291,7 @@ test.describe('a11y regression accessibility', () => {
     await page.keyboard.type('Beta')
     await expect(page.getByText('Beta page')).toBeVisible()
     await expect(page.getByText('needle Alpha')).toBeHidden()
-    await page.keyboard.press('Control+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')
     await expect(page.getByText('needle Alpha')).toBeVisible()
 

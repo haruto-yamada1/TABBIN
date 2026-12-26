@@ -952,6 +952,22 @@ export const createNativeSavedTabsPersistenceAdapters = (
   }
 }
 
+// Compare the persisted aggregate only. Resolved URL display data is
+// separately owned and must neither participate in this comparison nor be written.
+const categorySource = (
+  group: Parameters<CategoryAssignmentPort['saveTabGroups']>[0][number],
+) =>
+  JSON.stringify([
+    group.collection,
+    group.collectionCategories,
+    group.memberships,
+  ])
+
+const sameCategorySource = (
+  left: Parameters<typeof categorySource>[0],
+  right: Parameters<typeof categorySource>[0],
+) => categorySource(left) === categorySource(right)
+
 export const createNativeCategoryAssignmentPort = (
   state: IndexedDbSavedTabsMutableState,
   external: Pick<ExternalDeps, 'clock' | 'idGenerator'>,
@@ -961,9 +977,34 @@ export const createNativeCategoryAssignmentPort = (
       categories.map(createParentCategory),
     )
   },
-  saveTabGroups: async (groups) => {
-    await createTabGroupRepository(state).saveAll(
-      preserveCategoryProjectionMetadata(state, groups, external),
+  saveTabGroups: async (groups, expectedGroup) => {
+    const repository = createTabGroupRepository(state)
+    if (!expectedGroup) {
+      await repository.saveAll(
+        preserveCategoryProjectionMetadata(state, groups, external),
+      )
+      return
+    }
+    // Reload in the same revision-fenced session as the write. Never use
+    // siblings supplied by a presentation snapshot to replace native data.
+    const current = await repository.findAll()
+    const id = expectedGroup.id
+    const actual = current.find((group) => group.id === id)
+    const requested = groups.find((group) => group.id === id)
+    if (!actual || !requested || !sameCategorySource(actual, expectedGroup)) {
+      throw new Error('Category edit conflict')
+    }
+    const [replacement] = preserveCategoryProjectionMetadata(
+      state,
+      [requested],
+      external,
+      true,
+    )
+    if (!replacement) {
+      throw new Error('Missing category update')
+    }
+    await repository.saveAll(
+      current.map((group) => (group.id === id ? replacement : group)),
     )
   },
 })

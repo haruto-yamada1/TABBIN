@@ -33,6 +33,7 @@ export const preserveCategoryProjectionMetadata = (
   state: IndexedDbSavedTabsMutableState,
   groups: Parameters<CategoryAssignmentPort['saveTabGroups']>[0],
   external: MetadataSource,
+  preserveIdentity = false,
 ): readonly CategoryProjection[] => {
   const collections = new Map(
     state.collections.map((collection) => [collection.id, collection]),
@@ -45,11 +46,19 @@ export const preserveCategoryProjectionMetadata = (
         .filter(({ collectionId }) => collectionId === group.collection.id)
         .map((category) => [category.name, category]),
     )
+    const currentById = new Map(
+      Array.from(currentCategories.values(), (category) => [
+        category.id,
+        category,
+      ]),
+    )
     const projectedNameById = new Map(
       group.collectionCategories.map(({ id, name }) => [id, name]),
     )
     const categories = group.collectionCategories.map((category) => {
-      const current = currentCategories.get(category.name)
+      const current =
+        currentCategories.get(category.name) ??
+        (preserveIdentity ? currentById.get(category.id) : undefined)
       return {
         ...category,
         id: current?.id ?? allocateCategoryId(category.id, reserved, external),

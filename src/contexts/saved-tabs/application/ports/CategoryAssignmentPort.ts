@@ -45,5 +45,7 @@ export type CategoryAssignmentPort = {
    */
   readonly saveTabGroups: (
     tabGroups: readonly SavedTabsDisplayTabGroupDto[],
+    /** An individual edit must compare this group in the write session and leave every other group intact. */
+    expectedGroup?: SavedTabsDisplayTabGroupDto,
   ) => Promise<void>
 }

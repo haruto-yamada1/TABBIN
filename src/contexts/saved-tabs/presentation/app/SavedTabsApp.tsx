@@ -12,6 +12,7 @@ import { savedTabsDefaultUserSettings as defaultUserSettings } from '@/contexts/
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import { selectSavedTabsActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import { requestTabSave } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import { CategoryReorderFooter } from '@/contexts/saved-tabs/presentation/components/Footer'
 import { CustomModeContainer } from '@/contexts/saved-tabs/presentation/containers/CustomModeContainer'
 import { DomainModeContainer } from '@/contexts/saved-tabs/presentation/containers/DomainModeContainer'
@@ -37,11 +38,11 @@ import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import {
   useProjectMoveHandlers,
+  useSelectedSavedTabsDeletion,
   useTabGroupDeletionHandlers,
   useTabOpeningHandlers,
   useUncategorizedReorderHandlers,
 } from './handlers'
-import { useSelectedSavedTabsDeletion } from './handlers/useSelectedSavedTabsDeletion'
 import {
   SAVED_TABS_CARD_COLLAPSE_THRESHOLD,
   SavedTabsCardCollapseContext,
@@ -73,13 +74,7 @@ type SavedTabsAppProps = {
 // 空状態 CTA (issue #1131): MessagingPort 経由で保存を依頼する。
 const useSaveAllOpenTabs = (
   messagingPort: SavedTabsPresentationPorts['messagingPort'],
-) =>
-  useCallback(async () => {
-    const response = await messagingPort.send({ action: 'saveAllOpenTabs' })
-    if (response?.status === 'error') {
-      throw new Error('saveAllOpenTabs failed in background')
-    }
-  }, [messagingPort])
+) => useCallback(async () => requestTabSave(messagingPort), [messagingPort])
 
 const selectCategoryManagementUseCases = (useCases: SavedTabsUseCases) => ({
   renameParentCategory: useCases.renameParentCategory,

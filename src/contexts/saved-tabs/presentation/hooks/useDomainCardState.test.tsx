@@ -465,6 +465,7 @@ describe('useDomainCardState', () => {
         },
         otherGroup,
       ].map(toTabGroupFromViewModel),
+      toTabGroupFromViewModel(group),
     )
     expect(toast.success).toHaveBeenCalled()
 

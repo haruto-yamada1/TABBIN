@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 
+import { openByUrl } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import type { CustomModeViewModel } from '@/contexts/saved-tabs/presentation/view-models/CustomModeViewModel'
 import { createCustomModeViewModel } from '@/contexts/saved-tabs/presentation/view-models/CustomModeViewModel'
@@ -116,19 +117,23 @@ export const useCustomModeController = (
 
   const openUrl = useCallback(
     async (url: string) => {
-      const { record } = await controller.useCases.findUrlRecordByUrl({ url })
-      if (!record) {
-        await controller.deps.browserTabPort.open({ url })
-        return
-      }
-      await openSavedUrl({
-        origin: 'click',
-        settings: {
-          removeTabAfterExternalDrop: false,
-          removeTabAfterOpen: false,
+      await openByUrl(
+        {
+          find: controller.useCases.findUrlRecordByUrl,
+          browser: controller.deps.browserTabPort,
+          openSaved: async (id) => {
+            await openSavedUrl({
+              origin: 'click',
+              settings: {
+                removeTabAfterExternalDrop: false,
+                removeTabAfterOpen: false,
+              },
+              urlRecordId: id,
+            })
+          },
         },
-        urlRecordId: record.id,
-      })
+        url,
+      )
     },
     [controller.deps.browserTabPort, controller.useCases, openSavedUrl],
   )

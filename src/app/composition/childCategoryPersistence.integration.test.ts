@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 import {
@@ -113,5 +113,80 @@ describe('child category projection persistence', () => {
     ])
     expect(snapshot.savedTabs.memberships).toEqual(memberships)
     reopened.close()
+  })
+
+  it('re-reads siblings in the write session and rejects stale edits without advancing revision', async () => {
+    vi.stubGlobal('chrome', { storage: { local: { get: async () => ({}) } } })
+    const indexedDb = new IDBFactory()
+    const manager = new IndexedDbConnectionManager({
+      databaseName: 'category-edit-concurrency',
+      indexedDb,
+    })
+    const gate = createReadyPersistenceOperationGateStub()
+    const writer = new IndexedDbPersistenceUnitOfWork(manager, gate)
+    const reader = new IndexedDbPersistenceSnapshotReader(manager, gate)
+    const makeGroup = (id: string) => ({
+      id,
+      name: id,
+      createdAt: 1,
+      updatedAt: 1,
+      sortOrder: 1,
+      definition: { type: 'domain' as const, domain: id },
+    })
+    const first = makeGroup('first.example')
+    const sibling = makeGroup('second.example')
+    const url = {
+      id: 'url',
+      url: 'https://second.example/',
+      normalizedUrl: 'https://second.example/',
+      title: 'second',
+      firstSavedAt: 10,
+      lastSavedAt: 10,
+      updatedAt: 10,
+    }
+    const member = {
+      collectionId: sibling.id,
+      urlId: url.id,
+      sortOrder: 0,
+      addedAt: 10,
+      updatedAt: 10,
+      notes: 'new membership',
+    }
+    try {
+      await writer.commit({ collections: { put: [first] } })
+      const deps = { connectionManager: manager, operationGate: gate }
+      const app = createIndexedDbSavedTabsUseCases(deps)
+      const { tabGroups } = await app.getSavedTabsPageData()
+      const expected = tabGroups[0]
+      assert.isDefined(expected)
+      const edited = toTabGroupFromViewModel({
+        ...toSavedTabsTabGroupViewModel(expected),
+        subCategories: ['Reading'],
+      })
+      await writer.commit({
+        collections: { put: [sibling] },
+        urls: { put: [url] },
+        memberships: { put: [member] },
+      })
+      const native = createNativeIndexedDbSavedTabsRuntime(deps)
+      const save = async () =>
+        native.session.run(async (state) =>
+          createNativeCategoryAssignmentPort(state, native.deps).saveTabGroups(
+            [edited],
+            expected,
+          ),
+        )
+      await save()
+      const after = await reader.readConsistentSnapshot()
+      expect(after.savedTabs.collections).toContainEqual(sibling)
+      expect(after.savedTabs.memberships).toContainEqual(member)
+      expect(after.savedTabs.categories).toContainEqual(
+        expect.objectContaining({ name: 'Reading', collectionId: first.id }),
+      )
+      await expect(save()).rejects.toThrow('Category edit conflict')
+      expect(await reader.readConsistentSnapshot()).toStrictEqual(after)
+    } finally {
+      manager.close()
+    }
   })
 })
