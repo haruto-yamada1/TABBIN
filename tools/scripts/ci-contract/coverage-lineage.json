@@ -216,6 +216,7 @@
       "src/contexts/saved-tabs/application/commands/UpdateCustomProjectCategoryOrderCommand.ts",
       "src/contexts/saved-tabs/application/commands/UpdateCustomProjectKeywordsCommand.ts",
       "src/contexts/saved-tabs/application/createSavedTabsUseCases.ts",
+      "src/contexts/saved-tabs/application/createSavedTabsQueries.ts",
       "src/contexts/saved-tabs/application/dto/CategorySyncDto.ts",
       "src/contexts/saved-tabs/application/dto/DeletedSavedUrlDto.ts",
       "src/contexts/saved-tabs/application/dto/DeletedSavedUrlsDto.ts",
