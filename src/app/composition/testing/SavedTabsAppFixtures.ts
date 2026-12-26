@@ -9,7 +9,6 @@ import { createCustomProject as createDomainCustomProject } from '@/contexts/sav
 import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
 import { createTabGroup as createDomainTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
-import { normalizeUserSettings } from '@/contexts/saved-tabs/domain/services/UserSettingsDefaults'
 import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 import { createChromeBrowserTabAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserTabAdapter'
 import { createChromeBrowserWindowAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeBrowserWindowAdapter'
@@ -26,6 +25,7 @@ import {
   createCustomProject,
   createTabGroup,
 } from '@/contexts/saved-tabs/testing/createCurrentCollectionFixtures'
+import { normalizeUserSettings } from '@/lib/storage/settings'
 
 type GroupFixture = GroupView & {
   readonly urlIds?: readonly string[]

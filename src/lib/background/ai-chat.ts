@@ -3,7 +3,6 @@ import { createOllama } from 'ai-sdk-ollama'
 
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
 import { getSavedTabsOrganizationService } from '@/app/composition/savedTabsOrganization'
-import { getAiChatToolTitle } from '@/constants/aiChatTools'
 import { resolveOllamaBaseUrl } from '@/constants/productionNetworkPolicy'
 import type { OllamaBaseUrl } from '@/constants/productionNetworkPolicy'
 import { buildTextAttachmentContext } from '@/features/ai-chat/lib/attachments'
@@ -23,6 +22,7 @@ import type {
   AiChatAttachment,
   AiSavedUrlRecord,
 } from '@/features/ai-chat/types'
+import { getAiChatToolTitle } from '@/features/i18n/lib/aiChatTools'
 import {
   getBrowserUiLocale,
   getMessage,

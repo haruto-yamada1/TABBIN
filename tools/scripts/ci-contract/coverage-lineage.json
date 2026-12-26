@@ -58,6 +58,7 @@
       "src/features/ai-chat/lib/untrustedSavedUrlData.ts"
     ],
     "i18n": [
+      "src/features/i18n/lib/aiChatTools.ts",
       "src/features/i18n/aiChatComposerMessages.en.ts",
       "src/features/i18n/aiChatComposerMessages.ja.ts",
       "src/features/i18n/aiChatTrustMessages.en.ts",
@@ -293,6 +294,7 @@
       "src/contexts/saved-tabs/application/services/SavedTabsOrganizationService.ts",
       "src/contexts/saved-tabs/application/services/SavedTabsSearchService.ts",
       "src/contexts/saved-tabs/application/services/SemanticSearchService.ts",
+      "src/contexts/saved-tabs/application/testing/FakeSavedTabsSearchHistory.ts",
       "src/contexts/saved-tabs/application/testing/PersistenceOperationGateStub.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationFixtures.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationStubs.ts",

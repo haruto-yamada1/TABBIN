@@ -1,9 +1,8 @@
 import { assert, describe, expect, it } from 'vitest'
 
-import {
-  defaultUserSettings,
-  normalizeUserSettings,
-} from './UserSettingsDefaults'
+import { defaultSettings, normalizeUserSettings } from '@/lib/storage/settings'
+
+import { defaultUserSettings } from './UserSettingsDefaults'
 
 describe('normalizeUserSettings', () => {
   it.each([undefined, null, 'true', false, true])(
@@ -27,7 +26,7 @@ describe('normalizeUserSettings', () => {
       expect(result.normalized).toMatchObject(defaultUserSettings)
       expect(result.normalized).toHaveProperty(
         'activeAiSystemPrompt',
-        defaultUserSettings.aiSystemPrompts?.[0],
+        defaultSettings.aiSystemPrompts?.[0],
       )
       expect(result.normalized).not.toBe(defaultUserSettings)
       expect(result.normalized.excludePatterns).not.toBe(

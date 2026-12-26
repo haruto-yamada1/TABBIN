@@ -262,13 +262,9 @@ describe('architecture exception baseline (issue #1192)', () => {
       (entry) => `${entry.rule}|${entry.from}|${entry.to}`,
     )
     expect(new Set(keys).size).toBe(keys.length)
-    // 既存 5 辺を上限とし、別ファイルへの差し替えも許可しない。
+    // Academy 移行前の1辺のみ。解消済みの4辺の再追加は認めない。
     const approved = new Set([
       'src/features/academy/application/lib/domainPracticeAssessment.test.ts -> src/app/composition/createPracticeComposition.ts',
-      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/features/ai-chat/lib/systemPromptPresets.ts',
-      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/lib/storage/zod-storage.ts',
-      'src/constants/aiChatTools.ts -> src/features/i18n/lib/language.ts',
-      'src/constants/aiChatTools.ts -> src/features/i18n/messages.ts',
     ])
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
       expect(approved.delete(`${entry.from} -> ${entry.to}`)).toBe(true)

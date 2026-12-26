@@ -3,6 +3,7 @@ import { OLLAMA_BASE_URL } from '@/constants/productionNetworkPolicy'
 import {
   DEFAULT_EXCLUDE_PATTERNS,
   mergeStoredUserSettingsDefaults,
+  normalizeSavedTabsSettings,
   savedTabsActionSettingsDefaults,
 } from '@/contexts/saved-tabs/public-api'
 import {
@@ -286,3 +287,14 @@ export const resetInvalidUserSettings = async (): Promise<void> => {
   }
   await storageLocal.set({ userSettings: normalizeStoredSettings({}) })
 }
+
+/** The settings adapter supplies the legacy codec and localized prompt policy. */
+export const normalizeUserSettings = (stored: unknown) =>
+  normalizeSavedTabsSettings(stored, {
+    prompts: {
+      activeAiSystemPromptId: defaultSettings.activeAiSystemPromptId,
+      aiSystemPrompts: defaultSettings.aiSystemPrompts,
+    },
+    parseStoredUserSettings,
+    normalizeAiSystemPromptSettings,
+  })

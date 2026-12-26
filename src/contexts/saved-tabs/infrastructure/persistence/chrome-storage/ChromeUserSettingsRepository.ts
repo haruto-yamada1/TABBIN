@@ -1,11 +1,13 @@
 import type { UserSettingsDto } from '@/contexts/saved-tabs/domain/dto/UserSettingsDto'
 import type { UserSettingsRepository } from '@/contexts/saved-tabs/domain/repositories/UserSettingsRepository'
-import { normalizeUserSettings } from '@/contexts/saved-tabs/domain/services/UserSettingsDefaults'
 import {
   getChromeStorageLocal,
   warnMissingChromeStorage,
 } from '@/lib/browser/chrome-storage'
-import { UserSettingsReadError } from '@/lib/storage/settings'
+import {
+  normalizeUserSettings,
+  UserSettingsReadError,
+} from '@/lib/storage/settings'
 import { strictStoredUserSettingsSchema } from '@/lib/storage/zod-storage'
 
 import type { ChromeUserSettingsStoragePort } from './ChromeUserSettingsStorage'

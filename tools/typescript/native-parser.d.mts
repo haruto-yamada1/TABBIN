@@ -18,7 +18,12 @@ export function parseSourceFile(
   filename: string,
   sourceText: string,
 ): SourceFile
-export type SourceParser = typeof parseSourceFile
+export type ResolveValue = (name: string, location: Node) => Node | undefined
+export type SourceParser = (
+  filename: string,
+  sourceText: string,
+  inspect?: (source: SourceFile, resolveValue: ResolveValue) => void,
+) => SourceFile
 export function withSourceParser<T>(work: (parse: SourceParser) => T): T
 export type FunctionLike = Node & FunctionLikeBase
 export function isFunctionLike(node: Node): node is FunctionLike

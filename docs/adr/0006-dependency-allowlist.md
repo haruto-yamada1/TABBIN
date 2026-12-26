@@ -84,14 +84,17 @@ Domain / Application から依存できる pure shared は、型のみ・純粋�
   に辺・理由・所有者・期限・割当 Issue 付きで列挙し、cruiser 側の
   個別除外と 1 対 1 で対応させる。対応のずれ・期限切れ・解消済み
   entry の残置は baseline テストが CI で失敗させる。
-- 初期の 5 辺をテストで固定し、未承認の辺の追加・入替を拒否する。
+- 初期の 5 辺のうち、未移行の Academy の 1 辺だけをテストで許可し、未承認の辺の追加・入替を拒否する。
   専用ルールの禁止対象が一般ルールと同じ集合であること、個別の例外が
   対象ファイルに完全一致することも検査する。
-- 棚卸しで確認した既存の未承認辺と割当:
-  - saved-tabs Domain → `features/ai-chat` preset / storage zod schema
-    （baseline 化、#1196 / #1198）
-  - `constants/aiChatTools` → `features/i18n`（baseline 化し i18n 以外への
-    拡大を禁止、#1196）
+- saved-tabs の設定読込は、保存形式の検証とプロンプトの正規化を
+  ストレージアダプターから受け取る。表示前の初期値に AI の文言は不要であり、
+  プロンプトの初期値は設定の読込時に供給する。Domain から旧機能と
+  ストレージへ向かう 2 辺の例外を廃止した。
+- AI ツールの名称とメッセージキーは定数として管理し、翻訳は
+  `features/i18n/lib/aiChatTools.ts` が担当する。
+  旧定数から翻訳実装へ向かう 2 辺を再度導入すると一般規則で失敗する。
+- その他の確認対象
   - Academy application テスト → composition（baseline 化、#1195）
   - components → features 26 辺、lib → features 43 辺の逆流は実測済み。
     lib / components の細分と分解は本 Issue の範囲外とし、#1201 の

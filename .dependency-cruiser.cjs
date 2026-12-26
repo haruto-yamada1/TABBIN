@@ -156,72 +156,29 @@ const contractsFor = (layer) =>
 const publicApiPattern = String.raw`^src/contexts/[^/]+/public-api\.ts$`
 const sharedKernelPattern = '^src/contexts/shared/'
 
-// Individual migration exceptions to the domain allowlist. Every entry
-// must also be recorded in
-// src/lib/architecture/architecture-exception-baseline.ts with a reason,
-// an owner, an expiry date and a follow-up issue; the baseline test
-// fails when the two drift apart.
-const domainAllowlistExceptions = [
-  {
-    context: 'saved-tabs',
-    file: 'domain/services/UserSettingsDefaults.ts',
-    allowedTargets: [
-      String.raw`^src/features/ai-chat/lib/systemPromptPresets\.ts$`,
-      String.raw`^src/lib/storage/zod-storage\.ts$`,
-    ],
-  },
-]
-
-/** @param {{ context: string, file: string }} exception */
-const exceptionFilePattern = (exception) =>
-  `^src/contexts/${escapeRegExp(exception.context)}/${exception.file.replaceAll('.', String.raw`\.`)}$`
-
 const businessContextNames = getContextNames().filter(
   (contextName) => contextName !== 'shared',
 )
 
-const noDomainAllowlistRules = businessContextNames.flatMap((contextName) => {
+const noDomainAllowlistRules = businessContextNames.map((contextName) => {
   const escapedContextName = escapeRegExp(contextName)
-  const exceptions = domainAllowlistExceptions.filter(
-    (exception) => exception.context === contextName,
-  )
-  const allowedTargets = [
-    `^src/contexts/${escapedContextName}/domain/`,
-    sharedKernelPattern,
-    ...approvedPureSharedPatterns,
-    ...contractsFor(`${contextName}/domain`),
-  ]
-
-  return [
-    {
-      name: `no-${contextName}-domain-outside-allowlist`,
-      comment: `${contextName} domain may depend only on its own domain, the shared kernel and approved pure shared (issue #1192)`,
-      severity: 'error',
-      from: {
-        path: `^src/contexts/${escapedContextName}/domain/`,
-        pathNot: [
-          ...nonProductionPathNot,
-          ...exceptions.map(exceptionFilePattern),
-        ],
-      },
-      to: { path: '^src/', pathNot: allowedTargets },
+  return {
+    name: `no-${contextName}-domain-outside-allowlist`,
+    severity: 'error',
+    from: {
+      path: `^src/contexts/${escapedContextName}/domain/`,
+      pathNot: nonProductionPathNot,
     },
-    ...exceptions.map((exception) => ({
-      name: `no-${contextName}-domain-outside-allowlist-exception-${(
-        exception.file.split('/').at(-1) ?? ''
-      )
-        .replace(/\.ts$/u, '')
-        .replaceAll(/([a-z0-9])([A-Z])/gu, '$1-$2')
-        .toLowerCase()}`,
-      comment: `Baselined domain allowlist exception for ${exception.file}; see architecture-exception-baseline.ts (issue #1192)`,
-      severity: 'error',
-      from: { path: exceptionFilePattern(exception) },
-      to: {
-        path: '^src/',
-        pathNot: [...allowedTargets, ...exception.allowedTargets],
-      },
-    })),
-  ]
+    to: {
+      path: '^src/',
+      pathNot: [
+        `^src/contexts/${escapedContextName}/domain/`,
+        sharedKernelPattern,
+        ...approvedPureSharedPatterns,
+        ...contractsFor(`${contextName}/domain`),
+      ],
+    },
+  }
 })
 
 const noApplicationAllowlistRules = businessContextNames.map((contextName) => {
@@ -604,30 +561,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: String.raw`^src/(utils|types|constants|hooks)/|^src/lib/persistence/jsonValue\.ts$`,
-        // Baselined exception (issue #1196): aiChatTools constants read
-        // i18n messages until ai-chat becomes a context. Recorded in
-        // src/lib/architecture/architecture-exception-baseline.ts and
-        // bounded by no-ai-chat-tools-to-business-outside-i18n below.
-        pathNot: [String.raw`^src/constants/aiChatTools\.ts$`],
       },
       to: { path: '^src/(contexts|features)/' },
-    },
-    {
-      name: 'no-ai-chat-tools-to-business-outside-i18n',
-      comment:
-        'Baselined exception bound: aiChatTools may depend only on the i18n feature until ai-chat becomes a context (issues #1192, #1196)',
-      severity: 'error',
-      from: { path: String.raw`^src/constants/aiChatTools\.ts$` },
-      to: {
-        path: '^src/(contexts|features)/',
-        // Bounded to the two baselined files recorded in
-        // architecture-exception-baseline.ts; any other i18n file is a
-        // violation until it is recorded there.
-        pathNot: [
-          String.raw`^src/features/i18n/lib/language\.ts$`,
-          String.raw`^src/features/i18n/messages\.ts$`,
-        ],
-      },
     },
     {
       name: 'no-production-to-test-fixtures',

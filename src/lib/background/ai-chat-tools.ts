@@ -3,7 +3,6 @@ import { tool } from 'ai'
 import { z } from 'zod'
 
 import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
-import { getAiChatToolDescription } from '@/constants/aiChatTools'
 import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
 import type {
   SavedTabsOrganizationCatalogDto,
@@ -29,6 +28,7 @@ import {
   getDefaultAnalyticsQuery,
   normalizeAnalyticsQuery,
 } from '@/features/analytics/lib/analytics'
+import { getAiChatToolDescription } from '@/features/i18n/lib/aiChatTools'
 import { getMessage } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
 
