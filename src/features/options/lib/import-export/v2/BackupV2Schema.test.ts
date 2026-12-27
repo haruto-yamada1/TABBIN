@@ -10,6 +10,7 @@ import { BackupMapper } from './BackupMapper'
 import {
   BACKUP_V2_SCHEMA_VERSION,
   BackupDataV2Schema,
+  BackupV2EpochMillisecondsSchema,
   BackupEnvelopeV2Schema,
   PersistenceJsonRecordSchema,
   PersistenceMessageRecordSchema,
@@ -606,6 +607,14 @@ describe('Backup V2 schemas', () => {
       }
     },
   )
+
+  // epoch refine の診断文言も契約として固定する。
+  it('reports the epoch refinement message for invalid milliseconds', () => {
+    const result = BackupV2EpochMillisecondsSchema.safeParse(-1)
+    expect(result.success).toBe(false)
+    const message = result.success ? undefined : result.error.issues[0]?.message
+    expect(message).toBe('Expected non-negative epoch milliseconds')
+  })
 
   it.each(['createdAt', 'updatedAt'] as const)(
     'rejects invalid epoch milliseconds for AI prompt %s',
