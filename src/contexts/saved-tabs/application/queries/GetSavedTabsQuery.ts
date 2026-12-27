@@ -23,7 +23,7 @@ export type GetSavedTabsQuery = () => Promise<readonly SavedTabsTabGroupDto[]>
  * `GetSavedTabsQuery` が依存する repository 群。
  */
 export type GetSavedTabsQueryDeps = {
-  readonly tabGroupRepository: TabGroupRepository
+  readonly tabGroupRepository: Pick<TabGroupRepository, 'findAll'>
 }
 
 /**
