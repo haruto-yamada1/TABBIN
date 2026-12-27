@@ -311,6 +311,26 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
+      name: 'unrestricted writer from an arbitrary composition root',
+      rule: 'no-unowned-indexeddb-writer',
+      files: {
+        'src/app/composition/anotherDataPlane.ts':
+          "import '../../contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'\n",
+        'src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork.ts':
+          'export {}\n',
+      },
+    },
+    {
+      name: 'whole-model replacement outside backup recovery',
+      rule: 'no-unowned-indexeddb-replacement',
+      files: {
+        'src/app/composition/anotherDataPlane.ts':
+          "import '../../contexts/foo/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'\n",
+        'src/contexts/foo/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter.ts':
+          'export {}\n',
+      },
+    },
+    {
       name: 'presentation dependencies on infrastructure',
       rule: 'no-infrastructure-construction-outside-composition',
       files: {

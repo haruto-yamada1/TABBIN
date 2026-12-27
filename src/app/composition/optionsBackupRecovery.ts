@@ -16,7 +16,6 @@ import type {
   PersistenceChangePort,
   PersistenceRecoverySnapshotRepositoryPort,
   PersistenceRecoverySnapshotSummary,
-  PersistenceV2ReplacementPort,
 } from '@/contexts/saved-tabs/public-api'
 import { BackupMapper } from '@/features/options/lib/import-export/v2/BackupMapper'
 import type { BackupImportCurrent } from '@/features/options/lib/import-export/v2/BackupV2ImportDiff'
@@ -66,7 +65,7 @@ export type OptionsBackupRecoveryRuntimeDeps = {
   readonly createReplacement: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,
-  ) => PersistenceV2ReplacementPort
+  ) => ImportBackupV2UseCaseDeps['replacement']
   readonly createSnapshotReader: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,
