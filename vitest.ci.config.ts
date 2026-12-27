@@ -143,6 +143,12 @@ export default defineConfig({
           functions: 94,
           lines: 93,
         },
+        'src/contexts/saved-tabs/infrastructure/browser/NotificationPort.ts': {
+          statements: 93,
+          branches: 86,
+          functions: 94,
+          lines: 93,
+        },
         'src/contexts/saved-tabs/infrastructure/persistence/**': {
           statements: 87,
           branches: 86,

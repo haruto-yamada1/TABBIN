@@ -32,7 +32,6 @@ type ExternalDeps = Pick<
   | 'clock'
   | 'idGenerator'
   | 'messagingPort'
-  | 'notificationPort'
   | 'storageChangePort'
   | 'userSettingsRepository'
 >
