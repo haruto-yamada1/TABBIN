@@ -31,14 +31,22 @@ describe('Url 値オブジェクト', () => {
     const error = collectThrownError(() => createUrl(''))
     expect(error).toBeInstanceOf(SavedTabsDomainError)
     expect((error as SavedTabsDomainError).code).toBe('INVALID_URL')
+    // 診断文言も契約として固定する（入力値は含めない）。
+    expect((error as SavedTabsDomainError).message).toBe(
+      'URL は空文字列にできません',
+    )
   })
 
   it('空白だけの文字列も INVALID_URL で拒否する', () => {
     expect(() => createUrl('   ')).toThrow(SavedTabsDomainError)
+    expect(() => createUrl('   ')).toThrow('URL は空文字列にできません')
   })
 
   it('URL としてパースできない文字列は INVALID_URL で拒否する', () => {
     expect(() => createUrl('not-a-url')).toThrow(SavedTabsDomainError)
+    expect(() => createUrl('not-a-url')).toThrow('URL の形式が不正です')
+    const error = collectThrownError(() => createUrl('not-a-url'))
+    expect((error as SavedTabsDomainError).code).toBe('INVALID_URL')
   })
 
   it('同じ URL は equalsUrl で true、異なる URL は false', () => {

@@ -1,17 +1,10 @@
-import { toSavedTabsDisplayTabGroupDto } from './mappers/SavedTabsPresentationMapper'
-import { createGetCustomProjectOrderQuery } from './queries/GetCustomProjectOrderQuery'
-import { createGetCustomProjectRawsQuery } from './queries/GetCustomProjectRawsQuery'
-import { createGetCustomProjectsQuery } from './queries/GetCustomProjectsQuery'
-import { createGetCustomProjectUndoSnapshotQuery } from './queries/GetCustomProjectUndoSnapshotQuery'
-import { createGetSavedTabsPageDataQuery } from './queries/GetSavedTabsPageDataQuery'
-import { createGetSavedTabsQuery } from './queries/GetSavedTabsQuery'
+import { createSavedTabsQueries } from './createSavedTabsQueries'
 import type { SavedTabsUseCases } from './SavedTabsUseCases'
 import type { SavedTabsUseCasesDeps } from './SavedTabsUseCasesDeps'
 import { createAddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import { createAddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
 import { createAddUrlToCustomProjectUseCase } from './use-cases/AddUrlToCustomProjectUseCase'
 import { createAssignDomainToCategoryUseCase } from './use-cases/AssignDomainToCategoryUseCase'
-import { createBuildSavedTabsSnapshotUseCase } from './use-cases/BuildSavedTabsSnapshotUseCase'
 import { createCreateCustomProjectUseCase } from './use-cases/CreateCustomProjectUseCase'
 import { createCreateParentCategoryUseCase } from './use-cases/CreateParentCategoryUseCase'
 import { createDeleteCustomProjectUseCase } from './use-cases/DeleteCustomProjectUseCase'
@@ -21,12 +14,6 @@ import { createDeleteSavedUrlUseCase } from './use-cases/DeleteSavedUrlUseCase'
 import { createDeleteSelectedSavedUrlsUseCase } from './use-cases/DeleteSelectedSavedUrlsUseCase'
 import { createDeleteTabGroupsUseCase } from './use-cases/DeleteTabGroupsUseCase'
 import { createDeleteTabGroupUseCase } from './use-cases/DeleteTabGroupUseCase'
-import { createFindUrlRecordByUrlUseCase } from './use-cases/FindUrlRecordByUrlUseCase'
-import {
-  createGetProjectSearchUrlsUseCase,
-  createGetProjectUrlsUseCase,
-} from './use-cases/GetProjectUrlsUseCase'
-import { createLoadTabGroupsWithUrlsUseCase } from './use-cases/LoadTabGroupsWithUrlsUseCase'
 import { createLoadTabGroupUrlsUseCase } from './use-cases/LoadTabGroupUrlsUseCase'
 import { createMoveDomainBetweenCategoriesUseCase } from './use-cases/MoveDomainBetweenCategoriesUseCase'
 import { createMoveUrlBetweenCustomProjectsUseCase } from './use-cases/MoveUrlBetweenCustomProjectsUseCase'
@@ -91,6 +78,7 @@ export type { SavedTabsUseCases }
 export const createSavedTabsUseCases = (
   deps: SavedTabsUseCasesDeps,
 ): SavedTabsUseCases => ({
+  ...createSavedTabsQueries(deps),
   setSavedUrlFavorite: createSetSavedUrlFavoriteUseCase({
     setSavedUrlFavoritePort: deps.setSavedUrlFavoritePort,
   }),
@@ -101,12 +89,6 @@ export const createSavedTabsUseCases = (
     domainCategoryMappingRepository: deps.domainCategoryMappingRepository,
     parentCategoryRepository: deps.parentCategoryRepository,
     tabGroupRepository: deps.tabGroupRepository,
-  }),
-  buildSavedTabsSnapshot: createBuildSavedTabsSnapshotUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
   }),
   createCustomProject: createCreateCustomProjectUseCase({
     clock: deps.clock,
@@ -155,31 +137,6 @@ export const createSavedTabsUseCases = (
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
   }),
-  findUrlRecordByUrl: createFindUrlRecordByUrlUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getProjectSearchUrls: createGetProjectSearchUrlsUseCase(
-    deps.urlRecordRepository,
-  ),
-  getProjectUrls: createGetProjectUrlsUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getCustomProjects: createGetCustomProjectsQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
-  getCustomProjectOrder: createGetCustomProjectOrderQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
-  getCustomProjectUndoSnapshot: createGetCustomProjectUndoSnapshotQuery({
-    customProjectRepository: deps.customProjectRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  getCustomProjectRaws: createGetCustomProjectRawsQuery({
-    customProjectRepository: deps.customProjectRepository,
-  }),
   saveCustomProjectOrder: createSaveCustomProjectOrderUseCase({
     customProjectRepository: deps.customProjectRepository,
   }),
@@ -192,31 +149,12 @@ export const createSavedTabsUseCases = (
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
   }),
-  getSavedTabsPageData: createGetSavedTabsPageDataQuery({
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupReadPort: deps.savedTabsTabGroupReadPort ?? {
-      findAll: async () =>
-        (await deps.tabGroupRepository.findAll()).map(
-          toSavedTabsDisplayTabGroupDto,
-        ),
-    },
-    userSettingsRepository: deps.userSettingsRepository,
-  }),
-  getSavedTabs: createGetSavedTabsQuery({
-    tabGroupRepository: deps.tabGroupRepository,
-  }),
   repairTabGroupParentCategoryIds: createRepairTabGroupParentCategoryIdsUseCase(
     {
       parentCategoryRepository: deps.parentCategoryRepository,
       tabGroupRepository: deps.tabGroupRepository,
     },
   ),
-  loadTabGroupUrls: createLoadTabGroupUrlsUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  loadTabGroupsWithUrls: createLoadTabGroupsWithUrlsUseCase({
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
   openAllSavedUrls: createOpenAllSavedUrlsUseCase({
     browserTabPort: deps.browserTabPort,
     browserWindowPort: deps.browserWindowPort,
@@ -368,3 +306,6 @@ export const createSavedTabsUseCases = (
     customProjectRepository: deps.customProjectRepository,
   }),
 })
+
+export { createSavedTabsQueries } from './createSavedTabsQueries'
+export type { SavedTabsQueryDeps } from './createSavedTabsQueries'
