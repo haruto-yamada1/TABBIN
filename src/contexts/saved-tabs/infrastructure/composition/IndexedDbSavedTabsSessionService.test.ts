@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { PersistenceV2UnitOfWorkPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import { savedTabsOperationPolicy } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 
@@ -156,6 +157,68 @@ describe('IndexedDbSavedTabsSessionService', () => {
     )
   })
 
+  // 既存レコードの変更は categories / collections でも put として計画する。
+  it('commits changed categories and collections as puts', async () => {
+    const snapshotReaderPort = createSnapshotReaderPort()
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort,
+      unitOfWorkPort: unitOfWork,
+    })
+    const renamedCategory = { ...category, name: 'Guides' }
+    const renamedCollection = { ...collection, name: 'renamed.example.com' }
+
+    await service.run(async (state) => {
+      state.categories = [renamedCategory]
+      state.collections = [renamedCollection]
+      return 'renamed'
+    })
+
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      {
+        categories: { put: [renamedCategory] },
+        collections: { put: [renamedCollection] },
+      },
+      { expectedRevision: 7 },
+    )
+  })
+
+  // groups の変更も put として計画し、読み取りでは materialize した groups を返す。
+  it('commits changed groups as puts and exposes materialized groups', async () => {
+    const snapshotReaderPort = createSnapshotReaderPort()
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort,
+      unitOfWorkPort: unitOfWork,
+    })
+    const renamedGroup = { ...group, name: 'Archive' }
+
+    await expect(
+      service.run(async (state) => state.groups.map(({ id }) => id)),
+    ).resolves.toStrictEqual(['group-1'])
+    await service.run(async (state) => {
+      state.groups = [renamedGroup]
+      return 'renamed'
+    })
+
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      { groups: { put: [renamedGroup] } },
+      { expectedRevision: 7 },
+    )
+  })
+
+  // expired URLs reader 未設定で期限付き経路を使うと明示的に失敗する。
+  it('rejects expired-url operations when the reader is not configured', async () => {
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: createUnitOfWork().unitOfWork,
+    })
+
+    await expect(
+      service.runWithExpiredUrls(async () => 'unused'),
+    ).rejects.toThrow('The expiration recovery reader has not been configured.')
+  })
+
   it('does not create an empty commit for a read-only operation', async () => {
     const snapshotReaderPort = createSnapshotReaderPort()
     const { commit, unitOfWork } = createUnitOfWork()
@@ -169,6 +232,65 @@ describe('IndexedDbSavedTabsSessionService', () => {
     ).resolves.toBe(collection.id)
 
     expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('rejects a query mutation without committing', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    await expect(
+      service.runQuery((state) => {
+        state.urls = []
+      }),
+    ).rejects.toThrow('Read-only Saved Tabs query attempted to mutate state.')
+    expect(commit).not.toHaveBeenCalled()
+    await expect(service.runQuery((state) => state.urls)).resolves.toEqual([
+      url,
+    ])
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('propagates a query failure without committing or notifying', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    const failure = new Error('query failed')
+    await expect(
+      service.runQuery(() => {
+        throw failure
+      }),
+    ).rejects.toBe(failure)
+    // commit は commit 後通知も担うため、query では一切呼ばれない。
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('does not retry an external-effect operation when its commit conflicts', async () => {
+    const error = new PersistenceRevisionConflictError(7, 9)
+    const unitOfWork: PersistenceV2UnitOfWorkPort = {
+      commit: vi.fn(async () => {
+        throw error
+      }),
+      readRevision: vi.fn(async () => 7),
+    }
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    // ブラウザタブ生成のような rollback 不能な副作用を模す。
+    const externalEffect = vi.fn()
+    await expect(
+      service.run((state) => {
+        externalEffect()
+        state.urls = []
+      }),
+    ).rejects.toBe(error)
+    // 副作用済み operation を自動再試行すると二重生成になるため 1 回だけ。
+    expect(externalEffect).toHaveBeenCalledOnce()
+    expect(unitOfWork.commit).toHaveBeenCalledOnce()
   })
 
   it('undoes only the committed changes against the committed revision', async () => {
@@ -258,6 +380,82 @@ describe('IndexedDbSavedTabsSessionService', () => {
     now = 10
     await expect(undo?.()).rejects.toThrow('original recovery deadline')
     expect(commit).toHaveBeenCalledTimes(3)
+  })
+
+  // 境界値: recoverUntil が cutoff と一致する行は purge 済みとして Undo で戻さない。
+  it('does not restore rows expiring exactly at the cutoff when undoing', async () => {
+    const snapshotReaderPort = createSnapshotReaderPort()
+    const { commit, unitOfWork } = createUnitOfWork()
+    const archived = {
+      expiredAt: 1,
+      id: 'archived',
+      memberships: [],
+      recoverUntil: 10,
+      url,
+    }
+    const service = new IndexedDbSavedTabsSessionService({
+      readWithExpiredUrls: async () => ({
+        ...(await snapshotReaderPort.readVerifiedSavedTabsSnapshot()),
+        expiredUrls: [
+          archived,
+          { ...archived, id: 'at-cutoff', recoverUntil: 3 },
+        ],
+      }),
+      snapshotReaderPort,
+      unitOfWorkPort: unitOfWork,
+    })
+
+    const { undo } = await service.runUndoableWithExpiredUrls(
+      (state) => {
+        state.expiredUrls = []
+      },
+      () => 3,
+    )
+
+    expect(undo).toBeTypeOf('function')
+    await undo?.()
+    expect(commit).toHaveBeenNthCalledWith(
+      2,
+      { expiredUrls: { put: [archived] } },
+      {
+        assertCanCommit: expect.any(Function),
+        durability: 'strict',
+        expectedRevision: 8,
+      },
+    )
+  })
+
+  // 複数の復元行のうち1件でも期限切れなら Undo 全体を拒否する（some 判定）。
+  it('rejects Undo when any restored row passes its deadline', async () => {
+    const snapshotReaderPort = createSnapshotReaderPort()
+    const { commit, unitOfWork } = createUnitOfWork()
+    const archived = {
+      expiredAt: 1,
+      id: 'archived',
+      memberships: [],
+      recoverUntil: 10,
+      url,
+    }
+    let now = 3
+    const service = new IndexedDbSavedTabsSessionService({
+      readWithExpiredUrls: async () => ({
+        ...(await snapshotReaderPort.readVerifiedSavedTabsSnapshot()),
+        expiredUrls: [archived, { ...archived, id: 'later', recoverUntil: 20 }],
+      }),
+      snapshotReaderPort,
+      unitOfWorkPort: unitOfWork,
+    })
+
+    const { undo } = await service.runUndoableWithExpiredUrls(
+      (state) => {
+        state.expiredUrls = []
+      },
+      () => now,
+    )
+
+    now = 15
+    await expect(undo?.()).rejects.toThrow('original recovery deadline')
+    expect(commit).toHaveBeenCalledTimes(2)
   })
 
   it('returns no Undo for an unchanged operation', async () => {
@@ -358,5 +556,34 @@ describe('IndexedDbSavedTabsSessionService', () => {
       snapshotReaderPort.readVerifiedSavedTabsSnapshot,
     ).toHaveBeenCalledOnce()
     expect(unitOfWork.commit).toHaveBeenCalledOnce()
+  })
+})
+
+describe('saved tabs operation policy', () => {
+  it('classifies all read operations and nonrollbackable browser effects', () => {
+    expect(
+      Object.entries(savedTabsOperationPolicy)
+        .filter(([, policy]) => policy === 'query')
+        .map(([name]) => name)
+        .toSorted(),
+    ).toStrictEqual([
+      'buildSavedTabsSnapshot',
+      'findUrlRecordByUrl',
+      'getCustomProjectOrder',
+      'getCustomProjectRaws',
+      'getCustomProjectUndoSnapshot',
+      'getCustomProjects',
+      'getProjectSearchUrls',
+      'getProjectUrls',
+      'getSavedTabs',
+      'getSavedTabsPageData',
+      'loadTabGroupUrls',
+      'loadTabGroupsWithUrls',
+    ])
+    expect(savedTabsOperationPolicy.openSavedUrl).toBe('external-effect')
+    expect(savedTabsOperationPolicy.openAllSavedUrls).toBe('external-effect')
+    expect(savedTabsOperationPolicy.moveUrlBetweenCustomProjects).toBe(
+      'undoable-command',
+    )
   })
 })

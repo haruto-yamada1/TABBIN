@@ -5,8 +5,9 @@ import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useI18nText } from '@/features/i18n/lib/useI18nText'
 
-import { I18nProvider, useI18n, useOptionalI18n } from './I18nProvider'
+import { useI18n, useOptionalI18n } from './I18nProvider'
 import { getFallbackText } from './I18nProvider.utils'
+import { StoredLanguageProvider as I18nProvider } from './StoredLanguageProvider'
 
 const mocks = vi.hoisted(() => ({
   getChromeStorageOnChanged: vi.fn(),

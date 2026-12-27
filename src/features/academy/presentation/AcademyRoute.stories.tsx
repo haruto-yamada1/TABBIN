@@ -10,7 +10,7 @@ import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
 import { createLessonProgress } from '@/features/academy/domain/academyProgress'
 import { emptyAcademyState } from '@/features/academy/domain/AcademyProgressRepository'
 import type { AcademyState } from '@/features/academy/domain/AcademyProgressRepository'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 
 import { AcademyRoute } from './AcademyRoute'
 import type { AcademyUiUseCases } from './AcademyRoute'

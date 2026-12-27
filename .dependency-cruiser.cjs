@@ -74,6 +74,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-i18n-context-to-adapters',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/features/i18n/context/(I18nProvider\.tsx|I18nContext\.ts)$`,
+      },
+      to: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/features/i18n/context/I18nContext\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
+      },
+    },
+    {
+      name: 'no-presentation-to-language-storage',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/contexts/[^/]+/presentation/(?!.*\.(test|stories)\.tsx?$)`,
+      },
+      to: {
+        path: String.raw`^src/features/i18n/context/StoredLanguageProvider\.tsx$`,
+      },
+    },
+    {
       name: 'no-circular',
       comment: 'Circular dependencies are not allowed',
       severity: 'error',
