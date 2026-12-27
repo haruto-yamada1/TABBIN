@@ -1,155 +1,158 @@
-# 全PRの仮統合で検出した依存違反
+# 全22件の仮統合での依存検査と再現手順
 
-測定日 2026-12-20。#1201 は未達。実際の develop へのマージおよびリリースの承認は行っていない。
+2026-12-27 に全 PR の head を一時的な Git オブジェクト領域で統合した。#1191 と #1201 の検証記録であり、実際の develop での最終判定は統合後に行う。
 
-## 測定範囲
+## 測定結果
 
-起点は `e3fa17e0237aa6873ed6ea26682b366e1bc1ddf0`。検査用の Git tree は `00bd11cdd56120dc19d9962e5ca77a48fb978e64`。各 PR の head を下記順で一時的に統合した。#1236 は測定前の台帳を使用した。計測値は正式な統合後に同じコマンドで更新する。
+基準の develop は `e3fa17e0237aa6873ed6ea26682b366e1bc1ddf0`、検査した Git tree は `8c35b4e154ba93db8b95dfb98a73774268280781`。この文書自身は測定後に更新するため、#1236 は更新前の SHA を使った。
 
-| PR    | HEAD                                       |
-| ----- | ------------------------------------------ |
-| #1238 | `ee4830ec7af60885ee3f0d9c92b3f083f8a5ca9e` |
-| #1237 | `36c658e015dfde99aece5597e07ec335d9b44773` |
-| #1239 | `deb9b079d8aac71f20c2055ce61550c8eabff56d` |
-| #1240 | `892d1791f962adac03765c8bf3f14d1a2b2e9bc0` |
-| #1219 | `a005704047441c603299e4ac0fcaf8b3c594974b` |
-| #1220 | `e73f8df80b92e83c7381efa8564c2a0d506c7eac` |
-| #1221 | `9a811b55765ffd046666b895b118e30d066e5246` |
-| #1222 | `e736209e8638128d0f7e4322c7f43abf06cacd6d` |
-| #1223 | `b2732195fc1af379569c4157e19c03fc45564e06` |
-| #1224 | `a323516d82efa171d33e310a496371ef7dad40c8` |
-| #1225 | `9833b5dd2cf59b21612ea803688a036a1bdf415b` |
-| #1226 | `5379e710cfedba6c8008c521456757bddab78c4f` |
-| #1227 | `fddf1af51e92c1449842793b60f8eeb68f12fc9d` |
-| #1228 | `e43465d4d04a1512fcec67db30a61de2c72e5b3a` |
-| #1229 | `6e314d18681eb7ffb686ef98cc3471003208234b` |
-| #1230 | `9d89ae23be5d092325ae555fd40dd13f6980ec16` |
-| #1231 | `abd9ee321d3d4c6fb6439b352aa2898dba229e74` |
-| #1232 | `5121c2fb9197590ce318cc758c492483e263d2f6` |
-| #1233 | `3e14a34f5106b0fbc8f279ca979c4257ff516662` |
-| #1234 | `6ddb536a112db7b311304f93aff3ad99cc3d6c32` |
-| #1235 | `44121fc626c40a91248bca15806bcb6a1889ae9e` |
-| #1236 | `87e0b8e6d88f06ae951fc13511afd54d1217f42a` |
+| 指標                                                |        実測 |
+| --------------------------------------------------- | ----------: |
+| モジュール / 依存                                   | 1688 / 7485 |
+| CI 契約上の製品ファイル / 未分類                    |    1020 / 0 |
+| 規則違反 / 循環                                     |       0 / 0 |
+| #1192 の期限付き移行例外                            |           0 |
+| Context 間 / 他 Context の内部への依存              |      31 / 0 |
+| components・lib から features への参照 / 重複排除後 |     60 / 59 |
 
-## 結果
+12 月 20 日の候補には規則違反 31 件、期限付き移行例外 4 件、逆方向の参照 57 辺があった。その後、共有契約の許可先を直接・間接とも限定し、Settings の既定値と検証、AI の提案・翻訳・分析、Analytics の時計とカレンダーを依存先から分離した。旧 Academy テストの例外も含め、当初の 5 件はすべて撤去した。
 
-1663 モジュールと 7387 依存から、規則違反 31 件、components / lib から features への依存 57 辺、Context 間の依存 29 辺を検出した。後ろの二つはテスト、型、公開 API 経由を含む全件数であり、違反と重複し得る。
+### 翻訳経由の間接依存
 
-初回の全22件の仮統合では23違反、逆流60辺だった。#1228 の強化で外層も検査するため、新旧の違反件数は検査対象が異なる。旧台帳の69辺、例外5件は単独ブランチの事前検証値。
+初回の計測では画面が使う翻訳フックの再公開元から、設定リポジトリとブラウザストレージを静的に読み込めた。これは画面が書き込みを実行した証拠とは区別する。フックと表示用 Provider は I18nContext のみを読み込み、ストレージの購読と更新はアプリ起動時に組み立てる StoredLanguageProvider に移した。Provider への直接依存と、フックからアダプターを再公開する負例を実 CLI で検証した。
 
-### Context とレイヤー別の依存数
+## Context と層
 
-各行は依存元で分類した辺数。その他には公開 API とテスト用補助ファイル等を含む。
+グラフ全体を依存元で分類した。型、テスト、同じファイルへの複数の参照も含む。その他は公開 API とテスト補助などを指す。
 
-| Context           | Domain | Application | Infrastructure | Presentation | その他 | 規則違反 |
-| ----------------- | -----: | ----------: | -------------: | -----------: | -----: | -------: |
-| academy           |     11 |          52 |             13 |          134 |     26 |        0 |
-| ai-chat           |     19 |          21 |             31 |            0 |     24 |        9 |
-| analytics         |      7 |          19 |              3 |           89 |      8 |        3 |
-| backup            |      0 |          58 |              0 |            0 |      9 |        6 |
-| extension-runtime |      7 |          57 |              9 |            0 |     15 |        4 |
-| saved-tabs        |    281 |        1114 |            485 |         1900 |     54 |        3 |
-| settings          |      7 |           8 |              3 |            3 |      8 |        4 |
+| 依存元            | Domain | Application | Infrastructure | Presentation | その他 |
+| ----------------- | -----: | ----------: | -------------: | -----------: | -----: |
+| academy           |     11 |          52 |             13 |          134 |     26 |
+| ai-chat           |     17 |          22 |             24 |            0 |     24 |
+| analytics         |     35 |          22 |              3 |           90 |      8 |
+| backup            |      0 |          82 |              0 |            0 |      9 |
+| extension-runtime |      7 |          57 |              9 |            0 |     15 |
+| saved-tabs        |    280 |        1130 |            483 |         1905 |     60 |
+| settings          |      5 |           8 |              3 |            3 |      8 |
 
-### 規則違反
+他 Context への依存先は全件が `public-api.ts`。公開 API の利用でも、必要な権限とデータに限定する。
 
-| 規則                                                 | 依存元                                                                                   | 依存先                                               |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `no-ai-chat-domain-outside-allowlist`                | `src/contexts/ai-chat/domain/organizationProposal.ts`                                    | `src/contexts/saved-tabs/public-api.ts`              |
-| `no-ai-chat-domain-outside-allowlist`                | `src/contexts/ai-chat/domain/savedUrlQuery.ts`                                           | `src/utils/localDateTime.ts`                         |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/constants/aiChatTools.ts`                       |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/contexts/analytics/public-api.ts`               |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/contexts/saved-tabs/public-api.ts`              |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/features/ai-chat/lib/inferInterests.ts`         |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/features/ai-chat/types.ts`                      |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/features/i18n/lib/language.ts`                  |
-| `no-ai-chat-infrastructure-outside-allowlist`        | `src/contexts/ai-chat/infrastructure/AiChatToolSet.ts`                                   | `src/features/i18n/messages.ts`                      |
-| `no-analytics-application-outside-allowlist`         | `src/contexts/analytics/application/queries/loadAnalyticsRecordsQuery.ts`                | `src/lib/url-filter.ts`                              |
-| `no-analytics-domain-outside-allowlist`              | `src/contexts/analytics/domain/analytics.ts`                                             | `src/types/chart-spec.ts`                            |
-| `no-analytics-domain-outside-allowlist`              | `src/contexts/analytics/domain/analytics.ts`                                             | `src/utils/localDateTime.ts`                         |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/BackupV2Inspector.ts`                                   | `src/lib/persistence/backupMigrationPipeline.ts`     |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/BackupV2Inspector.ts`                                   | `src/lib/persistence/backupSchema.ts`                |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/BackupV2ResourceUsage.ts`                               | `src/lib/persistence/backupResourcePolicy.ts`        |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/ExportBackupV2UseCase.ts`                               | `src/lib/persistence/backupResourcePolicy.ts`        |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/PreImportRecoverySnapshotService.ts`                    | `src/lib/persistence/backupResourcePolicy.ts`        |
-| `no-backup-application-outside-allowlist`            | `src/contexts/backup/application/PreImportRecoverySnapshotService.ts`                    | `src/lib/persistence/capacity.ts`                    |
-| `no-extension-runtime-application-outside-allowlist` | `src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts`              | `src/types/capture-preview.ts`                       |
-| `no-extension-runtime-application-outside-allowlist` | `src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts`              | `src/types/link-capture.ts`                          |
-| `no-extension-runtime-domain-outside-allowlist`      | `src/contexts/extension-runtime/domain/capturePlan.ts`                                   | `src/lib/url-filter.ts`                              |
-| `no-extension-runtime-domain-outside-allowlist`      | `src/contexts/extension-runtime/domain/capturePlan.ts`                                   | `src/types/capture-preview.ts`                       |
-| `no-pure-shared-to-business`                         | `src/types/storage.ts`                                                                   | `src/contexts/settings/domain/UserSettingsSchema.ts` |
-| `no-saved-tabs-application-outside-allowlist`        | `src/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery.ts` | `src/utils/domain-normalize.ts`                      |
-| `no-saved-tabs-application-outside-allowlist`        | `src/contexts/saved-tabs/application/services/BackgroundSavedTabsMutationsService.ts`    | `src/utils/domain-normalize.ts`                      |
-| `no-saved-tabs-application-outside-allowlist`        | `src/contexts/saved-tabs/application/services/BackgroundSavedTabsService.ts`             | `src/lib/persistence/backupResourcePolicy.ts`        |
-| `no-settings-domain-outside-allowlist`               | `src/contexts/settings/domain/defaultSettings.ts`                                        | `src/constants/productionNetworkPolicy.ts`           |
-| `no-settings-domain-outside-allowlist`               | `src/contexts/settings/domain/defaultSettings.ts`                                        | `src/contexts/saved-tabs/public-api.ts`              |
-| `no-settings-domain-outside-allowlist`               | `src/contexts/settings/domain/defaultSettings.ts`                                        | `src/features/ai-chat/lib/systemPromptPresets.ts`    |
-| `no-settings-domain-outside-allowlist`               | `src/contexts/settings/domain/UserSettingsSchema.ts`                                     | `src/constants/productionNetworkPolicy.ts`           |
-| `no-shared-contract-outside-allowlist`               | `src/types/ai-chat-protocol.ts`                                                          | `src/types/chart-spec.ts`                            |
+| 依存元     | 依存先     | 件数 |
+| ---------- | ---------- | ---: |
+| academy    | saved-tabs |    3 |
+| ai-chat    | saved-tabs |    2 |
+| backup     | saved-tabs |   10 |
+| backup     | settings   |   10 |
+| saved-tabs | backup     |    5 |
+| saved-tabs | settings   |    1 |
 
-### 移行例外
+### 所有権と例外の扱い
 
-#1229 の Academy 移行で練習テストの例外を削除した。残る4件はいずれも期限が2027-03-31。理由と実際の参照を対応させた。
+- Saved Tabs は URL・コレクション・所属を所有する。AI の会話とメッセージ、Analytics の保存ビューはそれぞれの書き込み能力だけを渡す。全ストアを置換する配線は `src/app/composition/optionsBackupRecovery.ts` に限定し、対象アダプターと所有元の完全一致をテストする。これは移行待ちの許可ではなく、破壊的復旧に必要な恒久的制限である。
+- Backup が利用する復旧レコードは復旧時の検証と保持に必要なデータで、全ストアへの書き込み権限を付与しない。Academy は練習用メモリー上で Saved Tabs の論理スナップショットを使う。両者の経路と、実 DB の revision・書き込み権限を分けて検査する。
+- #1200 で追跡する branded ID、破損データ用 fixture、ファイル行数の例外は #1192 の依存例外とは別に管理する。Proxy を使う旧テストスタブの許可は移行前ソースにだけ有効で、統合候補には適用されない。
 
-- #1196　`src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts` → `src/features/ai-chat/lib/systemPromptPresets.ts`　ユーザー設定の既定値が AI チャットの system prompt preset を参照する legacy 依存。ai-chat Context 分離で解消する（実在）。
-- #1198　`src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts` → `src/lib/storage/zod-storage.ts`　ユーザー設定の既定値検証が storage の zod schema を再利用する legacy 依存。設定の所有権分離で解消する（実在）。
-- #1196　`src/constants/aiChatTools.ts` → `src/features/i18n/lib/language.ts`　AI チャットツール定数が i18n の言語解決を参照する legacy 依存。ai-chat Context 分離で解消する（実在）。
-- #1196　`src/constants/aiChatTools.ts` → `src/features/i18n/messages.ts`　AI チャットツール定数が i18n のメッセージ型を参照する legacy 依存。ai-chat Context 分離で解消する（実在）。
+## components / lib から features への参照
 
-### 逆流依存の判定
+直接参照を消すための再エクスポートは行わない。参照先ごとの性質を下表に記録した。製品経路の集計からはテスト、story、テスト支援と fixture の参照元を除いた。
 
-| 依存先                                                               | 件数 | 対応                                                                                               |
-| -------------------------------------------------------------------- | ---: | -------------------------------------------------------------------------------------------------- |
-| `src/features/ai-chat/components/OllamaErrorNotice.stories.tsx`      |    1 | 検証専用。製品コードでの利用を禁止し、共通テスト資産へ分離する。                                   |
-| `src/features/ai-chat/lib/attachments.ts`                            |    1 | AI 固有の処理。AI Chat の契約または注入したポート経由に置き換える。                                |
-| `src/features/ai-chat/lib/inferInterests.ts`                         |    1 | AI 固有の処理。AI Chat の契約または注入したポート経由に置き換える。                                |
-| `src/features/ai-chat/lib/promptInjection.fixture.ts`                |    2 | 検証専用。製品コードでの利用を禁止し、共通テスト資産へ分離する。                                   |
-| `src/features/ai-chat/lib/systemPromptPresets.ts`                    |    2 | AI 固有の処理。AI Chat の契約または注入したポート経由に置き換える。                                |
-| `src/features/ai-chat/lib/untrustedSavedUrlData.ts`                  |    2 | AI 固有の処理。AI Chat の契約または注入したポート経由に置き換える。                                |
-| `src/features/ai-chat/types.ts`                                      |    2 | AI 固有の処理。AI Chat の契約または注入したポート経由に置き換える。                                |
-| `src/features/i18n/context/I18nProvider.tsx`                         |    1 | 翻訳機能は必要。メッセージ型・純粋な言語判定と UI 用フックを分離し、業務機能側への参照を解消する。 |
-| `src/features/i18n/context/MemoryI18nProvider.tsx`                   |    1 | 検証専用。製品コードでの利用を禁止し、共通テスト資産へ分離する。                                   |
-| `src/features/i18n/lib/language.ts`                                  |    7 | 翻訳機能は必要。メッセージ型・純粋な言語判定と UI 用フックを分離し、業務機能側への参照を解消する。 |
-| `src/features/i18n/lib/useI18nText.ts`                               |   23 | 翻訳機能は必要。メッセージ型・純粋な言語判定と UI 用フックを分離し、業務機能側への参照を解消する。 |
-| `src/features/i18n/messages.ts`                                      |    5 | 翻訳機能は必要。メッセージ型・純粋な言語判定と UI 用フックを分離し、業務機能側への参照を解消する。 |
-| `src/features/navigation/components/ExtensionPageHeader.stories.tsx` |    1 | 検証専用。製品コードでの利用を禁止し、共通テスト資産へ分離する。                                   |
-| `src/features/navigation/lib/pageNavigation.ts`                      |    2 | 遷移先を呼び出し元から渡す。共通部品からルーターの実装に依存させない。                             |
-| `src/features/options/ImportExportSettings.stories.tsx`              |    1 | 検証専用。製品コードでの利用を禁止し、共通テスト資産へ分離する。                                   |
-| `src/features/review-reminders/lib/reviewReminderSettings.ts`        |    4 | 通知の設定・スケジュール計算を Runtime の契約に移す。                                              |
-| `src/features/review-reminders/lib/reviewSchedule.ts`                |    1 | 通知の設定・スケジュール計算を Runtime の契約に移す。                                              |
+| 依存元     | 依存先           | 全件 | 製品経路 | 判断                                                                                                                        |
+| ---------- | ---------------- | ---: | -------: | --------------------------------------------------------------------------------------------------------------------------- |
+| components | i18n             |   26 |       23 | 文言・ロケールと表示フック。画面依存と業務判定を分け、翻訳は表示境界で解決する。                                            |
+| lib        | ai-chat          |   11 |        6 | 添付・プロンプト・興味分析の互換経路。旧画面の廃止時に契約を絞り直す。実行 SDK は Provider と Tool のアダプターに限定する。 |
+| lib        | i18n             |   14 |       10 | 文言・ロケールと表示フック。画面依存と業務判定を分け、翻訳は表示境界で解決する。                                            |
+| lib        | navigation       |    3 |        1 | 拡張機能内の遷移と Storybook。画面遷移先の決定はルーティング側が所有する。                                                  |
+| lib        | options          |    1 |        0 | Storybook の参照。製品からは参照しない。                                                                                    |
+| lib        | review-reminders |    5 |        4 | 設定検証とスケジュール計算。既存の保存値との互換が必要であり、Runtime と設定の所有責任を分ける。                            |
 
-## 統合時の判断と残課題
+初期の 69 辺からは 9 辺減少した。12 月 20 日から増えた 3 辺は、AI ツールの翻訳を担う 2 辺（うち 1 辺はテスト）と Storybook のテストから設定用 Provider への 1 辺である。製品経路ではテストと Storybook 支援を除く 44 辺を追跡する。許可規則の違反数と逆方向の参照数は別に追跡する。
 
-- #1220 と #1226 のタブ起動処理は、失敗分類を維持しつつ狭い OpeningActions 契約を渡す。
-- #1227 と #1232 の共通型は、Analytics からの公開型と Saved Tabs 側の書き込みポートを維持する。
-- AI のツール実装は翻訳・集計の実装を直接 import する。必要な読み取りをポートとして composition で注入する。
-- 読み取り DTO、ネットワーク設定値、日付や URL の処理は、依存先も含めて純粋性を検証する。現在の辺をそのまま一括許可しない。
-- Backup の復元ではデータ移行、容量、検証を入力ポートに分ける。実ストアへのアクセスは所有権を限定したアダプターに残す。
-- 例外の削減、依存違反の解消、統合状態での純粋性・モデル・ブラウザ検査を完了するまで承認できない。
+## 統合順と対象 SHA
 
-## 実行証跡
+前提は親の履歴を保持する統合。各行で次の head を一度だけ取り込む。親を squash した場合は、旧親と子の差分を抽出し、更新済みの親を基準に一時ブランチで重複を確認する。既存 head の履歴を書き換えない。
 
-- 仮統合の型検査、CI 契約（642 ファイル）、writer 台帳、依存監査、IndexedDB モデル（13 件）は成功。
-- `arch:check` は exit 31。例外台帳・純粋性・依存制約の検査は 104 件中 100 件成功、4 件失敗。Backup 専用置換の許可と台帳の不一致、型アサーションの増減、抑制コメントの増加、Analytics ドメイン（1,287 行）の上限超過が残る。
-- 仮統合の `quality:check` は失敗。8,287 件成功、6 件失敗、既存スキップ 1 件。上記 4 件に加え、Git 情報を必要とするベンチマーク検査 2 件がアーカイブで失敗した。同じツリーに検査用 Git 情報を付けた再検査で当該 20 件は成功。
-- #1219 単体で 782 変異、スコア 94.50。仮統合では移行後の Backup の指定が外れ、Capture も再公開のみのファイルを検査していた。この状態での 499 変異・94.19 は根拠に採用しない。実装の所有先を解決し、Backup の式を AST で選択し、集約処理も含めて再測定した結果は 12 ファイル・916 変異・88.86。下限は 85 のまま。必須ファイルが欠ける旧レポートは拒否される。
-- #1222 単体と仮統合の両方で、性能予算は 14 ケース各 3 回、計 42 サンプルで合格。Playwright のテスト数は 30 件。仮統合の Firefox も 29 件成功。
-- #1232 の [Firefox Extension Smoke](https://github.com/haruto-yamada1/TABBIN/actions/runs/50605539818/job/156149911741) は Linux で全 29 件が成功した。一時 XPI と WebDriver を使用し、配布物の署名要件は維持した。通知保留中と配信後の比較は画面を前面化せずに行い、フォーカス復旧との混同を防ぐ。Chromium の共有シナリオ 7 ファイル 31 件もローカルで成功。
-- 本表の集計対象は仮統合ツリー。測定の途中でテスト・文書・検査ツールを更新したが、先行測定 `c16dd98b` から製品の `src`、依存規則、Vitest の設定に差分はない。各検査は個別に実行した。Git 情報を付けた先行ツリーの `bun run test:coverage` は 8,289 件成功、台帳・純粋性の 4 件失敗、既存スキップ 1 件。統合後のカバレッジ合格とは判定しない。
+|  順 |    PR | HEAD                                       |
+| --: | ----: | ------------------------------------------ |
+|   1 | #1238 | `d81f36a14c4dcb3ded0a71eca7c292bf806e2414` |
+|   2 | #1237 | `a83412f670d13fa89d3b2dc2c18bb186f7159760` |
+|   3 | #1239 | `d2f6b06e4d7511f8a3a8b9ebc61585ba662774d5` |
+|   4 | #1240 | `29126a51e06fbc8695e758341d2ea134b9db0d8d` |
+|   5 | #1219 | `76c3888aab5f7193e93ac25a69a3d20a90a86e9d` |
+|   6 | #1221 | `eb589da75cceec78893b6edffea1bb8658251a78` |
+|   7 | #1222 | `b872f6a9233b76d11b969dab96e1a4c9886b5dd9` |
+|   8 | #1223 | `38726291d2890c1e7e82106df6706f7abcc39407` |
+|   9 | #1224 | `b7623d389d1a1bc60ef0ccb5f6dddb9e4c0649ab` |
+|  10 | #1225 | `95b96c42d6b9d8f2e6787e2036cae0cf40083142` |
+|  11 | #1226 | `592290c62f21f896417d01958067f3773c98da81` |
+|  12 | #1227 | `330c5c6b5e2020ea62f950c60d23794731c41c8c` |
+|  13 | #1228 | `13f7dd5d6e74e6b989536246e5baeb03aa054381` |
+|  14 | #1229 | `6d131353d29b2e67aaedf3a0fe46613e9dfe038e` |
+|  15 | #1230 | `c2498b95897dd6b72638ba3060452479b619ba55` |
+|  16 | #1231 | `a80312cf9c300d5eb80296577768914e1c3ca746` |
+|  17 | #1232 | `35b4d65ed6c062434bd629727d4af8dcb18cefce` |
+|  18 | #1233 | `d3f2e888caabd39d37fdbd13b1dead1043dddb5d` |
+|  19 | #1234 | `f1bd61cd578d9bbdb7bd680e1bb5e057b63aa185` |
+|  20 | #1220 | `1a2ccfaa15326ee9f8607b06d212c5a566589631` |
+|  21 | #1235 | `ae62152caff7d3fbf8c6791acc42c1d12a493eb5` |
+|  22 | #1236 | `c342032bdaf83de5135f38f47fd6298fb297d6e1` |
 
-## 再計測
+## 系統間の競合
 
-検査対象の一時チェックアウトで以下を実行する。JSON の出力成功だけで合格と判定しない。
+11 ファイルで競合した。GitHub の各 PR とその直接の親との間だけを調べても、別系統間の競合は分からない。
+
+| 取り込み時点 | 解決内容                                                                                                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1232        | `backgroundSavedTabsDataPlaneTypes.ts` で Analytics の読み取り型と Saved Tabs の業務ポートの両方を公開する。                                                                                                      |
+| #1220        | `useTabOpeningHandlers.ts` で `openByUrl` とエラー分類を共存させる。カバレッジの対応表は元ファイルを和集合にし、通知ポートの後継ファイルも追加する。                                                              |
+| #1235        | チャットウィジェットのテスト、プロンプト管理画面、設定アダプターの import を新しい型と翻訳の所有元に揃える。AI の旧 background ツールは composition への委譲を残す。解消された例外は Academy を含め台帳から除く。 |
+| #1236        | DDD ガイドは既存の依存行列への参照と Context の説明を併記する。Academy の story は移行後のパスを保ち、障害試験のブラウザハーネスは Backup Context の検査を維持する。両者ともアプリと同じ設定用 Provider を使う。  |
+
+加えて、テキスト競合を起こさない `src/app/composition/aiChatTools.ts` の説明文取得関数を `@/features/i18n/lib/aiChatTools` から読み込む。これを忘れると型検査が失敗する。
+
+## 再検査
+
+上表の順序で構成した隔離チェックアウトで Git tree を照合し、リポジトリ指定の Node と Bun で実行する。
 
 ```sh
+git rev-parse HEAD^{tree}
 bun install --frozen-lockfile
+bun run verify:vitest-ci-contract
+bun run verify:storage-writer-inventory
+bun run security:audit
+bun run quality:check
+bun run test:coverage
+bun run test:mutation
+bun run test:persistence:model
+bun run test:indexeddb:browsers
+bun run e2e:release
+bun run e2e:a11y
+bun run academy:check
+bun run perf:budget
 node tools/legacy-tooling/arch-check.mjs --config .dependency-cruiser.cjs src --output-type json > /tmp/tabbin-graph.json
 node --input-type=module <<'JS'
-import {readFileSync} from 'node:fs'
-const {modules, summary} = JSON.parse(readFileSync('/tmp/tabbin-graph.json', 'utf8'))
+import { readFileSync } from 'node:fs'
+const { modules, summary } = JSON.parse(readFileSync('/tmp/tabbin-graph.json', 'utf8'))
 const reverse = modules.filter(m => /^src\/(components|lib)\//.test(m.source)).flatMap(m => m.dependencies.filter(d => d.resolved.startsWith('src/features/')))
-console.log({violations:summary.violations.length, reverse:reverse.length})
+const cross = modules.flatMap(m => m.dependencies.filter(d => m.source.startsWith('src/contexts/') && d.resolved.startsWith('src/contexts/') && d.resolved.split('/')[2] !== m.source.split('/')[2]))
+console.log({violations:summary.violations.length,reverse:reverse.length,cross:cross.length})
+if (summary.violations.length || cross.some(d=>!d.resolved.endsWith('/public-api.ts'))) process.exitCode=1
 JS
-bun run arch:check
-bun run test:node src/lib/architecture/architectureExceptionBaseline.test.ts src/lib/architecture/innerLayerPurityGuard.test.ts
 ```
+
+## 再現済みの検査
+
+CI 契約で 647 テストファイルと 1,020 製品ファイルを照合。書き込み台帳、型、依存検査、High / Critical の監査と IndexedDB 状態モデルを実行した。例外や承認済みの脆弱性を新たに追加していない。
+
+Linux では [#1232 の Firefox Extension Smoke](https://github.com/haruto-yamada1/TABBIN/actions/runs/51932676129/job/160565051480) と [#1233 の依存監査](https://github.com/haruto-yamada1/TABBIN/actions/runs/51965045017/job/160666746543) が成功。通常の PR では実行条件を満たさない手動ジョブは別に記録する。
+
+仮統合で成功したブラウザ検証は IndexedDB Chromium・Firefox 64 件、リリース E2E 3 件、アクセシビリティ 32 件、性能予算 30 件。
+
+Mutation は 916 変異中、テストで検出 812、時間切れ 2、生存 93、未通過 9。スコア 88.86 で下限 85 を維持した。
+
+最初の全体検査では作業場の所属確認で 1 件失敗した。ハーネスの 46 件を単独で確認し、同じツリーで品質ゲート全体をやり直した。再実行では 8,339 件成功。既存のスキップ 1 件を成功数から除いた。グローバルとファイル別のカバレッジ閾値に合格した。
+
+保存タブの Controller はモード別に起動・読取・削除の必要な操作だけを受け取る。古い読み取りの結果と失敗は後発の読取結果を上書きしない。カテゴリのキーワード削除は削除対象だけを指定し、別画面で追加された語と既存の所属を保持する。再表示直後のプロジェクト作成画面でも、Escape で閉じた後にトリガーへフォーカスが復帰することを確認した。
+
+性能予算のレポートで 14 ケース各 3 回、計 42 サンプルに失敗 0 件を確認した。APM は原本から同期して一致検査を実行した。
+
+実際の統合後は develop の新しい SHA で再測定する。並行変更の反映、手動 Firefox 検査、データ互換性の確認が終わるまでは Epic を閉じない。
