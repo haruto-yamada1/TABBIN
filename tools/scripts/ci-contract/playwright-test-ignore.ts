@@ -412,7 +412,7 @@ export const parsePlaywrightConfig = (source: string, file: string) => {
       constants.has('defineConfig')
         ? [null]
         : [config, ...projects].map((item) => patternsFor(item, constants))
-    return { config, projects, resolved, ignores }
+    return { config, projects, resolved, ignores, constants }
   } catch {
     return null
   }
