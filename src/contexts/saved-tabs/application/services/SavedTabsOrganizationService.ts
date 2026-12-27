@@ -10,9 +10,10 @@ import type { ClockPort } from '@/contexts/saved-tabs/application/ports/ClockPor
 import type { IdGeneratorPort } from '@/contexts/saved-tabs/application/ports/IdGeneratorPort'
 import type { PersistenceV2SnapshotReaderPort } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import type { OwnedPersistenceUnitOfWork } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 
-import type { PersistenceMutationCoordinator } from './PersistenceMutationCoordinatorService'
+import type { PersistenceMutationOutcome } from './PersistenceMutationCoordinatorService'
 import {
   applyOrganizationWritePlan,
   assertOrganizationIntegrity,
@@ -40,7 +41,10 @@ export type SavedTabsOrganizationService = {
 export type SavedTabsOrganizationServiceDependencies = {
   readonly clock: ClockPort
   readonly idGenerator: IdGeneratorPort
-  readonly mutationCoordinator: PersistenceMutationCoordinator
+  readonly mutationCoordinator: OwnedPersistenceUnitOfWork<
+    keyof SavedTabsOrganizationWritePlan,
+    PersistenceMutationOutcome
+  >
   readonly snapshotReader: Pick<
     PersistenceV2SnapshotReaderPort,
     'readVerifiedSavedTabsSnapshot'

@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises'
 
 import { z } from 'zod'
 
+import { requiredMutationFiles } from './mutation-targets.ts'
+
 const mutantSchema = z.object({
   status: z.enum([
     'Killed',
@@ -62,12 +64,23 @@ function recordMutantOutcome(
   summary.total += 1
 }
 
-export function verifyMutationReport(report: unknown): MutationReportSummary {
+export function verifyMutationReport(
+  report: unknown,
+  targets: readonly string[] = [],
+): MutationReportSummary {
   const parsed = mutationReportSchema.safeParse(report)
   if (!parsed.success || Object.keys(parsed.data.files).length === 0) {
     throw new Error('Mutation report is missing, empty, or malformed')
   }
 
+  const files = new Set(
+    Object.keys(parsed.data.files).map((name) => name.replaceAll('\\', '/')),
+  )
+  for (const target of targets) {
+    if (!files.has(target.replace(/:\d+-\d+$/u, ''))) {
+      throw new Error('Mutation report omits a required production file')
+    }
+  }
   const summary: MutationReportSummary = {
     total: 0,
     killed: 0,
@@ -93,7 +106,9 @@ export async function main(args: string[]): Promise<void> {
     )
   }
   const report: unknown = JSON.parse(await readFile(reportPath, 'utf8'))
-  console.log(JSON.stringify(verifyMutationReport(report)))
+  console.log(
+    JSON.stringify(verifyMutationReport(report, requiredMutationFiles())),
+  )
 }
 
 if (import.meta.main) {

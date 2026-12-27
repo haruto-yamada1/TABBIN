@@ -12,7 +12,7 @@ import {
   emptyAcademyState,
 } from '@/contexts/academy/public-api'
 import type { AcademyState } from '@/contexts/academy/public-api'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 
 import { AcademyRoute } from './AcademyRoute'
 import type { AcademyUiUseCases } from './AcademyRoute'

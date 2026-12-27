@@ -1,6 +1,8 @@
 /* eslint-disable typescript/require-await -- in-memory state adapters preserve asynchronous repository and port contracts */
+import type { SavedTabsQueryDeps } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { CategoryAssignmentPort } from '@/contexts/saved-tabs/application/ports/CategoryAssignmentPort'
 import type { CustomProjectsCommandService } from '@/contexts/saved-tabs/application/ports/CustomProjectsCommandService'
+import type { SavedTabsTabGroupReadPort } from '@/contexts/saved-tabs/application/ports/SavedTabsTabGroupReadPort'
 import type { SavedTabsUseCasesDeps } from '@/contexts/saved-tabs/application/SavedTabsUseCasesDeps'
 import { createCustomProject } from '@/contexts/saved-tabs/domain/entities/CustomProject'
 import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
@@ -13,6 +15,11 @@ import type {
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import {
+  normalizeParentCategories,
+  normalizePersistenceUrls,
+  normalizeUrlRecords,
+} from '@/contexts/saved-tabs/domain/services/normalizeAggregateRecords'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { preserveCategoryProjectionMetadata } from './preserveCategoryProjectionMetadata'
@@ -25,7 +32,6 @@ type ExternalDeps = Pick<
   | 'clock'
   | 'idGenerator'
   | 'messagingPort'
-  | 'notificationPort'
   | 'storageChangePort'
   | 'userSettingsRepository'
 >
@@ -203,7 +209,7 @@ const createTabGroupRepository = (
       removeCollections(state, new Set(ids))
     },
     saveAll: async (groups) => {
-      replaceCollectionAggregates(state, 'domain', groups)
+      replaceCollectionAggregates(state, 'domain', groups.map(createTabGroup))
     },
   }
 }
@@ -238,10 +244,18 @@ const createCustomProjectRepository = (
       removeCollections(state, new Set(ids))
     },
     restoreAllRaw: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveAll: async (projects) => {
-      replaceCollectionAggregates(state, 'custom', projects)
+      replaceCollectionAggregates(
+        state,
+        'custom',
+        projects.map(createCustomProject),
+      )
     },
     saveOrder: async (order) => {
       const indexById = new Map<string, number>(
@@ -329,9 +343,10 @@ const createParentCategoryRepository = (
   const saveAll = async (
     categories: readonly ParentCategory[],
   ): Promise<void> => {
+    const normalizedCategories = normalizeParentCategories(categories)
     const now = Date.now()
     const currentById = new Map(state.groups.map((group) => [group.id, group]))
-    state.groups = categories.map((category, sortOrder) => {
+    state.groups = normalizedCategories.map((category, sortOrder) => {
       const current = currentById.get(category.id)
       return {
         createdAt: current?.createdAt ?? now,
@@ -342,7 +357,7 @@ const createParentCategoryRepository = (
       }
     })
     const groupIdByCollection = new Map<string, string>(
-      categories.flatMap((category) =>
+      normalizedCategories.flatMap((category) =>
         category.collections.map(
           ({ id }) => [String(id), String(category.id)] as const,
         ),
@@ -361,7 +376,7 @@ const createParentCategoryRepository = (
         updatedAt: now,
       }
     })
-    syncDomainCollectionOrder(categories)
+    syncDomainCollectionOrder(normalizedCategories)
   }
   return {
     findAll,
@@ -401,25 +416,31 @@ const createUrlRecordRepository = (
       state.urls = state.urls.filter(({ id }) => !removed.has(id))
     },
     restoreAllRaw: async (records) => {
-      state.urls = structuredClone([...records])
+      state.urls = structuredClone(normalizePersistenceUrls(records))
     },
     saveAll: async (records) => {
+      const normalizedRecords = normalizeUrlRecords(records)
       const existingById = new Map(state.urls.map((url) => [url.id, url]))
-      state.urls = records.map((record): PersistenceV2Url => {
+      state.urls = normalizedRecords.map((record): PersistenceV2Url => {
         const existing = existingById.get(record.id)
+        const firstSavedAt = existing?.firstSavedAt ?? record.savedAt
+        // 復元時の不変条件（firstSavedAt ≤ lastSavedAt）を保存側でも守る。
+        // 既存の firstSavedAt より小さい savedAt が渡されても時刻関係が
+        // 逆転した状態を保存せず、lastSavedAt を firstSavedAt まで補正する。
+        const lastSavedAt = Math.max(firstSavedAt, record.savedAt)
         return {
           ...(record.favIconUrl ? { favIconUrl: record.favIconUrl } : {}),
           ...(record.isFavorite !== undefined
             ? { isFavorite: record.isFavorite }
             : {}),
-          firstSavedAt: existing?.firstSavedAt ?? record.savedAt,
+          firstSavedAt,
           firstSavedAtProvenance: existing
             ? (existing.firstSavedAtProvenance ?? 'legacy-fallback')
             : 'exact',
           id: record.id,
-          lastSavedAt: record.savedAt,
+          lastSavedAt,
           lastSavedAtProvenance:
-            existing?.lastSavedAt === record.savedAt
+            existing?.lastSavedAt === lastSavedAt
               ? (existing.lastSavedAtProvenance ?? 'legacy-fallback')
               : 'exact',
           normalizedUrl: existing?.normalizedUrl ?? record.url,
@@ -880,46 +901,10 @@ export const createNativeSavedTabsPersistenceAdapters = (
         return tabGroupRepository.findAll()
       },
     },
-    savedTabsTabGroupReadPort: {
-      findAll: async () => {
-        const groups = await tabGroupRepository.findAll()
-        const urlsById = new Map(state.urls.map((url) => [url.id, url]))
-        return groups.map((group) => {
-          const categoriesById = new Map(
-            group.collectionCategories.map((category) => [
-              category.id,
-              category,
-            ]),
-          )
-          return {
-            ...group,
-            resolvedUrls: group.memberships.flatMap((membership) => {
-              const url = urlsById.get(membership.urlId)
-              if (!url) {
-                return []
-              }
-              const category = membership.categoryId
-                ? categoriesById.get(membership.categoryId)
-                : undefined
-              return [
-                {
-                  ...(category ? { category: category.name } : {}),
-                  ...(url.favIconUrl ? { favIconUrl: url.favIconUrl } : {}),
-                  ...(url.isFavorite !== undefined
-                    ? { isFavorite: url.isFavorite }
-                    : {}),
-                  id: url.id,
-                  ...(membership.notes ? { notes: membership.notes } : {}),
-                  savedAt: url.lastSavedAt,
-                  title: url.title,
-                  url: url.url,
-                },
-              ]
-            }),
-          }
-        })
-      },
-    },
+    savedTabsTabGroupReadPort: createNativeTabGroupReadPort(
+      state,
+      tabGroupRepository,
+    ),
     setCategoryKeywordsPort: {
       setCategoryKeywords: async (groupId, categoryName, keywords) => {
         const collection = domainCollections(state).find(
@@ -981,3 +966,70 @@ export const createNativeCategoryAssignmentPort = (
     )
   },
 })
+
+const createNativeTabGroupReadPort = (
+  state: IndexedDbSavedTabsMutableState,
+  tabGroupRepository: SavedTabsQueryDeps['tabGroupRepository'],
+): SavedTabsTabGroupReadPort => ({
+  findAll: async () => {
+    const groups = await tabGroupRepository.findAll()
+    const urlsById = new Map(state.urls.map((url) => [url.id, url]))
+    return groups.map((group) => {
+      const categoriesById = new Map(
+        group.collectionCategories.map((category) => [category.id, category]),
+      )
+      return {
+        ...group,
+        resolvedUrls: group.memberships.flatMap((membership) => {
+          const url = urlsById.get(membership.urlId)
+          if (!url) {
+            return []
+          }
+          const category = membership.categoryId
+            ? categoriesById.get(membership.categoryId)
+            : undefined
+          return [
+            {
+              ...(category ? { category: category.name } : {}),
+              ...(url.favIconUrl ? { favIconUrl: url.favIconUrl } : {}),
+              ...(url.isFavorite !== undefined
+                ? { isFavorite: url.isFavorite }
+                : {}),
+              id: url.id,
+              ...(membership.notes ? { notes: membership.notes } : {}),
+              savedAt: url.lastSavedAt,
+              title: url.title,
+              url: url.url,
+            },
+          ]
+        }),
+      }
+    })
+  },
+})
+
+/** Query consumer receives only read methods; no write/notify/browser port is exposed. */
+export const createNativeSavedTabsQueryAdapters = (
+  state: IndexedDbSavedTabsMutableState,
+  userSettingsRepository: SavedTabsQueryDeps['userSettingsRepository'],
+): SavedTabsQueryDeps => {
+  const groups = createTabGroupRepository(state)
+  const projects = createCustomProjectRepository(state)
+  const categories = createParentCategoryRepository(state)
+  const urls = createUrlRecordRepository(state)
+  return {
+    tabGroupRepository: { findAll: groups.findAll },
+    customProjectRepository: {
+      findAll: projects.findAll,
+      findOrder: projects.findOrder,
+      ...(projects.findAllRaw ? { findAllRaw: projects.findAllRaw } : {}),
+    },
+    parentCategoryRepository: { findAll: categories.findAll },
+    urlRecordRepository: {
+      findAll: urls.findAll,
+      ...(urls.findAllRaw ? { findAllRaw: urls.findAllRaw } : {}),
+    },
+    userSettingsRepository: { findAll: userSettingsRepository.findAll },
+    savedTabsTabGroupReadPort: createNativeTabGroupReadPort(state, groups),
+  }
+}

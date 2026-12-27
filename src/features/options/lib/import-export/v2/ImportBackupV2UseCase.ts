@@ -5,9 +5,6 @@ import {
 import type {
   IdGeneratorPort,
   PersistenceChangePort,
-  PersistenceLogicalSnapshot,
-  PersistenceV2ReplacementPort,
-  PersistenceV2ReplacementTarget,
 } from '@/contexts/saved-tabs/public-api'
 import type { UserSettings } from '@/types/storage'
 
@@ -23,7 +20,12 @@ import {
   BACKUP_V2_SCHEMA_VERSION,
   BackupEnvelopeV2Schema,
 } from './BackupV2Schema'
-import type { BackupDataV2, BackupEnvelopeV2 } from './BackupV2Schema'
+import type {
+  BackupSnapshot,
+  BackupReplacementPort,
+  BackupDataV2,
+  BackupEnvelopeV2,
+} from './BackupV2Schema'
 import {
   publishPostCommitNotification,
   RESTORE_CHANGE_SCOPES,
@@ -89,9 +91,9 @@ export type ImportBackupV2UseCaseDeps = {
   readonly normalizeUserSettings: (settings: UserSettings) => UserSettings
   readonly readUserSettings: () => Promise<UserSettings>
   readonly recovery?: OverwriteRecoveryCapability | undefined
-  readonly replacement: PersistenceV2ReplacementPort
+  readonly replacement: BackupReplacementPort
   readonly snapshotReader: {
-    readonly readConsistentSnapshot: () => Promise<PersistenceLogicalSnapshot>
+    readonly readConsistentSnapshot: () => Promise<BackupSnapshot>
   }
   readonly writeUserSettings: (settings: UserSettings) => Promise<void>
 }
@@ -136,18 +138,7 @@ const reconstructEnvelope = (
   }
 }
 
-const createReplacementTarget = (
-  logicalSnapshot: PersistenceLogicalSnapshot,
-): PersistenceV2ReplacementTarget => ({
-  analyticsViews: logicalSnapshot.analyticsViews,
-  conversations: logicalSnapshot.conversations,
-  messages: logicalSnapshot.messages,
-  savedTabs: logicalSnapshot.savedTabs,
-})
-
-const assertPreflight = (
-  envelope: BackupEnvelopeV2,
-): PersistenceLogicalSnapshot => {
+const assertPreflight = (envelope: BackupEnvelopeV2): BackupSnapshot => {
   const serialized = JSON.stringify(envelope)
   try {
     collectBackupV2ResourceUsage(
@@ -299,7 +290,7 @@ const writeSelectedSettings = async (
 
 const matchesImportedData = (
   requested: BackupDataV2,
-  snapshot: PersistenceLogicalSnapshot,
+  snapshot: BackupSnapshot,
   settings: UserSettings,
   verification: {
     readonly revision: number
@@ -369,7 +360,7 @@ export const createImportBackupV2UseCase = (
 
     let replacementResult: { readonly revision: number }
     try {
-      const target = createReplacementTarget(requestedSnapshot)
+      const target = BackupMapper.createReplacementTarget(requestedSnapshot)
       replacementResult =
         expectedRevision === undefined
           ? await deps.replacement.replaceAll(target)
@@ -402,7 +393,7 @@ export const createImportBackupV2UseCase = (
       )
     }
 
-    let readbackSnapshot: PersistenceLogicalSnapshot
+    let readbackSnapshot: BackupSnapshot
     let readbackSettings: UserSettings
     try {
       readbackSnapshot = await deps.snapshotReader.readConsistentSnapshot()

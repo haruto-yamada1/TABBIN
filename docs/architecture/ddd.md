@@ -36,6 +36,23 @@ contexts/*/domain
 （dependency-cruiser）が error とする。Oxlint は API 使用制約と alias
 直接 import の早期検出を担う。
 
+## Context 間の接続
+
+[統合候補の測定記録](./onion-integration-check.md)では、次の 7 Context を検査しています。
+実際の利用時には、対象ブランチで提供している公開 API と照合してください。
+
+| Context           | 所有する判断とデータ                    | 外部との接続                                  |
+| ----------------- | --------------------------------------- | --------------------------------------------- |
+| saved-tabs        | URL、コレクション、所属、Undo、revision | ブラウザと IndexedDB のアダプター             |
+| settings          | 設定の検証、既定値、読取可否            | 保存と変更購読をポートから注入                |
+| backup            | 形式検証、復旧用コピー、復元手順        | 専用の置換ポートだけに全体復元を許可          |
+| ai-chat           | 会話、検索、プロンプト、提案の検証      | provider とツールは adapter、更新は確認後のみ |
+| analytics         | 集計、保存ビュー、フィルター            | 読み取り専用の投影と注入した時計              |
+| extension-runtime | capture、メッセージの振り分けと検証     | WXT とブラウザイベントの接続                  |
+| academy           | 教材、進捗、練習状態                    | 本番の保存先から分離した練習用セッション      |
+
+i18n は訳文とロケール、navigation は画面遷移、共通 UI は表示担当です。業務データを所有しないため、これらのためだけに repository や domain を追加しません。別 Context のデータが必要な場合は公開 API 経由で必要な項目だけを受け取り、書き込みの権限と切り分けます。
+
 ## `src/contexts/saved-tabs/` のレイヤ構成
 
 ```
@@ -103,7 +120,7 @@ src/contexts/saved-tabs/
 
 ### presentation
 
-- React UI / controller hook / view model を置く層。`src/features/saved-tabs/` から `use-case` 呼び出しへの薄い橋渡しになります。
+- `src/contexts/saved-tabs/presentation/` に React UI、controller hook、view model を配置します。表示上の選択と購読は画面側で扱い、保存、分類、起動は Application の操作へ渡します。
 - `chrome.storage.local` を直接触りません。`chrome.*` API も直接呼びません。`chrome.runtime.sendMessage` などの background 通信は use-case 経由で行います。
 - UI component にドメインルールを書きません。表示整形とユーザー操作のディスパッチに専念してください。
 - `controllers/` 配下の hook が `application/use-cases/` の関数を呼び、`view-models/` で整形してから component へ渡します。

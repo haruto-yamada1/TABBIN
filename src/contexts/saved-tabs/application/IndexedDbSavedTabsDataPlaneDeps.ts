@@ -6,9 +6,8 @@ import type { ClockPort } from './ports/ClockPort'
 import type { ExistingTabActivationPort } from './ports/ExistingTabActivationPort'
 import type { IdGeneratorPort } from './ports/IdGeneratorPort'
 import type { MessagingPort } from './ports/MessagingPort'
-import type { NotificationPort } from './ports/NotificationPort'
 import type { PersistenceV2QueryPort } from './ports/PersistenceV2QueryPort'
-import type { PersistenceV2UnitOfWorkPort } from './ports/PersistenceV2UnitOfWorkPort'
+import type { SavedTabsUnitOfWork } from './ports/PersistenceV2UnitOfWorkPort'
 import type { StorageChangePort } from './ports/StorageChangePort'
 
 /**
@@ -25,9 +24,8 @@ export type IndexedDbSavedTabsDataPlaneDeps = {
   readonly clock: ClockPort
   readonly idGenerator: IdGeneratorPort
   readonly messagingPort: MessagingPort
-  readonly notificationPort: NotificationPort
   readonly queryPort: PersistenceV2QueryPort
   readonly storageChangePort: StorageChangePort
-  readonly unitOfWorkPort: PersistenceV2UnitOfWorkPort
+  readonly unitOfWorkPort: SavedTabsUnitOfWork
   readonly userSettingsRepository: UserSettingsRepository
 }

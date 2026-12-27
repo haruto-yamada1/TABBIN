@@ -3,14 +3,11 @@ import type {
   IdGeneratorPort,
   PersistenceChangePort,
   PersistenceChangeScope,
-  PersistenceLogicalSnapshot,
   PersistenceNotificationFailureDiagnostic,
   PersistenceNotificationFailureStage,
   PersistenceRecoverySnapshotRecord,
   PersistenceRecoverySnapshotRepositoryPort,
   PersistenceRecoverySnapshotSummary,
-  PersistenceV2ReplacementPort,
-  PersistenceV2ReplacementTarget,
 } from '@/contexts/saved-tabs/public-api'
 import {
   checkPersistenceIntegrity,
@@ -33,7 +30,11 @@ import type { UserSettings } from '@/types/storage'
 import { BackupMapper } from './BackupMapper'
 import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
 import { BACKUP_V2_SCHEMA_VERSION, BackupDataV2Schema } from './BackupV2Schema'
-import type { BackupDataV2 } from './BackupV2Schema'
+import type {
+  BackupSnapshot,
+  BackupReplacementPort,
+  BackupDataV2,
+} from './BackupV2Schema'
 
 const HOURS_PER_DAY = 24
 const MINUTES_PER_HOUR = 60
@@ -118,10 +119,10 @@ export type PreImportRecoverySnapshotServiceDeps = {
   /** Must use the same normalization policy as writeUserSettings. */
   readonly normalizeUserSettings: (settings: UserSettings) => UserSettings
   readonly readUserSettings: () => Promise<UserSettings>
-  readonly replacement: PersistenceV2ReplacementPort
+  readonly replacement: BackupReplacementPort
   readonly repository: PersistenceRecoverySnapshotRepositoryPort
   readonly snapshotReader: {
-    readonly readConsistentSnapshot: () => Promise<PersistenceLogicalSnapshot>
+    readonly readConsistentSnapshot: () => Promise<BackupSnapshot>
   }
   readonly writeUserSettings: (settings: UserSettings) => Promise<void>
 }
@@ -168,15 +169,6 @@ export type RecoverySnapshotService = {
   ) => Promise<RecoverySnapshotRestoreResult>
 }
 
-const createReplacementTarget = (
-  logicalSnapshot: PersistenceLogicalSnapshot,
-): PersistenceV2ReplacementTarget => ({
-  analyticsViews: logicalSnapshot.analyticsViews,
-  conversations: logicalSnapshot.conversations,
-  messages: logicalSnapshot.messages,
-  savedTabs: logicalSnapshot.savedTabs,
-})
-
 const createEntityCounts = (data: BackupDataV2) => {
   const usage = collectBackupV2ResourceUsage(data, measureSerializedBytes(data))
   return {
@@ -194,7 +186,7 @@ const createEntityCounts = (data: BackupDataV2) => {
 }
 
 const toRecoveryData = (
-  snapshot: PersistenceLogicalSnapshot,
+  snapshot: BackupSnapshot,
   userSettings: UserSettings,
 ): {
   readonly data: BackupDataV2 & JsonValue
@@ -232,7 +224,7 @@ const parseRecoveryData = (
 
 const assertMatchingReadback = (
   data: BackupDataV2,
-  snapshot: PersistenceLogicalSnapshot,
+  snapshot: BackupSnapshot,
   settings: UserSettings,
   verification: {
     readonly revision: number
@@ -314,7 +306,7 @@ export const publishPostCommitNotification = async ({
 
 type RestoreState = {
   readonly settings: UserSettings
-  readonly snapshot: PersistenceLogicalSnapshot
+  readonly snapshot: BackupSnapshot
 }
 
 const matchesRestoreState = (
@@ -326,8 +318,10 @@ const matchesRestoreState = (
   try {
     return (
       actual.snapshot.revision === revision &&
-      JSON.stringify(createReplacementTarget(actual.snapshot)) ===
-        JSON.stringify(createReplacementTarget(expected.snapshot)) &&
+      JSON.stringify(BackupMapper.createReplacementTarget(actual.snapshot)) ===
+        JSON.stringify(
+          BackupMapper.createReplacementTarget(expected.snapshot),
+        ) &&
       (preserveSettings ||
         JSON.stringify(actual.settings) === JSON.stringify(expected.settings))
     )
@@ -452,7 +446,7 @@ export const createPreImportRecoverySnapshotService = (
     try {
       const settings = deps.normalizeUserSettings(previous.settings)
       const result = await deps.replacement.replaceAll(
-        createReplacementTarget(previous.snapshot),
+        BackupMapper.createReplacementTarget(previous.snapshot),
         { expectedRevision },
       )
       revision = result.revision
@@ -526,7 +520,7 @@ export const createPreImportRecoverySnapshotService = (
     const logicalSnapshot = BackupMapper.toLogicalSnapshot(data, 0)
     let revision: number
     try {
-      const target = createReplacementTarget(logicalSnapshot)
+      const target = BackupMapper.createReplacementTarget(logicalSnapshot)
       const result =
         options?.expectedRevision === undefined
           ? await deps.replacement.replaceAll(target)
@@ -551,7 +545,7 @@ export const createPreImportRecoverySnapshotService = (
       )
     }
 
-    let readback: PersistenceLogicalSnapshot
+    let readback: BackupSnapshot
     let settings: UserSettings
     try {
       readback = await deps.snapshotReader.readConsistentSnapshot()
