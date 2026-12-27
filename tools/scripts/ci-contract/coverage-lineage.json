@@ -79,6 +79,7 @@
       "src/features/i18n/components/LanguageSelect.tsx",
       "src/features/i18n/context/I18nContext.ts",
       "src/features/i18n/context/I18nProvider.tsx",
+      "src/features/i18n/context/StoredLanguageProvider.tsx",
       "src/features/i18n/context/I18nProvider.utils.ts",
       "src/features/i18n/context/MemoryI18nProvider.tsx",
       "src/features/i18n/coreMessages.en.ts",

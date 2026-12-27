@@ -16,11 +16,18 @@ export const reviewedNodeForgeBackport = {
   ],
 } as const
 
-// Reviewed Git backport and upstream #6247 compatibility addition. These
+// Reviewed Git backport and version-specific compatibility exports. These
 // fingerprints authorize exact additions, never patch edits or skips. Only the
 // validated node-forge registry transition below permits a patch retirement.
 export const reviewedPatchAdditions = [
   reviewedNodeForgeBackport,
+  {
+    dependency: 'domutils@4.1.2',
+    path: 'patches/domutils@4.1.2.patch',
+    sha256: 'da448186d7049fcd6743a08c12fd701d06befa989edb9d8b7388beea7275d2ea',
+    integrity:
+      'sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==',
+  },
   {
     dependency: '@stryker-mutator/vitest-runner@10.0.0',
     path: 'patches/@stryker-mutator%2Fvitest-runner@10.0.0.patch',
