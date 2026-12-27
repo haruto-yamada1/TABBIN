@@ -550,6 +550,35 @@ describe('dependency-cruiser architecture rules', () => {
     ])
   })
 
+  it('keeps translation consumers independent of the settings adapter', () => {
+    const view = 'src/contexts/sample/presentation/page.ts'
+    const provider = 'src/features/i18n/context/I18nProvider.tsx'
+    const context = 'src/features/i18n/context/I18nContext.ts'
+    const adapter = 'src/features/i18n/context/StoredLanguageProvider.tsx'
+    const files = {
+      [view]: "import '../../../features/i18n/context/I18nProvider'",
+      [provider]: "export {useI18n} from './I18nContext'",
+      [context]: "export const useI18n = () => 'ja'",
+      [adapter]: "import '../../../lib/storage/settings'",
+      'src/lib/storage/settings.ts': "export const read = () => 'ja'",
+    }
+    expect(cruise(files).status).toBe(0)
+    const direct = cruise({
+      ...files,
+      [view]: "import '../../../features/i18n/context/StoredLanguageProvider'",
+    })
+    expect(direct.status).not.toBe(0)
+    expect(direct.output).toContain('no-presentation-to-language-storage')
+    for (const file of [provider, context]) {
+      const reexport = cruise({
+        ...files,
+        [file]: "export * from './StoredLanguageProvider'",
+      })
+      expect(reexport.status).not.toBe(0)
+      expect(reexport.output).toContain('no-i18n-context-to-adapters')
+    }
+  })
+
   it('runs the architecture check in CI', () => {
     expect(readFileSync(ciWorkflowPath, 'utf8')).toContain(
       'run: bun run arch:check',

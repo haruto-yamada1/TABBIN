@@ -92,6 +92,10 @@ workflow は install 前に base/head の `patches/` 全体を Git snapshot で�
 Bun の組み込み JSON5 parser と Node 組み込み機能だけを使い、検査前に patch 済みの
 JSON5 / zod などを import しない。Stryker Vitest runner 10.0.0 の upstream #6247
 互換 patch は継続し、対象 package/version、npm integrity、path と SHA-256 を照合する。
+domutils 4.1.2 は修正済みの探索処理を維持し、web-ext の addons-linter が使う
+Cheerio 1.2.0 / cheerio-select 2.1.0 / css-select 5 のため、既存の依存先
+domhandler から isTag だけを再公開する。配布物の integrity と patch の SHA-256 を固定する。
+未適用の状態で実際の依存経路を通した要素検索が成功するようになったら個別審査で撤去する。
 map と regular file (`100644`) の追加は一対一で検証し、孤立した file/map を拒否する。
 登録済み patch の通常編集・削除と登録の変更は個別 security review の対象。
 
