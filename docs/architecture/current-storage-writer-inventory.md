@@ -67,6 +67,12 @@ transactionally. Settings are written through their dedicated Chrome port.
 A failed snapshot capture blocks overwrite; recovery never reads old Chrome
 domain records.
 
+## Context ownership (#1194)
+
+Saved Tabs owns URLs, collections, memberships, categories, groups and expired URL recovery. AI Chat owns conversations, messages and device-local active selection. Analytics owns saved view records; its Saved Tabs read model is not a writer. Settings owns user settings and device-local preferences. Backup/recovery is the only cross-context whole-model replacement coordinator; it retains the existing recovery gate and versioned snapshot contract.
+
+AI Chat and Analytics normal reads use dedicated IndexedDB transactions scoped to their own stores and the shared revision. The whole logical snapshot remains reserved for backup and recovery. The owned writer factory in `createOwnedPersistence.ts` fixes the write keys for AI Chat, Analytics, Saved Tabs (including expiry), and organization (excluding expiry). The commit boundary copies only owned data properties to a null-prototype plan before delegation. Architecture checks restrict production access to the raw writer to this factory, and replacement and recovery adapters to `optionsBackupRecovery.ts`. Backup V2 derives its snapshot and replacement types from its own schema. The Saved Tabs public API does not export whole-model snapshots, raw JSON or message rows, or the replacement port. Recovery metadata and the retained payload are available through the recovery repository contract. Backup restoration validates the payload before replacement. The semantic index is a rebuildable derivative of Saved Tabs data and has no write capability for those source records. The common transaction, revision and notification infrastructure is shared; schema and lock identity do not change.
+
 ## Current writer inventory
 
 Review reminders are opt-in control state independent of auto-delete settings.

@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@/components/ThemeProvider'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 import { mountToElement } from '@/lib/react/render-root'
 
 import { CapturePreviewDialog } from './capturePreviewDialog'

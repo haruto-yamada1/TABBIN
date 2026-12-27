@@ -13,8 +13,8 @@ export type GetProjectUrlsUseCase = (
 
 export type GetProjectUrlsUseCaseDeps = {
   /** Retained while legacy composition converges; current reads use the input projection. */
-  readonly customProjectRepository: CustomProjectRepository
-  readonly urlRecordRepository: UrlRecordRepository
+  readonly customProjectRepository: Pick<CustomProjectRepository, 'findAll'>
+  readonly urlRecordRepository: Pick<UrlRecordRepository, 'findAll'>
 }
 
 type ProjectUrlRecords = Map<string, UrlRecord>
@@ -62,7 +62,7 @@ const resolveProjectUrls = (
 }
 
 const loadRecordsById = async (
-  repository: UrlRecordRepository,
+  repository: Pick<UrlRecordRepository, 'findAll'>,
 ): Promise<ProjectUrlRecords> => {
   const records = await repository.findAll()
   return new Map(records.map((record) => [record.id, record]))
@@ -88,7 +88,7 @@ export type GetProjectSearchUrlsUseCase = (
 
 // Resolve all memberships against the same read and URL record lookup.
 export const createGetProjectSearchUrlsUseCase = (
-  repository: UrlRecordRepository,
+  repository: Pick<UrlRecordRepository, 'findAll'>,
 ): GetProjectSearchUrlsUseCase => {
   return async (projects) => {
     const searchable = projects.filter(

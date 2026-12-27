@@ -9,7 +9,7 @@ import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure
 import { IndexedDbPersistenceRecoverySnapshotRepository } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceRecoverySnapshotRepository'
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
 import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
 import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'

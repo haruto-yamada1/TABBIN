@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
-import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
+import { classifySavedTabsFailure } from '@/contexts/saved-tabs/application/errors/classifySavedTabsFailure'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import {
   showOpenedUrlsUndoToast,
@@ -65,7 +65,7 @@ export const useTabOpeningHandlers = ({
               : 'savedTabs.tab.openAllError'
           toast.error(
             t(
-              error instanceof UrlOpeningPostProcessingError
+              classifySavedTabsFailure(error).kind === 'partial-success'
                 ? 'savedTabs.tab.openUpdateError'
                 : messageKey,
             ),

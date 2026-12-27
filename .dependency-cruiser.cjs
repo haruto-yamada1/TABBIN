@@ -360,6 +360,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-i18n-context-to-adapters',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/features/i18n/context/(I18nProvider\.tsx|I18nContext\.ts)$`,
+      },
+      to: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/features/i18n/context/I18nContext\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
+      },
+    },
+    {
+      name: 'no-presentation-to-language-storage',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/contexts/[^/]+/presentation/(?!.*\.(test|stories)\.tsx?$)`,
+      },
+      to: {
+        path: String.raw`^src/features/i18n/context/StoredLanguageProvider\.tsx$`,
+      },
+    },
+    {
       name: 'no-circular',
       comment: 'Circular dependencies are not allowed',
       severity: 'error',
@@ -510,6 +534,40 @@ module.exports = {
       },
       to: {
         path: '^src/contexts/[^/]+/infrastructure/',
+      },
+    },
+    {
+      name: 'no-unowned-indexeddb-writer',
+      comment:
+        'Production code must use a writer with a fixed set of owned stores',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/contexts/[^/]+/infrastructure/composition/createOwnedPersistence\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/(indexed-db/benchmarkIndexedDbPersistence|stateful/persistenceRuntime\.fixture)\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork\.ts$`,
+      },
+    },
+    {
+      name: 'no-unowned-indexeddb-replacement',
+      comment:
+        'Only backup recovery may replace the whole model or save a recovery snapshot',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/app/composition/optionsBackupRecovery\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/stateful/persistenceRuntime\.fixture\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistence(ReplacementAdapter|RecoverySnapshotRepository)\.ts$`,
       },
     },
     {

@@ -47,10 +47,13 @@ vi.mock('@/components/ThemeProvider', () => ({
   ),
 }))
 
-vi.mock('@/features/i18n/context/I18nProvider', () => ({
-  I18nProvider: ({ children }: { children: React.ReactNode }) => (
+vi.mock('@/features/i18n/context/StoredLanguageProvider', () => ({
+  StoredLanguageProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
   ),
+}))
+
+vi.mock('@/features/i18n/context/I18nProvider', () => ({
   useI18n: () => ({
     language: 'ja',
   }),

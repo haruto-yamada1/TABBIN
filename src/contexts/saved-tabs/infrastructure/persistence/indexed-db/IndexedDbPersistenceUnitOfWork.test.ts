@@ -1,7 +1,10 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { describe, expect, it, vi } from 'vitest'
 
-import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import {
+  PersistenceRevisionConflictError,
+  restrictPersistenceUnitOfWork,
+} from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { createReadyPersistenceOperationGateStub } from '@/contexts/saved-tabs/application/testing/PersistenceOperationGateStub'
 
 import { IndexedDbConnectionManager } from './IndexedDbConnectionManager'
@@ -57,6 +60,46 @@ const createExpiredUrl = (id: string) => ({
 })
 
 describe('IndexedDbPersistenceUnitOfWork', () => {
+  it('never writes an unowned store from a JSON __proto__ plan key', async () => {
+    const manager = new IndexedDbConnectionManager({
+      databaseName: 'reject-json-proto-store',
+      indexedDb: new IDBFactory(),
+    })
+    const unit = new IndexedDbPersistenceUnitOfWork(manager, operationGate)
+    const reader = new IndexedDbPersistenceSnapshotReader(
+      manager,
+      operationGate,
+    )
+    const writer = restrictPersistenceUnitOfWork(unit, ['analyticsViews'])
+    const plan: unknown = JSON.parse(
+      '{"analyticsViews":{"delete":["view"]},"__proto__":{"urls":{"delete":["owned-url"]}}}',
+    )
+    if (typeof plan !== 'object' || plan === null) {
+      throw new TypeError('Invalid fixture')
+    }
+    const originalPlanPrototype = Reflect.getPrototypeOf(plan)
+    const originalObjectPrototype = Reflect.getPrototypeOf(Object.prototype)
+    const originalUrlsProperty = Object.hasOwn(Object.prototype, 'urls')
+
+    try {
+      await unit.commit({ urls: { put: [createUrl('owned-url')] } })
+      await expect(writer.commit(plan)).rejects.toThrow(
+        'outside the owned stores',
+      )
+      expect(Reflect.getPrototypeOf(plan)).toBe(originalPlanPrototype)
+      expect(Reflect.getPrototypeOf(Object.prototype)).toBe(
+        originalObjectPrototype,
+      )
+      expect(Object.hasOwn(Object.prototype, 'urls')).toBe(originalUrlsProperty)
+      await expect(reader.readConsistentSnapshot()).resolves.toMatchObject({
+        revision: 1,
+        savedTabs: { urls: [createUrl('owned-url')] },
+      })
+    } finally {
+      manager.close()
+    }
+  })
+
   it('commits expiration archive and active deletion with the same revision', async () => {
     const manager = new IndexedDbConnectionManager({
       databaseName: 'expiry-archive-commit',

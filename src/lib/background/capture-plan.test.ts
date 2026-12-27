@@ -107,6 +107,72 @@ describe('capture plan', () => {
     expect(standard.closeTargetIds).toEqual([1])
     expect(saveOnly.includedTabs).toEqual(standard.includedTabs)
     expect(saveOnly.closeTargetIds).toEqual([])
+    // review を指定しない限りプレビュー行は生成しない。
+    expect(standard.reviewRows).toEqual([])
+    expect(saveOnly.reviewRows).toEqual([])
+  })
+
+  // anchor も active タブも無い same-domain では hostname を決めず全件を対象外にする。
+  it('has no hostname for saveSameDomainTabs without an anchor or active tab', () => {
+    const plan = createCapturePlan(
+      'saveSameDomainTabs',
+      [tab(1, 'https://example.test/'), tab(2, 'https://other.test/')],
+      policy,
+    )
+    expect(plan.hostname).toBeUndefined()
+    expect(plan.includedTabIds).toEqual([])
+  })
+
+  // 拡張 URL 判定は大文字小文字と前後の空白を吸収する。
+  it('excludes extension pages regardless of casing or surrounding spaces', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [tab(1, ' Chrome-Extension://tabbin/saved-tabs.html ')],
+      policy,
+    )
+    expect(plan.includedTabIds).toEqual([])
+    expect(plan.excludedReasons).toEqual([
+      { tabId: 1, reason: 'extension-page' },
+    ])
+  })
+
+  // 保存のみ（closeAfterSave: false）のプレビュー行は keep と投影する。
+  it('projects keep for reviewed tabs when not closing after save', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [tab(1, 'https://example.test/', { title: 'One', windowId: 3 })],
+      policy,
+      { closeAfterSave: false, review: true },
+    )
+    expect(plan.reviewRows).toEqual([
+      {
+        key: 'tab-1',
+        title: 'One',
+        hostname: 'example.test',
+        windowId: 3,
+        state: 'keep',
+      },
+    ])
+    expect(plan.closeTargetIds).toEqual([])
+  })
+
+  // タイトルが無いタブのプレビュー行は空文字で投影する。
+  it('projects an empty title for a reviewed tab without a title', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [tab(1, 'https://example.test/', { windowId: 3 })],
+      policy,
+      { review: true },
+    )
+    expect(plan.reviewRows).toEqual([
+      {
+        key: 'tab-1',
+        title: '',
+        hostname: 'example.test',
+        windowId: 3,
+        state: 'close',
+      },
+    ])
   })
 
   it('keeps non-web tabs open even when the selected capture has no exclusions', () => {
@@ -211,10 +277,57 @@ describe('capture plan', () => {
     ])
   })
 
+  // レビュー時は遷移中・シークレット・無効な ID のタブを閉じない。
+  it('excludes unstable tabs from reviewed close targets', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [
+        tab(0, 'https://example.test/', { windowId: 0 }),
+        tab(1, 'https://example.test/', {
+          windowId: 0,
+          incognito: true,
+        }),
+        tab(2, 'https://example.test/', {
+          windowId: 0,
+          pendingUrl: 'https://other.test/',
+        }),
+        tab(3, 'https://example.test/', { windowId: -1 }),
+        tab(-1, 'https://example.test/', { windowId: 0 }),
+        tab(4, 'https://example.test/', { windowId: 0.5 }),
+        tab(0.5, 'https://example.test/', { windowId: 0 }),
+        tab(5, 'https://example.test/', {
+          windowId: 0,
+          pendingUrl: 'https://example.test/',
+        }),
+      ],
+      policy,
+      { review: true },
+    )
+
+    // pendingUrl が現在の URL と同じ場合は遷移中とは見なさない。
+    expect(plan.includedTabIds).toStrictEqual([0, 5])
+    expect(plan.closeTargetIds).toStrictEqual([0, 5])
+    expect(plan.excludedReasons).toStrictEqual([
+      { tabId: 1, reason: 'changing' },
+      { tabId: 2, reason: 'changing' },
+      { tabId: 3, reason: 'changing' },
+      { tabId: -1, reason: 'changing' },
+      { tabId: 4, reason: 'changing' },
+      { tabId: 0.5, reason: 'changing' },
+    ])
+  })
+
   it('fails closed on malformed exclusion patterns', () => {
     const settings = { ...policy, excludePatterns: [42] as unknown as string[] }
     expect(() => createCapturePlan('saveWindowTabs', [], settings)).toThrow(
       expect.objectContaining({ reason: 'invalid-exclude-patterns' }),
+    )
+    // 失敗診断の name / message は入力を含まない固定文言にする。
+    expect(() => createCapturePlan('saveWindowTabs', [], settings)).toThrow(
+      expect.objectContaining({
+        message: 'Tab filtering could not be completed.',
+        name: 'TabFilteringError',
+      }),
     )
   })
 })

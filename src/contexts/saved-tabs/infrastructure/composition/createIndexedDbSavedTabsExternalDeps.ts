@@ -8,7 +8,6 @@ import { createChromeExistingTabActivationAdapter } from '@/contexts/saved-tabs/
 import { createChromeMessagingAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeMessagingAdapter'
 import type { ChromeApiLike as ChromeMessagingApiLike } from '@/contexts/saved-tabs/infrastructure/browser/ChromeMessagingAdapter'
 import { createChromeStorageChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/ChromeStorageChangeAdapter'
-import { createSonnerNotificationAdapter } from '@/contexts/saved-tabs/infrastructure/browser/SonnerNotificationAdapter'
 import { createSystemClock } from '@/contexts/saved-tabs/infrastructure/browser/SystemClockAdapter'
 import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
 import { createChromeUserSettingsRepository } from '@/contexts/saved-tabs/infrastructure/persistence/chrome-storage/ChromeUserSettingsRepository'
@@ -76,7 +75,6 @@ export const createIndexedDbSavedTabsExternalDeps = (
     messagingPort: createChromeMessagingAdapter({
       getApi: getChromeMessagingApi,
     }),
-    notificationPort: createSonnerNotificationAdapter(),
     storageChangePort: {
       subscribe: (listener) => {
         const unsubscribeDomain = storageChangePort.subscribe(listener)

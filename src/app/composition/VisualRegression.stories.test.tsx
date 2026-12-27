@@ -14,8 +14,8 @@ vi.mock('@/contexts/saved-tabs/presentation/pages/SavedTabsPage', () => ({
 vi.mock('@/features/ai-chat/components/SavedTabsChatPanel', () => ({
   SavedTabsChatPanel: () => null,
 }))
-vi.mock('@/features/i18n/context/I18nProvider', () => ({
-  I18nProvider: () => null,
+vi.mock('@/features/i18n/context/StoredLanguageProvider', () => ({
+  StoredLanguageProvider: () => null,
 }))
 vi.mock('@/features/options/routes/OptionsRoute', () => ({
   OptionsRoute: () => null,
