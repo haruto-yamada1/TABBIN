@@ -25,11 +25,6 @@ const createExternalDeps = () => {
     clock: { now: () => 100 },
     idGenerator: { generate: () => `generated-${nextId++}` },
     messagingPort: { send: vi.fn() },
-    notificationPort: {
-      error: vi.fn(),
-      info: vi.fn(),
-      success: vi.fn(),
-    },
     storageChangePort: { subscribe: vi.fn() },
     userSettingsRepository: {
       findAll: vi.fn(),
