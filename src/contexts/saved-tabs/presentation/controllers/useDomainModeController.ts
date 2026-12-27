@@ -1,9 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import {
-  openByUrl,
-  openUrlList,
-} from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsParentCategoryDto as ParentCategory,
@@ -31,7 +27,10 @@ import type { UseSavedTabsControllerReturn } from './useSavedTabsController'
  * `parentCategories` を持っていればそのまま合成する。
  */
 export type UseDomainModeControllerInput = {
-  readonly controller: UseSavedTabsControllerReturn
+  readonly controller: Pick<
+    UseSavedTabsControllerReturn,
+    'openUrl' | 'openAllTabs' | 'refresh' | 'deleteTabGroup' | 'viewModel'
+  >
   readonly initialTabGroups?: readonly TabGroup[]
   readonly initialParentCategories?: readonly ParentCategory[]
   readonly initialCustomProjects?: readonly CustomProject[]
@@ -102,7 +101,8 @@ export const useDomainModeController = (
   } = input
   const {
     viewModel: parentViewModel,
-    openSavedUrl,
+    openUrl: openTab,
+    openAllTabs,
     deleteTabGroup,
     refresh: parentRefresh,
   } = controller
@@ -203,42 +203,6 @@ export const useDomainModeController = (
       searchQuery,
       tabGroupsForView,
     ],
-  )
-
-  const openTab = useCallback(
-    async (url: string) => {
-      await openByUrl(
-        {
-          find: controller.useCases.findUrlRecordByUrl,
-          browser: controller.deps.browserTabPort,
-          openSaved: async (id) => {
-            await openSavedUrl({
-              origin: 'click',
-              settings: {
-                removeTabAfterExternalDrop: false,
-                removeTabAfterOpen: false,
-              },
-              urlRecordId: id,
-            })
-          },
-        },
-        url,
-      )
-    },
-    [controller.deps.browserTabPort, controller.useCases, openSavedUrl],
-  )
-
-  const openAllTabs = useCallback(
-    async (
-      urls: readonly { readonly url: string; readonly title: string }[],
-      options: {
-        readonly openAllInNewWindow: boolean
-        readonly openUrlInBackground: boolean
-      },
-    ) => {
-      await openUrlList(controller.deps, urls, options)
-    },
-    [controller.deps],
   )
 
   const deleteGroup = useCallback(

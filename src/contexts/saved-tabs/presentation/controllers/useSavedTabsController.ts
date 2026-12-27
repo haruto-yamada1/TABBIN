@@ -1,8 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { OpenedUrlsRestoreSnapshot } from '@/contexts/saved-tabs/application/commands/RestoreOpenedUrlsSnapshotCommand'
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
+import {
+  openByUrl,
+  openUrlList,
+} from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import {
   toSavedTabsCustomProjectViewModel,
   toSavedTabsTabGroupViewModel,
@@ -29,23 +33,35 @@ import { toTabGroupViewModel } from '@/contexts/saved-tabs/presentation/view-mod
  *   省略時は use-case / repository の readAll を初回マウント時に行う。
  */
 export type UseSavedTabsControllerInput = {
-  readonly deps: SavedTabsPresentationPorts
-  readonly useCases: SavedTabsUseCases
+  readonly deps: Pick<
+    SavedTabsPresentationPorts,
+    'browserTabPort' | 'browserWindowPort'
+  >
+  readonly useCases: Pick<
+    SavedTabsUseCases,
+    | 'openSavedUrl'
+    | 'findUrlRecordByUrl'
+    | 'deleteTabGroup'
+    | 'restoreOpenedUrlsSnapshot'
+    | 'syncCategoryAssignments'
+    | 'removeUnreferencedUrlRecords'
+    | 'getCustomProjects'
+    | 'getSavedTabs'
+  >
   readonly initialTabGroups?: readonly TabGroup[]
   readonly initialCustomProjects?: readonly CustomProject[]
 }
 
 /**
  * `useSavedTabsController` の戻り値。UI は view-model と操作関数だけを受け取る。
- *
- * `useCases` / `deps` は mode 別 controller (`useDomainModeController` /
- * `useCustomModeController`) が個別 use-case を直接参照するための導線。
- * 既存 features (`SavedTabsApp`) からも暫定的に参照可能。
  */
 export type UseSavedTabsControllerReturn = {
   readonly viewModel: SavedTabsViewModel
-  readonly deps: SavedTabsPresentationPorts
-  readonly useCases: SavedTabsUseCases
+  readonly openUrl: (url: string) => Promise<void>
+  readonly openAllTabs: (
+    items: Parameters<typeof openUrlList>[1],
+    options: Parameters<typeof openUrlList>[2],
+  ) => Promise<void>
   readonly openSavedUrl: (
     input: OpenSavedUrlControllerInput,
   ) => Promise<OpenSavedUrlControllerResult>
@@ -232,13 +248,25 @@ export const useSavedTabsController = (
     setState((prev) => ({ ...prev, error: message }))
   }, [])
 
+  const refreshGeneration = useRef(0)
+  useEffect(
+    () => () => {
+      refreshGeneration.current += 1
+    },
+    [getCustomProjects, getSavedTabs],
+  )
+
   const refresh = useCallback(async () => {
+    const generation = ++refreshGeneration.current
     setState((prev) => ({ ...prev, error: null, loading: true }))
     try {
       const [allTabGroups, allCustomProjects] = await Promise.all([
         getSavedTabs(),
         getCustomProjects(),
       ])
+      if (generation !== refreshGeneration.current) {
+        return
+      }
       setState({
         customProjects: allCustomProjects.map(
           toCustomProjectViewModelFromEntity,
@@ -248,6 +276,9 @@ export const useSavedTabsController = (
         tabGroups: allTabGroups.map(toTabGroupViewModelFromEntity),
       })
     } catch (error) {
+      if (generation !== refreshGeneration.current) {
+        return
+      }
       setError(error instanceof Error ? error.message : String(error))
       setState((prev) => ({ ...prev, loading: false }))
     }
@@ -275,6 +306,42 @@ export const useSavedTabsController = (
       }
     },
     [refresh, setError, openSavedUrlUseCase],
+  )
+
+  const openUrl = useCallback(
+    async (url: string) => {
+      await openByUrl(
+        {
+          find: useCases.findUrlRecordByUrl,
+          browser: deps.browserTabPort,
+          openSaved: async (id) => {
+            await openSavedUrl({
+              origin: 'click',
+              settings: {
+                removeTabAfterExternalDrop: false,
+                removeTabAfterOpen: false,
+              },
+              urlRecordId: id,
+            })
+          },
+        },
+        url,
+      )
+    },
+    [deps.browserTabPort, useCases.findUrlRecordByUrl, openSavedUrl],
+  )
+
+  const openAllTabs = useCallback(
+    async (
+      urls: Parameters<typeof openUrlList>[1],
+      options: {
+        readonly openAllInNewWindow: boolean
+        readonly openUrlInBackground: boolean
+      },
+    ) => {
+      await openUrlList(deps, urls, options)
+    },
+    [deps],
   )
 
   const deleteTabGroup = useCallback(
@@ -372,13 +439,13 @@ export const useSavedTabsController = (
 
   return {
     deleteTabGroup,
-    deps,
+    openUrl,
+    openAllTabs,
     openSavedUrl,
     refresh,
     removeUnreferencedUrlRecords,
     restoreOpenedUrlsSnapshot,
     syncCategoryAssignments,
-    useCases,
     viewModel,
   }
 }

@@ -107,7 +107,13 @@ const useSavedTabsAppView = ({
   // UI 派生 state のために `useDomainModeController` を controller に対して
   // 適用するだけに留め、use-case / repository / port の再生成は行わない。
   const domainController = useDomainModeController({
-    controller,
+    controller: {
+      openUrl: controller.openUrl,
+      openAllTabs: controller.openAllTabs,
+      refresh: controller.refresh,
+      viewModel: controller.viewModel,
+      deleteTabGroup: controller.deleteTabGroup,
+    },
   })
   const searchQuery = domainController.searchQuery
   const setSearchQuery = domainController.setSearchQuery
