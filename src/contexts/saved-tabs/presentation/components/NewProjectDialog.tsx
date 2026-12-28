@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -28,9 +28,41 @@ export const NewProjectDialog = ({
 }: NewProjectDialogProps) => {
   const { t } = useI18n()
   const [newProjectName, setNewProjectName] = useState('')
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const handleInputRef = useCallback((node: HTMLInputElement | null) => {
+    inputRef.current = node
     node?.focus()
   }, [])
+  // FocusScope may finish closing after a new dialog has already mounted.
+  // Never move focus from that new input to the previous trigger.
+  const restoreFocus = useCallback(
+    (event: Event) => {
+      if (inputRef.current?.isConnected === true) {
+        event.preventDefault()
+        return
+      }
+      onCloseAutoFocus(event)
+    },
+    [onCloseAutoFocus],
+  )
+
+  // A previous layer can consume Escape while the new input already has
+  // focus. Only that input can close this dialog on a pre-handled event.
+  const handleEscape = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (
+        event.key !== 'Escape' ||
+        (event.defaultPrevented && event.target !== inputRef.current) ||
+        event.nativeEvent.isComposing
+      ) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      onOpenChange(false)
+    },
+    [onOpenChange],
+  )
   const handleNameChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       setNewProjectName(event.target.value)
@@ -81,7 +113,10 @@ export const NewProjectDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent
+        onCloseAutoFocus={restoreFocus}
+        onKeyDownCapture={handleEscape}
+      >
         <DialogHeader>
           <DialogTitle>{t('savedTabs.newProjectTitle')}</DialogTitle>
         </DialogHeader>

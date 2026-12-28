@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import type { SavedTabsSearchCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { createCustomProjectSearch } from '@/contexts/saved-tabs/presentation/lib/custom-project-search'
 import { toCustomProjectFromViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
@@ -30,7 +30,7 @@ const UNSETTLED_PROJECTS: FilteredCustomProjects = {
  * 一時的な空配列を確定した 0 件と誤認しないようにする。
  */
 export const useFilteredCustomProjects = (
-  savedTabsUseCases: Pick<SavedTabsUseCases, 'getProjectSearchUrls'>,
+  savedTabsUseCases: Pick<SavedTabsSearchCapability, 'getProjectSearchUrls'>,
   customProjects: CustomProject[],
   searchQuery: string,
   {

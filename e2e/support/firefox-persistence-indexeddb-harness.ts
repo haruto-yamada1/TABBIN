@@ -1,3 +1,7 @@
+import {
+  BackupEnvelopeV2Schema,
+  createExportBackupV2UseCase,
+} from '@/contexts/backup/public-api'
 /* eslint-disable no-restricted-imports -- browser-only harness exercises real saved-tabs persistence adapters */
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import { createIndexedDbSavedTabsUseCases } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
@@ -6,8 +10,6 @@ import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbSavedTabsQueryAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSavedTabsQueryAdapter'
 import { waitForIndexedDbTransaction } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbTransaction'
-import { BackupEnvelopeV2Schema } from '@/features/options/lib/import-export/v2/BackupV2Schema'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
 import { defaultSettings } from '@/lib/storage/settings'
 import {
   createDomainCollectionFixture,

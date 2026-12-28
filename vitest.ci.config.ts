@@ -96,11 +96,316 @@ export default defineConfig({
           functions: 90,
           lines: 95,
         },
+        'src/contexts/settings/domain/UserSettingsSchema.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/settings/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/settings/application/readSettings.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/settings/public-api.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
         // Background service logic — alarms, notifications, expired tabs.
+        'src/contexts/extension-runtime/domain/capturePlan.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/dragPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/domain/expiryPolicy.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/lib/background/**': {
           statements: 95,
           branches: 90,
           functions: 95,
+          lines: 95,
+        },
+        'src/contexts/extension-runtime/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        // #1199 の lineage successor を exact pattern で pinning する。
+        // glob だけでは合算で floor を満たせてしまうため、移行先 file を
+        // 個別に同 floor で登録する（coverage-lineage.json 参照）。
+        'src/contexts/extension-runtime/application/BackgroundMessageDispatcher.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/aiChatMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/captureMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/dragMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/expiryMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/application/handlers/savedTabsMessageHandler.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/infrastructure/chrome/ChromeMessagingPort.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/extension-runtime/infrastructure/chrome/ChromeNotificationPort.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/app/composition/backgroundMessageListener.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/app/composition/backgroundNotification.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        // Import/export flows — user data round-trip integrity.
+        'src/contexts/backup/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupMapper.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ExportSelection.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ImportDiff.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2Inspector.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2ResourceUsage.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupV2Schema.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/ExportBackupV2UseCase.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/BackupImportError.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/backupImportPreflight.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/RecoverySnapshotContracts.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/recoverySnapshotValidation.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/ImportBackupV2UseCase.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/backup/application/PreImportRecoverySnapshotService.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/conversation.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/services/ConversationHistoryService.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts':
+          {
+            statements: 95,
+            branches: 90,
+            functions: 95,
+            lines: 95,
+          },
+        'src/contexts/analytics/domain/analytics.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsChart.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsDefaults.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsFilters.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsLabels.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsModel.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsPresets.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/domain/analyticsQuery.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/application/services/SavedAnalyticsViewsService.ts':
+          {
+            statements: 95,
+            branches: 88,
+            functions: 90,
+            lines: 95,
+          },
+        'src/contexts/analytics/infrastructure/IndexedDbAnalyticsViewsRepository.ts':
+          {
+            statements: 95,
+            branches: 88,
+            functions: 90,
+            lines: 95,
+          },
+        'src/contexts/analytics/public-api.ts': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
+          lines: 95,
+        },
+        'src/contexts/analytics/**': {
+          statements: 95,
+          branches: 88,
+          functions: 90,
           lines: 95,
         },
         // Import/export flows — user data round-trip integrity.
@@ -114,6 +419,102 @@ export default defineConfig({
         'src/features/ai-chat/lib/**': {
           statements: 95,
           branches: 85,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/**': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/conversationSearch.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/public-api.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/AiChatToolPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/LlmProviderPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/ports/SavedUrlReadPort.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/application/services/RunAiChatService.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/aiChatError.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/chartSpec.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/organizationProposal.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/savedUrlQuery.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/toolTrace.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/domain/untrustedSavedUrlData.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/app/composition/aiChatTools.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/infrastructure/AiChatToolSet.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
+        'src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts': {
+          statements: 95,
+          branches: 90,
           functions: 95,
           lines: 95,
         },
@@ -138,6 +539,12 @@ export default defineConfig({
           lines: 92,
         },
         'src/contexts/saved-tabs/application/**': {
+          statements: 93,
+          branches: 86,
+          functions: 94,
+          lines: 93,
+        },
+        'src/contexts/saved-tabs/infrastructure/browser/NotificationPort.ts': {
           statements: 93,
           branches: 86,
           functions: 94,

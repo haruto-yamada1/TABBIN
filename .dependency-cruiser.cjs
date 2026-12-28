@@ -317,6 +317,30 @@ module.exports = {
       },
     },
     {
+      name: 'no-i18n-context-to-adapters',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/features/i18n/context/(I18nProvider\.tsx|I18nContext\.ts)$`,
+      },
+      to: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/features/i18n/context/I18nContext\.ts$`,
+          String.raw`^src/features/i18n/messages\.ts$`,
+        ],
+      },
+    },
+    {
+      name: 'no-presentation-to-language-storage',
+      severity: 'error',
+      from: {
+        path: String.raw`^src/contexts/[^/]+/presentation/(?!.*\.(test|stories)\.tsx?$)`,
+      },
+      to: {
+        path: String.raw`^src/features/i18n/context/StoredLanguageProvider\.tsx$`,
+      },
+    },
+    {
       name: 'no-circular',
       comment: 'Circular dependencies are not allowed',
       severity: 'error',
@@ -470,6 +494,40 @@ module.exports = {
       },
     },
     {
+      name: 'no-unowned-indexeddb-writer',
+      comment:
+        'Production code must use a writer with a fixed set of owned stores',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/contexts/[^/]+/infrastructure/composition/createOwnedPersistence\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/(indexed-db/benchmarkIndexedDbPersistence|stateful/persistenceRuntime\.fixture)\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork\.ts$`,
+      },
+    },
+    {
+      name: 'no-unowned-indexeddb-replacement',
+      comment:
+        'Only backup recovery may replace the whole model or save a recovery snapshot',
+      severity: 'error',
+      from: {
+        path: '^src/',
+        pathNot: [
+          String.raw`^src/app/composition/optionsBackupRecovery\.ts$`,
+          String.raw`^src/contexts/[^/]+/infrastructure/persistence/stateful/persistenceRuntime\.fixture\.ts$`,
+          String.raw`\.test\.tsx?$`,
+        ],
+      },
+      to: {
+        path: String.raw`^src/contexts/[^/]+/infrastructure/persistence/indexed-db/IndexedDbPersistence(ReplacementAdapter|RecoverySnapshotRepository)\.ts$`,
+      },
+    },
+    {
       name: 'no-legacy-features-to-context-internals',
       comment:
         'Legacy feature code must not depend on context internals (domain, application, infrastructure). Use the context public API (public-api.ts), a facade, or a presentation entry point instead. See issue #588.',
@@ -497,52 +555,9 @@ module.exports = {
         'Domain and application must not reach outer wiring or runtime entrypoints',
       severity: 'error',
       from: {
-        path: '^src/(contexts/[^/]+|features/academy)/(domain|application)/',
-        // Baselined exception (issue #1195): this Academy integration test
-        // intentionally wires the production practice composition. Recorded
-        // in src/lib/architecture/architecture-exception-baseline.ts.
-        pathNot: [
-          String.raw`^src/features/academy/application/lib/domainPracticeAssessment\.test\.ts$`,
-        ],
+        path: '^src/contexts/[^/]+/(domain|application)/',
       },
       to: { path: '^src/(app/composition|entrypoints)/' },
-    },
-    {
-      name: 'no-academy-domain-outside-allowlist',
-      comment:
-        'Legacy Academy domain may depend only on its own domain, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
-      severity: 'error',
-      from: {
-        path: '^src/features/academy/domain/',
-        pathNot: nonProductionPathNot,
-      },
-      to: {
-        path: '^src/',
-        pathNot: [
-          '^src/features/academy/domain/',
-          sharedKernelPattern,
-          ...approvedPureSharedPatterns,
-        ],
-      },
-    },
-    {
-      name: 'no-academy-application-outside-allowlist',
-      comment:
-        'Legacy Academy application may depend only on its own domain/application, context public APIs, the shared kernel and approved pure shared until it moves to a context (issues #1192, #1195)',
-      severity: 'error',
-      from: {
-        path: '^src/features/academy/application/',
-        pathNot: nonProductionPathNot,
-      },
-      to: {
-        path: '^src/',
-        pathNot: [
-          '^src/features/academy/(domain|application)/',
-          publicApiPattern,
-          sharedKernelPattern,
-          ...approvedPureSharedPatterns,
-        ],
-      },
     },
     {
       name: 'no-public-api-to-outer-layer',
@@ -653,16 +668,6 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/contexts/shared/' },
       to: { path: '^src/contexts/(?!shared/)[^/]+/' },
-    },
-    {
-      name: 'no-academy-domain-to-outer-layer',
-      comment:
-        'Legacy Academy domain must remain independent of outer layers during migration',
-      severity: 'error',
-      from: { path: '^src/features/academy/domain/' },
-      to: {
-        path: '^src/features/academy/(application|infrastructure|presentation)/',
-      },
     },
     ...noCrossContextRules,
   ],

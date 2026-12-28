@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { AI_CHAT_TOOL_NAMES } from '@/constants/aiChatTools'
+import type { AnalyticsResult } from '@/contexts/analytics/public-api'
 import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
 import {
   createPromptInjectionCatalog,
@@ -13,7 +14,6 @@ import type {
   AiSavedUrlRecord,
   AiSavedUrlToolItem,
 } from '@/features/ai-chat/types'
-import type { AnalyticsResult } from '@/features/analytics/lib/analytics'
 
 import { createAiChatTools } from './ai-chat-tools'
 

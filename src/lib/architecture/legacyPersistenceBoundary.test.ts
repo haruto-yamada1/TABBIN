@@ -67,8 +67,11 @@ const isCurrentProductionLayer = (path: string): boolean =>
   path.startsWith('src/contexts/saved-tabs/domain/') ||
   path.startsWith('src/contexts/saved-tabs/application/') ||
   path.startsWith('src/contexts/saved-tabs/presentation/') ||
+  path.startsWith('src/contexts/settings/presentation/') ||
+  path.startsWith('src/contexts/backup/application/') ||
   path.startsWith('src/features/ai-chat/') ||
   path.startsWith('src/features/analytics/') ||
+  path.startsWith('src/contexts/analytics/') ||
   path.startsWith('src/features/options/') ||
   path.startsWith('src/lib/background/') ||
   path.startsWith('src/app/composition/')
@@ -329,7 +332,9 @@ describe('Issue #861 IndexedDB-only persistence boundary', () => {
     }
 
     expect(violations).toStrictEqual([])
-  })
+    // 全productionファイルを走査する重い検査のため、coverage並列実行時の
+    // 既定15秒では不足する（CI実測15.5秒）。走査範囲は変えず制限時間のみ延長する。
+  }, 60000)
 
   it('production composition injects only the native IndexedDB connection and operation gate', () => {
     const sourceFile = parseSourceFile(
@@ -426,11 +431,21 @@ describe('Issue #861 IndexedDB-only persistence boundary', () => {
       ),
       'utf8',
     )
-    expect(aiHistory).toContain(
-      "const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'",
-    )
     expect(aiHistory).not.toMatch(
       /aiChatConversations|createLegacy|createRouteAware|PersistenceDataPlaneRouter/,
+    )
+    // 選択中会話IDの保存キーは、#1196 で composition から ai-chat
+    // infrastructure の Repository へ移管された。データ互換のため
+    // キー文字列そのものは不変であることを移管先で引き続き保証する。
+    const aiHistoryRepository = readFileSync(
+      resolve(
+        repoRoot,
+        'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts',
+      ),
+      'utf8',
+    )
+    expect(aiHistoryRepository).toContain(
+      "const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'",
     )
   })
 

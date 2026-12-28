@@ -3,8 +3,9 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { I18nProvider, useI18n } from '@/features/i18n/context/I18nProvider'
+import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { MemoryI18nProvider } from '@/features/i18n/context/MemoryI18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 import { defaultSettings } from '@/lib/storage/settings'
 
 import { LanguageSelect } from './LanguageSelect'

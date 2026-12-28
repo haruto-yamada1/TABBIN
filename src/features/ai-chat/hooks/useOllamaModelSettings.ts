@@ -6,6 +6,7 @@ import {
   useState,
 } from 'react'
 
+import type { UserSettings } from '@/contexts/settings/public-api'
 import type { OllamaErrorPlatform } from '@/features/ai-chat/components/OllamaErrorNotice'
 import {
   getRuntimePlatform,
@@ -14,7 +15,6 @@ import {
 import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import { requireUserSettings, saveUserSettings } from '@/lib/storage/settings'
 import type { OllamaErrorDetails } from '@/types/background'
-import type { UserSettings } from '@/types/storage'
 
 type OllamaModelOption = {
   label: string

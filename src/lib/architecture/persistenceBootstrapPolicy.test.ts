@@ -142,9 +142,8 @@ const retiredPersistencePaths = [
 ] as const
 
 const backgroundPersistencePaths = [
-  'src/features/analytics/lib/loadAnalyticsRecords.ts',
-  'src/features/analytics/routes/AnalyticsRoute.tsx',
-  'src/features/analytics/routes/analyticsRoute.helpers.ts',
+  'src/app/composition/loadAnalyticsRecords.ts',
+  'src/app/composition/analyticsDrilldown.ts',
   'src/lib/background/ai-chat.ts',
   'src/lib/background/expired-tabs.ts',
   'src/lib/background/extension-actions.ts',
@@ -240,6 +239,19 @@ describe('IndexedDB-only PersistenceBootstrap architecture policy', () => {
     expect(dataPlane).not.toMatch(
       /legacyStorage|dataPlaneRouter|selectedIndexedDbGate|runIndexedDbSession/,
     )
+  })
+
+  it('keeps analytics presentation isolated from persistence and runtime adapters', () => {
+    for (const name of ['AnalyticsRoute.tsx', 'analyticsRoute.helpers.ts']) {
+      const source = executableSource(
+        readRepositoryFile(
+          `src/contexts/analytics/presentation/routes/${name}`,
+        ),
+      )
+      expect(source).not.toMatch(
+        /@\/(?:lib\/(?:browser|storage)|app\/composition|contexts\/saved-tabs)|PersistenceVersionedSavedTabsSnapshot/,
+      )
+    }
   })
 
   it('requires the operation gate at every IndexedDB data and backup boundary', () => {

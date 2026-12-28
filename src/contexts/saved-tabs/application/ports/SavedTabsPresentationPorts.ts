@@ -1,4 +1,5 @@
 import type { BrowserTabPort } from './BrowserTabPort'
+import type { BrowserWindowPort } from './BrowserWindowPort'
 import type { CategoryAssignmentPort } from './CategoryAssignmentPort'
 import type { MessagingPort } from './MessagingPort'
 import type { OpenSavedTabsPort } from './OpenSavedTabsPort'
@@ -11,6 +12,7 @@ export type SavedTabsPresentationPorts = {
   readonly openSavedTabsPort?: OpenSavedTabsPort
   readonly sortPreferencesPort?: SavedTabsSortPreferencesPort
   readonly searchHistoryPort?: SavedTabsSearchHistoryPort
+  readonly browserWindowPort?: BrowserWindowPort
   readonly browserTabPort: BrowserTabPort
   readonly categoryAssignmentPort: CategoryAssignmentPort
   readonly messagingPort: MessagingPort

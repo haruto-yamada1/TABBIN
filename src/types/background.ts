@@ -279,6 +279,17 @@ export type RunAiChatStreamPortMessage = {
   attachments?: AiChatAttachment[]
 }
 
+/**
+ * stream port の run 入力の実行時検証。正規化（history の走査）より前に
+ * 必須フィールドの欠落を検出し、例外ではなく error 応答へつなぐために使う。
+ */
+export const aiChatStreamRunMessageSchema = z.object({
+  attachments: z.array(aiChatAttachmentSchema).optional(),
+  history: z.array(aiChatHistoryMessageSchema),
+  prompt: z.string(),
+  type: z.literal('run'),
+})
+
 export type AiChatStreamStepMessage = {
   type: 'step'
   charts?: AiChartSpec[]

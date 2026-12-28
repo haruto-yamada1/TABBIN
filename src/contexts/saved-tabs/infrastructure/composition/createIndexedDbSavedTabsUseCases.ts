@@ -1,23 +1,26 @@
-import { createSavedTabsUseCases as createApplicationSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
+import {
+  createSavedTabsQueries,
+  createSavedTabsUseCases as createApplicationSavedTabsUseCases,
+} from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { UrlOpeningPostProcessingError } from '@/contexts/saved-tabs/application/errors/UrlOpeningPostProcessingError'
 import type { IndexedDbSavedTabsDataPlaneDeps } from '@/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { createPersistenceChangeStorageAdapter } from '@/contexts/saved-tabs/infrastructure/browser/PersistenceChangeStorageAdapter'
-import { createSystemIdGenerator } from '@/contexts/saved-tabs/infrastructure/browser/SystemIdGeneratorAdapter'
 import type { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
-import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { IndexedDbSavedTabsQueryAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbSavedTabsQueryAdapter'
-import { logger } from '@/lib/logging/logger'
 
 import { createIndexedDbSavedTabsExternalDeps } from './createIndexedDbSavedTabsExternalDeps'
 import type { CreateSavedTabsUseCasesDepsOptions } from './createIndexedDbSavedTabsExternalDeps'
-import { createNotifyingPersistenceV2UnitOfWork } from './createNotifyingPersistenceV2UnitOfWork'
+import { createSavedTabsWriter } from './createOwnedPersistence'
 import { IndexedDbSavedTabsSessionService } from './IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
-import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
+import {
+  createNativeSavedTabsPersistenceAdapters,
+  createNativeSavedTabsQueryAdapters,
+} from './NativeSavedTabsPersistenceAdapters'
 
 export type CreateIndexedDbSavedTabsUseCasesOptions = {
   readonly connectionManager: IndexedDbConnectionManager
@@ -41,14 +44,10 @@ export const createNativeIndexedDbSavedTabsRuntime = ({
   )
   const queryPort = new IndexedDbSavedTabsQueryAdapter(snapshotReader)
   const changePort = createBroadcastChannelPersistenceChangeAdapter()
-  const unitOfWorkPort = createNotifyingPersistenceV2UnitOfWork({
+  const unitOfWorkPort = createSavedTabsWriter(
+    { connectionManager, operationGate: gate },
     changePort,
-    idGenerator: createSystemIdGenerator(),
-    onNotificationFailure: (diagnostic) => {
-      logger.error('persistence_notification_failed_after_commit', diagnostic)
-    },
-    unitOfWork: new IndexedDbPersistenceUnitOfWork(connectionManager, gate),
-  })
+  )
   const deps: IndexedDbSavedTabsDataPlaneDeps = {
     ...createIndexedDbSavedTabsExternalDeps(
       createPersistenceChangeStorageAdapter(changePort),
@@ -106,39 +105,243 @@ export const createIndexedDbSavedTabsUseCases = (
       )
       return undo
     }
-  const sessionBacked = new Proxy(
-    {},
-    {
-      get: (_target, property): unknown => {
-        if (property === 'semanticSearch') {
-          return semanticSearch
-        }
-        if (property === 'openSavedUrl') {
-          return openSavedUrl
-        }
-        if (property === 'openAllSavedUrls') {
-          return openAllSavedUrls
-        }
-        if (property === 'moveUrlBetweenCustomProjects') {
-          return moveUrlBetweenCustomProjects
-        }
-        if (typeof property !== 'string') {
-          return undefined
-        }
-        return async (...args: readonly unknown[]): Promise<unknown> =>
-          runtime.session.run(async (state) => {
-            const useCases = createSessionUseCases(state)
-            const operation: unknown = Reflect.get(useCases, property)
-            if (typeof operation !== 'function') {
-              throw new TypeError(`Unknown Saved Tabs operation: ${property}`)
-            }
-            const invoked: unknown = Reflect.apply(operation, useCases, args)
-            const result = await Promise.resolve(invoked)
-            return result
-          })
-      },
-    },
-  )
-  // eslint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- dynamic dispatch covers the complete SavedTabsUseCases operation table
-  return sessionBacked as SavedTabsUseCases
+  // Query 専用ポートで読み取り操作を実行する。
+  const createSessionQueries = (state: IndexedDbSavedTabsMutableState) =>
+    createSavedTabsQueries(
+      createNativeSavedTabsQueryAdapters(
+        state,
+        runtime.deps.userSettingsRepository,
+      ),
+    )
+  // 明示的なoperation map。追加した必須use-caseの未配線は型検査で失敗する。
+  return {
+    ...(semanticSearch === undefined ? {} : { semanticSearch }),
+    openSavedUrl,
+    openAllSavedUrls,
+    moveUrlBetweenCustomProjects,
+    setSavedUrlFavorite: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).setSavedUrlFavorite(...args),
+      ),
+    deleteTabGroup: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteTabGroup(...args),
+      ),
+    deleteTabGroups: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteTabGroups(...args),
+      ),
+    prepareTabGroupDeletion: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).prepareTabGroupDeletion(...args),
+      ),
+    prepareTabGroupsDeletion: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).prepareTabGroupsDeletion(...args),
+      ),
+    deleteSavedUrl: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteSavedUrl(...args),
+      ),
+    deleteSavedUrls: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteSavedUrls(...args),
+      ),
+    deleteSelectedSavedUrls: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteSelectedSavedUrls(...args),
+      ),
+    restoreOpenedUrlsSnapshot: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).restoreOpenedUrlsSnapshot(...args),
+      ),
+    restoreOpenedUrlsSnapshotView: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).restoreOpenedUrlsSnapshotView(...args),
+      ),
+    syncCategoryAssignments: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).syncCategoryAssignments(...args),
+      ),
+    removeUnreferencedUrlRecords: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeUnreferencedUrlRecords(...args),
+      ),
+    removeUrlsFromCustomProjects: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeUrlsFromCustomProjects(...args),
+      ),
+    buildSavedTabsSnapshot: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).buildSavedTabsSnapshot(...args),
+      ),
+    reorderTabGroups: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).reorderTabGroups(...args),
+      ),
+    reorderParentCategories: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).reorderParentCategories(...args),
+      ),
+    removeSubCategoryFromTabGroups: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeSubCategoryFromTabGroups(...args),
+      ),
+    reorderTabGroupUrls: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).reorderTabGroupUrls(...args),
+      ),
+    loadTabGroupsWithUrls: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).loadTabGroupsWithUrls(...args),
+      ),
+    loadTabGroupUrls: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).loadTabGroupUrls(...args),
+      ),
+    findUrlRecordByUrl: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).findUrlRecordByUrl(...args),
+      ),
+    setCategoryKeywords: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).setCategoryKeywords(...args),
+      ),
+    renameParentCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).renameParentCategory(...args),
+      ),
+    addDomainToParentCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).addDomainToParentCategory(...args),
+      ),
+    removeDomainFromParentCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeDomainFromParentCategory(...args),
+      ),
+    moveDomainBetweenCategories: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).moveDomainBetweenCategories(...args),
+      ),
+    reorderDomainsInCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).reorderDomainsInCategory(...args),
+      ),
+    removeDomainsFromParentCategories: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeDomainsFromParentCategories(...args),
+      ),
+    createParentCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).createParentCategory(...args),
+      ),
+    deleteParentCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteParentCategory(...args),
+      ),
+    assignDomainToCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).assignDomainToCategory(...args),
+      ),
+    createCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).createCustomProject(...args),
+      ),
+    deleteCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteCustomProject(...args),
+      ),
+    updateCustomProjectName: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).updateCustomProjectName(...args),
+      ),
+    addUrlToCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).addUrlToCustomProject(...args),
+      ),
+    removeUrlFromCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeUrlFromCustomProject(...args),
+      ),
+    removeUrlsFromCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeUrlsFromCustomProject(...args),
+      ),
+    setCustomProjectUrlCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).setCustomProjectUrlCategory(...args),
+      ),
+    updateCustomProjectCategoryOrder: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).updateCustomProjectCategoryOrder(...args),
+      ),
+    reorderCustomProjectUrls: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).reorderCustomProjectUrls(...args),
+      ),
+    renameCustomProjectCategory: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).renameCustomProjectCategory(...args),
+      ),
+    updateCustomProjectKeywords: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).updateCustomProjectKeywords(...args),
+      ),
+    addCategoryToCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).addCategoryToCustomProject(...args),
+      ),
+    removeCategoryFromCustomProject: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).removeCategoryFromCustomProject(...args),
+      ),
+    getCustomProjects: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getCustomProjects(...args),
+      ),
+    getCustomProjectOrder: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getCustomProjectOrder(...args),
+      ),
+    getCustomProjectUndoSnapshot: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getCustomProjectUndoSnapshot(...args),
+      ),
+    getCustomProjectRaws: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getCustomProjectRaws(...args),
+      ),
+    saveCustomProjectOrder: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).saveCustomProjectOrder(...args),
+      ),
+    saveCustomProjects: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).saveCustomProjects(...args),
+      ),
+    restoreCustomProjectsSnapshot: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).restoreCustomProjectsSnapshot(...args),
+      ),
+    getProjectSearchUrls: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getProjectSearchUrls(...args),
+      ),
+    getProjectUrls: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getProjectUrls(...args),
+      ),
+    getSavedTabsPageData: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getSavedTabsPageData(...args),
+      ),
+    getSavedTabs: async (...args) =>
+      runtime.session.runQuery(async (state) =>
+        createSessionQueries(state).getSavedTabs(...args),
+      ),
+    repairTabGroupParentCategoryIds: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).repairTabGroupParentCategoryIds(...args),
+      ),
+  }
 }

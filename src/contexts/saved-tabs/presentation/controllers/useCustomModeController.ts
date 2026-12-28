@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import type { CustomModeViewModel } from '@/contexts/saved-tabs/presentation/view-models/CustomModeViewModel'
@@ -14,7 +14,10 @@ import type { UseSavedTabsControllerReturn } from './useSavedTabsController'
  * Custom モード固有の state / handler を組み立てる。
  */
 export type UseCustomModeControllerInput = {
-  readonly controller: UseSavedTabsControllerReturn
+  readonly controller: Pick<
+    UseSavedTabsControllerReturn,
+    'openUrl' | 'viewModel' | 'refresh'
+  >
   readonly initialCustomProjects?: readonly CustomProject[]
 }
 
@@ -58,7 +61,7 @@ export const useCustomModeController = (
   const { controller, initialCustomProjects } = input
   const {
     viewModel: parentViewModel,
-    openSavedUrl,
+    openUrl,
     refresh: parentRefresh,
   } = controller
 
@@ -112,25 +115,6 @@ export const useCustomModeController = (
       projectsForView,
       searchQuery,
     ],
-  )
-
-  const openUrl = useCallback(
-    async (url: string) => {
-      const { record } = await controller.useCases.findUrlRecordByUrl({ url })
-      if (!record) {
-        await controller.deps.browserTabPort.open({ url })
-        return
-      }
-      await openSavedUrl({
-        origin: 'click',
-        settings: {
-          removeTabAfterExternalDrop: false,
-          removeTabAfterOpen: false,
-        },
-        urlRecordId: record.id,
-      })
-    },
-    [controller.deps.browserTabPort, controller.useCases, openSavedUrl],
   )
 
   return {

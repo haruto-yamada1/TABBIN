@@ -257,18 +257,15 @@ describe('architecture exception baseline (issue #1192)', () => {
     }
   })
 
+  it('prevents reintroducing resolved migration exceptions', () => {
+    expect(ARCHITECTURE_EXCEPTION_BASELINE).toHaveLength(0)
+  })
+
   it('has no duplicate or expired entries', () => {
     const keys = ARCHITECTURE_EXCEPTION_BASELINE.map(
       (entry) => `${entry.rule}|${entry.from}|${entry.to}`,
     )
     expect(new Set(keys).size).toBe(keys.length)
-    // Academy 移行前の1辺のみ。解消済みの4辺の再追加は認めない。
-    const approved = new Set([
-      'src/features/academy/application/lib/domainPracticeAssessment.test.ts -> src/app/composition/createPracticeComposition.ts',
-    ])
-    for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
-      expect(approved.delete(`${entry.from} -> ${entry.to}`)).toBe(true)
-    }
 
     const today = new Date().toISOString().slice(0, 10)
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {

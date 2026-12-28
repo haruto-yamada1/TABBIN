@@ -55,6 +55,7 @@ export const createSavedTabsPresentationComposition = (
       sortPreferencesPort: createChromeSavedTabsSortPreferences(),
       searchHistoryPort: createChromeSavedTabsSearchHistory(),
       browserTabPort: native.deps.browserTabPort,
+      browserWindowPort: native.deps.browserWindowPort,
       messagingPort: native.deps.messagingPort,
       storageChangePort: native.deps.storageChangePort,
       categoryAssignmentPort: {
@@ -65,12 +66,12 @@ export const createSavedTabsPresentationComposition = (
               native.deps,
             ).saveParentCategories(categories)
           }),
-        saveTabGroups: async (tabGroups) =>
+        saveTabGroups: async (tabGroups, expectedGroup) =>
           native.session.run(async (state) => {
             await createNativeCategoryAssignmentPort(
               state,
               native.deps,
-            ).saveTabGroups(tabGroups)
+            ).saveTabGroups(tabGroups, expectedGroup)
           }),
       },
     },

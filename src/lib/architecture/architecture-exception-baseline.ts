@@ -33,16 +33,4 @@ export type ArchitectureExceptionBaselineEntry = {
 
 /** 移行例外の一覧。解消した辺の entry は削除すること（残すと失敗する）。 */
 export const ARCHITECTURE_EXCEPTION_BASELINE: readonly ArchitectureExceptionBaselineEntry[] =
-  [
-    {
-      rule: 'no-inner-layer-to-composition-or-entrypoints',
-      from: 'src/features/academy/application/lib/domainPracticeAssessment.test.ts',
-      to: 'src/app/composition/createPracticeComposition.ts',
-      reason:
-        'Academy の統合テストが本番 practice composition の配線と committed memory state の評価を検証するため',
-      owner: 'academy',
-      expires: '2027-03-31',
-      issue: 1195,
-      kind: 'from-exclusion',
-    },
-  ]
+  []

@@ -10,10 +10,10 @@ import {
   ACADEMY_COURSES,
   ACADEMY_LESSONS,
   ACADEMY_MESSAGES,
+  getAcademyGuide,
   validateCatalog,
-} from '@/features/academy/domain/academyCatalog'
-import type { Course, Lesson } from '@/features/academy/domain/academySchemas'
-import { getAcademyGuide } from '@/features/academy/presentation/academyLessonGuide'
+} from '@/contexts/academy/public-api'
+import type { Course, Lesson } from '@/contexts/academy/public-api'
 
 import { captionsVtt } from './pipeline/artifacts'
 import { parseScenario } from './pipeline/scenario'
@@ -213,7 +213,7 @@ export const verifyAcademyQuality = ({
   const guide = readFileSync(
     path.join(
       root,
-      'src/features/academy/presentation/useScreenGuideController.ts',
+      'src/contexts/academy/presentation/useScreenGuideController.ts',
     ),
     'utf8',
   )

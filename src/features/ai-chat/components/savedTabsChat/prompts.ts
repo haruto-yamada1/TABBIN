@@ -1,8 +1,8 @@
+import type { AiSystemPromptPreset } from '@/contexts/settings/public-api'
 import {
   MAX_AI_SYSTEM_PROMPT_NAME_LENGTH,
   MAX_AI_SYSTEM_PROMPT_PRESETS,
 } from '@/features/ai-chat/lib/systemPromptPresets'
-import type { AiSystemPromptPreset } from '@/types/storage'
 
 import type { TranslateFn } from './messages'
 

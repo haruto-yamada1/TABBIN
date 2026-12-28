@@ -6,6 +6,7 @@ import {
   useMemo,
   useReducer,
 } from 'react'
+import { z } from 'zod'
 
 import { colorOptions } from '@/constants/colorOptions'
 import { toFontScaleValue } from '@/constants/fontSize'
@@ -15,10 +16,11 @@ import {
   getChromeStorageOnChanged,
   warnMissingChromeStorage,
 } from '@/lib/browser/chrome-storage'
-import type { UserSettings } from '@/types/storage'
 
-const isPartialUserSettings = (v: unknown): v is Partial<UserSettings> =>
-  typeof v === 'object' && v !== null
+const themeSettingsSchema = z.object({
+  colors: z.record(z.string(), z.string()).optional(),
+  fontSizePercent: z.number().optional(),
+})
 
 type Theme = 'dark' | 'light' | 'system' | 'user'
 
@@ -48,9 +50,10 @@ const clearUserThemeColors = (root: HTMLElement) => {
 
 const applyUserSettingsToRoot = (
   root: HTMLElement,
-  userSettings?: Partial<UserSettings>,
+  value?: unknown,
   shouldApplyColors = false,
 ) => {
+  const { data: userSettings } = themeSettingsSchema.safeParse(value)
   root.style.setProperty(
     '--app-font-scale',
     toFontScaleValue(userSettings?.fontSizePercent),
@@ -147,7 +150,7 @@ export const ThemeProvider = ({
       }
       storageLocal
         .get('userSettings')
-        .then((result: { userSettings?: UserSettings }) => {
+        .then((result) => {
           applyUserSettingsToRoot(root, result.userSettings, true)
         })
         .catch(() => {})
@@ -163,7 +166,7 @@ export const ThemeProvider = ({
     }
     storageLocal
       .get('userSettings')
-      .then((result: { userSettings?: UserSettings }) => {
+      .then((result) => {
         applyUserSettingsToRoot(root, result.userSettings)
       })
       .catch(() => {})
@@ -181,11 +184,8 @@ export const ThemeProvider = ({
         Object.hasOwn(changes, 'userSettings') &&
         settingsChange
       ) {
-        const updated = isPartialUserSettings(settingsChange.newValue)
-          ? settingsChange.newValue
-          : undefined
         const root = window.document.documentElement
-        applyUserSettingsToRoot(root, updated, theme === 'user')
+        applyUserSettingsToRoot(root, settingsChange.newValue, theme === 'user')
       }
     }
     const storageOnChanged = getChromeStorageOnChanged()

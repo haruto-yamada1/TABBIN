@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser'
 
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
 import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { defaultReviewReminderSettings } from '@/features/review-reminders/lib/reviewReminderSettings'
 import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
 import { requireUserSettings } from '@/lib/storage/settings'
@@ -11,7 +12,6 @@ import {
   createMembershipFixture,
   createUrlFixture,
 } from '@/test/fixtures/persistenceBrowserFixtures'
-import type { UserSettings } from '@/types/storage'
 
 const EXPIRATION_ALARM = 'checkExpiredTabs'
 const SENTINEL_ALARM = 'firefox-expiration-smoke-sentinel'

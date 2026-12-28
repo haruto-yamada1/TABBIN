@@ -1,3 +1,16 @@
+import {
+  BackupMapper,
+  createImportBackupV2UseCase,
+  createPreImportRecoverySnapshotService,
+} from '@/contexts/backup/public-api'
+import type {
+  BackupImportCurrent,
+  ImportBackupV2UseCase,
+  ImportBackupV2UseCaseDeps,
+  PreImportRecoverySnapshotServiceDeps,
+  RecoverySnapshotRestoreResult,
+  RecoverySnapshotService,
+} from '@/contexts/backup/public-api'
 import type {
   PersistenceBootstrapPort,
   PersistenceOperationGatePort,
@@ -16,21 +29,7 @@ import type {
   PersistenceChangePort,
   PersistenceRecoverySnapshotRepositoryPort,
   PersistenceRecoverySnapshotSummary,
-  PersistenceV2ReplacementPort,
 } from '@/contexts/saved-tabs/public-api'
-import { BackupMapper } from '@/features/options/lib/import-export/v2/BackupMapper'
-import type { BackupImportCurrent } from '@/features/options/lib/import-export/v2/BackupV2ImportDiff'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import type {
-  ImportBackupV2UseCase,
-  ImportBackupV2UseCaseDeps,
-} from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
-import { createPreImportRecoverySnapshotService } from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
-import type {
-  PreImportRecoverySnapshotServiceDeps,
-  RecoverySnapshotRestoreResult,
-  RecoverySnapshotService,
-} from '@/features/options/lib/import-export/v2/PreImportRecoverySnapshotService'
 import type { PersistenceStorageEstimatePort } from '@/lib/persistence/capacity'
 import {
   normalizeUserSettingsForStorage,
@@ -66,7 +65,7 @@ export type OptionsBackupRecoveryRuntimeDeps = {
   readonly createReplacement: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,
-  ) => PersistenceV2ReplacementPort
+  ) => ImportBackupV2UseCaseDeps['replacement']
   readonly createSnapshotReader: (
     connectionManager: IndexedDbConnectionManager,
     operationGate: PersistenceOperationGatePort,

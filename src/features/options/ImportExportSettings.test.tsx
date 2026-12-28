@@ -11,8 +11,9 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { inspectBackupV2 } from '@/contexts/backup/public-api'
+
 import { ImportExportSettings } from './ImportExportSettings'
-import { inspectBackupV2 } from './lib/import-export/v2/BackupV2Inspector'
 import backupFixture from './lib/import-export/v2/fixtures/backup-v2-current.json'
 
 const current = { data: inspectBackupV2(backupFixture).data, revision: 1 }

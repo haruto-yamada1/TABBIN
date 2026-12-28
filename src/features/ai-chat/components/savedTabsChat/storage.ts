@@ -1,3 +1,4 @@
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { normalizeAiSystemPromptSettings } from '@/features/ai-chat/lib/systemPromptPresets'
 import type { AiChatHistoryItem } from '@/features/ai-chat/types'
 import {
@@ -6,7 +7,6 @@ import {
 } from '@/lib/storage/local-storage-adapter'
 import { defaultSettings, getUserSettings } from '@/lib/storage/settings'
 import type { AiChatToolTrace, OllamaErrorDetails } from '@/types/background'
-import type { UserSettings } from '@/types/storage'
 
 import type { ChatMessage } from './messages'
 

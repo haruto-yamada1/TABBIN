@@ -61,24 +61,9 @@ import type { UpdateCustomProjectCategoryOrderUseCase } from './use-cases/Update
 import type { UpdateCustomProjectKeywordsUseCase } from './use-cases/UpdateCustomProjectKeywordsUseCase'
 import type { UpdateCustomProjectNameUseCase } from './use-cases/UpdateCustomProjectNameUseCase'
 
-/**
- * `saved-tabs` の優先 use-case を 1 つに束ねたバンドル interface。
- *
- * presentation / composition 層はこの interface 越しに use-case を受け取り、
- * UI からは個別関数を呼び出す。`domain` 層・`application` 層には
- * React / chrome.* / storage への直接依存を持ち込まない方針のため、
- * この interface も pure な関数シグネチャだけを公開する。
- *
- * バンドル化することで:
- * - composition root からの取得窓口を 1 つに絞り、
- *   個別 use-case を presentation 各所から個別 import する散らかりを防ぐ。
- * - presentation hook の dependency array に use-case オブジェクトを 1 個
- *   渡せば済む形にして、テスト時の差し替えを簡単にする。
- * - 新しい use-case を追加するときに presentation 側の import 修正を
- *   最小化（必要なら interface に追加するだけ）する。
- *
- * 実装は `src/contexts/saved-tabs/infrastructure/composition/createSavedTabsUseCases.ts`
- * および `src/app/composition/createSavedTabsUseCases.ts` が提供する。
+/** Application の全操作を網羅する配線用の契約。
+ * UI には呼び出し元ごとに必要な操作を選び、オブジェクトも分けて注入する。
+ * 実行方法と問い合わせの分類は SavedTabsOperationPolicy が検証する。
  */
 export type SavedTabsUseCases = {
   readonly semanticSearch?: SemanticSearchService
@@ -296,3 +281,108 @@ export type SavedTabsUseCases = {
    */
   readonly repairTabGroupParentCategoryIds: RepairTabGroupParentCategoryIdsUseCase
 }
+
+/** 読み取り操作は mutation capability と区別して注入する。 */
+export type SavedTabsQueryCapability = Pick<
+  SavedTabsUseCases,
+  | 'buildSavedTabsSnapshot'
+  | 'findUrlRecordByUrl'
+  | 'getProjectSearchUrls'
+  | 'getProjectUrls'
+  | 'getCustomProjects'
+  | 'getCustomProjectOrder'
+  | 'getCustomProjectUndoSnapshot'
+  | 'getCustomProjectRaws'
+  | 'getSavedTabsPageData'
+  | 'getSavedTabs'
+  | 'loadTabGroupUrls'
+  | 'loadTabGroupsWithUrls'
+>
+
+/** カテゴリ操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsCategoryCapability = Pick<
+  SavedTabsUseCases,
+  | 'addDomainToParentCategory'
+  | 'assignDomainToCategory'
+  | 'createParentCategory'
+  | 'deleteParentCategory'
+  | 'moveDomainBetweenCategories'
+  | 'removeDomainFromParentCategory'
+  | 'removeDomainsFromParentCategories'
+  | 'removeSubCategoryFromTabGroups'
+  | 'renameParentCategory'
+  | 'reorderDomainsInCategory'
+  | 'reorderParentCategories'
+  | 'setCategoryKeywords'
+  | 'syncCategoryAssignments'
+>
+
+/** プロジェクト操作だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsProjectCapability = Pick<
+  SavedTabsUseCases,
+  | 'addCategoryToCustomProject'
+  | 'addUrlToCustomProject'
+  | 'createCustomProject'
+  | 'deleteCustomProject'
+  | 'getCustomProjectOrder'
+  | 'getCustomProjectRaws'
+  | 'getCustomProjectUndoSnapshot'
+  | 'getCustomProjects'
+  | 'getProjectSearchUrls'
+  | 'getProjectUrls'
+  | 'moveUrlBetweenCustomProjects'
+  | 'removeCategoryFromCustomProject'
+  | 'removeUrlFromCustomProject'
+  | 'removeUrlsFromCustomProject'
+  | 'renameCustomProjectCategory'
+  | 'reorderCustomProjectUrls'
+  | 'restoreCustomProjectsSnapshot'
+  | 'saveCustomProjectOrder'
+  | 'saveCustomProjects'
+  | 'setCustomProjectUrlCategory'
+  | 'updateCustomProjectCategoryOrder'
+  | 'updateCustomProjectKeywords'
+  | 'updateCustomProjectName'
+>
+
+/** 保存 URL の開閉と復元だけを必要とする consumer へ渡す capability。 */
+export type SavedTabsOpeningCapability = Pick<
+  SavedTabsUseCases,
+  | 'openAllSavedUrls'
+  | 'openSavedUrl'
+  | 'restoreOpenedUrlsSnapshot'
+  | 'restoreOpenedUrlsSnapshotView'
+>
+
+/**
+ * 検索 capability。`semanticSearch` は optional feature として明示し、
+ * 未提供時は呼び出し側が可用性を判定する。
+ */
+export type SavedTabsSearchCapability = Pick<
+  SavedTabsUseCases,
+  'getProjectSearchUrls'
+> & {
+  readonly semanticSearch?: SavedTabsUseCases['semanticSearch']
+}
+
+export type OpeningActions = Pick<
+  SavedTabsOpeningCapability,
+  'openSavedUrl' | 'openAllSavedUrls' | 'restoreOpenedUrlsSnapshotView'
+> &
+  Pick<
+    SavedTabsQueryCapability,
+    'buildSavedTabsSnapshot' | 'findUrlRecordByUrl'
+  >
+
+/** A structural Pick alone still exposes the original object at runtime. */
+export const selectSavedTabsActions = (useCases: SavedTabsUseCases) => ({
+  categorySync: { syncCategoryAssignments: useCases.syncCategoryAssignments },
+  opening: {
+    buildSavedTabsSnapshot: useCases.buildSavedTabsSnapshot,
+    findUrlRecordByUrl: useCases.findUrlRecordByUrl,
+    openSavedUrl: useCases.openSavedUrl,
+    openAllSavedUrls: useCases.openAllSavedUrls,
+    restoreOpenedUrlsSnapshotView: useCases.restoreOpenedUrlsSnapshotView,
+  } satisfies OpeningActions,
+  projectSearch: { getProjectSearchUrls: useCases.getProjectSearchUrls },
+})

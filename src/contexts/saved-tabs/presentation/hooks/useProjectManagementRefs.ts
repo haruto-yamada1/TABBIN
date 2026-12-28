@@ -8,6 +8,7 @@ import { useRef } from 'react'
 import type { GetCustomProjectOrderQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectOrderQuery'
 import type { GetCustomProjectRawsQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectRawsQuery'
 import type { GetCustomProjectUndoSnapshotQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
+import type { SavedTabsProjectCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type { AddCategoryToCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/AddCategoryToCustomProjectUseCase'
 import type { AddUrlToCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/AddUrlToCustomProjectUseCase'
 import type { CreateCustomProjectUseCase } from '@/contexts/saved-tabs/application/use-cases/CreateCustomProjectUseCase'
@@ -79,27 +80,49 @@ type ProjectManagementRefs = {
   }
 }
 
-// eslint-disable-next-line eslint/max-params -- composition root bundles 18 deps
-const useProjectManagementRefs = (
-  getCustomProjectOrderQuery: GetCustomProjectOrderQuery,
-  getCustomProjectUndoSnapshotQuery: GetCustomProjectUndoSnapshotQuery,
-  getCustomProjectRawsQuery: GetCustomProjectRawsQuery,
-  createCustomProjectUseCase: CreateCustomProjectUseCase,
-  deleteCustomProjectUseCase: DeleteCustomProjectUseCase,
-  updateCustomProjectNameUseCase: UpdateCustomProjectNameUseCase,
-  saveCustomProjectOrderUseCase: SaveCustomProjectOrderUseCase,
-  restoreCustomProjectsSnapshotUseCase: RestoreCustomProjectsSnapshotUseCase,
-  addUrlToCustomProjectUseCase: AddUrlToCustomProjectUseCase,
-  removeUrlFromCustomProjectUseCase: RemoveUrlFromCustomProjectUseCase,
-  removeUrlsFromCustomProjectUseCase: RemoveUrlsFromCustomProjectUseCase,
-  setCustomProjectUrlCategoryUseCase: SetCustomProjectUrlCategoryUseCase,
-  updateCustomProjectCategoryOrderUseCase: UpdateCustomProjectCategoryOrderUseCase,
-  reorderCustomProjectUrlsUseCase: ReorderCustomProjectUrlsUseCase,
-  renameCustomProjectCategoryUseCase: RenameCustomProjectCategoryUseCase,
-  updateCustomProjectKeywordsUseCase: UpdateCustomProjectKeywordsUseCase,
-  addCategoryToCustomProjectUseCase: AddCategoryToCustomProjectUseCase,
-  removeCategoryFromCustomProjectUseCase: RemoveCategoryFromCustomProjectUseCase,
-) => {
+/** refs が保持する 18 operation はプロジェクト capability の部分集合。 */
+type ProjectManagementRefsDeps = Pick<
+  SavedTabsProjectCapability,
+  | 'addCategoryToCustomProject'
+  | 'addUrlToCustomProject'
+  | 'createCustomProject'
+  | 'deleteCustomProject'
+  | 'getCustomProjectOrder'
+  | 'getCustomProjectRaws'
+  | 'getCustomProjectUndoSnapshot'
+  | 'removeCategoryFromCustomProject'
+  | 'removeUrlFromCustomProject'
+  | 'removeUrlsFromCustomProject'
+  | 'renameCustomProjectCategory'
+  | 'reorderCustomProjectUrls'
+  | 'restoreCustomProjectsSnapshot'
+  | 'saveCustomProjectOrder'
+  | 'setCustomProjectUrlCategory'
+  | 'updateCustomProjectCategoryOrder'
+  | 'updateCustomProjectKeywords'
+  | 'updateCustomProjectName'
+>
+
+const useProjectManagementRefs = ({
+  getCustomProjectOrder: getCustomProjectOrderQuery,
+  getCustomProjectUndoSnapshot: getCustomProjectUndoSnapshotQuery,
+  getCustomProjectRaws: getCustomProjectRawsQuery,
+  createCustomProject: createCustomProjectUseCase,
+  deleteCustomProject: deleteCustomProjectUseCase,
+  updateCustomProjectName: updateCustomProjectNameUseCase,
+  saveCustomProjectOrder: saveCustomProjectOrderUseCase,
+  restoreCustomProjectsSnapshot: restoreCustomProjectsSnapshotUseCase,
+  addUrlToCustomProject: addUrlToCustomProjectUseCase,
+  removeUrlFromCustomProject: removeUrlFromCustomProjectUseCase,
+  removeUrlsFromCustomProject: removeUrlsFromCustomProjectUseCase,
+  setCustomProjectUrlCategory: setCustomProjectUrlCategoryUseCase,
+  updateCustomProjectCategoryOrder: updateCustomProjectCategoryOrderUseCase,
+  reorderCustomProjectUrls: reorderCustomProjectUrlsUseCase,
+  renameCustomProjectCategory: renameCustomProjectCategoryUseCase,
+  updateCustomProjectKeywords: updateCustomProjectKeywordsUseCase,
+  addCategoryToCustomProject: addCategoryToCustomProjectUseCase,
+  removeCategoryFromCustomProject: removeCategoryFromCustomProjectUseCase,
+}: ProjectManagementRefsDeps) => {
   const getCustomProjectOrderQueryRef = useRef(getCustomProjectOrderQuery)
   const getCustomProjectUndoSnapshotQueryRef = useRef(
     getCustomProjectUndoSnapshotQuery,

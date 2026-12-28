@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AnalyticsQuery } from '@/features/analytics/lib/analytics'
-import { normalizeAnalyticsQuery } from '@/features/analytics/lib/analytics'
+import type {
+  AnalyticsQuery,
+  AnalyticsViewsDataPlane,
+} from '@/contexts/analytics/public-api'
+import { normalizeAnalyticsQuery } from '@/contexts/analytics/public-api'
 
 import {
   createSavedAnalyticsView,
@@ -17,9 +20,20 @@ const storageMocks = vi.hoisted(() => {
       const value = state.savedAnalyticsViews
       return Array.isArray(value) ? value : []
     }),
-    replaceValues: vi.fn(async (values: readonly unknown[]) => {
-      state.savedAnalyticsViews = [...values]
-    }),
+    changeValues: vi.fn<AnalyticsViewsDataPlane['changeValues']>(
+      async ({ put = [], delete: ids = [] }) => {
+        const current = state.savedAnalyticsViews
+        const retained = Array.isArray(current)
+          ? current.filter((value: unknown) => {
+              if (!value || typeof value !== 'object' || !('id' in value)) {
+                return false
+              }
+              return typeof value.id === 'string' && !ids.includes(value.id)
+            })
+          : []
+        state.savedAnalyticsViews = [...retained, ...put]
+      },
+    ),
   }
 
   return {
@@ -178,7 +192,7 @@ describe('analytics storage', () => {
     storageMocks.dataPlane.readValues.mockRejectedValueOnce(failure)
     await expect(loadSavedAnalyticsViews()).rejects.toBe(failure)
 
-    storageMocks.dataPlane.replaceValues.mockRejectedValueOnce(failure)
+    storageMocks.dataPlane.changeValues.mockRejectedValueOnce(failure)
     await expect(saveSavedAnalyticsViews([])).rejects.toBe(failure)
   })
 
@@ -238,13 +252,16 @@ describe('analytics storage', () => {
     ]
 
     await deleteSavedAnalyticsView('view-1')
+    expect(storageMocks.dataPlane.changeValues).toHaveBeenCalledWith({
+      delete: ['view-1'],
+    })
 
     expect(storageMocks.state.savedAnalyticsViews).toStrictEqual([
       {
         createdAt: 3,
         id: 'view-2',
         name: 'Mode Comparison',
-        query: normalizeAnalyticsQuery(baseQuery),
+        query: baseQuery,
         updatedAt: 4,
       },
     ])

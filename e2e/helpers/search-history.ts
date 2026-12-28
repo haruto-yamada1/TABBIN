@@ -51,41 +51,44 @@ export const createSearchHistoryFixture = () => {
 const expectSuggestionsAboveStickyHeaders = async (
   panel: Locator,
 ): Promise<void> => {
-  const state = await panel.evaluate((element) => {
-    const panelRect = element.getBoundingClientRect()
-    const stickyHeaders = Array.from(
-      document.querySelectorAll<HTMLElement>('.sticky'),
-    )
-    const stickyZIndexes = stickyHeaders
-      .map((header) => Number(getComputedStyle(header).zIndex))
-      .filter((zIndex) => Number.isFinite(zIndex))
-    let coveredByStickyHeader = false
-    for (const header of stickyHeaders) {
-      const rect = header.getBoundingClientRect()
-      const left = Math.max(panelRect.left, rect.left)
-      const right = Math.min(panelRect.right, rect.right)
-      const top = Math.max(panelRect.top, rect.top)
-      const bottom = Math.min(panelRect.bottom, rect.bottom)
-      if (right <= left || bottom <= top) {
-        continue
-      }
-      const topmost = document.elementFromPoint(
-        (left + right) / 2,
-        (top + bottom) / 2,
-      )
-      if (topmost !== null && !element.contains(topmost)) {
-        coveredByStickyHeader = true
-        break
-      }
-    }
-    return {
-      panelZIndex: Number(getComputedStyle(element).zIndex),
-      maxStickyZIndex: Math.max(0, ...stickyZIndexes),
-      coveredByStickyHeader,
-    }
-  })
+  const state = await panel.evaluate(readHistoryLayout)
+
   expect(state.panelZIndex).toBeGreaterThan(state.maxStickyZIndex)
   expect(state.coveredByStickyHeader).toBe(false)
+}
+
+export const readHistoryLayout = (element: Element) => {
+  const panelRect = element.getBoundingClientRect()
+  const stickyHeaders = Array.from(
+    document.querySelectorAll<HTMLElement>('.sticky'),
+  )
+  const stickyZIndexes = stickyHeaders
+    .map((header) => Number(getComputedStyle(header).zIndex))
+    .filter((zIndex) => Number.isFinite(zIndex))
+  let coveredByStickyHeader = false
+  for (const header of stickyHeaders) {
+    const rect = header.getBoundingClientRect()
+    const left = Math.max(panelRect.left, rect.left)
+    const right = Math.min(panelRect.right, rect.right)
+    const top = Math.max(panelRect.top, rect.top)
+    const bottom = Math.min(panelRect.bottom, rect.bottom)
+    if (right <= left || bottom <= top) {
+      continue
+    }
+    const topmost = document.elementFromPoint(
+      (left + right) / 2,
+      (top + bottom) / 2,
+    )
+    if (topmost !== null && !element.contains(topmost)) {
+      coveredByStickyHeader = true
+      break
+    }
+  }
+  return {
+    panelZIndex: Number(getComputedStyle(element).zIndex),
+    maxStickyZIndex: Math.max(0, ...stickyZIndexes),
+    coveredByStickyHeader,
+  }
 }
 
 export const verifySearchHistory = async (

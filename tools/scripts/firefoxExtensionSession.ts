@@ -24,6 +24,7 @@ const ADDON_ID = 'tabbin@local'
 const COMMAND_TIMEOUT_MS = 30_000
 
 export type FirefoxExtensionSession = {
+  readonly downloads: string
   readonly version: string
   readonly origin: string
   readonly navigate: (relative: string) => Promise<void>
@@ -120,6 +121,7 @@ const readParsedJavaScript = async (
 const archiveAddon = async (
   directory: string,
   root: string,
+  appProbe?: () => void,
 ): Promise<string> => {
   const addon = path.join(root, 'addon')
   await cp(directory, addon, { recursive: true })
@@ -155,6 +157,24 @@ const archiveAddon = async (
         throw new Error(`Unexpected Firefox artifact entry: ${name}`)
       }
     }
+  }
+  // Equivalent to addInitScript for native Firefox. Only the disposable
+  // archive gets this local script, before any application subscriptions.
+  if (appProbe) {
+    const documentPath = path.join(addon, 'app.html')
+    const html = await readFile(documentPath, 'utf8')
+    if (!html.includes('<head>')) {
+      throw new Error('Missing Firefox app document head')
+    }
+    await writeFile(
+      path.join(addon, 'smoke-init.js'),
+      `if (location.hash.startsWith('#/saved-tabs')) { (${appProbe.toString()})() }`,
+      { flag: 'wx' },
+    )
+    await writeFile(
+      documentPath,
+      html.replace('<head>', '<head><script src="./smoke-init.js"></script>'),
+    )
   }
   await collect()
   const archive = path.join(root, 'extension.xpi')
@@ -200,6 +220,7 @@ const driverAddress = async (driver: ChildProcess): Promise<string> =>
 export const withFirefoxExtension = async <T>(
   directory: string,
   run: (session: FirefoxExtensionSession) => Promise<T>,
+  appProbe?: () => void,
 ): Promise<T> => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'tabbin-entry-load-'))
   let driver: ChildProcess | undefined
@@ -232,12 +253,15 @@ export const withFirefoxExtension = async <T>(
   try {
     if (process.platform === 'darwin') {
       await Promise.all(
-        ['Library/Application Support', 'Downloads'].map(async (directory) =>
-          mkdir(path.join(root, directory), { recursive: true }),
+        ['Library/Application Support', 'Documents', 'Downloads'].map(
+          async (directory) =>
+            mkdir(path.join(root, directory), { recursive: true }),
         ),
       )
     }
-    const archive = await archiveAddon(directory, root)
+    const downloads = path.join(root, 'Downloads')
+    await mkdir(downloads, { recursive: true })
+    const archive = await archiveAddon(directory, root, appProbe)
     const profile = path.join(root, 'profile')
     await mkdir(profile)
     const uuid = randomUUID()
@@ -264,6 +288,10 @@ export const withFirefoxExtension = async <T>(
               process.env.FIREFOX_EXECUTABLE_PATH ?? firefox.executablePath(),
             args: ['-headless', '-profile', profile],
             prefs: {
+              'browser.download.folderList': 2,
+              'browser.download.dir': downloads,
+              'browser.download.useDownloadDir': true,
+              'browser.helperApps.neverAsk.saveToDisk': 'application/json',
               'extensions.webextensions.uuids': JSON.stringify({
                 [ADDON_ID]: uuid,
               }),
@@ -302,6 +330,7 @@ export const withFirefoxExtension = async <T>(
     completion = {
       value: await run({
         origin,
+        downloads,
         version: browserVersion(created.capabilities),
         evaluate,
         webdriver: async (route, body, method) =>

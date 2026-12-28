@@ -113,7 +113,7 @@ Largest current candidates:
 - `src/features/options/lib/import-export.test.ts`
 - `src/contexts/saved-tabs/presentation/app/SavedTabsApp.test.tsx`
 - `src/lib/storage/projects.test.ts`
-- `src/features/analytics/routes/AnalyticsRoute.test.tsx`
+- `src/app/composition/AnalyticsRoute.test.tsx`
 - `src/features/ai-chat/components/SavedTabsChatWidget.test.tsx`
 - `src/contexts/saved-tabs/presentation/hooks/useProjectManagement.test.tsx`
 - `src/lib/background/ai-chat.test.ts`

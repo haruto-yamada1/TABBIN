@@ -34,12 +34,20 @@ const firstUrl = 'https://open-tabs.example.test/article'
 const secondUrl = 'https://open-tabs.example.test/other'
 const hashUrl = `${firstUrl}#section`
 
-const createOpenTabsFixture = () => {
+export const createOpenTabsFixture = (
+  origin = 'https://open-tabs.example.test',
+) => {
+  const article = `${origin}/article`
   const now = Date.now()
   const urls = [
-    createUrlFixture('open-first', firstUrl, 'Saved article', now),
-    createUrlFixture('open-second', secondUrl, 'Other saved article', now),
-    createUrlFixture('open-hash', hashUrl, 'Article section', now),
+    createUrlFixture('open-first', article, 'Saved article', now),
+    createUrlFixture(
+      'open-second',
+      `${origin}/other`,
+      'Other saved article',
+      now,
+    ),
+    createUrlFixture('open-hash', `${article}#section`, 'Article section', now),
   ]
   return {
     storage: createBaseSeed({
@@ -54,7 +62,7 @@ const createOpenTabsFixture = () => {
       collections: [
         createDomainCollectionFixture(
           'open-domain',
-          'open-tabs.example.test',
+          new URL(origin).hostname,
           now,
         ),
         createCustomCollectionFixture('open-project', 'Reading queue', now),
@@ -302,6 +310,32 @@ export const verifyOpenTabsBulkDelete = async ({
   await otherTab.close()
 }
 
+export const trackOpenTabQueries = () => {
+  window.__openTabsQueryCount = 0
+  const browserApi: unknown = Reflect.get(globalThis, 'browser')
+  const api = browserApi ?? chrome
+  if (typeof api !== 'object' || !('tabs' in api)) {
+    return
+  }
+  const tabs: unknown = api.tabs
+  if (
+    typeof tabs !== 'object' ||
+    tabs === null ||
+    !('query' in tabs) ||
+    typeof tabs.query !== 'function'
+  ) {
+    return
+  }
+  const query = tabs.query
+  Object.defineProperty(tabs, 'query', {
+    value: (...args: unknown[]) => {
+      window.__openTabsQueryCount += 1
+      const result: unknown = Reflect.apply(query, tabs, args)
+      return result
+    },
+  })
+}
+
 export const verifyOpenTabs = async ({
   page,
   context,
@@ -319,31 +353,7 @@ export const verifyOpenTabs = async ({
   await page.goto(`${appUrl}#/options`)
   await seedSavedTabsFixture(page, createOpenTabsFixture())
   const persistenceBefore = await readPersistenceV2SavedTabsSnapshot(page)
-  await page.addInitScript(() => {
-    window.__openTabsQueryCount = 0
-    const browserApi: unknown = Reflect.get(globalThis, 'browser')
-    const api = browserApi ?? chrome
-    if (typeof api !== 'object' || !('tabs' in api)) {
-      return
-    }
-    const tabs: unknown = api.tabs
-    if (
-      typeof tabs !== 'object' ||
-      tabs === null ||
-      !('query' in tabs) ||
-      typeof tabs.query !== 'function'
-    ) {
-      return
-    }
-    const query = tabs.query
-    Object.defineProperty(tabs, 'query', {
-      value: (...args: unknown[]) => {
-        window.__openTabsQueryCount += 1
-        const result: unknown = Reflect.apply(query, tabs, args)
-        return result
-      },
-    })
-  })
+  await page.addInitScript(trackOpenTabQueries)
 
   // Init scripts run on document loads, not same-document hash navigation.
   await page.reload()

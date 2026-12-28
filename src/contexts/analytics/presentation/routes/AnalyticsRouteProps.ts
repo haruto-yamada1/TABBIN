@@ -1,0 +1,47 @@
+import type { ComponentType } from 'react'
+
+import type {
+  AnalyticsChart,
+  AnalyticsQuery,
+  SavedAnalyticsView,
+  SavedTabsInsightRecord,
+} from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
+
+export type AnalyticsChartSelection = {
+  label: string
+  seriesKey?: string
+  spec: AnalyticsChart
+}
+
+export type AnalyticsChatMessage = {
+  role: 'user' | 'assistant'
+  charts?: AnalyticsChart[]
+  toolTraces?: { toolName: string; output?: unknown }[]
+}
+
+export type AnalyticsRouteProps = {
+  readonly ChartRenderer: ComponentType<{
+    charts: AnalyticsChart[]
+    onChartPointClick?: (selection: AnalyticsChartSelection) => void
+  }>
+  readonly ChatWidget: ComponentType<{
+    historyVariant: 'dropdown'
+    onMessagesChange: (messages: AnalyticsChatMessage[]) => void
+  }>
+  readonly loadAnalyticsRecords: () => Promise<SavedTabsInsightRecord[]>
+  readonly loadSavedAnalyticsViews: () => Promise<SavedAnalyticsView[]>
+  readonly createSavedAnalyticsView: (input: {
+    name: string
+    query: AnalyticsQuery
+  }) => SavedAnalyticsView
+  readonly saveView: (view: SavedAnalyticsView) => Promise<void>
+  readonly deleteSavedAnalyticsView: (id: string) => Promise<void>
+  readonly subscribeViews: (listener: () => void) => () => void
+  readonly requireUserSettings: () => Promise<{
+    confirmDeleteEach: boolean
+    confirmDeleteAll: boolean
+  }>
+  readonly prepareDeleteUndo: () => Promise<() => Promise<void>>
+  readonly removeUrlFromStorage: (url: string) => Promise<void>
+  readonly removeUrlRecordsFromStorage: (ids: string[]) => Promise<void>
+}

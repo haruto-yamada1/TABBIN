@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { signalUrlDrag } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import { useSavedTabsUseCases } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import { useUrlReorderAvailable } from '@/contexts/saved-tabs/presentation/controllers/UrlReorderAvailabilityContext'
 import { useOpenSavedTab } from '@/contexts/saved-tabs/presentation/controllers/useOpenSavedTab'
@@ -181,7 +182,7 @@ export const SortableUrlItem = ({
           ...(urlRecordId !== undefined ? { urlRecordId } : {}),
         }
         dragSnapshotRef.current = drag
-        void messagingPort.send({ action: 'urlDragStarted', ...drag })
+        void signalUrlDrag(messagingPort, 'start', drag)
       }
     },
     [handleWindowBlur, messagingPort, groupId, urlRecordId],
@@ -194,11 +195,7 @@ export const SortableUrlItem = ({
       return
     }
     // Reuse the identity captured at drag start, even if this row was refreshed.
-    void messagingPort.send({
-      action: 'urlDropped',
-      fromExternal: true,
-      ...drag,
-    })
+    void signalUrlDrag(messagingPort, 'drop', drag)
   }, [messagingPort])
 
   const handleDragEnd = useCallback(

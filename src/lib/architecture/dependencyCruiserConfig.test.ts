@@ -261,12 +261,12 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
-      name: 'legacy Academy domain to infrastructure',
-      rule: 'no-academy-domain-to-outer-layer',
+      name: 'Academy domain to infrastructure',
+      rule: 'no-domain-to-outer-layer',
       files: {
-        'src/features/academy/domain/policy.ts':
+        'src/contexts/academy/domain/policy.ts':
           "import '../infrastructure/adapter'\n",
-        'src/features/academy/infrastructure/adapter.ts':
+        'src/contexts/academy/infrastructure/adapter.ts':
           'export const adapter = 1\n',
       },
     },
@@ -409,7 +409,7 @@ describe('dependency-cruiser architecture rules', () => {
       rule: 'no-academy-domain-outside-allowlist',
       files: {
         'src/app/composition/root.ts': 'export const root = 1\n',
-        'src/features/academy/domain/policy.ts':
+        'src/contexts/academy/domain/policy.ts':
           "import '../../../app/composition/root'\n",
       },
     },
@@ -417,9 +417,9 @@ describe('dependency-cruiser architecture rules', () => {
       name: 'academy application dependencies on infrastructure',
       rule: 'no-academy-application-outside-allowlist',
       files: {
-        'src/features/academy/infrastructure/adapter.ts':
+        'src/contexts/academy/infrastructure/adapter.ts':
           'export const adapter = 1\n',
-        'src/features/academy/application/useCase.ts':
+        'src/contexts/academy/application/useCase.ts':
           "import '../infrastructure/adapter'\n",
       },
     },
@@ -649,6 +649,26 @@ describe('dependency-cruiser architecture rules', () => {
         'src/components/Button.ts': 'export const Button = 1\n',
         'src/contexts/foo/infrastructure/adapter.ts':
           "import '../../../components/Button'\n",
+      },
+    },
+    {
+      name: 'unrestricted writer from an arbitrary composition root',
+      rule: 'no-unowned-indexeddb-writer',
+      files: {
+        'src/app/composition/anotherDataPlane.ts':
+          "import '../../contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'\n",
+        'src/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork.ts':
+          'export {}\n',
+      },
+    },
+    {
+      name: 'whole-model replacement outside backup recovery',
+      rule: 'no-unowned-indexeddb-replacement',
+      files: {
+        'src/app/composition/anotherDataPlane.ts':
+          "import '../../contexts/foo/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'\n",
+        'src/contexts/foo/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter.ts':
+          'export {}\n',
       },
     },
     {
@@ -952,7 +972,7 @@ describe('dependency-cruiser architecture rules', () => {
       const result = cruise({
         'src/contexts/saved-tabs/public-api.ts':
           'export interface SavedTabsApi {}\n',
-        'src/features/academy/application/dto.ts':
+        'src/contexts/academy/application/dto.ts':
           "import type { SavedTabsApi } from '../../../contexts/saved-tabs/public-api'\nexport type AcademyDto = SavedTabsApi\n",
       })
 
@@ -987,6 +1007,35 @@ describe('dependency-cruiser architecture rules', () => {
       'error',
       { ignoreTypes: true, ignoreExternal: true, maxDepth: 10 },
     ])
+  })
+
+  it('keeps translation consumers independent of the settings adapter', () => {
+    const view = 'src/contexts/sample/presentation/page.ts'
+    const provider = 'src/features/i18n/context/I18nProvider.tsx'
+    const context = 'src/features/i18n/context/I18nContext.ts'
+    const adapter = 'src/features/i18n/context/StoredLanguageProvider.tsx'
+    const files = {
+      [view]: "import '../../../features/i18n/context/I18nProvider'",
+      [provider]: "export {useI18n} from './I18nContext'",
+      [context]: "export const useI18n = () => 'ja'",
+      [adapter]: "import '../../../lib/storage/settings'",
+      'src/lib/storage/settings.ts': "export const read = () => 'ja'",
+    }
+    expect(cruise(files).status).toBe(0)
+    const direct = cruise({
+      ...files,
+      [view]: "import '../../../features/i18n/context/StoredLanguageProvider'",
+    })
+    expect(direct.status).not.toBe(0)
+    expect(direct.output).toContain('no-presentation-to-language-storage')
+    for (const file of [provider, context]) {
+      const reexport = cruise({
+        ...files,
+        [file]: "export * from './StoredLanguageProvider'",
+      })
+      expect(reexport.status).not.toBe(0)
+      expect(reexport.output).toContain('no-i18n-context-to-adapters')
+    }
   })
 
   it('runs the architecture check in CI', () => {

@@ -8,9 +8,11 @@ import {
 } from 'react'
 
 import { Toaster } from '@/components/ui/sonner'
-import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import { savedTabsDefaultUserSettings as defaultUserSettings } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
+import { selectSavedTabsActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import { requestTabSave } from '@/contexts/saved-tabs/application/use-cases/RunSavedTabsActionUseCase'
 import { CategoryReorderFooter } from '@/contexts/saved-tabs/presentation/components/Footer'
 import { CustomModeContainer } from '@/contexts/saved-tabs/presentation/containers/CustomModeContainer'
 import { DomainModeContainer } from '@/contexts/saved-tabs/presentation/containers/DomainModeContainer'
@@ -36,11 +38,11 @@ import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import {
   useProjectMoveHandlers,
+  useSelectedSavedTabsDeletion,
   useTabGroupDeletionHandlers,
   useTabOpeningHandlers,
   useUncategorizedReorderHandlers,
 } from './handlers'
-import { useSelectedSavedTabsDeletion } from './handlers/useSelectedSavedTabsDeletion'
 import {
   SAVED_TABS_CARD_COLLAPSE_THRESHOLD,
   SavedTabsCardCollapseContext,
@@ -72,13 +74,7 @@ type SavedTabsAppProps = {
 // 空状態 CTA (issue #1131): MessagingPort 経由で保存を依頼する。
 const useSaveAllOpenTabs = (
   messagingPort: SavedTabsPresentationPorts['messagingPort'],
-) =>
-  useCallback(async () => {
-    const response = await messagingPort.send({ action: 'saveAllOpenTabs' })
-    if (response?.status === 'error') {
-      throw new Error('saveAllOpenTabs failed in background')
-    }
-  }, [messagingPort])
+) => useCallback(async () => requestTabSave(messagingPort), [messagingPort])
 
 const selectCategoryManagementUseCases = (useCases: SavedTabsUseCases) => ({
   renameParentCategory: useCases.renameParentCategory,
@@ -111,7 +107,13 @@ const useSavedTabsAppView = ({
   // UI 派生 state のために `useDomainModeController` を controller に対して
   // 適用するだけに留め、use-case / repository / port の再生成は行わない。
   const domainController = useDomainModeController({
-    controller,
+    controller: {
+      openUrl: controller.openUrl,
+      openAllTabs: controller.openAllTabs,
+      refresh: controller.refresh,
+      viewModel: controller.viewModel,
+      deleteTabGroup: controller.deleteTabGroup,
+    },
   })
   const searchQuery = domainController.searchQuery
   const setSearchQuery = domainController.setSearchQuery
@@ -120,6 +122,10 @@ const useSavedTabsAppView = ({
     setSearchQuery('')
   }, [setSearchQuery])
 
+  const actions = useMemo(
+    () => selectSavedTabsActions(savedTabsUseCases),
+    [savedTabsUseCases],
+  )
   const handleSaveAllOpenTabs = useSaveAllOpenTabs(deps.messagingPort)
   // 未分類ドメインの並び替えモード状態管理
   const [isUncategorizedReorderMode, setIsUncategorizedReorderMode] =
@@ -146,34 +152,10 @@ const useSavedTabsAppView = ({
     onCategoriesLoaded: categoryState.setCategories,
     onSettingsLoaded: setSettings,
   })
-  const projectState = useProjectManagement(
-    savedTabsUseCases.getCustomProjects,
-    savedTabsUseCases.getCustomProjectOrder,
-    savedTabsUseCases.getCustomProjectUndoSnapshot,
-    savedTabsUseCases.getCustomProjectRaws,
-    tabDataState.tabGroups,
-    settings,
-    initialViewMode,
-    // issue #540 範囲: `customProjectsCommandService` パラメータ
-    // を撤去し、`addCategoryToProject` /
-    // `removeCategoryFromProject` を含むすべての操作を
-    // SavedTabsUseCases 経由の use-case 関数として渡す形へ統一。
-    savedTabsUseCases.createCustomProject,
-    savedTabsUseCases.deleteCustomProject,
-    savedTabsUseCases.updateCustomProjectName,
-    savedTabsUseCases.saveCustomProjectOrder,
-    savedTabsUseCases.restoreCustomProjectsSnapshot,
-    savedTabsUseCases.addUrlToCustomProject,
-    savedTabsUseCases.removeUrlFromCustomProject,
-    savedTabsUseCases.removeUrlsFromCustomProject,
-    savedTabsUseCases.setCustomProjectUrlCategory,
-    savedTabsUseCases.updateCustomProjectCategoryOrder,
-    savedTabsUseCases.reorderCustomProjectUrls,
-    savedTabsUseCases.renameCustomProjectCategory,
-    savedTabsUseCases.updateCustomProjectKeywords,
-    savedTabsUseCases.addCategoryToCustomProject,
-    savedTabsUseCases.removeCategoryFromCustomProject,
-  )
+  const projectState = useProjectManagement({
+    ...(initialViewMode !== undefined ? { initialViewMode } : {}),
+    useCases: savedTabsUseCases,
+  })
   const {
     categories,
     setCategories,
@@ -244,8 +226,8 @@ const useSavedTabsAppView = ({
   )
   const { handleOpenTab, handleOpenSavedTab, handleOpenAllTabs } =
     useTabOpeningHandlers({
-      savedTabsUseCases,
-      deps,
+      savedTabsUseCases: actions.opening,
+      deps: { browserTabPort: deps.browserTabPort },
       settings,
       categories,
       refreshTabGroupsWithUrls,
@@ -311,7 +293,7 @@ const useSavedTabsAppView = ({
   // `useCategorySync` 側に切り出してあり、effect 内のクロージャに catch 句の
   // `error` 変数が残らないため `react-doctor/no-pass-data-to-parent` が誤検出
   // しない設計。
-  const syncCategoryAssignments = useCategorySync(savedTabsUseCases)
+  const syncCategoryAssignments = useCategorySync(actions.categorySync)
   useEffect(() => {
     if (!settings.enableCategories) {
       return
@@ -355,7 +337,7 @@ const useSavedTabsAppView = ({
 
   const [customSearchRevision, setCustomSearchRevision] = useState(0)
   const filteredCustomProjectsResult = useFilteredCustomProjects(
-    savedTabsUseCases,
+    actions.projectSearch,
     customProjects,
     viewMode === 'custom' ? searchQuery : '',
     {
