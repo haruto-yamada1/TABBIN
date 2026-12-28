@@ -1,10 +1,13 @@
+import type {
+  AiSystemPromptPreset,
+  UserSettings,
+} from '@/contexts/settings/public-api'
 import {
   getBrowserUiLocale,
   getMessage,
   resolveLanguage,
 } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
-import type { AiSystemPromptPreset, UserSettings } from '@/types/storage'
 
 const isNonEmptyArray = <T>(arr: T[]): arr is [T, ...T[]] => arr.length > 0
 

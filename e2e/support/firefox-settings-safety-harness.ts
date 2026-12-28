@@ -1,3 +1,4 @@
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
 import {
   defaultSettings,
@@ -7,7 +8,6 @@ import {
   saveUserSettings,
   UserSettingsReadError,
 } from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 
 export type FirefoxSettingsSafetySmokeResult = {
   readonly missingStatus: string

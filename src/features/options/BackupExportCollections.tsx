@@ -2,10 +2,10 @@ import { useCallback, useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import type { BackupExportSelection } from './lib/import-export/v2/BackupV2ExportSelection'
-import type { BackupEnvelopeV2 } from './lib/import-export/v2/BackupV2Schema'
 
 const PAGE_SIZE = 20
 

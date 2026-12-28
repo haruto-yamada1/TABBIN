@@ -1,3 +1,8 @@
+import {
+  inspectBackupV2,
+  createExportBackupV2UseCase,
+  createImportBackupV2UseCase,
+} from '@/contexts/backup/public-api'
 /* eslint-disable no-restricted-imports -- browser harness exercises production saved-tabs persistence boundaries */
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import type { PersistenceChangeEvent } from '@/contexts/saved-tabs/application/ports/PersistenceChangePort'
@@ -12,15 +17,12 @@ import {
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceReplacementAdapter } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
-import { inspectBackupV2 } from '@/features/options/lib/import-export/v2/BackupV2Inspector'
-import { createExportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ExportBackupV2UseCase'
-import { createImportBackupV2UseCase } from '@/features/options/lib/import-export/v2/ImportBackupV2UseCase'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import {
   createDomainCollectionFixture,
   createMembershipFixture,
   createUrlFixture,
 } from '@/test/fixtures/persistenceBrowserFixtures'
-import type { UserSettings } from '@/types/storage'
 
 const serializeFailure = (error: unknown) => ({
   name: error instanceof Error ? error.name : 'UnknownError',

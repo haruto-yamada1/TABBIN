@@ -11,6 +11,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exportBackupV2 } from '@/app/composition/optionsBackupV2Export'
+import {
+  BackupEnvelopeV2Schema,
+  PersistenceV2SnapshotSchema,
+} from '@/contexts/backup/public-api'
+import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
 import { getMessages } from '@/features/i18n/messages'
 import { downloadAsJson } from '@/features/options/lib/import-export'
 import {
@@ -21,11 +26,6 @@ import {
 } from '@/test/fixtures/persistenceBrowserFixtures'
 
 import { ExportBackupDialog } from './ExportBackupDialog'
-import {
-  BackupEnvelopeV2Schema,
-  PersistenceV2SnapshotSchema,
-} from './lib/import-export/v2/BackupV2Schema'
-import type { BackupEnvelopeV2 } from './lib/import-export/v2/BackupV2Schema'
 import backupFixture from './lib/import-export/v2/fixtures/backup-v2-current.json'
 
 vi.mock('@/app/composition/optionsBackupV2Export', () => ({

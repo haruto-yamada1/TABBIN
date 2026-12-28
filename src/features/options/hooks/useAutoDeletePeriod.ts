@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { optionsActions } from '@/app/composition/optionsPreferences'
 import { autoDeleteOptions } from '@/constants/autoDeleteOptions'
+import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { sendRuntimeMessage } from '@/lib/browser/runtime'
-import { requireUserSettings, saveUserSettings } from '@/lib/storage/settings'
-import type { UserSettings } from '@/types/storage'
 import { isPeriodShortening } from '@/utils/isPeriodShortening'
 
 type ConfirmationState = {
@@ -120,13 +120,8 @@ export const useAutoDeletePeriod = (
     try {
       console.log(`自動削除期間を設定: ${periodToApply}`)
 
-      const newSettings = {
-        ...(await requireUserSettings()),
-        autoDeletePeriod: periodToApply,
-      }
-
-      await saveUserSettings(newSettings)
-
+      const newSettings =
+        await optionsActions.setAutoDeletePeriod(periodToApply)
       // UI状態を更新
       setSettings(newSettings)
 

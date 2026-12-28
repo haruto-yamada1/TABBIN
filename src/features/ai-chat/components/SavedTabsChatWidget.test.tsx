@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getAiChatToolDefinitions } from '@/constants/aiChatTools'
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 const mocked = vi.hoisted(() => ({
   connectRuntimePort: vi.fn(),

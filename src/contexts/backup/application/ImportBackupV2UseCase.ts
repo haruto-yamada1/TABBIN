@@ -1,77 +1,37 @@
-import {
-  checkPersistenceIntegrity,
-  hasBlockingPersistenceIntegrityIssues,
-} from '@/contexts/saved-tabs/public-api'
 import type {
   IdGeneratorPort,
   PersistenceChangePort,
 } from '@/contexts/saved-tabs/public-api'
-import type { UserSettings } from '@/types/storage'
+import {
+  checkPersistenceIntegrity,
+  hasBlockingPersistenceIntegrityIssues,
+} from '@/contexts/saved-tabs/public-api'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
+import { BackupV2ImportError } from './BackupImportError'
+import type { BackupV2ImportErrorCode } from './BackupImportError'
+import {
+  assertPreflight,
+  createEntityCounts,
+  reconstructEnvelope,
+} from './backupImportPreflight'
 import { BackupMapper } from './BackupMapper'
-import { selectBackupImportData } from './BackupV2ImportDiff'
 import type { BackupImportOptions } from './BackupV2ImportDiff'
+import { selectBackupImportData } from './BackupV2ImportDiff'
 import type {
   BackupPreviewEntityCounts,
   BackupV2Inspection,
 } from './BackupV2Inspector'
-import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
-import {
-  BACKUP_V2_SCHEMA_VERSION,
-  BackupEnvelopeV2Schema,
-} from './BackupV2Schema'
 import type {
-  BackupSnapshot,
-  BackupReplacementPort,
   BackupDataV2,
-  BackupEnvelopeV2,
+  BackupReplacementPort,
+  BackupSnapshot,
 } from './BackupV2Schema'
 import {
-  publishPostCommitNotification,
   RESTORE_CHANGE_SCOPES,
+  publishPostCommitNotification,
 } from './PreImportRecoverySnapshotService'
 import type { RecoverySnapshotNotificationOutcome } from './PreImportRecoverySnapshotService'
-
-export type BackupV2ImportErrorCode =
-  | 'BACKUP_INTEGRITY_FAILED'
-  | 'BACKUP_RESOURCE_REJECTED'
-  | 'INVALID_BACKUP'
-  | 'IMPORT_PREVIEW_STALE'
-  | 'IMPORT_SELECTION_EMPTY'
-  | 'OVERWRITE_RECOVERY_UNAVAILABLE'
-  | 'PERSISTENCE_REPLACEMENT_FAILED'
-  | 'READBACK_FAILED'
-  | 'READBACK_MISMATCH'
-  | 'RECOVERY_CAPTURE_FAILED'
-  | 'RECOVERY_RESTORE_FAILED'
-  | 'SETTINGS_WRITE_FAILED'
-
-const BACKUP_V2_IMPORT_ERROR_MESSAGES = {
-  BACKUP_INTEGRITY_FAILED: 'The backup failed the persistence integrity check.',
-  BACKUP_RESOURCE_REJECTED: 'The backup exceeds an import resource limit.',
-  INVALID_BACKUP: 'The backup does not match Backup V2.',
-  IMPORT_PREVIEW_STALE: 'Current data changed. Review a new import preview.',
-  IMPORT_SELECTION_EMPTY: 'Select at least one section to restore.',
-  OVERWRITE_RECOVERY_UNAVAILABLE:
-    'Overwrite import requires a recovery snapshot capability.',
-  PERSISTENCE_REPLACEMENT_FAILED: 'The atomic persistence replacement failed.',
-  READBACK_FAILED: 'The imported data could not be read back.',
-  READBACK_MISMATCH: 'The imported data did not match readback.',
-  RECOVERY_CAPTURE_FAILED:
-    'The pre-overwrite recovery snapshot could not be captured.',
-  RECOVERY_RESTORE_FAILED: 'The recovery snapshot could not be restored.',
-  SETTINGS_WRITE_FAILED: 'The separate settings write failed.',
-} as const satisfies Record<BackupV2ImportErrorCode, string>
-
-export class BackupV2ImportError extends Error {
-  readonly code: BackupV2ImportErrorCode
-
-  constructor(code: BackupV2ImportErrorCode) {
-    super(BACKUP_V2_IMPORT_ERROR_MESSAGES[code])
-    this.name = 'BackupV2ImportError'
-    this.code = code
-  }
-}
 
 export type OverwriteRecoveryCapability = {
   readonly captureBeforeOverwrite: () => Promise<unknown>
@@ -109,60 +69,6 @@ export type ImportBackupV2UseCase = (
   inspection: BackupV2Inspection,
   options?: BackupImportOptions,
 ) => Promise<ImportBackupV2Result>
-
-const textEncoder = new TextEncoder()
-
-const createEntityCounts = (data: BackupDataV2): BackupPreviewEntityCounts => ({
-  analyticsViews: data.analyticsViews.length,
-  categories: data.savedTabs.categories.length,
-  collections: data.savedTabs.collections.length,
-  conversations: data.conversations.length,
-  groups: data.savedTabs.groups.length,
-  memberships: data.savedTabs.memberships.length,
-  messages: data.messages.length,
-  urls: data.savedTabs.urls.length,
-})
-
-const reconstructEnvelope = (
-  inspection: BackupV2Inspection,
-): BackupEnvelopeV2 => {
-  try {
-    return BackupEnvelopeV2Schema.parse({
-      appVersion: inspection.preview.appVersion,
-      data: inspection.data,
-      exportedAt: inspection.preview.exportedAt,
-      schemaVersion: BACKUP_V2_SCHEMA_VERSION,
-    })
-  } catch {
-    throw new BackupV2ImportError('INVALID_BACKUP')
-  }
-}
-
-const assertPreflight = (envelope: BackupEnvelopeV2): BackupSnapshot => {
-  const serialized = JSON.stringify(envelope)
-  try {
-    collectBackupV2ResourceUsage(
-      envelope.data,
-      textEncoder.encode(serialized).byteLength,
-    )
-  } catch {
-    throw new BackupV2ImportError('BACKUP_RESOURCE_REJECTED')
-  }
-
-  if (
-    hasBlockingPersistenceIntegrityIssues(
-      checkPersistenceIntegrity(envelope.data.savedTabs),
-    )
-  ) {
-    throw new BackupV2ImportError('BACKUP_INTEGRITY_FAILED')
-  }
-
-  try {
-    return BackupMapper.toLogicalSnapshot(envelope.data, 0)
-  } catch {
-    throw new BackupV2ImportError('INVALID_BACKUP')
-  }
-}
 
 const restoreAndThrow = async (
   recovery: OverwriteRecoveryCapability,
@@ -437,3 +343,6 @@ export const createImportBackupV2UseCase = (
     }
   }
 }
+
+export type { BackupV2ImportErrorCode } from './BackupImportError'
+export { BackupV2ImportError } from './BackupImportError'

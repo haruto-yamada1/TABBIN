@@ -1,4 +1,4 @@
-import type { UserSettings } from '@/types/storage'
+import type { UserSettings } from '@/contexts/settings/public-api'
 
 /**
  * Canonical valid user settings shared by Backup V2 round-trip tests.
