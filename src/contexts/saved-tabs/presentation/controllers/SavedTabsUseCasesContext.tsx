@@ -1,4 +1,4 @@
-import { createContext, use } from 'react'
+import { createContext, use, useMemo } from 'react'
 
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
@@ -13,7 +13,10 @@ import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/applicati
  */
 export type SavedTabsUseCasesContextValue = {
   readonly deps: SavedTabsPresentationPorts
-  readonly useCases: SavedTabsUseCases
+  readonly useCases: Pick<
+    SavedTabsUseCases,
+    'getSavedTabsPageData' | 'setSavedUrlFavorite' | 'setCategoryKeywords'
+  >
   /** Practice renders actions as buttons, with no native URL navigation or drag. */
   readonly interactionMode?: 'practice'
 }
@@ -30,11 +33,26 @@ export const SavedTabsUseCasesProvider = ({
 }: {
   value: SavedTabsUseCasesContextValue
   children: React.ReactNode
-}) => (
-  <SavedTabsUseCasesContext.Provider value={value}>
-    {children}
-  </SavedTabsUseCasesContext.Provider>
-)
+}) => {
+  const { deps, useCases, interactionMode } = value
+  const provided = useMemo(
+    () => ({
+      deps,
+      ...(interactionMode === undefined ? {} : { interactionMode }),
+      useCases: {
+        getSavedTabsPageData: useCases.getSavedTabsPageData,
+        setSavedUrlFavorite: useCases.setSavedUrlFavorite,
+        setCategoryKeywords: useCases.setCategoryKeywords,
+      },
+    }),
+    [deps, useCases, interactionMode],
+  )
+  return (
+    <SavedTabsUseCasesContext.Provider value={provided}>
+      {children}
+    </SavedTabsUseCasesContext.Provider>
+  )
+}
 
 /**
  * `SavedTabsUseCasesContext` の値を取り出す。Provider 外で呼ぶと `null`。
