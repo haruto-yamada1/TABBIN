@@ -14,8 +14,11 @@ import * as headerStories from '@/features/navigation/components/ExtensionPageHe
 import * as importExportStories from '@/features/options/ImportExportSettings.stories'
 import { createPreview } from '@/lib/storybook/preview'
 
+vi.mock('@/features/i18n/context/StoredLanguageProvider', () => ({
+  StoredLanguageProvider: ({ children }: PropsWithChildren) => <>{children}</>,
+}))
+
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
-  I18nProvider: ({ children }: PropsWithChildren) => <>{children}</>,
   useI18n: () => ({
     language: 'ja',
     t: (key: string) =>

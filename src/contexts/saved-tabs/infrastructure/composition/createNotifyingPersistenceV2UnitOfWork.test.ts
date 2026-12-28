@@ -27,16 +27,19 @@ describe('createNotifyingPersistenceV2UnitOfWork', () => {
       }),
       subscribe: vi.fn(() => () => {}),
     }
+    const onNotificationFailure = vi.fn()
     const unitOfWork = createNotifyingPersistenceV2UnitOfWork({
       changePort,
       idGenerator: { generate: () => 'change-1' },
-      onNotificationFailure: vi.fn(),
+      onNotificationFailure,
       unitOfWork: delegate,
     })
 
     await expect(
       unitOfWork.commit(plan, { expectedRevision: 2 }),
     ).resolves.toBe(commitResult)
+    // 通知が成功した場合は失敗診断を呼ばない。
+    expect(onNotificationFailure).not.toHaveBeenCalled()
     expect(order).toStrictEqual(['commit', 'publish'])
     expect(changePort.publish).toHaveBeenCalledExactlyOnceWith({
       changeId: 'change-1',
@@ -78,5 +81,25 @@ describe('createNotifyingPersistenceV2UnitOfWork', () => {
       scopes: ['urls'],
       stage: 'change_publication',
     })
+  })
+
+  // readRevision は委譲先の現在 revision をそのまま返す。
+  it('delegates readRevision to the wrapped unit of work', async () => {
+    const delegate: PersistenceV2UnitOfWorkPort = {
+      commit: vi.fn(),
+      readRevision: vi.fn(async () => 42),
+    }
+    const unitOfWork = createNotifyingPersistenceV2UnitOfWork({
+      changePort: {
+        publish: vi.fn(async () => {}),
+        subscribe: vi.fn(() => () => {}),
+      },
+      idGenerator: { generate: () => 'change-3' },
+      onNotificationFailure: vi.fn(),
+      unitOfWork: delegate,
+    })
+
+    await expect(unitOfWork.readRevision()).resolves.toBe(42)
+    expect(delegate.readRevision).toHaveBeenCalledExactlyOnceWith()
   })
 })

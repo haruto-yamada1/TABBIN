@@ -98,7 +98,6 @@ const buildLayoutComposition = () => {
         urls: [...input.urls],
       }),
     },
-    notificationPort: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
     setCategoryKeywordsPort: {
       setCategoryKeywords: vi.fn().mockResolvedValue(undefined),
     },
