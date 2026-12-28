@@ -96,3 +96,5 @@ export type {
   StorageRepairOperation,
   StorageRepairPlan,
 } from './domain/services/PersistenceRepairPlanner'
+
+export { normalizeSavedTabsSettings } from './domain/services/UserSettingsDefaults'

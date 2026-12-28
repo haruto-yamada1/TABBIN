@@ -257,22 +257,15 @@ describe('architecture exception baseline (issue #1192)', () => {
     }
   })
 
+  it('prevents reintroducing resolved migration exceptions', () => {
+    expect(ARCHITECTURE_EXCEPTION_BASELINE).toHaveLength(0)
+  })
+
   it('has no duplicate or expired entries', () => {
     const keys = ARCHITECTURE_EXCEPTION_BASELINE.map(
       (entry) => `${entry.rule}|${entry.from}|${entry.to}`,
     )
     expect(new Set(keys).size).toBe(keys.length)
-    // 既存 5 辺を上限とし、別ファイルへの差し替えも許可しない。
-    const approved = new Set([
-      'src/features/academy/application/lib/domainPracticeAssessment.test.ts -> src/app/composition/createPracticeComposition.ts',
-      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/features/ai-chat/lib/systemPromptPresets.ts',
-      'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts -> src/lib/storage/zod-storage.ts',
-      'src/constants/aiChatTools.ts -> src/features/i18n/lib/language.ts',
-      'src/constants/aiChatTools.ts -> src/features/i18n/messages.ts',
-    ])
-    for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {
-      expect(approved.delete(`${entry.from} -> ${entry.to}`)).toBe(true)
-    }
 
     const today = new Date().toISOString().slice(0, 10)
     for (const entry of ARCHITECTURE_EXCEPTION_BASELINE) {

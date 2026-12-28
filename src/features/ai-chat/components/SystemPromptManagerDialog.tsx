@@ -13,13 +13,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { getAiChatToolDefinitions } from '@/constants/aiChatTools'
 import type { AiSystemPromptPreset } from '@/contexts/settings/public-api'
 import {
   MAX_AI_SYSTEM_PROMPT_NAME_LENGTH,
   MAX_AI_SYSTEM_PROMPT_PRESETS,
 } from '@/features/ai-chat/lib/systemPromptPresets'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { getAiChatToolDefinitions } from '@/features/i18n/lib/aiChatTools'
 import type { AppLanguage } from '@/features/i18n/messages'
 import { cn } from '@/lib/utils'
 

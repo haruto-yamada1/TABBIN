@@ -1,4 +1,3 @@
-import { getAiChatToolDescription } from '@/constants/aiChatTools'
 import { createAiChatToolSet } from '@/contexts/ai-chat/infrastructure/AiChatToolSet'
 import type {
   SavedUrlRecord,
@@ -13,6 +12,7 @@ import {
 import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
 import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
 import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
+import { getAiChatToolDescription } from '@/features/i18n/lib/aiChatTools'
 import { getMessage } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
 import { isTimestampInLocalMonth, zonedCalendar } from '@/utils/localDateTime'

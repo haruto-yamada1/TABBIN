@@ -2,7 +2,6 @@ import { createAiChatLlmProvider } from '@/app/composition/aiChatProvider'
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
 import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
 import { getSavedTabsOrganizationService } from '@/app/composition/savedTabsOrganization'
-import { getAiChatToolTitle } from '@/constants/aiChatTools'
 import { resolveOllamaBaseUrl } from '@/constants/productionNetworkPolicy'
 import type { OllamaBaseUrl } from '@/constants/productionNetworkPolicy'
 import {
@@ -30,6 +29,7 @@ import type {
   AiChatAttachment,
   AiSavedUrlRecord,
 } from '@/features/ai-chat/types'
+import { getAiChatToolTitle } from '@/features/i18n/lib/aiChatTools'
 import {
   getBrowserUiLocale,
   getMessage,

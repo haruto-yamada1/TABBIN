@@ -1,5 +1,8 @@
 import { defaultSettings } from '@/app/composition/defaultSettings'
-import { mergeStoredUserSettingsDefaults } from '@/contexts/saved-tabs/public-api'
+import {
+  mergeStoredUserSettingsDefaults,
+  normalizeSavedTabsSettings,
+} from '@/contexts/saved-tabs/public-api'
 import {
   classifyStoredSettings,
   legacyStartupSettings,
@@ -240,3 +243,14 @@ export const resetInvalidUserSettings = async (): Promise<void> => {
   }
   await storageLocal.set({ userSettings: normalizeStoredSettings({}) })
 }
+
+/** The settings adapter supplies the legacy codec and localized prompt policy. */
+export const normalizeUserSettings = (stored: unknown) =>
+  normalizeSavedTabsSettings(stored, {
+    prompts: {
+      activeAiSystemPromptId: defaultSettings.activeAiSystemPromptId,
+      aiSystemPrompts: defaultSettings.aiSystemPrompts,
+    },
+    parseStoredUserSettings,
+    normalizeAiSystemPromptSettings,
+  })

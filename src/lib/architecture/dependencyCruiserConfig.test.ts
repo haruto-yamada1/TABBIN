@@ -362,16 +362,34 @@ describe('dependency-cruiser architecture rules', () => {
       },
     },
     {
-      name: 'baselined aiChatTools dependencies on a feature outside i18n',
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      name: 'retired settings parser dependency',
+      rule: 'no-saved-tabs-domain-outside-allowlist',
+      files: {
+        'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts':
+          "import '../../../../lib/storage/zod-storage'\n",
+        'src/lib/storage/zod-storage.ts': 'export const parse = 1\n',
+      },
+    },
+    {
+      name: 'retired i18n dependency in shared constants',
+      rule: 'no-pure-shared-to-business',
+      files: {
+        'src/constants/aiChatTools.ts':
+          "import '../features/i18n/lib/language'\n",
+        'src/features/i18n/lib/language.ts': 'export const language = 1\n',
+      },
+    },
+    {
+      name: 'aiChatTools dependencies on a feature outside i18n',
+      rule: 'no-pure-shared-to-business',
       files: {
         'src/features/other/thing.ts': 'export const thing = 1\n',
         'src/constants/aiChatTools.ts': "import '../features/other/thing'\n",
       },
     },
     {
-      name: 'baselined aiChatTools dependencies on an unrecorded i18n file',
-      rule: 'no-ai-chat-tools-to-business-outside-i18n',
+      name: 'aiChatTools dependencies on an unrecorded i18n file',
+      rule: 'no-pure-shared-to-business',
       files: {
         'src/features/i18n/lib/other.ts': 'export const other = 1\n',
         'src/constants/aiChatTools.ts': "import '../features/i18n/lib/other'\n",

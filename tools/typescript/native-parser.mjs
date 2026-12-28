@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import path from 'node:path'
 
 import {
@@ -8,7 +9,7 @@ import {
   isStringLiteral,
 } from 'typescript/unstable/ast'
 import { createVirtualFileSystem } from 'typescript/unstable/fs'
-import { API } from 'typescript/unstable/sync'
+import { API, SymbolFlags } from 'typescript/unstable/sync'
 
 // oxlint-disable-next-line import/export -- Oxlint cannot follow this SDK subpath's re-exports; compile and native parser tests verify its exports.
 export * from 'typescript/unstable/ast'
@@ -27,7 +28,7 @@ export function parseSourceFile(filename, sourceText) {
 /**
  * Own one native process for an invocation; never share it between callers.
  * @template T
- * @param {(parse: typeof parseSourceFile) => T} work
+ * @param {(parse: import("./native-parser.mjs").SourceParser) => T} work
  * @returns {T}
  */
 export function withSourceParser(work) {
@@ -66,8 +67,8 @@ export function withSourceParser(work) {
   /** @type {string | undefined} */
   let previousFile
   let closed = false
-  /** @type {typeof parseSourceFile} */
-  const parse = (filename, sourceText) => {
+  /** @type {import("./native-parser.mjs").SourceParser} */
+  const parse = (filename, sourceText, inspect) => {
     if (closed) {
       throw new Error('Native parser session is closed')
     }
@@ -93,7 +94,7 @@ export function withSourceParser(work) {
     })
     previousFile = fileName
     try {
-      return readSnapshotSource({
+      const source = readSnapshotSource({
         api,
         snapshot,
         configFileName,
@@ -101,6 +102,24 @@ export function withSourceParser(work) {
         filename,
         parserText,
       })
+      if (inspect) {
+        const project = snapshot.getProject(configFileName)
+        if (!project) {
+          throw new Error('Native parser project was not found')
+        }
+        // The checker is valid only while this snapshot is alive.
+        inspect(source, (name, location) => {
+          const symbol = project.checker.resolveName(
+            name,
+            SymbolFlags.Value | SymbolFlags.Alias,
+            location,
+          )
+          const declaration =
+            symbol?.valueDeclaration ?? symbol?.declarations[0]
+          return declaration?.resolve()
+        })
+      }
+      return source
     } finally {
       snapshot.dispose()
     }

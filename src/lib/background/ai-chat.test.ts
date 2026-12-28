@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getAiChatToolDefinitions } from '@/constants/aiChatTools'
 import {
   createPromptInjectionRecords,
   PROMPT_INJECTION_ATTACKS,
@@ -9,6 +8,7 @@ import {
   UNTRUSTED_SAVED_URL_DATA_CLOSE,
   UNTRUSTED_SAVED_URL_DATA_OPEN,
 } from '@/features/ai-chat/lib/untrustedSavedUrlData'
+import { getAiChatToolDefinitions } from '@/features/i18n/lib/aiChatTools'
 
 const mocked = vi.hoisted(() => ({
   createOllama: vi.fn(),
