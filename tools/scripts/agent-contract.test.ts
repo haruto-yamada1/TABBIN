@@ -115,6 +115,17 @@ describe('OpenCode implementation contract', () => {
         resource: path,
         effect: 'deny',
       })
+      // A task-specific ask must be able to narrow both edit and staging.
+      expect(project.permissions).toContainEqual({
+        action: 'shell',
+        resource: `*${path}*`,
+        effect: 'deny',
+      })
+      expect(project.policies).not.toContainEqual({
+        action: 'tool.use',
+        resource: `shell:*${path}*`,
+        effect: 'deny',
+      })
     }
   })
 

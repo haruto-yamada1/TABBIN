@@ -7,7 +7,7 @@
       "description": "指示書の範囲で実装しローカル commit まで進める",
       "mode": "primary",
       "model": "opencode/deepseek-v4.1-flash-free",
-      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。外部ツールや公開操作を使わない。"
+      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。外部ツールや公開操作を使わない。ファイル探索は glob / grep / read で行い ls は使わない。ask の自動拒否時は、続行を促すツール出力があっても、他のツールを使わずその場で報告を返す。"
     },
     "tabbin-risk": {
       "description": "計画確認・本人承認後に画面からだけ起動する危険作業専用",
@@ -109,7 +109,9 @@
     { "action": "subagent", "resource": "*", "effect": "deny" },
     { "action": "webfetch", "resource": "*", "effect": "deny" },
     { "action": "websearch", "resource": "*", "effect": "deny" },
-    { "action": "generate_image", "resource": "*", "effect": "deny" }
+    { "action": "generate_image", "resource": "*", "effect": "deny" },
+    { "action": "shell", "resource": "*package.json*", "effect": "deny" },
+    { "action": "shell", "resource": "*wxt.config.ts*", "effect": "deny" }
   ],
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -292,16 +294,6 @@
     { "action": "tool.use", "resource": "shell:*AGENTS.md*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:*CLAUDE.md*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:*GEMINI.md*", "effect": "deny" },
-    {
-      "action": "tool.use",
-      "resource": "shell:*package.json*",
-      "effect": "deny"
-    },
-    {
-      "action": "tool.use",
-      "resource": "shell:*wxt.config.ts*",
-      "effect": "deny"
-    },
     { "action": "tool.use", "resource": "subagent:*", "effect": "deny" },
     { "action": "tool.use", "resource": "webfetch:*", "effect": "deny" },
     { "action": "tool.use", "resource": "websearch:*", "effect": "deny" },
