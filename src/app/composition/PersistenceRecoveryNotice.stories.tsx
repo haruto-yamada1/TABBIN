@@ -5,7 +5,7 @@ import type {
   PersistenceRecoveryControllerPort,
   PersistenceRecoveryState,
 } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 
 import { PersistenceRecoveryNotice } from './PersistenceRecoveryNotice'
 

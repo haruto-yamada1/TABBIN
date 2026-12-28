@@ -202,7 +202,8 @@
       "src/features/i18n/selectionMessages.en.ts",
       "src/features/i18n/selectionMessages.ja.ts",
       "src/features/i18n/tabOpeningErrorMessages.en.ts",
-      "src/features/i18n/tabOpeningErrorMessages.ja.ts"
+      "src/features/i18n/tabOpeningErrorMessages.ja.ts",
+      "src/features/i18n/context/StoredLanguageProvider.tsx"
     ],
     "saved-tabs-domain": [
       "src/contexts/saved-tabs/domain/dto/CollectionProjectionDto.ts",
@@ -260,7 +261,8 @@
       "src/contexts/saved-tabs/domain/value-objects/SavedAt.ts",
       "src/contexts/saved-tabs/domain/value-objects/TabGroupId.ts",
       "src/contexts/saved-tabs/domain/value-objects/Url.ts",
-      "src/contexts/saved-tabs/domain/value-objects/UrlRecordId.ts"
+      "src/contexts/saved-tabs/domain/value-objects/UrlRecordId.ts",
+      "src/contexts/saved-tabs/domain/services/ProjectKeywordMatchingPolicy.ts"
     ],
     "saved-tabs-application": [
       "src/contexts/saved-tabs/application/IndexedDbSavedTabsDataPlaneDeps.ts",
@@ -440,7 +442,14 @@
       "src/contexts/saved-tabs/application/use-cases/SyncCategoryAssignmentsUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/UpdateCustomProjectCategoryOrderUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/UpdateCustomProjectKeywordsUseCase.ts",
-      "src/contexts/saved-tabs/application/use-cases/UpdateCustomProjectNameUseCase.ts"
+      "src/contexts/saved-tabs/application/use-cases/UpdateCustomProjectNameUseCase.ts",
+      "src/contexts/saved-tabs/application/createSavedTabsQueries.ts",
+      "src/contexts/saved-tabs/application/errors/classifySavedTabsFailure.ts",
+      "src/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort.ts",
+      "src/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort.ts",
+      "src/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery.ts",
+      "src/contexts/saved-tabs/application/services/BackgroundSavedTabsMutationsService.ts",
+      "src/contexts/saved-tabs/application/services/BackgroundSavedTabsService.ts"
     ],
     "saved-tabs-persistence": [
       "src/contexts/saved-tabs/infrastructure/persistence/chrome-storage/ChromeUserSettingsRepository.ts",
@@ -677,7 +686,7 @@
     "src/features/ai-chat/lib/conversation-history.ts": [
       "src/contexts/ai-chat/domain/conversation.ts",
       "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
-      "src/contexts/ai-chat/application/ports/ConversationHistoryRepository.ts",
+      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
       "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
       "src/contexts/ai-chat/public-api.ts"
     ],
@@ -715,21 +724,6 @@
       "src/contexts/backup/application/RecoverySnapshotContracts.ts",
       "src/contexts/backup/application/recoverySnapshotValidation.ts"
     ],
-    "src/lib/storage/settings.ts": [
-      "src/contexts/settings/application/readSettings.ts",
-      "src/contexts/settings/public-api.ts"
-    ],
-    "src/features/ai-chat/lib/conversation-search.ts": [
-      "src/contexts/ai-chat/domain/conversationSearch.ts",
-      "src/contexts/ai-chat/public-api.ts"
-    ],
-    "src/features/ai-chat/lib/conversation-history.ts": [
-      "src/contexts/ai-chat/domain/conversation.ts",
-      "src/contexts/ai-chat/application/services/ConversationHistoryService.ts",
-      "src/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort.ts",
-      "src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts",
-      "src/contexts/ai-chat/public-api.ts"
-    ],
     "src/features/ai-chat/lib/savedUrlQuery.ts": [
       "src/contexts/ai-chat/domain/savedUrlQuery.ts",
       "src/contexts/ai-chat/public-api.ts"
@@ -759,6 +753,9 @@
       "src/contexts/ai-chat/domain/toolTrace.ts",
       "src/contexts/ai-chat/infrastructure/OllamaLlmProvider.ts",
       "src/contexts/ai-chat/public-api.ts"
+    ],
+    "src/contexts/saved-tabs/application/ports/NotificationPort.ts": [
+      "src/contexts/saved-tabs/infrastructure/browser/NotificationPort.ts"
     ]
   }
 }

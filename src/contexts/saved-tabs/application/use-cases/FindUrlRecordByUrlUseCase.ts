@@ -6,7 +6,7 @@ import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositor
  * `FindUrlRecordByUrlUseCase` が依存する repository 群。
  */
 export type FindUrlRecordByUrlUseCaseDeps = {
-  readonly urlRecordRepository: UrlRecordRepository
+  readonly urlRecordRepository: Pick<UrlRecordRepository, 'findAll'>
 }
 
 /**

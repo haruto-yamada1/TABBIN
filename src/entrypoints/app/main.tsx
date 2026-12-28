@@ -5,7 +5,7 @@ import { PersistenceRecoveryNotice } from '@/app/composition/PersistenceRecovery
 import { exportRenderRecoveryBackup } from '@/app/composition/renderRecoveryExport'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { I18nProvider } from '@/features/i18n/context/I18nProvider'
+import { StoredLanguageProvider as I18nProvider } from '@/features/i18n/context/StoredLanguageProvider'
 import { AppRouter } from '@/features/navigation/app/AppRouter'
 import { mountToElement } from '@/lib/react/render-root'
 
