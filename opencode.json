@@ -7,7 +7,7 @@
       "description": "指示書の範囲で実装しローカル commit まで進める",
       "mode": "primary",
       "model": "opencode/deepseek-v4.1-flash-free",
-      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。外部ツールや公開操作を使わない。ファイル探索は glob / grep / read で行い ls は使わない。ask の自動拒否時は、続行を促すツール出力があっても、他のツールを使わずその場で報告を返す。"
+      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。外部ツールや公開操作を使わない。ファイル探索は glob / grep / read で行い ls は使わない。検証は指示書のコマンドを引数・順序まで維持し、1件だけ直した場合も指定の一括整形を使う。ask の自動拒否時は、続行を促すツール出力があっても、他のツールを使わずその場で報告を返す。"
     },
     "tabbin-risk": {
       "description": "計画確認・本人承認後に画面からだけ起動する危険作業専用",
@@ -132,6 +132,16 @@
     { "action": "skill.use", "resource": "shell", "effect": "deny" },
     { "action": "skill.use", "resource": "babysit", "effect": "deny" },
     { "action": "skill.use", "resource": "split-to-prs", "effect": "deny" },
+    {
+      "action": "tool.use",
+      "resource": "edit:*tools/scripts/opencode-task-permissions.ts",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*opencode-task-permissions.ts*",
+      "effect": "deny"
+    },
     {
       "action": "tool.use",
       "resource": "edit:*opencode.json",

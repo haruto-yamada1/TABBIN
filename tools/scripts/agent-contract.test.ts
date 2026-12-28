@@ -148,7 +148,13 @@ describe('OpenCode implementation contract', () => {
       })
     }
     const denies = project.policies.filter(({ effect }) => effect === 'deny')
+    expect(denies).toContainEqual({
+      action: 'tool.use',
+      resource: 'shell:*opencode-task-permissions.ts*',
+      effect: 'deny',
+    })
     for (const path of [
+      'tools/scripts/opencode-task-permissions.ts',
       'opencode.json',
       'opencode.jsonc',
       '.opencode/*',
