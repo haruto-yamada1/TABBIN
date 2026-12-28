@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { optionsActions } from '@/app/composition/optionsPreferences'
 import { useTheme } from '@/components/ThemeProvider'
 import { colorOptions } from '@/constants/colorOptions'
+import type { ColorPreset } from '@/constants/colorPresets'
 import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
@@ -52,7 +53,33 @@ export const useColorSettings = (
     }
   }
 
+  // 配色プリセットを全体へ即時適用するハンドラ
+  const handleApplyPreset = async (preset: ColorPreset) => {
+    if (preset.colors === null) {
+      return handleResetColors()
+    }
+    try {
+      const newSettings = await optionsActions.applyColorPreset(preset.colors)
+      setSettings(newSettings)
+
+      setTheme('user')
+
+      // ライブプレビュー: プリセットの全CSS変数を即座に更新
+      for (const [key, value] of Object.entries(preset.colors)) {
+        document.documentElement.style.setProperty(`--${key}`, value)
+      }
+
+      toast.success(t('options.color.presetApplied'))
+      return true
+    } catch (error) {
+      console.error('カラープリセット保存エラー:', error)
+      toast.error(t('options.color.presetError'))
+      return false
+    }
+  }
+
   return {
+    handleApplyPreset,
     handleColorChange,
     handleResetColors,
   }

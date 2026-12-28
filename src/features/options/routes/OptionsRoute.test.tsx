@@ -11,6 +11,12 @@ import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { colorOptions } from '@/constants/colorOptions'
+import {
+  colorPresets,
+  DARK_VIVID_COLORS,
+  HIGH_CONTRAST_COLORS,
+} from '@/constants/colorPresets'
 import type { UserSettings } from '@/contexts/settings/public-api'
 
 import { OptionsRoute } from './OptionsRoute'
@@ -21,12 +27,14 @@ import {
 } from './optionsRoute.helpers'
 
 const optionsRouteMocks = vi.hoisted(() => ({
+  handleApplyPreset: vi.fn(),
   handleColorChange: vi.fn(),
   handleResetColors: vi.fn(),
   loadError: null as 'invalid' | 'unavailable' | null,
   retryLoadSettings: vi.fn(),
   resetInvalidSettings: vi.fn(),
   settings: undefined as UserSettings | undefined,
+  theme: 'system' as 'dark' | 'light' | 'system' | 'user',
   updateSetting: vi.fn(),
 }))
 
@@ -38,6 +46,13 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
 
 vi.mock('@/components/ModeToggle', () => ({
   ModeToggle: () => <div>mode-toggle</div>,
+}))
+
+vi.mock('@/components/ThemeProvider', () => ({
+  useTheme: () => ({
+    setTheme: vi.fn(),
+    theme: optionsRouteMocks.theme,
+  }),
 }))
 
 vi.mock('@/components/ui/sonner', () => ({
@@ -130,6 +145,7 @@ vi.mock('@/components/ui/checkbox', () => ({
 
 vi.mock('@/features/options/hooks/useColorSettings', () => ({
   useColorSettings: () => ({
+    handleApplyPreset: optionsRouteMocks.handleApplyPreset,
     handleColorChange: optionsRouteMocks.handleColorChange,
     handleResetColors: optionsRouteMocks.handleResetColors,
   }),
@@ -324,6 +340,7 @@ describe('OptionsRoute', () => {
     optionsRouteMocks.loadError = null
     vi.clearAllMocks()
     optionsRouteMocks.settings = createSettings()
+    optionsRouteMocks.theme = 'system'
     optionsRouteMocks.updateSetting.mockResolvedValue(true)
     vi.stubGlobal('chrome', {
       runtime: {
@@ -447,6 +464,13 @@ describe('OptionsRoute', () => {
       false,
     )
 
+    const advancedSettings = screen.getByRole('group', {
+      name: 'options.color.advancedSettings',
+    })
+    expect(advancedSettings).not.toHaveAttribute('open')
+    await user.click(screen.getByText('options.color.advancedSettings'))
+    expect(advancedSettings).toHaveAttribute('open')
+
     const colorInput = screen.getAllByDisplayValue(/^#/)[0]
     assert.isDefined(colorInput)
     // eslint-disable-next-line testing-library/prefer-user-event
@@ -481,6 +505,113 @@ describe('OptionsRoute', () => {
       '_blank',
       'noopener,noreferrer',
     )
+  })
+
+  it('applies a color preset and derives the selected preset from colors and theme', async () => {
+    const user = userEvent.setup()
+    optionsRouteMocks.theme = 'user'
+    optionsRouteMocks.settings = createSettings({
+      colors: { ...DARK_VIVID_COLORS },
+    })
+    render(<OptionsRoute />)
+
+    expect(
+      screen.getByRole('button', { name: 'options.color.presetDarkVivid' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'options.color.presetStandard' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByRole('button', {
+        name: 'options.color.presetHighContrast',
+      }),
+    ).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'options.color.presetHighContrast',
+      }),
+    )
+
+    expect(optionsRouteMocks.handleApplyPreset).toHaveBeenCalledTimes(1)
+    expect(optionsRouteMocks.handleApplyPreset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colors: HIGH_CONTRAST_COLORS,
+        id: 'high-contrast',
+      }),
+    )
+  })
+
+  it('does not select a preset after manual adjustment or outside the user theme', () => {
+    optionsRouteMocks.theme = 'user'
+    optionsRouteMocks.settings = createSettings({
+      colors: { ...DARK_VIVID_COLORS, primary: '#123456' },
+    })
+    const { unmount } = render(<OptionsRoute />)
+
+    for (const preset of colorPresets) {
+      expect(
+        screen.getByRole('button', { name: preset.labelKey }),
+      ).toHaveAttribute('aria-pressed', 'false')
+    }
+
+    unmount()
+    optionsRouteMocks.theme = 'dark'
+    optionsRouteMocks.settings = createSettings({
+      colors: { ...HIGH_CONTRAST_COLORS },
+    })
+    render(<OptionsRoute />)
+
+    for (const preset of colorPresets) {
+      expect(
+        screen.getByRole('button', { name: preset.labelKey }),
+      ).toHaveAttribute('aria-pressed', 'false')
+    }
+  })
+
+  it('gives each individual picker and hex input a unique accessible name', async () => {
+    const user = userEvent.setup()
+    render(<OptionsRoute />)
+    await user.click(screen.getByText('options.color.advancedSettings'))
+
+    for (const { key, labelKey } of colorOptions) {
+      expect(
+        screen.getByLabelText(`${labelKey} options.color.pickerLabel`),
+      ).toHaveAttribute('data-testid', `color-picker-${key}`)
+      expect(
+        screen.getByLabelText(`${labelKey} options.color.hexLabel`),
+      ).toHaveAttribute('id', `${key}-hex`)
+    }
+  })
+
+  it('defines every color option as 6-digit hex for both color presets', () => {
+    const optionKeys = colorOptions.map(({ key }) => key).toSorted()
+
+    expect(colorPresets.map(({ id }) => id)).toEqual([
+      'standard',
+      'dark-vivid',
+      'high-contrast',
+    ])
+    for (const colors of [DARK_VIVID_COLORS, HIGH_CONTRAST_COLORS]) {
+      expect(Object.keys(colors).toSorted()).toEqual(optionKeys)
+      for (const value of Object.values(colors)) {
+        expect(value).toMatch(/^#[0-9A-Fa-f]{6}$/)
+      }
+    }
+    expect(DARK_VIVID_COLORS).toMatchObject({
+      background: '#0F172A',
+      card: '#1E293B',
+      foreground: '#F8FAFC',
+      primary: '#7DD3FC',
+      'primary-foreground': '#0F172A',
+    })
+    expect(HIGH_CONTRAST_COLORS).toMatchObject({
+      background: '#FFFFFF',
+      card: '#FFFFFF',
+      foreground: '#000000',
+      primary: '#003399',
+      'primary-foreground': '#FFFFFF',
+    })
   })
 
   it('clickBehavior 欠損時は既定値を使い、除外パターンが空なら空状態を表示する', () => {

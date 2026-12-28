@@ -17,6 +17,8 @@ export const createOptionsActions = (port: OptionsEditorPort) => {
     setAutoDeletePeriod: async (
       autoDeletePeriod: UserSettings['autoDeletePeriod'],
     ) => update(() => ({ autoDeletePeriod })),
+    applyColorPreset: async (colors: Record<string, string>) =>
+      update(() => ({ colors: { ...colors } })),
     setColor: async (key: string, value: string) =>
       update((current) => ({ colors: { ...current.colors, [key]: value } })),
     resetColors: async () => {

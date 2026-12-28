@@ -19,16 +19,16 @@ export const OptionsColorPickerRow = ({
   const { t } = useI18n()
 
   return (
-    <div className='flex flex-col'>
+    <div className='flex min-w-0 flex-col'>
       <Label
         htmlFor={`${colorKey}-picker`}
         className='mb-2 block break-all whitespace-normal text-foreground'
       >
         {label}
       </Label>
-      <div className='flex items-center gap-x-4'>
+      <div className='flex min-w-0 items-center gap-x-4'>
         <input
-          aria-label={label}
+          aria-label={`${label} ${t('options.color.pickerLabel')}`}
           data-testid={`color-picker-${colorKey}`}
           id={`${colorKey}-picker`}
           type='color'
@@ -38,11 +38,12 @@ export const OptionsColorPickerRow = ({
         />
         <div className='min-w-0 flex-1'>
           <Input
+            aria-label={`${label} ${t('options.color.hexLabel')}`}
             id={`${colorKey}-hex`}
             type='text'
             value={color}
             onChange={onChange}
-            className='w-full bg-background text-foreground'
+            className='w-full min-w-0 bg-background text-foreground'
             placeholder={t('options.color.hexPlaceholder')}
           />
         </div>

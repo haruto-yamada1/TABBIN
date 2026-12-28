@@ -4,12 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { Children, createElement, isValidElement } from 'react'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  DARK_VIVID_COLORS,
+  HIGH_CONTRAST_COLORS,
+} from '@/constants/colorPresets'
 import type { UserSettings } from '@/contexts/settings/public-api'
 import { OptionsPage } from '@/features/options/routes/OptionsRoute'
 
 const mocked = vi.hoisted(() => ({
   addExcludePattern: vi.fn(),
   confirmationConfirm: vi.fn(),
+  handleApplyPreset: vi.fn(),
   handleColorChange: vi.fn(),
   handleExcludePatternInputChange: vi.fn(),
   handleResetColors: vi.fn(),
@@ -22,6 +27,7 @@ const mocked = vi.hoisted(() => ({
   selectContentProps: [] as Record<string, unknown>[],
   setExcludePatternInput: vi.fn(),
   setSettings: vi.fn(),
+  theme: 'system' as 'dark' | 'light' | 'system' | 'user',
   settings: {
     autoDeletePeriod: 'never',
     clickBehavior: 'saveSameDomainTabs',
@@ -66,6 +72,13 @@ const mocked = vi.hoisted(() => ({
 
 vi.mock('@/components/ModeToggle', () => ({
   ModeToggle: () => createElement('div', null, 'ModeToggle'),
+}))
+
+vi.mock('@/components/ThemeProvider', () => ({
+  useTheme: () => ({
+    setTheme: vi.fn(),
+    theme: mocked.theme,
+  }),
 }))
 
 vi.mock('@/features/i18n/components/LanguageSelect', () => ({
@@ -199,6 +212,7 @@ vi.mock('@/features/options/hooks/useSettings', () => ({
 
 vi.mock('@/features/options/hooks/useColorSettings', () => ({
   useColorSettings: () => ({
+    handleApplyPreset: mocked.handleApplyPreset,
     handleColorChange: mocked.handleColorChange,
     handleResetColors: mocked.handleResetColors,
   }),
@@ -265,6 +279,7 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
         'options.ollama.baseUrlLabel': 'Ollama connection URL',
         'options.clickBehaviorLabel': 'Click action',
         'options.clickBehaviorPlaceholder': 'Select click action',
+        'options.color.advancedSettings': 'Advanced settings',
         'options.color.background': 'Background',
         'options.color.border': 'Border',
         'options.color.card': 'Card background',
@@ -277,12 +292,20 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
         'options.color.destructive': 'Destructive background',
         'options.color.destructiveForeground': 'Destructive text',
         'options.color.foreground': 'Text',
+        'options.color.hexLabel': 'hex color code',
         'options.color.hexPlaceholder': 'e.g. #FF5733, #3366CC',
         'options.color.input': 'Input background',
         'options.color.muted': 'Muted background',
         'options.color.mutedForeground': 'Sub text',
+        'options.color.pickerLabel': 'color picker',
         'options.color.popover': 'Popover',
         'options.color.popoverForeground': 'Popover text',
+        'options.color.presetApplied': 'Applied color preset',
+        'options.color.presetDarkVivid': 'Dark vivid',
+        'options.color.presetError': 'Failed to apply color preset',
+        'options.color.presetHighContrast': 'High contrast',
+        'options.color.presetStandard': 'Standard',
+        'options.color.presetTitle': 'Color presets',
         'options.color.primary': 'Primary background',
         'options.color.primaryForeground': 'Primary text',
         'options.color.ring': 'Ring',
@@ -340,6 +363,8 @@ const importBootstrapModule = async () => {
 
 const resetHookState = () => {
   mocked.updateSetting.mockResolvedValue(true)
+  mocked.theme = 'system'
+  mocked.handleApplyPreset.mockReset()
   mocked.handleColorChange.mockReset()
   mocked.handleResetColors.mockReset()
   mocked.handleResetFontSize.mockReset()
@@ -527,6 +552,32 @@ describe('options route behavior', () => {
     expect(mocked.updateSetting).toHaveBeenCalledWith('fontSizePercent', 500)
   })
 
+  it('color preset ボタンでプリセット全体を適用できる', async () => {
+    const user = userEvent.setup()
+    render(createElement(OptionsPage))
+
+    expect(screen.getByRole('button', { name: 'Standard' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Dark vivid' }))
+    expect(mocked.handleApplyPreset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colors: DARK_VIVID_COLORS,
+        id: 'dark-vivid',
+      }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'High contrast' }))
+    expect(mocked.handleApplyPreset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colors: HIGH_CONTRAST_COLORS,
+        id: 'high-contrast',
+      }),
+    )
+  })
+
   it('color input / hex input / Reset colors ボタンで色を変更できる', async () => {
     const user = userEvent.setup()
     render(createElement(OptionsPage))
@@ -537,6 +588,13 @@ describe('options route behavior', () => {
     assert.isDefined(resetButton)
     await user.click(resetButton)
     expect(mocked.handleResetColors).toHaveBeenCalledTimes(1)
+
+    const advancedSettings = screen.getByRole('group', {
+      name: 'Advanced settings',
+    })
+    expect(advancedSettings).not.toHaveAttribute('open')
+    await user.click(screen.getByText('Advanced settings'))
+    expect(advancedSettings).toHaveAttribute('open')
 
     const colorInput = screen.getByTestId('color-picker-background')
     const hexInput = screen.getAllByPlaceholderText('e.g. #FF5733, #3366CC')[0]
