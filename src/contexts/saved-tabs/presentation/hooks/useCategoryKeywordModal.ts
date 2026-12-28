@@ -11,11 +11,11 @@ import { z } from 'zod'
 import type { CategoryAssignmentPort } from '@/contexts/saved-tabs/application/ports/CategoryAssignmentPort'
 import type { StorageChangePort } from '@/contexts/saved-tabs/application/ports/StorageChangePort'
 import type { GetSavedTabsPageDataQuery } from '@/contexts/saved-tabs/application/queries/GetSavedTabsPageDataQuery'
-import { toTabGroupFromViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
 import {
-  toPresentationTabGroups,
-  toStorageParentCategory,
-} from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
+  editGroupCategories,
+  isReservedCategory,
+} from '@/contexts/saved-tabs/application/use-cases/EditGroupCategoriesUseCase'
+import { toStorageParentCategory } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
   SavedTabsTabGroupDto as TabGroup,
@@ -79,13 +79,6 @@ type CategoryEditState = {
   keywords: string[]
   newCategoryName: string
 }
-type TabGroupUrl = NonNullable<TabGroup['urls']>[number]
-
-const omitSubCategory = (item: TabGroupUrl): TabGroupUrl => {
-  const { subCategory: _subCategory, ...itemWithoutSubCategory } = item
-  return itemWithoutSubCategory
-}
-
 const resolveSelectedParentCategoryId = (
   storedCategories: ParentCategory[],
   group: TabGroup,
@@ -102,51 +95,6 @@ const resolveSelectedParentCategoryId = (
     ),
   )
   return matchedCategory ? matchedCategory.id : 'none'
-}
-const renameCategoryInTab = (
-  tab: TabGroup,
-  groupId: string,
-  activeCategory: string,
-  validName: string,
-): TabGroup => {
-  if (tab.id !== groupId) {
-    return tab
-  }
-  const updatedSubCategories =
-    tab.subCategories?.map((cat) =>
-      cat === activeCategory ? validName : cat,
-    ) ?? []
-  const updatedCategoryKeywords =
-    tab.categoryKeywords?.map((ck) =>
-      ck.categoryName === activeCategory
-        ? {
-            ...ck,
-            categoryName: validName,
-          }
-        : ck,
-    ) ?? []
-  const updatedUrls = (tab.urls ?? []).map((url) =>
-    url.subCategory === activeCategory
-      ? {
-          ...url,
-          subCategory: validName,
-        }
-      : url,
-  )
-  const updatedSubCategoryOrder = (tab.subCategoryOrder ?? []).map((cat) =>
-    cat === activeCategory ? validName : cat,
-  )
-  const updatedAllOrder = (tab.subCategoryOrderWithUncategorized ?? []).map(
-    (cat) => (cat === activeCategory ? validName : cat),
-  )
-  return {
-    ...tab,
-    categoryKeywords: updatedCategoryKeywords,
-    subCategories: updatedSubCategories,
-    subCategoryOrder: updatedSubCategoryOrder,
-    subCategoryOrderWithUncategorized: updatedAllOrder,
-    urls: updatedUrls,
-  }
 }
 /**
  * CategoryKeywordModal の状態ロジックを管理するカスタムフック
@@ -375,34 +323,14 @@ export const useCategoryKeywordModal = ({
       const updatedKeywords = keywords.filter((k) => k !== keywordToRemove)
       updateCategoryEditState({ keywords: updatedKeywords })
       try {
-        const pageData = await getSavedTabsPageDataQuery()
-        // domain.TabGroup → presentation shape 投影と port 入口の
-        // domain 復帰は mapper (`toPresentationTabGroups` /
-        // `toDomainTabGroupFromStorage`) 内に閉じ、呼び出し側からは
-        // `as unknown as ...` disable を排除する。
-        const savedTabs = toPresentationTabGroups(pageData.tabGroups)
-        const updatedGroups = savedTabs.map((g) =>
-          g.id === group.id
-            ? {
-                ...g,
-                categoryKeywords: (g.categoryKeywords ?? []).map((ck) =>
-                  ck.categoryName === activeCategory
-                    ? {
-                        ...ck,
-                        keywords: updatedKeywords,
-                      }
-                    : ck,
-                ),
-                urls: (g.urls ?? []).map((item) =>
-                  item.subCategory === activeCategory
-                    ? omitSubCategory(item)
-                    : item,
-                ),
-              }
-            : g,
-        )
-        await categoryAssignmentPort.saveTabGroups(
-          updatedGroups.map(toTabGroupFromViewModel),
+        await editGroupCategories(
+          { categoryAssignmentPort, getSavedTabsPageDataQuery },
+          group.id,
+          {
+            kind: 'removeKeyword',
+            name: activeCategory,
+            keyword: keywordToRemove,
+          },
         )
       } catch (error) {
         console.error('キーワード削除に伴う保存処理に失敗しました:', error)
@@ -446,7 +374,10 @@ export const useCategoryKeywordModal = ({
     if (!validateCategoryName(newSubCategory.trim(), setSubCategoryNameError)) {
       return
     }
-    if (group.subCategories?.includes(newSubCategory.trim())) {
+    if (
+      isReservedCategory(newSubCategory) ||
+      group.subCategories?.includes(newSubCategory.trim())
+    ) {
       const duplicateMessage = t('savedTabs.subCategory.duplicateName')
       setSubCategoryNameError(duplicateMessage)
       toast.error(duplicateMessage)
@@ -455,21 +386,10 @@ export const useCategoryKeywordModal = ({
     setIsProcessing(true)
     try {
       const validName = newSubCategory.trim()
-      const pageData = await getSavedTabsPageDataQuery()
-      // domain → presentation 投影は mapper に閉じ、呼び出し側の
-      // `as unknown as ...` disable を排除する。
-      const savedTabs = toPresentationTabGroups(pageData.tabGroups)
-      const updatedTabs = savedTabs.map((tab) => {
-        if (tab.id === group.id) {
-          return {
-            ...tab,
-            subCategories: [...(tab.subCategories ?? []), validName],
-          }
-        }
-        return tab
-      })
-      await categoryAssignmentPort.saveTabGroups(
-        updatedTabs.map(toTabGroupFromViewModel),
+      await editGroupCategories(
+        { categoryAssignmentPort, getSavedTabsPageDataQuery },
+        group.id,
+        { kind: 'add', name: validName },
       )
       setActiveCategory(validName)
       setNewSubCategory('')
@@ -571,7 +491,10 @@ export const useCategoryKeywordModal = ({
       })
       return
     }
-    if (group.subCategories?.includes(newCategoryName.trim())) {
+    if (
+      isReservedCategory(newCategoryName) ||
+      group.subCategories?.includes(newCategoryName.trim())
+    ) {
       const duplicateMessage = t('savedTabs.subCategory.duplicateName')
       setCategoryRenameError(duplicateMessage)
       toast.error(duplicateMessage)
@@ -588,15 +511,10 @@ export const useCategoryKeywordModal = ({
     setIsProcessing(true)
     try {
       const validName = newCategoryName.trim()
-      const pageData = await getSavedTabsPageDataQuery()
-      // domain → presentation 投影は mapper に閉じ、呼び出し側の
-      // `as unknown as ...` disable を排除する。
-      const savedTabs = toPresentationTabGroups(pageData.tabGroups)
-      const updatedTabs = savedTabs.map((tab) =>
-        renameCategoryInTab(tab, group.id, activeCategory, validName),
-      )
-      await categoryAssignmentPort.saveTabGroups(
-        updatedTabs.map(toTabGroupFromViewModel),
+      await editGroupCategories(
+        { categoryAssignmentPort, getSavedTabsPageDataQuery },
+        group.id,
+        { kind: 'rename', previous: activeCategory, name: validName },
       )
       setActiveCategory(validName)
       updateCategoryEditState({
@@ -674,4 +592,61 @@ export const useCategoryKeywordModal = ({
   }
 }
 
-export { renameCategoryInTab, resolveSelectedParentCategoryId }
+// Compatibility projection for local previews. Persisted edits operate on
+// collection IDs in the application use case, never on these parallel arrays.
+export const renameCategoryInTab = (
+  tab: TabGroup,
+  groupId: string,
+  activeCategory: string,
+  validName: string,
+): TabGroup => {
+  if (tab.id !== groupId) {
+    return tab
+  }
+  const updatedSubCategories =
+    tab.subCategories?.map((cat) =>
+      cat === activeCategory ? validName : cat,
+    ) ?? []
+  const updatedCategoryKeywords =
+    tab.categoryKeywords?.map((ck) =>
+      ck.categoryName === activeCategory
+        ? {
+            ...ck,
+            categoryName: validName,
+          }
+        : ck,
+    ) ?? []
+  const updatedUrls = (tab.urls ?? []).map((url) =>
+    url.subCategory === activeCategory
+      ? {
+          ...url,
+          subCategory: validName,
+        }
+      : url,
+  )
+  const updatedSubCategoryOrder = (tab.subCategoryOrder ?? []).map((cat) =>
+    cat === activeCategory ? validName : cat,
+  )
+  const updatedAllOrder = (tab.subCategoryOrderWithUncategorized ?? []).map(
+    (cat) => (cat === activeCategory ? validName : cat),
+  )
+  return {
+    ...tab,
+    ...(tab.memberships
+      ? {
+          memberships: tab.memberships.map((member) =>
+            member.category === activeCategory
+              ? { ...member, category: validName }
+              : member,
+          ),
+        }
+      : {}),
+    categoryKeywords: updatedCategoryKeywords,
+    subCategories: updatedSubCategories,
+    subCategoryOrder: updatedSubCategoryOrder,
+    subCategoryOrderWithUncategorized: updatedAllOrder,
+    urls: updatedUrls,
+  }
+}
+
+export { resolveSelectedParentCategoryId }

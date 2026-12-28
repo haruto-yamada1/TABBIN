@@ -96,14 +96,30 @@ const useSavedTabsPage = (input: SavedTabsPageProps): SavedTabsPageState => {
     [inputDeps, inputUseCases],
   )
   const controller = useSavedTabsController({
-    deps: contextValue.deps,
+    deps: {
+      browserTabPort: contextValue.deps.browserTabPort,
+      ...(contextValue.deps.browserWindowPort
+        ? { browserWindowPort: contextValue.deps.browserWindowPort }
+        : {}),
+    },
     ...(input.initialCustomProjects !== undefined
       ? { initialCustomProjects: input.initialCustomProjects }
       : {}),
     ...(input.initialTabGroups !== undefined
       ? { initialTabGroups: input.initialTabGroups }
       : {}),
-    useCases: contextValue.useCases,
+    useCases: {
+      openSavedUrl: contextValue.useCases.openSavedUrl,
+      findUrlRecordByUrl: contextValue.useCases.findUrlRecordByUrl,
+      deleteTabGroup: contextValue.useCases.deleteTabGroup,
+      restoreOpenedUrlsSnapshot:
+        contextValue.useCases.restoreOpenedUrlsSnapshot,
+      syncCategoryAssignments: contextValue.useCases.syncCategoryAssignments,
+      removeUnreferencedUrlRecords:
+        contextValue.useCases.removeUnreferencedUrlRecords,
+      getCustomProjects: contextValue.useCases.getCustomProjects,
+      getSavedTabs: contextValue.useCases.getSavedTabs,
+    },
   })
   const initialLoadRef = useRef({
     hasInitialData: Boolean(

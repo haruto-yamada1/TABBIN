@@ -7,12 +7,9 @@ import type { CategoryAssignmentPort } from '@/contexts/saved-tabs/application/p
 import type { GetSavedTabsPageDataQuery } from '@/contexts/saved-tabs/application/queries/GetSavedTabsPageDataQuery'
 import type { AssignDomainToCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/AssignDomainToCategoryUseCase'
 import type { CreateParentCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/CreateParentCategoryUseCase'
+import { editGroupCategories } from '@/contexts/saved-tabs/application/use-cases/EditGroupCategoriesUseCase'
 import { getFavoriteDisplayUrls } from '@/contexts/saved-tabs/presentation/lib/favorite-display'
-import { toTabGroupFromViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
-import {
-  toPresentationTabGroups,
-  toStorageParentCategory,
-} from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
+import { toStorageParentCategory } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
   SavedTabsTabGroupDto as TabGroup,
@@ -173,21 +170,15 @@ const persistCategoryOrder = async ({
       return
     }
     try {
-      const { tabGroups } = await getSavedTabsPageDataQuery()
-      if (signal?.aborted) {
-        return
-      }
-      const updatedTabs = toPresentationTabGroups(tabGroups).map((tab) =>
-        tab.id === groupId
-          ? {
-              ...tab,
-              subCategoryOrder: regularOrder,
-              subCategoryOrderWithUncategorized: allOrder,
-            }
-          : tab,
-      )
-      await categoryAssignmentPort.saveTabGroups(
-        updatedTabs.map(toTabGroupFromViewModel),
+      await editGroupCategories(
+        { categoryAssignmentPort, getSavedTabsPageDataQuery },
+        groupId,
+        {
+          kind: 'reorder',
+          regularOrder,
+          allOrder,
+          cancelled: () => signal?.aborted === true,
+        },
       )
     } catch (error) {
       if (!signal?.aborted) {

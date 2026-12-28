@@ -116,6 +116,37 @@ const setup = (options: { initial?: boolean } = {}) => {
 }
 
 describe('useSavedTabsController', () => {
+  it('exposes actions without forwarding repositories, raw ports or the use case bundle', () => {
+    const { result } = setup({ initial: true })
+    expect(Object.keys(result.current)).not.toContain('deps')
+    expect(Object.keys(result.current)).not.toContain('useCases')
+    expect(result.current.openUrl).toBeTypeOf('function')
+    expect(result.current.openAllTabs).toBeTypeOf('function')
+  })
+
+  it.each(['resolve', 'reject'])(
+    'discards stale %s after a later refresh',
+    async (outcome) => {
+      const { result, getSavedTabs } = setup()
+      const slow =
+        Promise.withResolvers<Awaited<ReturnType<typeof getSavedTabs>>>()
+      getSavedTabs.mockImplementationOnce(async () => slow.promise)
+      await act(async () => {
+        const first = result.current.refresh()
+        await result.current.refresh()
+        if (outcome === 'resolve') {
+          slow.resolve([])
+        } else {
+          slow.reject(new Error('stale read'))
+        }
+        await first
+      })
+      expect(result.current.viewModel.tabGroups).toHaveLength(1)
+      expect(result.current.viewModel.error).toBeNull()
+      expect(result.current.viewModel.loading).toBe(false)
+    },
+  )
+
   it('initial application DTO を view-model に変換する', () => {
     const { result } = setup({ initial: true })
     expect(result.current.viewModel.loading).toBe(false)

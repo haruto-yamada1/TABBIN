@@ -291,7 +291,7 @@ test.describe('a11y regression accessibility', () => {
     await page.keyboard.type('Beta')
     await expect(page.getByText('Beta page')).toBeVisible()
     await expect(page.getByText('needle Alpha')).toBeHidden()
-    await page.keyboard.press('Control+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')
     await expect(page.getByText('needle Alpha')).toBeVisible()
 
@@ -403,12 +403,18 @@ test.describe('a11y regression accessibility', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
 
-    // Escape 後もトリガーへ戻って再び開ける (フォーカス復帰先の詳細は
-    // docs/testing/a11y-regression.md の既知の制約を参照)。
-    await addProject.focus()
+    // Wait for the actual focus restoration before using the keyboard again.
+    // Forcing focus would mask a broken return path and race the old focus scope.
+    await expect(addProject).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(dialog).toBeVisible()
+    await expect
+      .poll(async () =>
+        dialog.evaluate((node) => node.contains(document.activeElement)),
+      )
+      .toBe(true)
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
+    await expect(addProject).toBeFocused()
   })
 })
