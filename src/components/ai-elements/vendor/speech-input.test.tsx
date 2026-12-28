@@ -132,6 +132,10 @@ describe('SpeechInput', () => {
     await waitFor(() => {
       expect(MockMediaRecorder.latestInstance).toBeInstanceOf(MockMediaRecorder)
     })
+    const listeningButton = screen.getByRole('button')
+    expect(listeningButton).toHaveClass('bg-destructive')
+    expect(listeningButton).toHaveClass('text-destructive-foreground')
+    expect(listeningButton).not.toHaveClass('text-white')
 
     const recorder = MockMediaRecorder.latestInstance as MockMediaRecorder
     using removeEventListenerSpy = vi.spyOn(recorder, 'removeEventListener')

@@ -22,8 +22,23 @@ export const createOptionsActions = (port: OptionsEditorPort) => {
     setColor: async (key: string, value: string) =>
       update((current) => ({ colors: { ...current.colors, [key]: value } })),
     resetColors: async () => {
-      const updated = await update(() => ({ colors: {} }))
-      await port.resetTheme()
+      const current = await port.readCurrent()
+      const updated = { ...current, colors: {} }
+      await port.save(updated)
+      try {
+        await port.resetTheme()
+      } catch (error) {
+        try {
+          await port.save(current)
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            'Failed to reset colors and restore previous colors',
+            { cause: rollbackError },
+          )
+        }
+        throw error
+      }
       return updated
     },
   }

@@ -35,9 +35,45 @@ it('merges only the changed setting and waits for persistence before resetting t
   save.mockRejectedValueOnce(new Error('write failed'))
   await expect(actions.resetColors()).rejects.toThrow('write failed')
   expect(resetTheme).not.toHaveBeenCalled()
-  resetTheme.mockRejectedValueOnce(new Error('theme failed'))
+})
+
+it('restores colors when theme reset fails after empty colors are saved', async () => {
+  const storedSettings = {
+    ...defaultSettings,
+    colors: { other: 'unchanged' },
+  }
+  const readCurrent = async () => storedSettings
+  const save = vi.fn(async () => {})
+  const resetTheme = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error('theme failed'))
+  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+
   await expect(actions.resetColors()).rejects.toThrow('theme failed')
-  expect(save).toHaveBeenLastCalledWith({ ...defaultSettings, colors: {} })
+
+  expect(save).toHaveBeenNthCalledWith(1, {
+    ...defaultSettings,
+    colors: {},
+  })
+  expect(save).toHaveBeenNthCalledWith(2, storedSettings)
+})
+
+it('reports both errors when restoring colors also fails', async () => {
+  const storedSettings = {
+    ...defaultSettings,
+    colors: { other: 'unchanged' },
+  }
+  const readCurrent = async () => storedSettings
+  const save = vi
+    .fn<() => Promise<void>>()
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error('rollback failed'))
+  const resetTheme = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error('theme failed'))
+  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+
+  await expect(actions.resetColors()).rejects.toBeInstanceOf(AggregateError)
 })
 
 it('saves all preset colors once while preserving other settings', async () => {

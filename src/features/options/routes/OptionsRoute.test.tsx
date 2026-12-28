@@ -542,6 +542,47 @@ describe('OptionsRoute', () => {
     )
   })
 
+  it('keeps a preset selected when only the hex letter case differs', () => {
+    optionsRouteMocks.theme = 'user'
+    optionsRouteMocks.settings = createSettings({
+      colors: { ...DARK_VIVID_COLORS, primary: '#7dd3fc' },
+    })
+    render(<OptionsRoute />)
+
+    expect(
+      screen.getByRole('button', { name: 'options.color.presetDarkVivid' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows the standard preset preview for the system dark scheme', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(prefers-color-scheme: dark)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    optionsRouteMocks.theme = 'system'
+    optionsRouteMocks.settings = createSettings({ colors: {} })
+    render(<OptionsRoute />)
+
+    const standardButton = screen.getByRole('button', {
+      name: 'options.color.presetStandard',
+    })
+    // eslint-disable-next-line testing-library/no-node-access -- プレビューのスウォッチ要素は装飾用で role を持たない
+    const swatches = standardButton.querySelectorAll<HTMLElement>('[style]')
+    expect(swatches).toHaveLength(3)
+    expect(swatches[0]).toHaveStyle({ backgroundColor: '#0A0A0A' })
+    expect(swatches[1]).toHaveStyle({ backgroundColor: '#FAFAFA' })
+    expect(swatches[2]).toHaveStyle({ backgroundColor: '#FAFAFA' })
+  })
+
   it('does not select a preset after manual adjustment or outside the user theme', () => {
     optionsRouteMocks.theme = 'user'
     optionsRouteMocks.settings = createSettings({

@@ -4,8 +4,12 @@ import { useCallback, useMemo } from 'react'
 import { useTheme } from '@/components/ThemeProvider'
 import { Button } from '@/components/ui/button'
 import { colorOptions } from '@/constants/colorOptions'
-import { colorPresets, isColorPresetActive } from '@/constants/colorPresets'
-import type { ColorPreset } from '@/constants/colorPresets'
+import {
+  colorPresets,
+  isColorPresetActive,
+  resolveColorPresetPreview,
+} from '@/constants/colorPresets'
+import type { ColorPreset, ColorPreview } from '@/constants/colorPresets'
 import { getDefaultColor } from '@/constants/defaultColors'
 import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -27,25 +31,27 @@ type PresetButtonProps = {
   isActive: boolean
   onApplyPreset: (preset: ColorPreset) => Promise<boolean>
   preset: ColorPreset
+  preview: ColorPreview
 }
 
 const PresetButton = ({
   isActive,
   onApplyPreset,
   preset,
+  preview,
 }: PresetButtonProps) => {
   const { t } = useI18n()
   const backgroundStyle = useMemo(
-    () => ({ backgroundColor: preset.preview.background }),
-    [preset.preview.background],
+    () => ({ backgroundColor: preview.background }),
+    [preview.background],
   )
   const foregroundStyle = useMemo(
-    () => ({ backgroundColor: preset.preview.foreground }),
-    [preset.preview.foreground],
+    () => ({ backgroundColor: preview.foreground }),
+    [preview.foreground],
   )
   const primaryStyle = useMemo(
-    () => ({ backgroundColor: preset.preview.primary }),
-    [preset.preview.primary],
+    () => ({ backgroundColor: preview.primary }),
+    [preview.primary],
   )
   const handleClick = useCallback(() => {
     void onApplyPreset(preset)
@@ -101,6 +107,11 @@ export const OptionsColorSettings = ({
 }: OptionsColorSettingsProps) => {
   const { t } = useI18n()
   const { theme } = useTheme()
+  const isDarkTheme =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   return (
     <div
@@ -134,6 +145,7 @@ export const OptionsColorSettings = ({
               isActive={isColorPresetActive(preset, colors, theme)}
               onApplyPreset={onApplyPreset}
               preset={preset}
+              preview={resolveColorPresetPreview(preset, isDarkTheme)}
             />
           ))}
         </div>

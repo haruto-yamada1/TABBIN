@@ -76,7 +76,7 @@ const HookConsumer = () => {
       <span data-testid='theme'>{theme}</span>
       <button
         onClick={() => {
-          setTheme('user')
+          void setTheme('user')
         }}
         type='button'
       >
@@ -84,7 +84,7 @@ const HookConsumer = () => {
       </button>
       <button
         onClick={() => {
-          setTheme('dark')
+          void setTheme('dark')
         }}
         type='button'
       >
@@ -134,7 +134,7 @@ describe('ThemeProvider', () => {
     expect(result.current.theme).toBe('user')
 
     act(() => {
-      result.current.setTheme('dark')
+      void result.current.setTheme('dark')
     })
 
     await waitFor(() => {
@@ -150,6 +150,39 @@ describe('ThemeProvider', () => {
         ['テーマ保存'],
       ]),
     )
+  })
+
+  it('setTheme は永続化完了後に状態を更新し、保存失敗時は状態を変えない', async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ThemeProvider defaultTheme='light'>{children}</ThemeProvider>
+    )
+    const { result } = renderHook(() => useTheme(), { wrapper })
+    await waitFor(() => {
+      expect(document.documentElement.classList.contains('light')).toBe(true)
+    })
+
+    storageLocalMock.set.mockRejectedValueOnce(new Error('theme save failed'))
+    await act(async () => {
+      await expect(result.current.setTheme('dark')).rejects.toThrow(
+        'theme save failed',
+      )
+    })
+    expect(result.current.theme).toBe('light')
+    expect(document.documentElement.classList.contains('light')).toBe(true)
+
+    await act(async () => {
+      await result.current.setTheme('dark')
+    })
+    expect(result.current.theme).toBe('dark')
+    expect(storageLocalMock.set).toHaveBeenLastCalledWith({
+      'tab-manager-theme': 'dark',
+    })
+
+    await act(async () => {
+      await result.current.setTheme('system', { persist: false })
+    })
+    expect(result.current.theme).toBe('system')
+    expect(storageLocalMock.set).toHaveBeenCalledTimes(2)
   })
 
   it('system テーマで prefers-color-scheme が light のとき light を適用する', () => {
@@ -442,7 +475,7 @@ describe('useTheme', () => {
 
     expect(result.current.theme).toBe('system')
     expect(() => {
-      result.current.setTheme('dark')
+      void result.current.setTheme('dark')
     }).not.toThrow()
   })
 

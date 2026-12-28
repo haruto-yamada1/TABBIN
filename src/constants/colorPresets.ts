@@ -9,7 +9,7 @@ export type ColorPalette = Record<ColorPresetKey, string>
 
 export type ColorPresetId = 'standard' | 'dark-vivid' | 'high-contrast'
 
-type ColorPreview = {
+export type ColorPreview = {
   readonly background: string
   readonly foreground: string
   readonly primary: string
@@ -20,6 +20,7 @@ export type ColorPreset = {
   readonly labelKey: string
   readonly colors: ColorPalette | null
   readonly preview: ColorPreview
+  readonly previewDark?: ColorPreview
 }
 
 const createPreview = (
@@ -109,6 +110,12 @@ const STANDARD_PRESET: ColorPreset = {
     foreground: '#09090B',
     primary: '#0EA5E9',
   },
+  // global.css の .dark を代表する配色。標準はシステムテーマに追従する。
+  previewDark: {
+    background: '#0A0A0A',
+    foreground: '#FAFAFA',
+    primary: '#FAFAFA',
+  },
 }
 
 const DARK_VIVID_PRESET: ColorPreset = {
@@ -131,6 +138,17 @@ export const colorPresets = [
   HIGH_CONTRAST_PRESET,
 ] as const
 
+export const resolveColorPresetPreview = (
+  preset: ColorPreset,
+  prefersDark: boolean,
+): ColorPreview =>
+  prefersDark ? (preset.previewDark ?? preset.preview) : preset.preview
+
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
+
+const normalizeComparableColor = (value: string): string =>
+  HEX_COLOR_PATTERN.test(value) ? value.toLowerCase() : value
+
 export const isColorPresetActive = (
   preset: ColorPreset,
   colors: Record<string, string> | undefined,
@@ -146,6 +164,13 @@ export const isColorPresetActive = (
   const presetEntries = Object.entries(preset.colors)
   return (
     Object.keys(currentColors).length === presetEntries.length &&
-    presetEntries.every(([key, value]) => currentColors[key] === value)
+    presetEntries.every(([key, value]) => {
+      const currentValue = currentColors[key]
+      return (
+        currentValue !== undefined &&
+        normalizeComparableColor(currentValue) ===
+          normalizeComparableColor(value)
+      )
+    })
   )
 }

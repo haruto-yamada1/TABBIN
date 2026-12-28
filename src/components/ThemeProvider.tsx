@@ -22,7 +22,11 @@ const themeSettingsSchema = z.object({
   fontSizePercent: z.number().optional(),
 })
 
-type Theme = 'dark' | 'light' | 'system' | 'user'
+export type Theme = 'dark' | 'light' | 'system' | 'user'
+
+type SetThemeOptions = {
+  readonly persist?: boolean
+}
 
 const isTheme = (v: unknown): v is Theme =>
   typeof v === 'string' &&
@@ -34,10 +38,12 @@ type ThemeProviderProps = {
 }
 type ThemeProviderState = {
   theme: Theme
-  setTheme: (theme: Theme) => void
+  setTheme: (theme: Theme, options?: SetThemeOptions) => Promise<void>
 }
 const initialState: ThemeProviderState = {
-  setTheme: () => null,
+  setTheme: async () => {
+    await Promise.resolve()
+  },
   theme: 'system',
 }
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
@@ -199,15 +205,17 @@ export const ThemeProvider = ({
     }
   }, [theme])
   const setTheme = useCallback(
-    (nextTheme: Theme) => {
-      // Chrome Storageに保存
-      const storageLocal = getChromeStorageLocal()
-      if (storageLocal) {
-        void storageLocal.set({
-          [storageKey]: nextTheme,
-        })
-      } else {
-        warnMissingChromeStorage('テーマ保存')
+    async (nextTheme: Theme, { persist = true }: SetThemeOptions = {}) => {
+      if (persist) {
+        // Chrome Storageに保存してから画面状態を更新する。
+        const storageLocal = getChromeStorageLocal()
+        if (storageLocal) {
+          await storageLocal.set({
+            [storageKey]: nextTheme,
+          })
+        } else {
+          warnMissingChromeStorage('テーマ保存')
+        }
       }
       setThemeState(nextTheme)
     },

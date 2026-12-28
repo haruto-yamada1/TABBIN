@@ -13,7 +13,7 @@ const ThemeConsumer = () => {
       <span className='rounded-md border px-3 py-2 text-sm'>{theme}</span>
       <Button
         onClick={() => {
-          setTheme('light')
+          void setTheme('light')
         }}
         variant='outline'
       >
@@ -21,7 +21,7 @@ const ThemeConsumer = () => {
       </Button>
       <Button
         onClick={() => {
-          setTheme('dark')
+          void setTheme('dark')
         }}
         variant='outline'
       >
@@ -29,7 +29,7 @@ const ThemeConsumer = () => {
       </Button>
       <Button
         onClick={() => {
-          setTheme('user')
+          void setTheme('user')
         }}
         variant='outline'
       >
