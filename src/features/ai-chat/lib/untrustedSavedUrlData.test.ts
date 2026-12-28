@@ -25,6 +25,17 @@ const getUntrustedDataBlock = (context: string): string => {
 }
 
 describe('sanitizeUntrustedSavedUrlText', () => {
+  it('removes every C0 and C1 control without splitting non-BMP text', () => {
+    const controls = Array.from({ length: 65 }, (_, i) =>
+      String.fromCodePoint(i < 32 ? i : i + 95),
+    )
+    for (const control of controls) {
+      expect(sanitizeUntrustedSavedUrlText(['𠮷', control, 'a'].join(''))).toBe(
+        '𠮷 a',
+      )
+    }
+  })
+
   it('keeps ordinary titles, URLs, and domains unchanged', () => {
     expect(sanitizeUntrustedSavedUrlText('Safe documentation')).toBe(
       'Safe documentation',
