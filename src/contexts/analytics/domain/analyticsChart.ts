@@ -1,0 +1,239 @@
+import type { AiChartSpec } from '@/types/chart-spec'
+
+import { CHART_COLORS } from './analyticsDefaults'
+import {
+  getLabelsForGroup,
+  getSingleSeriesTitle,
+  getTimeBucketLabel,
+  getTimeTitle,
+  interpolate,
+} from './analyticsLabels'
+import type {
+  AnalyticsGroupBy,
+  AnalyticsMessages,
+  AnalyticsQuery,
+  AnalyticsSort,
+  CalendarContext,
+} from './analyticsModel'
+import type { SavedTabsInsightRecord as AiSavedUrlRecord } from './analyticsRecords'
+
+const sortEntries = (
+  entries: { count: number; label: string }[],
+  sort: AnalyticsSort,
+) => {
+  type Entry = (typeof entries)[number]
+  const byLabel = (left: Entry, right: Entry) =>
+    left.label.localeCompare(right.label, 'en')
+  const comparators: Record<AnalyticsSort, typeof byLabel> = {
+    'label-asc': byLabel,
+    'label-desc': (left, right) => byLabel(right, left),
+    'value-asc': (left, right) =>
+      left.count - right.count || byLabel(left, right),
+    'value-desc': (left, right) =>
+      right.count - left.count || byLabel(left, right),
+  }
+  entries.sort(comparators[sort])
+}
+
+const PERCENTAGE_MULTIPLIER = 100
+
+export const getNormalizedCount = (count: number, total: number): number => {
+  if (total === 0) {
+    return 0
+  }
+
+  return Math.round((count / total) * PERCENTAGE_MULTIPLIER)
+}
+
+const sortTimeEntriesByTotalDesc = (
+  entries: { count: number; label: string }[],
+) => {
+  entries.sort(
+    (left, right) =>
+      right.count - left.count || left.label.localeCompare(right.label, 'en'),
+  )
+}
+
+const getTimeGroupByVariant = (
+  groupBy: AnalyticsGroupBy,
+): 'timeRecent' | 'timeTop' | null => {
+  if (groupBy === 'timeRecent' || groupBy === 'timeTop') {
+    return groupBy
+  }
+
+  return null
+}
+
+const getLimitedTimeEntries = <T extends { count: number; label: string }>(
+  entries: T[],
+  groupBy: 'timeRecent' | 'timeTop',
+  limit: number,
+): T[] => {
+  if (groupBy === 'timeRecent') {
+    sortEntries(entries, 'label-asc')
+    return entries.slice(-limit)
+  }
+
+  sortTimeEntriesByTotalDesc(entries)
+  const limitedEntries = entries.slice(0, limit)
+  sortEntries(limitedEntries, 'label-asc')
+  return limitedEntries
+}
+
+export const createSingleSeriesChart = (
+  filteredRecords: AiSavedUrlRecord[],
+  query: AnalyticsQuery,
+  messages: AnalyticsMessages,
+  context: CalendarContext,
+): AiChartSpec => {
+  const bucketMap = new Map<string, number>()
+  const timeGroupBy = getTimeGroupByVariant(query.groupBy)
+  const isTimeSeries = timeGroupBy !== null
+
+  for (const record of filteredRecords) {
+    const labels = isTimeSeries
+      ? [getTimeBucketLabel(record.savedAt, query.timeBucket, context)]
+      : getLabelsForGroup(context)(
+          record,
+          query.groupBy,
+          messages.uncategorizedLabel,
+          query.collectionType,
+        )
+
+    for (const label of labels) {
+      bucketMap.set(label, (bucketMap.get(label) ?? 0) + 1)
+    }
+  }
+
+  const entries = [...bucketMap.entries()].map(([label, count]) => ({
+    count,
+    label,
+  }))
+  const limitedEntries = isTimeSeries
+    ? getLimitedTimeEntries(entries, timeGroupBy, query.limit)
+    : (() => {
+        sortEntries(entries, query.sort)
+        return entries.slice(0, query.limit)
+      })()
+  const total = limitedEntries.reduce((sum, entry) => sum + entry.count, 0)
+  const data = limitedEntries.map((entry) => ({
+    count: query.normalize
+      ? getNormalizedCount(entry.count, total)
+      : entry.count,
+    label: entry.label,
+  }))
+
+  return {
+    categoryKey: 'label',
+    data,
+    description: interpolate(messages.chartDescriptionAggregated, {
+      count: String(filteredRecords.length),
+    }),
+    series: [
+      {
+        colorToken: CHART_COLORS[0],
+        dataKey: 'count',
+        label: query.normalize
+          ? messages.chartSeriesShare
+          : messages.chartSeriesSavedCount,
+      },
+    ],
+    showLegend: query.chartType !== 'pie',
+    stacked: query.stacked,
+    title:
+      query.title ??
+      (isTimeSeries
+        ? getTimeTitle(query.timeBucket, messages)
+        : getSingleSeriesTitle(query.groupBy, messages, query.collectionType)),
+    type: query.chartType,
+    valueFormat: query.normalize ? 'percent' : 'count',
+    ...(query.chartType !== 'pie' ? { xKey: 'label' } : {}),
+  }
+}
+
+export const createModeComparisonChart = (
+  filteredRecords: AiSavedUrlRecord[],
+  query: AnalyticsQuery,
+  messages: AnalyticsMessages,
+  context: CalendarContext,
+): AiChartSpec => {
+  const timeGroupBy = getTimeGroupByVariant(query.groupBy)
+  const isTimeSeries = timeGroupBy !== null
+  const buckets = new Map<
+    string,
+    {
+      custom: number
+      domain: number
+    }
+  >()
+
+  for (const record of filteredRecords) {
+    const label = isTimeSeries
+      ? getTimeBucketLabel(record.savedAt, query.timeBucket, context)
+      : record.domain
+    const current = buckets.get(label) ?? {
+      custom: 0,
+      domain: 0,
+    }
+
+    if (record.savedInTabGroups.length > 0) {
+      current.domain += 1
+    }
+
+    if (record.savedInProjects.length > 0) {
+      current.custom += 1
+    }
+
+    buckets.set(label, current)
+  }
+
+  const entries = [...buckets.entries()].map(([label, counts]) => ({
+    count: counts.custom + counts.domain,
+    counts,
+    label,
+  }))
+  const limitedEntries = isTimeSeries
+    ? getLimitedTimeEntries(entries, timeGroupBy, query.limit)
+    : (() => {
+        sortEntries(entries, query.sort)
+        return entries.slice(0, query.limit)
+      })()
+  const rawData = limitedEntries.map(({ counts, label }) => ({
+    ...counts,
+    label,
+  }))
+  const data = query.normalize
+    ? rawData.map((entry) => {
+        const total = entry.domain + entry.custom
+        return {
+          custom: getNormalizedCount(entry.custom, total),
+          domain: getNormalizedCount(entry.domain, total),
+          label: entry.label,
+        }
+      })
+    : rawData
+
+  return {
+    data,
+    description: interpolate(messages.chartDescriptionCompareMode, {
+      count: String(filteredRecords.length),
+    }),
+    series: [
+      {
+        colorToken: CHART_COLORS[0],
+        dataKey: 'domain',
+        label: messages.chartSeriesDomainMode,
+      },
+      {
+        colorToken: CHART_COLORS[1],
+        dataKey: 'custom',
+        label: messages.chartSeriesCustomMode,
+      },
+    ],
+    stacked: query.stacked,
+    title: query.title ?? getTimeTitle(query.timeBucket, messages),
+    type: query.chartType,
+    valueFormat: query.normalize ? 'percent' : 'count',
+    ...(query.chartType !== 'pie' ? { xKey: 'label' } : {}),
+  }
+}

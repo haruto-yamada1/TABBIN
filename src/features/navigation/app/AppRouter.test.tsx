@@ -84,7 +84,7 @@ vi.mock('@/features/ai-chat/routes/AiChatRoute', () => {
   }
 })
 
-vi.mock('@/features/analytics/routes/AnalyticsRoute', () => ({
+vi.mock('@/app/composition/AnalyticsRoute', () => ({
   AnalyticsRoute: () => {
     if (routeModuleLoads.failingFeature === 'analytics') {
       throw new Error('private tab URL')

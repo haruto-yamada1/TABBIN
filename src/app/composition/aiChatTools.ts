@@ -1,21 +1,21 @@
-import type { SavedTabsAnalyticsRecord } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
 import { getAiChatToolDescription } from '@/constants/aiChatTools'
 import { createAiChatToolSet } from '@/contexts/ai-chat/infrastructure/AiChatToolSet'
 import type {
   SavedUrlRecord,
   AiChatToolCallStartHandler,
 } from '@/contexts/ai-chat/public-api'
-import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
-import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
-import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
+import type { SavedTabsAnalyticsRecord } from '@/contexts/analytics/public-api'
 import {
   generateAnalyticsResult,
   getDefaultAnalyticsQuery,
   normalizeAnalyticsQuery,
-} from '@/features/analytics/lib/analytics'
+} from '@/contexts/analytics/public-api'
+import { savedTabsOrganizationProposalSchema } from '@/contexts/saved-tabs/public-api'
+import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
+import { inferUserInterests } from '@/features/ai-chat/lib/inferInterests'
 import { getMessage } from '@/features/i18n/lib/language'
 import type { AppLanguage } from '@/features/i18n/messages'
-import { isTimestampInLocalMonth } from '@/utils/localDateTime'
+import { isTimestampInLocalMonth, zonedCalendar } from '@/utils/localDateTime'
 
 const createAnalyticsMessages = (language: AppLanguage) => ({
   chartDailySavedTrend: getMessage(language, 'analytics.chart.dailySavedTrend'),
@@ -125,6 +125,9 @@ export const createAiChatTools = (
         normalizeAnalyticsQuery(normalizedInput),
         {
           messages: createAnalyticsMessages(language),
+          calendar: zonedCalendar,
+          now: Date.now(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         },
       )
     },

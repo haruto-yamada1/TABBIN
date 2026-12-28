@@ -196,7 +196,7 @@ describe('IndexedDB domain data-plane production composition', () => {
 
     await expect(dataPlane.readValues()).resolves.toEqual([view])
     const changed = { ...view, name: 'Updated view', updatedAt: 30 }
-    await dataPlane.replaceValues([changed])
+    await dataPlane.changeValues({ put: [changed] })
     const snapshot = await new IndexedDbPersistenceSnapshotReader(
       connectionManager,
       operationGate,

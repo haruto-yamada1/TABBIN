@@ -71,7 +71,7 @@ export const selectionSnapshotRestorationContent = (
     })),
 })
 
-const titles = [
+export const titles = [
   'Alpha guide',
   'Alpha loose tab',
   'Charlie first tab',

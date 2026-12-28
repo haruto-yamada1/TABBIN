@@ -248,6 +248,8 @@ const coreMessagesJa = {
   'analytics.summary':
     '{{count}} 件の保存データから「{{title}}」を作成しました。',
   'analytics.uncategorized': '未分類',
+  'analytics.loadError': '分析データを読み込めませんでした',
+  'analytics.updateViewsError': '保存ビューを更新できませんでした',
   'analytics.viewName': 'ビュー名',
   'analytics.viewNameDuplicate': 'このビュー名は既に存在しています',
   'analytics.viewNameRequired': 'ビュー名を入力してください',
