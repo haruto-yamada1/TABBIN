@@ -1,3 +1,9 @@
+import type {
+  PracticeBrowserAction,
+  PracticeSeed,
+  PracticeSnapshotDto,
+} from '@/contexts/academy/application/dto/PracticeSessionDto'
+import { createPracticeSeed } from '@/contexts/academy/infrastructure/practice/practiceSeed'
 /* eslint-disable typescript/require-await -- memory ports preserve the asynchronous application contracts without external I/O */
 import { createSavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
@@ -8,12 +14,6 @@ import type { SavedTabsUseCasesDeps } from '@/contexts/saved-tabs/application/Sa
 import { defaultUserSettings } from '@/contexts/saved-tabs/domain/services/UserSettingsDefaults'
 import type { IndexedDbSavedTabsMutableState } from '@/contexts/saved-tabs/infrastructure/composition/IndexedDbSavedTabsSessionService'
 import { createNativeSavedTabsPersistenceAdapters } from '@/contexts/saved-tabs/infrastructure/composition/NativeSavedTabsPersistenceAdapters'
-import type {
-  PracticeBrowserAction,
-  PracticeSeed,
-  PracticeSnapshotDto,
-} from '@/features/academy/application/dto/PracticeSessionDto'
-import { createPracticeSeed } from '@/features/academy/infrastructure/practice/practiceSeed'
 
 const PRACTICE_TIME = 1_700_000_000_000
 const PRACTICE_HISTORY_LIMIT = 50

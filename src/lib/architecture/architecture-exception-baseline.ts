@@ -35,17 +35,6 @@ export type ArchitectureExceptionBaselineEntry = {
 export const ARCHITECTURE_EXCEPTION_BASELINE: readonly ArchitectureExceptionBaselineEntry[] =
   [
     {
-      rule: 'no-inner-layer-to-composition-or-entrypoints',
-      from: 'src/features/academy/application/lib/domainPracticeAssessment.test.ts',
-      to: 'src/app/composition/createPracticeComposition.ts',
-      reason:
-        'Academy の統合テストが本番 practice composition の配線と committed memory state の評価を検証するため',
-      owner: 'academy',
-      expires: '2027-03-31',
-      issue: 1195,
-      kind: 'from-exclusion',
-    },
-    {
       rule: 'no-saved-tabs-domain-outside-allowlist-exception-user-settings-defaults',
       from: 'src/contexts/saved-tabs/domain/services/UserSettingsDefaults.ts',
       to: 'src/features/ai-chat/lib/systemPromptPresets.ts',

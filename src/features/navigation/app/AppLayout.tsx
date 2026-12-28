@@ -2,14 +2,14 @@ import { lazy, Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 
 import { exportRenderRecoveryBackup } from '@/app/composition/renderRecoveryExport'
-import { hasAcademyScreenGuide } from '@/features/academy/application/use-cases/RecordGuideViewedUseCase'
+import { hasAcademyScreenGuide } from '@/contexts/academy/public-api'
 import { DocumentTitleSync } from '@/features/i18n/components/DocumentTitleSync'
 import { resolveTitlePageKeyFromPathname } from '@/features/i18n/lib/title'
 import { ExtensionPageShell } from '@/features/navigation/components/ExtensionPageShell'
 import { RenderErrorBoundary } from '@/lib/react/RenderErrorBoundary'
 
 const ScreenGuide = lazy(async () =>
-  import('@/features/academy/presentation/AcademyScreenGuide').then(
+  import('@/app/composition/AcademyScreenGuide').then(
     ({ AcademyScreenGuide }) => ({ default: AcademyScreenGuide }),
   ),
 )

@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
+import { ACADEMY_LESSONS } from '@/contexts/academy/public-api'
 
 import { captionsVtt } from './pipeline/artifacts'
 import { parseScenario } from './pipeline/scenario'

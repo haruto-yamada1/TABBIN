@@ -1,9 +1,5 @@
 import { createAcademyUseCases } from '@/app/composition/createAcademyUseCases'
-import { createGetAcademyProgressUseCase } from '@/features/academy/application/use-cases/GetAcademyProgressUseCase'
-import { createRecordVideoProgressUseCase } from '@/features/academy/application/use-cases/RecordVideoProgressUseCase'
-import { createStartLessonUseCase } from '@/features/academy/application/use-cases/StartLessonUseCase'
-import { ACADEMY_LESSONS } from '@/features/academy/domain/academyCatalog'
-import { createChromeAcademyProgressRepository } from '@/features/academy/infrastructure/ChromeAcademyProgressRepository'
+import { ACADEMY_LESSONS } from '@/contexts/academy/public-api'
 
 const useCases = createAcademyUseCases()
 const firstLessonId = 'pin-extension'
@@ -16,28 +12,26 @@ const videoRestartSmoke = async (phase: 'fresh' | 'verify') => {
     throw new Error('Video smoke catalog lesson missing')
   }
   let time = 1000
-  const ports = {
-    repository: createChromeAcademyProgressRepository(),
-    lessons: [
-      {
-        ...lesson,
-        // Synthetic duration/asset evidence must not become the real lesson's viewing fact.
-        lessonId: 'restart-video-smoke',
-        assets: lesson.assets.map((asset) => ({
-          ...asset,
-          assetId: `restart-smoke-${asset.assetId}`,
-          status: 'available' as const,
-          durationSeconds: asset.locale === 'en' ? 100 : 60,
-        })),
-      },
-    ],
+  // Synthetic duration/asset evidence must not become the real lesson's viewing fact.
+  const syntheticLesson = {
+    ...lesson,
+    lessonId: 'restart-video-smoke',
+    assets: lesson.assets.map((asset) => ({
+      ...asset,
+      assetId: `restart-smoke-${asset.assetId}`,
+      status: 'available' as const,
+      durationSeconds: asset.locale === 'en' ? 100 : 60,
+    })),
+  }
+  const smokeUseCases = createAcademyUseCases({
+    lessons: [syntheticLesson],
     now: () => time,
     newId: () => crypto.randomUUID(),
-  }
+  })
   if (phase === 'fresh') {
-    const attempt = await createStartLessonUseCase(ports)('restart-video-smoke')
-    const record = createRecordVideoProgressUseCase(ports)
-    await (ports.lessons[0]?.assets ?? [])
+    const attempt = await smokeUseCases.startLesson('restart-video-smoke')
+    const record = smokeUseCases.recordVideoProgress
+    await syntheticLesson.assets
       .toSorted((left, right) => left.locale.localeCompare(right.locale))
       .reduce(async (previousAsset, asset) => {
         await previousAsset
@@ -60,7 +54,7 @@ const videoRestartSmoke = async (phase: 'fresh' | 'verify') => {
         )
       }, Promise.resolve())
   }
-  const progress = await createGetAcademyProgressUseCase(ports)()
+  const progress = await smokeUseCases.getProgress()
   const videoLesson = progress.lessons[0]
   if (!videoLesson?.mastered || !videoLesson.videoWatched) {
     throw new Error('Asset-specific video evidence was not retained')
