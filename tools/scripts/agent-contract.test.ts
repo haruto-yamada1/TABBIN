@@ -65,3 +65,107 @@ describe('apm compilation excludes nested worktree sources', () => {
     expect(excludeSection).toContain('- .worktrees/**')
   })
 })
+
+describe('OpenCode implementation contract', () => {
+  const project = JSON.parse(readProjectFile('opencode.json')) as {
+    agents: Record<string, { model: string; permissions?: Rule[] }>
+    default_agent: string
+    model: string
+    permissions: Rule[]
+    policies: Rule[]
+  }
+  const globalConfig = JSON.parse(
+    readProjectFile('docs/maintenance/opencode-global.json'),
+  ) as { policies: Rule[] }
+
+  it('keeps shared instructions short and avoids automatic run capture', () => {
+    for (const path of ['AGENTS.md', 'CLAUDE.md']) {
+      const guide = readProjectFile(path)
+      expect(guide.trimEnd().split('\n').length).toBeLessThan(200)
+      expect(Buffer.byteLength(guide)).toBeLessThanOrEqual(8000)
+      expect(guide).toContain('$tabbin-task')
+    }
+    const hooks = readProjectFile('.apm/hooks/claude-quality-hooks.json')
+    expect(hooks).not.toMatch(
+      /harness-(event-capture|session-context|profile-gate)/,
+    )
+    expect(hooks).toContain('publish-verify.sh')
+    expect(hooks).toContain('harness-config-protection.sh')
+  })
+
+  it('pins normal, risk, planning and maintenance agents to the free model', () => {
+    expect(project.default_agent).toBe('tabbin')
+    expect(project.model).toBe('opencode/deepseek-v4.1-flash-free')
+    for (const name of [
+      'tabbin',
+      'tabbin-risk',
+      'plan',
+      'summary',
+      'title',
+      'compaction',
+    ]) {
+      expect(project.agents[name]?.model).toBe(project.model)
+    }
+    expect(project.agents['tabbin-risk']?.permissions).toEqual([
+      { action: 'edit', resource: '*', effect: 'deny' },
+    ])
+    for (const path of ['package.json', 'wxt.config.ts']) {
+      expect(project.permissions).toContainEqual({
+        action: 'edit',
+        resource: path,
+        effect: 'deny',
+      })
+    }
+  })
+
+  it('keeps non-overridable user rules separate from agent permissions', () => {
+    expect(
+      globalConfig.policies.every(
+        ({ action, effect }) => action === 'tool.use' && effect === 'deny',
+      ),
+    ).toBe(true)
+    for (const resource of [
+      'external_directory:*',
+      'shell:git push *',
+      'shell:*npm publish *',
+      'shell:*gh pr create *',
+    ]) {
+      expect(globalConfig.policies).toContainEqual({
+        action: 'tool.use',
+        resource,
+        effect: 'deny',
+      })
+    }
+    const denies = project.policies.filter(({ effect }) => effect === 'deny')
+    for (const path of [
+      'opencode.json',
+      'opencode.jsonc',
+      '.opencode/*',
+      '.apm/*',
+      '.codex/*',
+      '.claude/*',
+      'AGENTS.md',
+      'CLAUDE.md',
+      'GEMINI.md',
+      '.git/*',
+    ]) {
+      expect(denies).toContainEqual({
+        action: 'tool.use',
+        resource: `edit:*${path}`,
+        effect: 'deny',
+      })
+    }
+    for (const resource of ['rtk', 'context-mode']) {
+      expect(denies).toContainEqual({
+        action: 'skill.use',
+        resource,
+        effect: 'deny',
+      })
+    }
+    expect(project.policies.filter(({ effect }) => effect === 'allow')).toEqual(
+      [{ action: 'provider.use', resource: 'opencode', effect: 'allow' }],
+    )
+  })
+})
+
+type Rule = { action: string; effect: string; resource: string }

@@ -1,5 +1,6 @@
 ---
 name: web-design-guidelines
+disable-model-invocation: true
 description: Web Interface Guidelines 準拠の UI コードレビュー。「review my UI」「check accessibility」「audit design」「review UX」「check my site against best practices」と依頼されたときに使います。
 metadata:
   author: vercel

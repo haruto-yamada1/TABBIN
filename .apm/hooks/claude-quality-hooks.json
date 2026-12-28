@@ -2,16 +2,6 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|apply_patch",
-        "hooks": [
-          {
-            "command": "./scripts/harness-event-capture.sh",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
-      },
-      {
         "matcher": "Edit|Write|MultiEdit|apply_patch",
         "hooks": [
           {
@@ -62,22 +52,6 @@
           },
           {
             "command": "./scripts/harness-first-edit-gate.sh",
-            "timeout": 10,
-            "type": "command"
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "command": "./scripts/harness-profile-gate.sh",
-            "timeout": 10,
-            "type": "command"
-          },
-          {
-            "command": "./scripts/harness-session-context.sh",
             "timeout": 10,
             "type": "command"
           }

@@ -1,5 +1,6 @@
 ---
 name: split-to-prs
+disable-model-invocation: true
 description: 現在の作業を小さく review しやすい PR に分割するときに使います。チャット、変更セット、branch、PR の分割依頼時に発火します。
 ---
 # PR への分割

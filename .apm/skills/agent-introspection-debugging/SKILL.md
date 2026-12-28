@@ -1,5 +1,6 @@
 ---
 name: agent-introspection-debugging
+disable-model-invocation: true
 description: エージェント workflow がループ、過去判断と矛盾、source-of-truth 境界の喪失、またはプロダクトコードではなく tool/context 挙動で失敗しているときに使います。
 ---
 

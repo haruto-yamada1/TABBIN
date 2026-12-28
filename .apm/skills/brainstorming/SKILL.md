@@ -1,5 +1,6 @@
 ---
 name: brainstorming
+disable-model-invocation: true
 description: ハーネスを使わない小〜中規模の機能で、目的や設計に未決定の選択肢があり、実装前に整理するときに使います。
 ---
 

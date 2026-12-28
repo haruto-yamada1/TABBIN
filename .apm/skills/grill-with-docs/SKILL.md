@@ -1,5 +1,6 @@
 ---
 name: grill-with-docs
+disable-model-invocation: true
 description: 計画をTABBINのドメインモデルと照合し、用語を磨き、決定が固まったらドキュメント（CONTEXT.md、ADR）を逐次更新する「グリリング」セッション。プロジェクトの言語と記録された決定に対して計画をストレステストしたいときに使います。
 ---
 

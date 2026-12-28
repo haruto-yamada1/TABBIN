@@ -1,5 +1,6 @@
 ---
 name: dispatching-parallel-agents
+disable-model-invocation: true
 description: 共有状態や順次依存なしに並行作業できる独立タスクが 2 件以上あるときに使います。
 ---
 

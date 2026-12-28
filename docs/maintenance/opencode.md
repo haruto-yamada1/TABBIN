@@ -1,0 +1,72 @@
+# OpenCode で TABBIN を実装する
+
+設計・レビューは Codex または Claude Code、通常の実装は DeepSeek が担当する。
+[指示書と停止条件](../../.apm/skills/tabbin-task/SKILL.md) に従い、本人がテストを含む差分を確認して push・PR を行う。
+
+## 初回と各タスク
+
+1. 設計担当が専用ブランチ・worktree を用意し、そこで `bun install --frozen-lockfile` と
+   `bun run apm:sync` を実行する。親ディレクトリに別の AGENTS.md がない場所を推奨。
+2. OpenCode 2.6.7 の全体設定 `~/.config/opencode/opencode.json` に
+   [拒否ルール](opencode-global.json) の policies を**既存設定を保持して**追加する。
+   他プロジェクトにも効くため、本人の承認と元ファイルのバックアップが必要。
+   管理設定や Console の優先ルールがあれば再検証し、競合時は使わない。
+3. 専用ターミナルで下記のように起動する。データ領域は未ログインの専用領域を継続利用し、
+   API キーや残高を渡さない。一覧に指定 ID がない、または料金が不明なら停止する。
+
+```sh
+export OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1
+export XDG_DATA_HOME="$HOME/.local/share/tabbin-free"
+export XDG_STATE_HOME="$HOME/.local/state/tabbin-free"
+export XDG_CACHE_HOME="$HOME/.cache/tabbin-free"
+env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 \
+  OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1 XDG_DATA_HOME="$XDG_DATA_HOME" \
+  XDG_STATE_HOME="$XDG_STATE_HOME" XDG_CACHE_HOME="$XDG_CACHE_HOME" \
+  opencode models --standalone
+```
+
+同じ環境で末尾の `opencode models --standalone` を `opencode --standalone` に替えて画面を開く。
+通常は `tabbin` と `opencode/deepseek-v4.1-flash-free` を確認し、指示書を渡す。
+自動承認・自動切替は使わない。無料枠の上限時は差分を残し、本人の返答を待つ。
+既定モデルだけでは提供終了時の切替を防げない。ログイン、Go、追加の課金設定は行わない。
+
+危険作業は画面の `plan` で計画を受け取り、上位モデルの確認と本人承認後に限り
+設計担当が `agents.tabbin-risk.permissions` の末尾に対象ごとに次の形式で追加する。
+本人が画面で `tabbin-risk` を選び、毎回確認する。終了時に追加分を戻す。
+固定 deny は解除しない。移行では旧版からの更新テストが必要。
+
+```json
+{ "action": "edit", "resource": "wxt.config.ts", "effect": "ask" }
+```
+
+## 制限と確認方法
+
+- 全体では push、代表的な公開操作、プロジェクト外へのツールアクセスを拒否。
+  TABBIN ではさらに設定ファイル・Git hook の編集、MCP・プラグイン・外部委任を制限する。
+  通常のファイル編集と指定のテストは許可し、未登録のシェル操作は確認対象にする。
+- **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、
+  全公開経路の遮断は保証できない。未確認のコマンドを承認しない。設定変更後は
+  リモートなしの使い捨てリポジトリで再検証し、実サービスへ公開しない。
+- 2.6.7 のローカル模擬プロバイダーで、下位からの allow を加えても push・公開・
+  外部読み取りが拒否された。禁止ファイルを含む拒否21件と通常の作成・Git操作4件を確認。
+  危険作業は指定した1ファイルだけ ask、他の3ファイルを拒否。非対話実行の ask は拒否される。
+- `--standalone` と上記の環境で Claude の全体指示の読み込みを防ぎ、プロジェクトの
+  `skill.use` で RTK と context-mode を除外する。Headroom を介さず起動する。
+  共有サービスには端末の環境変数が反映されない。切り戻しはプロジェクト変更を戻し、
+  専用ターミナルを閉じる。全体の拒否ルールは維持する。
+
+## 常時読み込みの比較
+
+OpenCode 2.6.7、2026-12-28。ローカル模擬応答で新規セッションの
+`core/instructions` 本文と `core/skill-guidance` の説明を UTF-8 で計測。
+本文全体のトークン数や利用枠の削減率は未測定。
+
+| 項目                                       |           変更前 |         変更後 |
+| ------------------------------------------ | ---------------: | -------------: |
+| AGENTS.md                                  | 205行 / 19,317 B | 62行 / 4,406 B |
+| CLAUDE.md                                  | 203行 / 19,042 B | 60行 / 4,131 B |
+| OpenCode の常時指示合計                    |         19,553 B |        4,406 B |
+| 案内されたスキル（組み込み・個人分を含む） |   31件 / 6,861 B | 13件 / 2,919 B |
+
+同じ端末・同じバージョンでの比較。スキル本文は必要時に読む。
+[指示書の探索](https://opencode.ai/docs/instructions/)・[権限](https://opencode.ai/docs/permissions/)・[ポリシー](https://opencode.ai/docs/policies/)

@@ -4,6 +4,10 @@ disable-model-invocation: true
 description: Use when a GitHub Issue URL or number is the implementation contract and live intake, authentication or network recovery, repository, worktree, root cause, tests, implementation, verification, commit, push, and Open pull request creation must be completed.
 ---
 
+> TABBIN の実装委任ではこの公開手順を使わない。実装担当は `$tabbin-task` に従い
+> commit で停止する。push・PR は本人が行う。調査だけで書き込みに進まない。
+
+
 # GitHub Issue Implementation
 
 GitHub Issue を live contract として intake し、隔離された branch / worktree で根本原因を
@@ -123,8 +127,7 @@ Issue の解決案をそのまま実装する前に、次を確認します。
 - `.apm` や code generation が関係する場合の source of truth
 - framework / library の挙動が争点なら installed source、type、公式資料
 
-再現可能な bug や失敗には `systematic-debugging` を使い、因果経路を特定します。複数ファイル、
-長時間、高不確実性、設計判断を含む場合は `harness-orchestrate` を使います。
+再現可能な bug や失敗には `systematic-debugging` を使い、因果経路を特定します。旧ハーネスは明示指定時だけ使用します。
 
 ## 4. 実装する
 

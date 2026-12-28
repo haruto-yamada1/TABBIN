@@ -1,5 +1,6 @@
 ---
 name: subagent-driven-development
+disable-model-invocation: true
 description: 現在のセッションで独立したタスクを含む実装計画を実行するときに使います。
 ---
 

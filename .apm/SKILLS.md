@@ -1,53 +1,16 @@
-# TABBIN エージェント skill / harness 利用ガイド
+# TABBIN のスキル
 
-この文書は、TABBIN の `.apm/skills/` とハーネスをどう使うかの一覧です。
-`.apm` が source of truth なので、skill や prompt の運用を変える場合は
-生成先の `.agents/`、`.cursor/`、`.claude/` ではなく `.apm/` を更新します。
+[実装指示書](skills/tabbin-task/SKILL.md) と [OpenCode の使い方](../docs/maintenance/opencode.md) を参照。
+通常の実装は commit まで。公開系スキルは実装担当には渡さない。
+必要な手順だけを読み、生成先の変更は `.apm` から同期する。
 
-## ハーネスの頼み方
+## 旧ハーネスの監査
 
-通常は、ユーザーが `bun run harness:start` を手で打つ必要はありません。
-AI に次のように依頼してください。
-
-```text
-ハーネスでこの作業を開始して: <やりたいこと>
-```
-
-大きめの作業全体を Orchestrator 入口で進めたい場合は、次のように依頼します。
-
-```text
-$harness-orchestrate で <やりたいこと> を進めて
-```
-
-役割を明示したい場合は、次のように依頼します。
-
-```text
-$harness-planner でこの作業を分解して
-$harness-generator で実装して
-$harness-evaluator で評価して
-$harness-optimizer で学習候補を整理して
-```
-
-AI は必要に応じて、内部で次の低レベルコマンドを実行します。
-
-```bash
-bun run harness:start -- --task "<依頼要約>"
-bun run harness:plan -- --summary "<要約>" --task "<作業1>" --task "<作業2>"
-bun run harness:checkpoint -- --command "<検証コマンド>" --status passed --notes "<証跡>"
-bun run harness:evaluate
-bun run harness:validate
-bun run harness:audit
-```
-
-`harness:evaluate` は Evaluator を自動起動するコマンドではありません。
-fresh-context Evaluator を起動するための `evaluator.json` を準備するだけです。
-hook も Evaluator や Orchestrator を自動起動せず、状態表示、警告、記録、軽量検証だけを行います。
-
-作業中と完了前の自己点検は、ユーザーからの振り返り依頼を待たずに行います。
-繰り返す手順・tooling の問題を見つけたら `harness-optimizer` で原因を確認し、
-現在の作業に関係する可逆な改善を実装・検証します。run があれば観測と対応を
-governance / learning に残します。改善のためだけに小さい作業へ run や変更を強制せず、
-公開操作の許可境界と既存の品質・権限・レビュー保護を維持します。
+本人が明示したときだけ `$harness-orchestrate` を使う。初期化、分担、検証は
+[監査手順](prompts/harness-orchestrate.prompt.md) を参照。
+通常のタスクで run・自己改善ログ・自動イベント記録は不要。
+設定保護・初回編集・品質・公開のガードは維持する。PreCompact は ACTIVE がある場合だけ。
+状態 JSON は `.agents/harness/` に置き、更新後は `bun run harness:validate` で確認する。
 
 ## ハーネス関連 command
 
@@ -66,37 +29,15 @@ governance / learning に残します。改善のためだけに小さい作業�
 | `bun run harness:schemas` | `.apm/harness/schemas/` を再生成します。 |
 | `bun run harness:governance -- --kind <kind> --severity <level> --message <text>` | 判断、警告、再発防止候補を `governance.jsonl` に記録します。 |
 
-## ハーネス prompt (workflow command)
-
-APM prompt として配布する workflow command の入口です。`/plan` とは衝突させません。
-
-| prompt | 用途 |
-| --- | --- |
-| `harness-orchestrate` | ハーネス全体の入口。run 作成、計画、分担、検証、Evaluator 起動まで管理します。 |
-| `harness-evaluator` | fresh-context Evaluator として `evaluator.json` に判断を書きます。 |
-| `harness-ops` | status / loop-status / model-route / audit / quality-gate / security-audit / repo-status / learn を 1 つにまとめた運用操作入口です。旧 `harness-status`、`harness-loop-status`、`harness-model-route`、`harness-audit`、`harness-quality-gate`、`harness-security-audit`、`harness-repo-status`、`harness-learn` の 8 prompt を統合済みです。 |
-
-Planner / Generator / Optimizer は prompt を持たず、skill として配布します。
-
-## よく使う依頼例
-
-| やりたいこと | 依頼例 |
-| --- | --- |
-| 複雑な実装を始める | `ハーネスでこの作業を開始して: <内容>` |
-| 計画だけ分解する | `$harness-planner でこの作業を分解して` |
-| 計画に沿って実装する | `$harness-generator で実装して` |
-| 完了前レビューをする | `$harness-evaluator で評価して` |
-| 再発防止候補を整理する | `$harness-optimizer で学習候補を整理して` |
-| 全体の品質ゲートを走らせる | `$check` または `品質チェックを実行して` |
-| React 変更後の静的チェックをする | `$react-doctor で確認して` |
-
 ## skill 一覧
+
+`tabbin-task` が指示書の作成・レビュー・引き継ぎの入口です。
 
 ### ハーネス / エージェント運用
 
 | skill | 使う場面 |
 | --- | --- |
-| `harness-orchestrate` | ハーネス全体の入口です。複雑な作業を開始し、Planner / Generator / Evaluator / Optimizer の流れを管理します。 |
+| `harness-orchestrate` | 明示された監査でのみ、Planner / Generator / Evaluator / Optimizer の流れを管理します。 |
 | `harness-planner` | ハーネス run の要件、制約、検証方針を分解し、`planner.json` と `orchestrator.json` を更新します。 |
 | `harness-generator` | Planner の plan に沿って実装し、checkpoint と検証証跡を `generator.json` に残します。 |
 | `harness-evaluator` | fresh-context で成果物、証跡、source-of-truth を評価し、`evaluator.json` に判断を書きます。 |
@@ -111,7 +52,7 @@ Planner / Generator / Optimizer は prompt を持たず、skill として配布�
 
 | skill | 使う場面 |
 | --- | --- |
-| `brainstorming` | 設計が未確定の小〜中規模の新機能・挙動変更で、実装前に目的と設計を固めます。ハーネスを使う大規模作業では `harness-orchestrate` / `harness-planner` を優先します。 |
+| `brainstorming` | 設計が未確定の小〜中規模の新機能・挙動変更で、実装前に目的と設計を固めます。明示的な旧ハーネス監査では `harness-orchestrate` / `harness-planner` を優先します。 |
 | `writing-plans` | 仕様や要件から、実装可能な手順書を作るときに使います。 |
 | `grill-with-docs` | 計画を TABBIN のドメインモデルと照合し、用語を磨き、決定が固まったら CONTEXT.md / ADR を更新するグリリングセッションです。 |
 | `executing-plans` | 既存の実装計画を、検証 checkpoint 付きで実行します。 |
@@ -190,66 +131,3 @@ native tools を使い、未導入端末でもそのまま続けます。詳細�
 | `caveman-compress` | `CLAUDE.md` など memory file を caveman 形式へ圧縮します。`/caveman-compress FILEPATH` で実行し、backup を `.original.md` に残します。shell 出力や通常の Codex tool 呼び出しは変更しません。 |
 | `caveman-review` | PR / diff review comment を 1 行圧縮で出します。`/caveman-review`、PR review 時に使います。 |
 | `caveman-stats` | Claude Code 専用。session log から実 token 使用量と推定削減効果を出します。`/caveman-stats` で起動します。他クライアントでは動作しません。 |
-
-## 使い分けの目安
-
-- 「作業全体を任せたい」なら `harness-orchestrate` または `ハーネスで開始して`。
-- 「GitHub Issue URL から Open PR まで任せたい」なら `commit-push-pr` と URL だけを渡します。
-- 「品質ゲートを通して」なら `check`。
-- 「原因が分からない失敗」なら `systematic-debugging`。
-- 「新しい挙動を作る」なら `brainstorming` と `test-driven-development`。
-- 「PR 前に不安」なら `requesting-code-review`、React 変更なら追加で `react-doctor`。
-- 「永続タスクや follow-up を残す」なら issue tracker に残します。
-- 「AI 向け資産を変える」なら `.apm/` を編集し、`bun run apm:sync` で configured target を
-  同期した後、`bun run apm:check` で tracked 生成物、必須 skill、二回同期の冪等性を検証。
-
-## 役割が被って見える skill の整理
-
-TABBIN の skill は、意図的に「workflow の入口」と「専門補助」に分かれています。
-完全重複として削るより、入口を 1 つ決めて、必要に応じて専門 skill を併用する運用にします。
-
-### 優先ルール
-
-| 状況 | 最初に使う skill | 必要に応じて併用する skill |
-| --- | --- | --- |
-| 複雑な作業全体を任せる | `harness-orchestrate` | `harness-planner`、`harness-generator`、`harness-evaluator`、`harness-optimizer` |
-| GitHub Issue URL から Open PR まで | `commit-push-pr` | `github-issue-implementation`、必要なら `harness-orchestrate` |
-| Open PR の review feedback 対応 | `github-pr-review` | `receiving-code-review`、必要なら `check` |
-| まだ設計が固まっていない | `brainstorming` | `writing-plans`、`harness-planner` |
-| 実装計画がすでにある | `executing-plans` | `harness-generator`、`subagent-driven-development` |
-| 複数 agent に分担できる | `subagent-driven-development` | `dispatching-parallel-agents`、`harness-generator` |
-| 不具合や test failure の原因調査 | `systematic-debugging` | `test-driven-development`、`check` |
-| 完了前の品質確認 | `verification-before-completion` | `check`、`react-doctor`、`requesting-code-review` |
-| UI の品質確認 | `web-design-guidelines` | `animation-best-practices`、`vercel-react-best-practices` |
-| React 実装の性能や構成確認 | `vercel-react-best-practices` | `vercel-composition-patterns`、`react-doctor` |
-| セキュリティ観点の確認 | `security-review` | `harness-evaluator`、`requesting-code-review` |
-| skill を探す / 作る / 整える | `find-skills` | `create-skill`、`migrate-to-skills`（`create-skill` が作成＋執筆品質の両方を担います） |
-| AI 運用そのものの改善 | `agent-automation-recommender` | `agent-introspection-debugging`、`harness-optimizer` |
-
-### 被りやすい組み合わせ
-
-| 組み合わせ | 整理 |
-| --- | --- |
-| `harness-planner` / `brainstorming` / `writing-plans` | `brainstorming` は設計相談、`writing-plans` は実装計画書、`harness-planner` は ACTIVE run の `planner.json` に記録する運用役です。 |
-| `harness-generator` / `executing-plans` / `subagent-driven-development` | `executing-plans` は計画実行の汎用手順、`subagent-driven-development` は分担実行、`harness-generator` はハーネス run の実装担当です。 |
-| `harness-evaluator` / `requesting-code-review` / `react-doctor` / `security-review` / `web-design-guidelines` | `harness-evaluator` は全体評価の器です。React、security、UI などの専門観点は必要に応じて専門 skill を併用します。 |
-| `check` / `verification-before-completion` / `react-doctor` | `check` は実コマンド実行、`verification-before-completion` は完了報告前の規律、`react-doctor` は React 専用の追加検査です。 |
-| `github-pr-review` / `receiving-code-review` / `babysit` | `github-pr-review` は Open PR の live thread から修正・push・返信までの workflow、`receiving-code-review` は指摘の技術的検証原則、`babysit` は PR 全体の継続監視です。 |
-| `caveman-compress` / `rtk` / `context-mode` | Codex は native tools と採用確認済み端末の Headroom 経路が通常運用。`rtk` は長い実行ログ、`context-mode` は大量集計・検索・復旧の opt-in、`caveman-compress` は明示指定された memory file の圧縮。 |
-| `caveman-commit` / `commit-push-pr` | `commit-push-pr` は Issue → PR / publish / staged-only の commit workflow の入口。`caveman-commit` は commit message を caveman 形式で圧縮生成する formatter で、workflow ではなく形式指定が欲しいときだけ併用します。 |
-| `caveman-review` / `github-pr-review` / `receiving-code-review` | `github-pr-review` は review workflow、`receiving-code-review` は指摘の検証原則、`caveman-review` は review comment を 1 行圧縮で出す formatter で、workflow ではなくコメント形式を圧縮したいときだけ併用します。 |
-| `create-skill` / `find-skills` / `migrate-to-skills` | `find-skills` は探す、`create-skill` は作る＋品質よく書く（旧 `writing-skills` の TDD 執筆手法を統合）、`migrate-to-skills` は既存 rule / command から移行する役割です。 |
-| `agent-automation-recommender` / `harness-optimizer` / `agent-introspection-debugging` | `agent-automation-recommender` は repo 全体の自動化提案、`harness-optimizer` は作業中の再発防止の実装・検証と記録、`agent-introspection-debugging` は agent の失敗原因調査です。 |
-| `animation-best-practices` / `web-design-guidelines` / `vercel-react-best-practices` | `animation-best-practices` は動き、`web-design-guidelines` は UX / accessibility / visual quality、`vercel-react-best-practices` は React 性能と実装品質です。 |
-
-### 削除ではなく残す理由
-
-- workflow skill は「いつ、どの順番で進めるか」を決めます。
-- specialist skill は「特定観点で何を見るか」を深くします。
-- ハーネス系 skill は `.agents/harness/` の状態ファイルへ証跡を残す運用役です。
-- 汎用 skill はハーネス外の小さな作業や、他クライアントでも使いやすい入口として残します。
-
-迷った場合は、まず workflow の入口を 1 つ選びます。Issue URL から PR までなら
-`commit-push-pr`、大きい作業なら `$harness-orchestrate`、不具合なら
-`systematic-debugging`、品質確認なら `check`、UI なら `web-design-guidelines` を最初に使い、
-足りない専門観点を後から足してください。
