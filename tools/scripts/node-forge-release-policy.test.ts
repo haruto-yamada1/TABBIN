@@ -7,18 +7,18 @@ import { describe, expect, it } from 'vitest'
 import { verifyNodeForgeReleaseBinding } from './node-forge-release-policy'
 
 const integrity =
-  'sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g=='
-const approvedResolution = ['node-forge@1.4.3', '', {}, integrity]
+  'sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA=='
+const approvedResolution = ['node-forge@1.6.0', '', {}, integrity]
 const manifest = () => ({
   workspaces: ['tools/legacy-tooling'],
-  devDependencies: { 'node-forge': '1.4.3' },
-  overrides: { 'node-forge': '1.4.3' },
+  devDependencies: { 'node-forge': '1.6.0' },
+  overrides: { 'node-forge': '1.6.0' },
   patchedDependencies: { 'other@1.0.0': 'patches/other.patch' },
 })
 const lock = () => ({
   lockfileVersion: 1,
-  workspaces: { '': { devDependencies: { 'node-forge': '1.4.3' } } },
-  overrides: { 'node-forge': '1.4.3' },
+  workspaces: { '': { devDependencies: { 'node-forge': '1.6.0' } } },
+  overrides: { 'node-forge': '1.6.0' },
   patchedDependencies: { 'other@1.0.0': 'patches/other.patch' },
   packages: {
     'node-forge': structuredClone(approvedResolution),
@@ -40,7 +40,7 @@ describe('reviewed npm node-forge release binding', () => {
   it('accepts an explicit npm registry and every approved nested resolution', () => {
     const input = lock()
     input.packages['node-forge'] = [
-      'node-forge@1.4.3',
+      'node-forge@1.6.0',
       'https://registry.npmjs.org',
       {},
       integrity,
@@ -62,7 +62,8 @@ describe('reviewed npm node-forge release binding', () => {
     'rejects an unreviewed manifest %s version',
     (field) => {
       for (const version of [
-        '^1.4.3',
+        '^1.6.0',
+        '1.4.3',
         '1.4.4',
         '1.4.0',
         'github:other/forge',
@@ -76,6 +77,7 @@ describe('reviewed npm node-forge release binding', () => {
 
   it.each([
     ['version', ['node-forge@1.4.4', '', {}, integrity]],
+    ['unpatched certificate checks', ['node-forge@1.4.3', '', {}, integrity]],
     ['old release', ['node-forge@1.4.0', '', {}, integrity]],
     [
       'Git source',
@@ -86,14 +88,14 @@ describe('reviewed npm node-forge release binding', () => {
         integrity,
       ],
     ],
-    ['integrity', ['node-forge@1.4.3', '', {}, 'sha512-changed']],
-    ['registry', ['node-forge@1.4.3', 'https://example.com', {}, integrity]],
+    ['integrity', ['node-forge@1.6.0', '', {}, 'sha512-changed']],
+    ['registry', ['node-forge@1.6.0', 'https://example.com', {}, integrity]],
     [
       'metadata',
-      ['node-forge@1.4.3', '', { dependencies: { bad: '*' } }, integrity],
+      ['node-forge@1.6.0', '', { dependencies: { bad: '*' } }, integrity],
     ],
-    ['array metadata', ['node-forge@1.4.3', '', [], integrity]],
-    ['missing integrity', ['node-forge@1.4.3', '', {}]],
+    ['array metadata', ['node-forge@1.6.0', '', [], integrity]],
+    ['missing integrity', ['node-forge@1.6.0', '', {}]],
     ['extra field', [...approvedResolution, 'extra']],
     ['non-array', null],
   ])('rejects changed resolution %s', (_, resolution) => {
@@ -134,7 +136,7 @@ describe('reviewed npm node-forge release binding', () => {
   })
 
   it.each([
-    ['node-forge@1.4.3', 'patches/other.patch'],
+    ['node-forge@1.6.0', 'patches/other.patch'],
     ['node-forge@github:digitalbazaar/forge#ceba344', 'patches/other.patch'],
     ['node-forge', 'patches/other.patch'],
     ['hidden@1.0.0', 'patches/node-forge-null-parameters.patch'],
@@ -167,7 +169,7 @@ describe('reviewed npm node-forge release binding', () => {
     null,
     {},
     [],
-    { overrides: { 'node-forge': '1.4.3' }, packages: null },
+    { overrides: { 'node-forge': '1.6.0' }, packages: null },
     { ...lock(), workspaces: [] },
     { ...lock(), patchedDependencies: [] },
     { ...lock(), patchedDependencies: { other: null } },

@@ -1,5 +1,6 @@
 ---
 name: agent-automation-recommender
+disable-model-invocation: true
 description: >-
   リポジトリを読み取り専用で分析し、Codex、Cursor、Claude などのエージェントで
   使うべき skill、prompt、hook、MCP、subagent、設定改善を提案するときに使います。

@@ -33,6 +33,7 @@ lerna-debug.log*
 *storybook.log
 
 # Local backups and temporary files
+/.tabbin-pr.md
 *.recovery.json
 
 # Local config/tooling

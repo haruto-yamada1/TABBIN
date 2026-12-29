@@ -4,7 +4,7 @@ set -eu
 project_dir="${CLAUDE_PROJECT_DIR:-$(pwd)}"
 cd "$project_dir"
 
-mkdir -p .agents/harness
+[ -s .agents/harness/ACTIVE ] || exit 0
 
 node <<'NODE'
 const fs = require('fs')

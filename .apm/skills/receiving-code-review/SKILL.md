@@ -1,5 +1,6 @@
 ---
 name: receiving-code-review
+disable-model-invocation: true
 description: コードレビューのフィードバックを受け取ったとき、実装前に技術的検証を行うために使います。
 ---
 

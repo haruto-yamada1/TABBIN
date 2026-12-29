@@ -1,5 +1,6 @@
 ---
 name: vercel-composition-patterns
+disable-model-invocation: true
 description: スケールする React コンポジションパターン。boolean props の増殖があるコンポーネントのリファクタリング、柔軟なコンポーネントライブラリの構築、再利用可能な API の設計に使用します。複合コンポーネント、render props、context プロバイダー、コンポーネントアーキテクチャに関するタスクで使用されます。React 19 の API 変更も含みます。
 license: MIT
 metadata:

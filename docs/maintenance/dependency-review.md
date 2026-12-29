@@ -79,7 +79,7 @@ SBOM は release artifact の在庫と provenance で、advisory の合否を代
 監査不能時の failure policy と再評価期限は [release 手順](../release.md) に従う。
 Renovate、SBOM と PR 差分検査の責務は維持する。
 
-`node-forge` は Issue #1067 で公開版 `1.4.3` へ移行した。npm advisory / license
+`node-forge` は Issue #1067 で公開版に移行し、[緊急更新](dependency-updates.md) で `1.6.0` に固定した。npm advisory / license
 照合の対象となり、同梱 LICENSE から BSD-3-Clause を選択する。
 旧 Git snapshot の node-forge patch を削除できるのは、Git base tree の source / 全解決 / integrity /
 patch digest / map が承認済み backport と完全一致し、head の直接依存・override・全解決が

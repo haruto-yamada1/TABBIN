@@ -1,5 +1,6 @@
 ---
 name: writing-plans
+disable-model-invocation: true
 description: 仕様のある複数工程の実装で、ハーネスや既存計画がなく、対象・契約・検証を作業単位へ整理するときに使います。
 ---
 
