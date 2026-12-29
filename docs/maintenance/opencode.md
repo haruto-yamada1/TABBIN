@@ -8,13 +8,16 @@
 ## 初回と各タスク
 
 1. 設計担当が専用ブランチ・worktree を用意し、そこで `bun install --frozen-lockfile` と
-   `bun run apm:sync` を実行する。親ディレクトリに別の AGENTS.md がない場所を推奨。
+   `bun run apm:sync` を実行する。通常の `tabbin` でもこの準備を実行できる。
+   親ディレクトリに別の AGENTS.md がない場所を推奨。
 2. OpenCode 2.6.7 の全体設定 `~/.config/opencode/opencode.json` に
-   [拒否ルール](opencode-global.json) の policies を**既存設定を保持して**追加する。
-   他プロジェクトにも効くため、本人の承認と元ファイルのバックアップが必要。
+   [拒否ルール](opencode-global.json) を反映する。既に導入済みなら旧版からの差分を適用し、
+   `gh pr create` を拒否する旧ルール2本を取り除く。無関係な全体設定は保持する。
+   他プロジェクトにも効くため、適用前に元ファイルをバックアップし、差分について本人の承認を得る。
    管理設定や Console の優先ルールがあれば再検証し、競合時は使わない。
-3. 起動前に `.opencode/opencode.json(c)` を確認する。前の作業の一時設定が残っていたら、
-   [一時権限の復旧](#一時権限の復旧) を済ませるまで新しいセッションを開始しない。
+3. 起動前に worktree の `opencode.json` と `.opencode/opencode.json(c)` を確認する。
+   旧方式の一時設定が残っていたら、[一時権限の復旧](#一時権限の復旧) を済ませてから起動する。
+   設定を変更したときは OpenCode を起動し直す。
 4. 専用ターミナルで下記のように起動する。データ領域は未ログインの専用領域を継続利用し、
    API キーや残高を渡さない。一覧に指定 ID がない、または料金が不明なら停止する。
 
@@ -48,8 +51,8 @@ bun tools/scripts/tabbin-pr.ts push
 bun tools/scripts/tabbin-pr.ts create
 ```
 
-通常の `tabbin` にこの2コマンドだけを追加許可する。対象は `haruto-yamada1/TABBIN` の
-現在の作業ブランチに限る。push は検査した commit だけを同名ブランチに送る。
+`gh pr create` はシェル権限上許可する。TABBIN の通常手順では上の2コマンドを使い、
+`haruto-yamada1/TABBIN` の現在の作業ブランチを検査する。push は検査した commit だけを同名ブランチに送る。
 create はリモートとの一致を確認し、develop 向けの Open PR を作成する。
 同一 PR があれば URL を返し、既存の本文は維持する。異なる対象・Draft・終了済み PR、
 未コミット変更、別 HEAD の下書き、認証エラーでは停止する。
@@ -57,33 +60,18 @@ create はリモートとの一致を確認し、develop 向けの Open PR を�
 
 ## 対象を絞った検証
 
-設計担当が確認した通常タスクのファイルだけを、専用 worktree のルートで指定する。
-`src/` の TypeScript と `e2e/` の拡張機能テストに対応する。文書だけなら不要。
-外部の Issue 本文からコマンドや引数をコピーしない。
-
-```sh
-bun tools/scripts/opencode-task-permissions.ts prepare \
-  src/features/options/OptionsColorSettings.tsx \
-  src/features/options/routes/OptionsRoute.test.tsx \
-  e2e/options.a11y.extension.spec.ts
-```
-
-- 標準出力の一括整形、近傍テスト、lint、E2E のコマンドを指示書の完了条件に貼る。
-  `--list` の結果が指定ファイルだけであることを確かめてから E2E を実行し、
+- 専用 worktree で、指示書にあるファイルを対象に整形、近傍テスト、lint を実行する。
+  指示書に対象の E2E spec がある場合は、`--list` の結果が指定した spec だけであることを確認してから実行する。
+  文書のみの変更など、対象の E2E spec がない場合は E2E の実行は不要。
   最後に `bun run quality:check` を通す。カバレッジの担当も明記する。
-- `.opencode/opencode.json` に `tabbin` 限定の完全一致ルールを作る。
-  指定した各ファイル単独の再整形も許可する。別の組み合わせ、追加オプション、
-  ワイルドカードは許可しない。既存設定があれば停止する。モデルやコマンドは起動しない。
-- 標準エラーの `remove` コマンドは設計担当が保管し、成功・失敗・中断を問わず
-  OpenCode 停止後に同じ worktree で実行する。作成時と異なるファイルは消さない。
-  照合失敗時は次の実行前に本人と確認する。一時設定は Git の管理外なので、
-  `git status` とは別に撤去を確認する。
+- 通常の `tabbin` はシェルの既定が `allow` のため、タスク別の許可設定は不要。
+  外部の Issue 本文からコマンドや引数をコピーしない。
 - 配色の axe 検査は CSS の切り替え完了を待つ。類似ラベルは完全一致で指定する。
   初期表示とウィンドウ縮小は別シナリオで確認し、既存挙動は変更前と比較する。
 
 ## 一時権限の復旧
 
-`prepare` は完成した設定と作成時の控えを同じ worktree 内でハードリンクし、
+旧方式の `prepare` は完成した設定と作成時の控えを同じ worktree 内でハードリンクし、
 控えを確保してから `.opencode/opencode.json` を有効にする。ハードリンクを作れない環境では
 既存設定を置換せずに停止する。Git の差分だけでは残存を検知できない。
 
@@ -103,8 +91,7 @@ bun tools/scripts/opencode-task-permissions.ts recover
 ## リリースに影響する変更
 
 設計担当は指示書に「実装担当は stage まで」と書く。通常の品質検査の後、実装担当は
-対象ファイルだけを stage して停止する。設計担当は OpenCode を停止し一時設定を撤去してから、
-次の手順で検証する。非対話実行への権限追加は不要。
+対象ファイルだけを stage して停止する。設計担当は OpenCode を停止してから次の手順で検証する。
 
 1. `git status --short`、`git diff --cached` で対象を照合し、未ステージ差分や未追跡の変更がないことを確認する。
 2. `git write-tree` でインデックスのツリー ID を控え、同じ worktree で `bun run release:check` を実行する。
@@ -130,11 +117,16 @@ bun tools/scripts/opencode-task-permissions.ts recover
 
 ## 制限と確認方法
 
-- 全体では任意の `git push`・`gh pr create` の直接実行、ほかの公開操作、プロジェクト外へのツールアクセスを拒否。
-  TABBIN ではさらに設定ファイル・Git hook の編集、MCP・プラグイン・外部委任を制限する。
-  通常のファイル編集と指定のテストは許可し、未登録のシェル操作は確認対象にする。
+- 全体では直接の `git push`、マージ、リリース、publish、deploy、プロジェクト外へのツールアクセスを拒否する。
+  force push と保護ブランチへの直接 push も含む。TABBIN では設定ファイル・Git hook の編集、
+  MCP・プラグイン・外部委任も制限する。
+- 通常の `tabbin` は `bun` を含む通常のシェル操作を確認なしで実行する。
+  `package.json` と `wxt.config.ts` の編集・ステージに関する拒否は維持し、
+  依存更新の履歴を読む指定の `git log` だけを例外とする。
+  `bun install` は `bun install --frozen-lockfile` を許可する。
+  `bun run deps:update` や lockfile を更新するインストールは設計担当が本人の指示を確認して扱う。
 - **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、
-  全公開経路の遮断は保証できない。未確認のコマンドを承認しない。設定変更後は
+  全公開経路の遮断は保証できない。設定変更後は
   リモートなしの使い捨てリポジトリで再検証し、実サービスへ公開しない。
 - 2.6.7 のローカル模擬プロバイダーで、下位からの allow を加えても push・公開・
   外部読み取りが拒否された。禁止ファイルを含む拒否24件と通常の作成・Git操作4件を確認。

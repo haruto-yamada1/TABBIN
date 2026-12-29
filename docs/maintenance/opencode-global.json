@@ -5,21 +5,24 @@
       "resource": "external_directory:*",
       "effect": "deny"
     },
-    { "action": "tool.use", "resource": "shell:git push *", "effect": "deny" },
+    {
+      "action": "tool.use",
+      "resource": "shell:git push *",
+      "effect": "deny"
+    },
     {
       "action": "tool.use",
       "resource": "shell:*git *push *",
       "effect": "deny"
     },
-    { "action": "tool.use", "resource": "shell:*git *push", "effect": "deny" },
     {
       "action": "tool.use",
-      "resource": "shell:*git *send-pack *",
+      "resource": "shell:*git *push",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "shell:*gh pr create *",
+      "resource": "shell:*git *send-pack *",
       "effect": "deny"
     },
     {
@@ -184,7 +187,127 @@
     },
     {
       "action": "tool.use",
-      "resource": "shell:*gh *pr create *",
+      "resource": "shell:*gh *pr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*gh *release *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*glab *mr merge *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*pnpm *publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*docker *image push *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*docker *buildx build *--push*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*bunx *publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npx *publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*pnpm *dlx *publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*bun *run publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npm *run publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*pnpm *run publish *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*bun *run deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npm *run deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*pnpm *run deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*bun deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*yarn *deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*bunx *deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*npx *deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*pnpm *dlx *deploy *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *--prod *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *--yes *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *-y *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:vercel",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*supabase *functions deploy *",
       "effect": "deny"
     }
   ]

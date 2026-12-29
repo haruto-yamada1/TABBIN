@@ -129,14 +129,72 @@ describe('OpenCode implementation contract', () => {
     }
   })
 
-  it('allows only the two TABBIN publishing commands on the implementation agent', () => {
-    expect(project.agents.tabbin?.permissions).toEqual(
-      ['push', 'create'].map((operation) => ({
-        action: 'shell',
-        resource: `bun tools/scripts/tabbin-pr.ts ${operation}`,
-        effect: 'allow',
-      })),
+  const shellEffect = (command: string, agent = 'tabbin'): string => {
+    const policy = lastEffect(
+      [...project.policies, ...globalConfig.policies],
+      'tool.use',
+      `shell:${command}`,
     )
+    if (policy === 'deny') {
+      return policy
+    }
+    return (
+      lastEffect(
+        [...project.permissions, ...(project.agents[agent]?.permissions ?? [])],
+        'shell',
+        command,
+      ) ?? 'ask'
+    )
+  }
+
+  it('allows routine commands without prompting only for the implementation agent', () => {
+    for (const command of [
+      'git log --oneline -20',
+      'git log --oneline -20 -- package.json bun.lock docs/maintenance/dependency-updates.md',
+      'bun --version',
+      'bun run apm:sync',
+      'bun run deps:check',
+      'bun install --frozen-lockfile',
+      'bun tools/scripts/tabbin-pr.ts push',
+      'bun tools/scripts/tabbin-pr.ts create',
+      'gh pr create --base develop',
+      'vercel --version',
+    ]) {
+      expect([command, shellEffect(command)]).toEqual([command, 'allow'])
+    }
+    expect(shellEffect('bun --version', 'tabbin-risk')).toBe('ask')
+    expect(shellEffect('bun --version', 'plan')).toBe('deny')
+  })
+
+  it('keeps direct publication and protected changes blocked by shell rules', () => {
+    for (const command of [
+      'git push origin HEAD:develop',
+      'git push --force-with-lease origin topic',
+      'gh pr merge',
+      'gh release create v1.0.0',
+      'npm publish',
+      'bun publish',
+      'yarn publish',
+      'pnpm publish',
+      'wrangler deploy',
+      'vercel',
+      'vercel deploy',
+      'vercel --yes',
+      'vercel -y',
+      'vercel --yes --prod',
+      'vercel --prod --yes',
+      'bun run deploy',
+      'bun install',
+      'bun run deps:update',
+      'bun run --silent deps:update',
+      'bun --silent run deps:update',
+      'bun deps:update',
+      'git add -- package.json',
+      'git add -- wxt.config.ts',
+      'bun tools/scripts/tabbin-pr.ts push --force',
+    ]) {
+      expect([command, shellEffect(command)]).toEqual([command, 'deny'])
+    }
     expect(project.permissions).toContainEqual({
       action: 'shell',
       resource: '*tabbin-pr.ts*',
@@ -159,7 +217,8 @@ describe('OpenCode implementation contract', () => {
       'external_directory:*',
       'shell:git push *',
       'shell:*npm publish *',
-      'shell:*gh pr create *',
+      'shell:*gh pr merge *',
+      'shell:*gh release *',
     ]) {
       expect(globalConfig.policies).toContainEqual({
         action: 'tool.use',
@@ -200,9 +259,33 @@ describe('OpenCode implementation contract', () => {
       })
     }
     expect(project.policies.filter(({ effect }) => effect === 'allow')).toEqual(
-      [{ action: 'provider.use', resource: 'opencode', effect: 'allow' }],
+      [
+        { action: 'provider.use', resource: 'opencode', effect: 'allow' },
+        {
+          action: 'tool.use',
+          resource: 'shell:bun install --frozen-lockfile',
+          effect: 'allow',
+        },
+      ],
     )
   })
 })
 
 type Rule = { action: string; effect: string; resource: string }
+
+const matchesResource = (pattern: string, value: string): boolean => {
+  const regex = pattern
+    .replace(/[.+^${}()|[\]\\]/g, String.raw`\$&`)
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.')
+  return (
+    new RegExp(`^${regex}$`).test(value) ||
+    (pattern.endsWith(' *') && matchesResource(pattern.slice(0, -2), value))
+  )
+}
+
+const lastEffect = (rules: Rule[], action: string, resource: string) =>
+  rules.findLast(
+    (rule) =>
+      rule.action === action && matchesResource(rule.resource, resource),
+  )?.effect
