@@ -21,4 +21,6 @@ applyTo: "**/*"
 - テストの削除・skip・期待値の緩和で通さない。必要になった場合、同じ失敗が2回、
   依存追加、禁止ファイルの変更が必要、権限不足では差分を残して停止し、原因と必要な判断を報告。
 - 実装担当はエージェント設定、指示書、Git hook、品質設定を変更しない。
-  package.json と wxt.config.ts は通常禁止。例外は承認された危険作業だけ。
+  package.json と wxt.config.ts の直接編集は通常禁止。例外は承認された危険作業だけ。
+- 本人が指示した既存依存の更新では、`tabbin` が `bun run deps:update` と `bun install` を実行できる。
+  更新コマンドで生じた manifest と lockfile の差分は設計担当に引き継ぐ。
