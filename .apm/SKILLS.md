@@ -100,6 +100,7 @@
 
 | skill | 使う場面 |
 | --- | --- |
+| [`tabbin-unslop`](skills/tabbin-unslop/SKILL.md) | 「AI っぽさをなくしたい」「一覧がごちゃつく」など、TABBIN の画面を見直し、操作を保ったまま情報の優先順位や見た目を整えるときに使います。 |
 | `animation-best-practices` | hover、tooltip、button feedback、transition、flicker 対策など CSS animation を扱います。 |
 | `vercel-composition-patterns` | React component composition、compound components、boolean props 解消、API 設計を扱います。 |
 | `vercel-react-best-practices` | React の performance、rendering、data fetching、bundle 最適化を扱います（Next.js / RSC / SSR 固有ルールは除外済み、WXT 向け React 共通部分のみ）。 |
