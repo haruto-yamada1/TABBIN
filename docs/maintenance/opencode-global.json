@@ -287,7 +287,17 @@
     },
     {
       "action": "tool.use",
-      "resource": "shell:*vercel --prod *",
+      "resource": "shell:*vercel *--prod *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *--yes *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *-y *",
       "effect": "deny"
     },
     {

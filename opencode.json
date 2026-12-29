@@ -15,12 +15,7 @@
         { "action": "shell", "resource": "*tabbin-pr.ts*", "effect": "deny" },
         {
           "action": "shell",
-          "resource": "bun run deps:update *",
-          "effect": "deny"
-        },
-        {
-          "action": "shell",
-          "resource": "bun deps:update *",
+          "resource": "*bun *deps:update *",
           "effect": "deny"
         },
         { "action": "shell", "resource": "bun update *", "effect": "deny" },
