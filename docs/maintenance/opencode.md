@@ -105,7 +105,7 @@ bun tools/scripts/opencode-task-permissions.ts recover
 設計担当が `agents.tabbin-risk.permissions` の末尾に対象ごとに次の形式で追加する。
 本人が画面で `tabbin-risk` を選び、毎回確認する。終了時に追加分を戻す。
 例では `wxt.config.ts` のみ承認済みとする。通常シェルからも保護されている
-このファイルと `package.json` は、編集と個別のステージ操作の両方を申請する。
+このファイルは、編集と個別のステージ操作の両方を申請する。
 固定 deny は解除しない。移行では旧版からの更新テストが必要。
 
 ```json
@@ -123,14 +123,18 @@ bun tools/scripts/opencode-task-permissions.ts recover
 - 通常の `tabbin` は `bun` を含む通常のシェル操作を確認なしで実行する。
   `bun install --frozen-lockfile`、`bun run deps:check`、品質検査・カバレッジ・監査を実行できる。
   設定の内容確認には OpenCode の `read` を使う。`git diff -- opencode.json` はシェルで拒否される。
-- 本人が既存依存の更新を指示したときは、通常の `tabbin` が
-  [依存更新方針](dependency-updates.md#local-dependency-cooldown) に沿って
-  `bun run deps:update` と `bun install` を実行する。legacy tooling の候補確認・更新は
-  同方針に記載した引数をそのまま使う。新規追加・削除用の `bun add`、`bun remove` と
-  パッケージ名を指定した `bun install` は拒否される。
-  `package.json` と `wxt.config.ts` の直接編集・ステージは引き続き保護する。
-  検証後、更新で生成された manifest と lockfile の差分を設計担当に渡す。
-  設計担当が対象ファイルを確認してステージし、リリース検証後に commit する。
+- 本人が既存依存の更新を指示した場合、通常の `tabbin` は
+  [依存更新手順](dependency-updates.md#local-dependency-cooldown) に沿って
+  `deps:check`、`deps:update`、`deps:verify`、`deps:install` を実行する。
+  legacy tooling には記載どおりの引数を使う。素の `bun install` も許可する。
+- `tabbin` には、ルートの `package.json` と `tools/legacy-tooling/package.json` に限り
+  Edit と個別の `git diff --`、`git diff --cached --`、`git add --` を許可する。
+  例外は project の広い deny に続いて評価される agent の権限に置く。
+  `bun.lock` の直接編集、ほかの manifest、`wxt.config.ts`、待機設定、エージェント設定、
+  Git hook の編集、および `bun add`、`bun remove`、`bun update`、パッケージ指定の
+  `bun install` は拒否する。3ファイル限定の復旧コマンドは専用 worktree の復旧条件を確認して使う。
+- `deps:verify` は手編集を含む manifest の差分を検証する。検証後、`tabbin` が対象だけを
+  stage して設計担当に引き継ぐ。設計担当は依存の差分レビューとリリース検証を行う。
 - **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、
   全公開経路の遮断は保証できない。設定変更後は
   リモートなしの使い捨てリポジトリで再検証し、実サービスへ公開しない。

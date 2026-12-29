@@ -5,43 +5,93 @@ CI success や vulnerability warning がないことだけを安全性の保証�
 
 ## Local dependency cooldown
 
-新しく採用する npm package version は、公開から7日以上経過したものに限定する。
+通常のローカル更新では、公開から7日以上たった npm 版を対象にする。
+ncu は `.ncurc.json` の cooldown で候補を絞る。Bun は `bunfig.toml` の
+`install.minimumReleaseAge = 604800`（秒）と空の除外リストを使い、新しく解決する
+直接依存・間接依存の両方を検査する。既存 lockfile の再現には `bun install --frozen-lockfile` を使う。
 
-- `bunfig.toml` の `install.minimumReleaseAge = 604800`（秒）で、
-  `bun add` / `bun install` / `bun update` の新規依存解決に待機期間を適用する。
-  直接依存と間接依存の両方が対象で、`minimumReleaseAgeExcludes` は空にする。
-- `.ncurc.json` の `cooldown: 7`（日）で、ncu の更新候補も同じ待機期間に揃える。
-  最新版が待機期間内なら、7日以上経過した version から候補を選ぶ。
-- `npm-check-updates` は対応版を devDependency として exact pin する。
-  プロジェクトの Node 24 / Bun 1.3.14 を使い、候補確認は `bun run deps:check`、
-  `package.json` の更新は `bun run deps:update` を実行する。
-  その後 `bun install` で lockfile を更新し、quality / audit を確認する。
-  `tools/legacy-tooling` も確認する場合は、ルートから
-  `bun run deps:check -- --packageFile tools/legacy-tooling/package.json --configFilePath .`
-  を使う（更新時は `deps:update`）。
-- 公開前には、CI と同じ Bun resolved dependency review も実行する。
-  同じ完全な commit SHA から比較元 lock と patch 本文を取得する。
+### 通常更新の範囲
 
-  ```sh
-  dependency_base_sha="$(git rev-parse origin/develop)"
-  git show "$dependency_base_sha:bun.lock" > /tmp/tabbin-base-bun.lock
-  BASE_LOCK=/tmp/tabbin-base-bun.lock BASE_SHA="$dependency_base_sha" \
-    bun tools/scripts/run-dependency-review.ts
-  ```
+| 対象                                              | 扱い                                                                                                                                                                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 既存の直接依存・開発依存・optional 依存           | 安定版を、現在の単純な `^` または `~` の範囲内で同じ major の上位版へ更新する。範囲記号を保持する。                                                                                                                 |
+| ライセンス審査で保留中の依存                      | [ローカル更新ポリシー](../../tools/scripts/local-dependency-policy.ts) の保留理由に従う。保留の解除には個別審査が必要。                                                                                             |
+| exact pin                                         | manifest の宣言から判定し、手動審査に回す。ルートの TypeScript、ローカル ncu、legacy tooling が該当する。                                                                                                           |
+| Node の型定義                                     | `.node-version` と `@types/node` の major を既存のツールチェーン検証で照合する。                                                                                                                                    |
+| override・patch                                   | manifest の `overrides` と `patchedDependencies` から対象を判定する。PostCSS のような直接依存と override の組、Stryker のような patch と対応パッケージは個別審査に回す。node-forge は既存のリリースポリシーに従う。 |
+| 一緒に更新するツール                              | Vitest、Playwright、Storybook など、同じ版を使うグループは全体で整合する場合だけ候補になる。Oxlint と `oxlint-tsgolint` は npm の peer range を確認する個別審査に回す。                                             |
+| major・依存の追加や削除・override や patch の変更 | 設計担当と本人が影響と検証を確認する。patch には既存のセキュリティレビューも適用する。                                                                                                                              |
 
-  advisory と直接・間接依存の license を検査する。GitHub API の認証が必要な
-  環境では既存の認証情報を使い、token をログやファイルへ出力しない。
-  `security:audit` と配布物の license 検証だけでは、この差分検査を代替できない。
+`deps:check` と `deps:update` は同じポリシーと候補計算を使う。その場で適用できる候補だけを
+表示し、保留の理由は候補と区別して案内する。ncu のローカル固定版で候補を取得し、
+変更後の manifest を検証してから書き込む。生の `ncu --upgrade` はこの手順に含めない。
+`deps:verify` は専用 worktree の HEAD を基準に manifest の通常更新範囲を確認する。
+手編集にも同じ検証を適用する。Renovate の PR や個別承認済み更新には各経路のレビューと CI を適用する。
 
-ルートでの `ncu` / `ncu -u` にも `.ncurc.json` は適用されるが、
-古い global ncu は cooldown に未対応なので、固定したローカル版のコマンドを使う。
-`bun.lock` に記録済みの version は遡って待機対象にしない。
-CI の `bun install --frozen-lockfile` は検証済みの lockfile をそのまま再現する。
-待機期間は npm の公開日時に基づく新規解決の制限で、git / local / workspace 依存は
-対象外。Renovate による通常更新の14日待機は維持する。
+### tabbin の実行手順
 
-参照: [Bun minimum release age](https://bun.com/docs/pm/cli/install#minimum-release-age)、
-[npm-check-updates cooldown](https://github.com/raineorshine/npm-check-updates#cooldown)。
+最新の比較元から依存更新専用 worktree を切り、`git status --short` が空であることを確認する。
+実行中は同じ worktree を別セッションから更新しない。
+
+1. `bun run deps:check` で更新候補を確認する。候補の release notes、公開元、ライセンス、
+   lifecycle scripts と既知の互換性情報を確認する。個別判断が必要な候補は設計担当へ引き継ぐ。
+2. `bun run deps:update` で候補を manifest に適用する。候補がなければ書き込みは発生しない。
+   手編集が必要なら既存の宣言の範囲で行い、`git diff -- package.json` で確認する。
+   legacy tooling はルートから以下を実行する。現行の全宣言は exact pin のため通常候補はない。
+
+   ```sh
+   bun run deps:check -- --packageFile tools/legacy-tooling/package.json --configFilePath .
+   bun run deps:update -- --packageFile tools/legacy-tooling/package.json --configFilePath .
+   ```
+
+3. `bun run deps:verify` と `bun run verify:toolchain-versions` を実行する。範囲違反や
+   不整合があれば install 前に止める。専用 worktree の変更が今回の作業だけであることを確認して復旧する。
+4. `bun run deps:install` で、検証済みの manifest に対して `bun install` を実行し lockfile を更新する。
+   manifest の更新がなければ解決は起動しない。Bun の peer 警告も失敗として扱い、復元する。
+   通常更新にはこの復元付きコマンドを使う。生の `bun install` も権限上は実行できる。
+5. `git diff -- package.json tools/legacy-tooling/package.json bun.lock` で解決差分を確認し、
+   `bun run verify:dependency-licenses`、`bun run security:audit`、`bun run quality:check`、
+   `bun run test:coverage` を順次実行する。peer 警告や予期しない推移依存の変更があれば止める。
+6. 差分のある対象ファイルだけを個別に stage する。ルート更新は
+   `git add -- package.json`、legacy tooling の差分がある場合は
+   `git add -- tools/legacy-tooling/package.json` を使う。lockfile は `git add -- bun.lock` で stage する。
+   `git diff --cached` と検査結果を設計担当に渡す。設計担当は下記の resolved dependency review と
+   `bun run release:check` を実施してから commit する。
+
+### 待機と復旧
+
+Bun が公開直後の版を解決できない場合は、該当版の npm 公開日時から7日が過ぎるまで作業を止める。
+例えば node-forge 1.6.0 の公開は 2026-12-29 00:21:49.292 UTC で、再開できるのは
+2027-01-05 00:21:49.292 UTC 以降。待機が明けるまで再実行せず、cooldown、Bun の設定、
+除外リストを変更しない。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
+
+install が失敗すると、対象 manifest と lockfile を更新開始前の状態へ復元する。
+実行中に HEAD、対象ファイルの index、manifest のいずれかが変わった場合は、差分を残して停止する。
+強制終了などで復元が完了しなかった場合、まずプロセスの終了と `git status --short` を確認する。
+開始時に clean だった専用 worktree で、対象3パスに他者の変更や stage 済み差分がない場合だけ、
+`git restore -- package.json tools/legacy-tooling/package.json bun.lock` で今回の差分を戻す。
+対象外の差分や競合があれば、その内容を設計担当に渡す。復旧後も、インストール済みの環境は
+成功結果として扱わず、再開できる時点で必要な場合に frozen install で基準を再現する。
+
+### 公開前の依存レビュー
+
+設計担当は CI と同じ Bun resolved dependency review を実行する。同じ完全な commit SHA から
+比較元 lock と patch 本文を取得する。
+
+```sh
+dependency_base_sha="$(git rev-parse origin/develop)"
+git show "$dependency_base_sha:bun.lock" > /tmp/tabbin-base-bun.lock
+BASE_LOCK=/tmp/tabbin-base-bun.lock BASE_SHA="$dependency_base_sha" \
+  bun tools/scripts/run-dependency-review.ts
+```
+
+advisory と直接・間接依存の license を検査する。GitHub API の認証が必要な環境では既存の認証情報を使い、
+token をログやファイルへ出力しない。ローカルの監査・配布物のライセンス検証とあわせて実施する。
+Renovate は別経路としてマニフェストと lockfile の PR を提案する。通常の npm 更新の14日待機と
+Dashboard 承認は [Renovate の責務](#renovate-の責務) に従う。
+
+参照 [Bun minimum release age](https://bun.com/docs/pm/cli/install#minimum-release-age)、
+[npm-check-updates cooldown](https://github.com/raineorshine/npm-check-updates/blob/v23.1.1/README.md#cooldown)。
 
 ### 緊急セキュリティ更新（2026-12-01、PR #1216）
 
