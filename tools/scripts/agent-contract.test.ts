@@ -109,31 +109,17 @@ describe('OpenCode implementation contract', () => {
     expect(project.agents['tabbin-risk']?.permissions).toEqual([
       { action: 'edit', resource: '*', effect: 'deny' },
     ])
-    for (const path of ['package.json', 'wxt.config.ts']) {
-      expect(project.permissions).toContainEqual({
-        action: 'edit',
-        resource: path,
-        effect: 'deny',
-      })
-      // A task-specific ask must be able to narrow both edit and staging.
-      expect(project.permissions).toContainEqual({
-        action: 'shell',
-        resource: `*${path}*`,
-        effect: 'deny',
-      })
-      expect(project.policies).not.toContainEqual({
-        action: 'tool.use',
-        resource: `shell:*${path}*`,
-        effect: 'deny',
-      })
-    }
   })
 
-  const shellEffect = (command: string, agent = 'tabbin'): string => {
+  const permissionEffect = (
+    action: 'edit' | 'shell',
+    resource: string,
+    agent = 'tabbin',
+  ): string => {
     const policy = lastEffect(
       [...project.policies, ...globalConfig.policies],
       'tool.use',
-      `shell:${command}`,
+      `${action}:${resource}`,
     )
     if (policy === 'deny') {
       return policy
@@ -141,11 +127,61 @@ describe('OpenCode implementation contract', () => {
     return (
       lastEffect(
         [...project.permissions, ...(project.agents[agent]?.permissions ?? [])],
-        'shell',
-        command,
+        action,
+        resource,
       ) ?? 'ask'
     )
   }
+
+  const shellEffect = (command: string, agent = 'tabbin'): string =>
+    permissionEffect('shell', command, agent)
+
+  it('allows edits only to the two authorized manifests for tabbin', () => {
+    // The owner approved editing existing dependency declarations in these two
+    // manifests. The project default and the risk agent still deny both paths.
+    for (const manifest of [
+      'package.json',
+      'tools/legacy-tooling/package.json',
+    ]) {
+      expect(permissionEffect('edit', manifest)).toBe('allow')
+      for (const agent of ['tabbin-risk', 'plan', 'title']) {
+        expect(permissionEffect('edit', manifest, agent)).toBe('deny')
+      }
+      for (const command of [
+        'git diff --',
+        'git diff --cached --',
+        'git add --',
+      ]) {
+        expect(shellEffect(`${command} ${manifest}`)).toBe('allow')
+      }
+    }
+
+    for (const path of [
+      'other/package.json',
+      'wxt.config.ts',
+      'nested/wxt.config.ts',
+      'bun.lock',
+      'bunfig.toml',
+      '.ncurc.json',
+      'opencode.json',
+      '.git/hooks/pre-commit',
+      '.apm/instructions/harness.instructions.md',
+      'tools/scripts/tabbin-pr.ts',
+    ]) {
+      expect([path, permissionEffect('edit', path)]).toEqual([path, 'deny'])
+    }
+    // Keep the per-task ask available for the existing risk-agent workflow.
+    expect(project.permissions).toContainEqual({
+      action: 'shell',
+      resource: '*wxt.config.ts*',
+      effect: 'deny',
+    })
+    expect(project.policies).not.toContainEqual({
+      action: 'tool.use',
+      resource: 'shell:*wxt.config.ts*',
+      effect: 'deny',
+    })
+  })
 
   it('allows routine commands without prompting only for the implementation agent', () => {
     for (const command of [
@@ -173,8 +209,17 @@ describe('OpenCode implementation contract', () => {
     const legacyArgs =
       '-- --packageFile tools/legacy-tooling/package.json --configFilePath .'
     for (const command of [
+      'bun run deps:check',
       'bun run deps:update',
+      'bun run deps:verify',
+      'bun run deps:install',
+      'bun run verify:toolchain-versions',
+      'bun run security:audit',
+      'bun run quality:check',
+      'bun run test:coverage',
       'bun install',
+      'git diff -- package.json tools/legacy-tooling/package.json bun.lock',
+      'git restore -- package.json tools/legacy-tooling/package.json bun.lock',
       `bun run deps:check ${legacyArgs}`,
       `bun run deps:update ${legacyArgs}`,
     ]) {
@@ -211,9 +256,14 @@ describe('OpenCode implementation contract', () => {
       'bun run --silent deps:update',
       'bun --silent run deps:update',
       'bun deps:update',
-      'git add -- package.json',
+      'git add -- other/package.json',
       'git add -- wxt.config.ts',
-      'git add -- tools/legacy-tooling/package.json',
+      'git add -- package.json wxt.config.ts',
+      'git restore -- package.json other/package.json bun.lock',
+      'git diff -- other/package.json',
+      'git add -- bunfig.toml',
+      'git add -- .ncurc.json',
+      'bun install --no-save some-package',
       'git diff -- opencode.json',
       'curl https://example.invalid',
       'bun tools/scripts/tabbin-pr.ts push --force',
