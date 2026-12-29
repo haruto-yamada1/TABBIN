@@ -858,6 +858,32 @@ describe('local dependency verification', () => {
   })
 })
 
+describe('local dependency empty key transitions', () => {
+  it('rejects empty dependency names on addition and removal', () => {
+    const removalRoot = createRoot()
+    setupRepo(removalRoot, makeRoot({ deps: { zod: '^4.6.7', '': '^1.0.0' } }))
+    writeJson(
+      removalRoot,
+      localManifestPath,
+      makeRoot({ deps: { zod: '^4.6.7' } }),
+    )
+    expect(() => verifyManifestUpdates({ root: removalRoot })).toThrow(
+      'Dependency removal is not allowed: dependencies.',
+    )
+
+    const additionRoot = createRoot()
+    setupRepo(additionRoot, makeRoot({ deps: { zod: '^4.6.7' } }))
+    writeJson(
+      additionRoot,
+      localManifestPath,
+      makeRoot({ deps: { zod: '^4.6.7', '': '^1.0.0' } }),
+    )
+    expect(() => verifyManifestUpdates({ root: additionRoot })).toThrow(
+      'Dependency addition is not allowed: dependencies.',
+    )
+  })
+})
+
 describe('local dependency update application', () => {
   it('writes through a same-directory temporary file and leaves no temp file', () => {
     const root = createRoot()
@@ -1165,5 +1191,17 @@ describe('local dependency diagnostics', () => {
     expect(
       sanitizeLogText('ghp_abcdefghijklmnopqrstuvwxyz123456'),
     ).not.toContain('ghp_')
+  })
+
+  it('redacts Basic authorization credentials on the same line', () => {
+    for (const log of [
+      'Authorization: Basic sample-basic-value',
+      'authorization=basic sample-basic-value',
+      'Authorization:Basic\tsample-basic-value',
+    ]) {
+      const sanitized = sanitizeLogText(log)
+      expect(sanitized).not.toContain('sample-basic-value')
+      expect(sanitized).toContain('[redacted]')
+    }
   })
 })

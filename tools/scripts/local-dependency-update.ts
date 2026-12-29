@@ -431,6 +431,10 @@ const sensitivePatterns: readonly [RegExp, string][] = [
   [/https?:\/\/[^\s/@]+(?::[^\s/@]*)?@/gi, 'https://[redacted]@'],
   [/\bBearer\s+\S+/gi, 'Bearer [redacted]'],
   [
+    /\bAuthorization\b[ \t]*[:=][ \t]*Basic[ \t]+\S+/gi,
+    'Authorization=[redacted]',
+  ],
+  [
     /\b(_authToken|NPM_TOKEN|NODE_AUTH_TOKEN|TOKEN|PASSWORD|SECRET|AUTHORIZATION)\b\s*[=:]\s*\S+/gi,
     '$1=[redacted]',
   ],

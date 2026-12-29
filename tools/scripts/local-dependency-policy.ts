@@ -404,11 +404,11 @@ const validateScopeTransition = (
   const baseNames = new Set(Object.keys(baseSection))
   const nextNames = new Set(Object.keys(nextSection))
   const added = [...nextNames].find((name) => !baseNames.has(name))
-  if (added) {
+  if (added !== undefined) {
     throw new Error(`Dependency addition is not allowed: ${scope}.${added}`)
   }
   const removed = [...baseNames].find((name) => !nextNames.has(name))
-  if (removed) {
+  if (removed !== undefined) {
     throw new Error(`Dependency removal is not allowed: ${scope}.${removed}`)
   }
   return [...baseNames].toSorted().flatMap((name) => {
