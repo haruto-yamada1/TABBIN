@@ -130,12 +130,12 @@
       "playwright": {
         "type": "local",
         "command": ["npx", "-y", "@playwright/mcp"],
-        "disabled": true
+        "disabled": false
       },
       "context7": {
         "type": "remote",
         "url": "https://mcp.context7.com/mcp",
-        "disabled": true
+        "disabled": false
       }
     }
   },
@@ -211,7 +211,6 @@
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
     { "action": "provider.use", "resource": "opencode", "effect": "allow" },
-    { "action": "mcp.use", "resource": "*", "effect": "deny" },
     { "action": "plugin.use", "resource": "*", "effect": "deny" },
     { "action": "websearch.use", "resource": "*", "effect": "deny" },
     {

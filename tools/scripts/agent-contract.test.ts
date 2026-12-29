@@ -70,6 +70,7 @@ describe('OpenCode implementation contract', () => {
   const project = JSON.parse(readProjectFile('opencode.json')) as {
     agents: Record<string, { model: string; permissions?: Rule[] }>
     default_agent: string
+    mcp: { servers: Record<string, { disabled?: boolean }> }
     model: string
     permissions: Rule[]
     policies: Rule[]
@@ -77,6 +78,24 @@ describe('OpenCode implementation contract', () => {
   const globalConfig = JSON.parse(
     readProjectFile('docs/maintenance/opencode-global.json'),
   ) as { policies: Rule[] }
+
+  it('keeps all configured MCP servers enabled', () => {
+    expect(project.mcp.servers).toHaveProperty('playwright')
+    expect(project.mcp.servers).toHaveProperty('context7')
+    expect(
+      Object.entries(project.mcp.servers)
+        .filter(([, server]) => server.disabled === true)
+        .map(([name]) => name),
+    ).toEqual([])
+  })
+
+  it('does not deny MCP server use in project policy', () => {
+    expect(
+      project.policies.filter(
+        ({ action, effect }) => action === 'mcp.use' && effect === 'deny',
+      ),
+    ).toEqual([])
+  })
 
   it('keeps shared instructions short and avoids automatic run capture', () => {
     for (const path of ['AGENTS.md', 'CLAUDE.md']) {
