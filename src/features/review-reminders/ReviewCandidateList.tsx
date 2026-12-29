@@ -294,7 +294,6 @@ export const ReviewCandidateList = ({
           <Button
             variant='destructive'
             size='sm'
-            className='text-white'
             disabled={disabled || selected.size === 0}
             onClick={handleDeleteSelected}
           >

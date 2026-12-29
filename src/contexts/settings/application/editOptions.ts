@@ -17,11 +17,28 @@ export const createOptionsActions = (port: OptionsEditorPort) => {
     setAutoDeletePeriod: async (
       autoDeletePeriod: UserSettings['autoDeletePeriod'],
     ) => update(() => ({ autoDeletePeriod })),
+    applyColorPreset: async (colors: Record<string, string>) =>
+      update(() => ({ colors: { ...colors } })),
     setColor: async (key: string, value: string) =>
       update((current) => ({ colors: { ...current.colors, [key]: value } })),
     resetColors: async () => {
-      const updated = await update(() => ({ colors: {} }))
-      await port.resetTheme()
+      const current = await port.readCurrent()
+      const updated = { ...current, colors: {} }
+      await port.save(updated)
+      try {
+        await port.resetTheme()
+      } catch (error) {
+        try {
+          await port.save(current)
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            'Failed to reset colors and restore previous colors',
+            { cause: rollbackError },
+          )
+        }
+        throw error
+      }
       return updated
     },
   }

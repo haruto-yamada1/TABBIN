@@ -69,7 +69,6 @@ export const ReviewDeleteDialog = ({
           <AlertDialogAction
             disabled={busy}
             variant='destructive'
-            className='text-white'
             onClick={handleConfirm}
           >
             {t('reviewReminder.confirmDelete', undefined, {

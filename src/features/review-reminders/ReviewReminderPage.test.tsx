@@ -303,9 +303,12 @@ describe('review reminder target list', () => {
     await user.click(
       screen.getByRole('button', { name: 'reviewReminder.selectVisible' }),
     )
-    await user.click(
-      screen.getByRole('button', { name: 'reviewReminder.deleteSelected:1' }),
-    )
+    const deleteSelectedButton = screen.getByRole('button', {
+      name: 'reviewReminder.deleteSelected:1',
+    })
+    expect(deleteSelectedButton).not.toHaveClass('text-white')
+    expect(deleteSelectedButton).toHaveClass('text-destructive-foreground')
+    await user.click(deleteSelectedButton)
     const dialog = await screen.findByRole('alertdialog')
     expect(mocks.preview).toHaveBeenCalledWith({
       kind: 'delete_urls',
@@ -331,11 +334,12 @@ describe('review reminder target list', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(mocks.execute).not.toHaveBeenCalled()
     mocks.getReviewCandidates.mockResolvedValueOnce([])
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: 'reviewReminder.confirmDelete:1',
-      }),
-    )
+    const confirmDeleteButton = within(dialog).getByRole('button', {
+      name: 'reviewReminder.confirmDelete:1',
+    })
+    expect(confirmDeleteButton).not.toHaveClass('text-white')
+    expect(confirmDeleteButton).toHaveClass('text-destructive-foreground')
+    await user.click(confirmDeleteButton)
     await screen.findByText('reviewReminder.listEmpty')
     expect(mocks.execute).toHaveBeenCalledExactlyOnceWith('preview-1')
     await user.click(

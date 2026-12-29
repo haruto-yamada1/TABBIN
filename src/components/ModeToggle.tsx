@@ -2,6 +2,7 @@ import { Moon, Sun } from 'lucide-react'
 import { useCallback } from 'react'
 
 import { useTheme } from '@/components/ThemeProvider'
+import type { Theme } from '@/components/ThemeProvider'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -14,18 +15,26 @@ import { useI18nText } from '@/features/i18n/lib/useI18nText'
 export const ModeToggle = () => {
   const { setTheme } = useTheme()
   const t = useI18nText()
+  const persistTheme = useCallback(
+    (nextTheme: Theme) => {
+      void Promise.resolve(setTheme(nextTheme)).catch((error: unknown) => {
+        console.error('テーマ保存エラー:', error)
+      })
+    },
+    [setTheme],
+  )
   const handleLight = useCallback(() => {
-    setTheme('light')
-  }, [setTheme])
+    persistTheme('light')
+  }, [persistTheme])
   const handleDark = useCallback(() => {
-    setTheme('dark')
-  }, [setTheme])
+    persistTheme('dark')
+  }, [persistTheme])
   const handleSystem = useCallback(() => {
-    setTheme('system')
-  }, [setTheme])
+    persistTheme('system')
+  }, [persistTheme])
   const handleUser = useCallback(() => {
-    setTheme('user')
-  }, [setTheme])
+    persistTheme('user')
+  }, [persistTheme])
 
   return (
     <DropdownMenu>
