@@ -121,10 +121,16 @@ bun tools/scripts/opencode-task-permissions.ts recover
   force push と保護ブランチへの直接 push も含む。TABBIN では設定ファイル・Git hook の編集、
   MCP・プラグイン・外部委任も制限する。
 - 通常の `tabbin` は `bun` を含む通常のシェル操作を確認なしで実行する。
-  `package.json` と `wxt.config.ts` の編集・ステージに関する拒否は維持し、
-  依存更新の履歴を読む指定の `git log` だけを例外とする。
-  `bun install` は `bun install --frozen-lockfile` を許可する。
-  `bun run deps:update` や lockfile を更新するインストールは設計担当が本人の指示を確認して扱う。
+  `bun install --frozen-lockfile`、`bun run deps:check`、品質検査・カバレッジ・監査を実行できる。
+  設定の内容確認には OpenCode の `read` を使う。`git diff -- opencode.json` はシェルで拒否される。
+- 本人が既存依存の更新を指示したときは、通常の `tabbin` が
+  [依存更新方針](dependency-updates.md#local-dependency-cooldown) に沿って
+  `bun run deps:update` と `bun install` を実行する。legacy tooling の候補確認・更新は
+  同方針に記載した引数をそのまま使う。新規追加・削除用の `bun add`、`bun remove` と
+  パッケージ名を指定した `bun install` は拒否される。
+  `package.json` と `wxt.config.ts` の直接編集・ステージは引き続き保護する。
+  検証後、更新で生成された manifest と lockfile の差分を設計担当に渡す。
+  設計担当が対象ファイルを確認してステージし、リリース検証後に commit する。
 - **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、
   全公開経路の遮断は保証できない。設定変更後は
   リモートなしの使い捨てリポジトリで再検証し、実サービスへ公開しない。

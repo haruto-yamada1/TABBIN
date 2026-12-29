@@ -155,6 +155,9 @@ describe('OpenCode implementation contract', () => {
       'bun run apm:sync',
       'bun run deps:check',
       'bun install --frozen-lockfile',
+      'bun run quality:check',
+      'bun run test:coverage',
+      'bun run security:audit',
       'bun tools/scripts/tabbin-pr.ts push',
       'bun tools/scripts/tabbin-pr.ts create',
       'gh pr create --base develop',
@@ -164,6 +167,21 @@ describe('OpenCode implementation contract', () => {
     }
     expect(shellEffect('bun --version', 'tabbin-risk')).toBe('ask')
     expect(shellEffect('bun --version', 'plan')).toBe('deny')
+  })
+
+  it('allows the documented dependency refresh commands for tabbin', () => {
+    const legacyArgs =
+      '-- --packageFile tools/legacy-tooling/package.json --configFilePath .'
+    for (const command of [
+      'bun run deps:update',
+      'bun install',
+      `bun run deps:check ${legacyArgs}`,
+      `bun run deps:update ${legacyArgs}`,
+    ]) {
+      expect([command, shellEffect(command)]).toEqual([command, 'allow'])
+      expect(shellEffect(command, 'plan')).toBe('deny')
+    }
+    expect(shellEffect('bun install', 'tabbin-risk')).toBe('deny')
   })
 
   it('keeps direct publication and protected changes blocked by shell rules', () => {
@@ -184,13 +202,20 @@ describe('OpenCode implementation contract', () => {
       'vercel --yes --prod',
       'vercel --prod --yes',
       'bun run deploy',
-      'bun install',
-      'bun run deps:update',
+      'bun install some-package',
+      'bun add some-package',
+      'bun remove some-package',
+      'bun i some-package',
+      'bun update',
+      'bun run deps:update -- --packageFile another/package.json',
       'bun run --silent deps:update',
       'bun --silent run deps:update',
       'bun deps:update',
       'git add -- package.json',
       'git add -- wxt.config.ts',
+      'git add -- tools/legacy-tooling/package.json',
+      'git diff -- opencode.json',
+      'curl https://example.invalid',
       'bun tools/scripts/tabbin-pr.ts push --force',
     ]) {
       expect([command, shellEffect(command)]).toEqual([command, 'deny'])
@@ -227,6 +252,13 @@ describe('OpenCode implementation contract', () => {
       })
     }
     const denies = project.policies.filter(({ effect }) => effect === 'deny')
+    for (const flag of ['--prod', '--yes', '-y']) {
+      expect(denies).toContainEqual({
+        action: 'tool.use',
+        resource: `shell:*vercel *${flag} *`,
+        effect: 'deny',
+      })
+    }
     expect(denies).toContainEqual({
       action: 'tool.use',
       resource: 'shell:*opencode-task-permissions.ts*',
@@ -244,6 +276,8 @@ describe('OpenCode implementation contract', () => {
       'CLAUDE.md',
       'GEMINI.md',
       '.git/*',
+      '.husky/*',
+      '.githooks/*',
     ]) {
       expect(denies).toContainEqual({
         action: 'tool.use',
@@ -261,6 +295,11 @@ describe('OpenCode implementation contract', () => {
     expect(project.policies.filter(({ effect }) => effect === 'allow')).toEqual(
       [
         { action: 'provider.use', resource: 'opencode', effect: 'allow' },
+        {
+          action: 'tool.use',
+          resource: 'shell:bun install',
+          effect: 'allow',
+        },
         {
           action: 'tool.use',
           resource: 'shell:bun install --frozen-lockfile',

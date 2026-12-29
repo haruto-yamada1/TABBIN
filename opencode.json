@@ -22,6 +22,22 @@
         { "action": "shell", "resource": "bun i *", "effect": "deny" },
         { "action": "shell", "resource": "bun remove *", "effect": "deny" },
         { "action": "shell", "resource": "bun rm *", "effect": "deny" },
+        { "action": "shell", "resource": "bun install", "effect": "allow" },
+        {
+          "action": "shell",
+          "resource": "bun run deps:update",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "bun run deps:check -- --packageFile tools/legacy-tooling/package.json --configFilePath .",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "bun run deps:update -- --packageFile tools/legacy-tooling/package.json --configFilePath .",
+          "effect": "allow"
+        },
         {
           "action": "shell",
           "resource": "git log --oneline -20 -- package.json bun.lock docs/maintenance/dependency-updates.md",
@@ -83,6 +99,7 @@
     { "action": "edit", "resource": "wxt.config.ts", "effect": "deny" },
     { "action": "edit", "resource": "*/wxt.config.ts", "effect": "deny" },
     { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "bun install", "effect": "deny" },
     { "action": "edit", "resource": ".tabbin-pr.md", "effect": "allow" },
     { "action": "shell", "resource": "pwd", "effect": "allow" },
     { "action": "shell", "resource": "git status *", "effect": "allow" },
@@ -307,6 +324,11 @@
     },
     {
       "action": "tool.use",
+      "resource": "shell:bun install",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
       "resource": "shell:bun install --frozen-lockfile",
       "effect": "allow"
     },
@@ -317,6 +339,21 @@
     },
     { "action": "tool.use", "resource": "shell:*curl *", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:*wget *", "effect": "deny" },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *--prod *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *--yes *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*vercel *-y *",
+      "effect": "deny"
+    },
     {
       "action": "tool.use",
       "resource": "shell:*.opencode/*",
