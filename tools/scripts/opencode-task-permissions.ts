@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto'
 import {
+  linkSync,
   lstatSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -67,16 +70,71 @@ const makeCommands = (files: string[]) => {
   return commands
 }
 
-const fingerprint = (file: string) => {
+const fingerprint = (file: string, config = file) => {
   const entry = stat(file)
   if (!entry?.isFile()) {
     throw new Error('一時設定が通常ファイルではありません。')
   }
   return createHash('sha256')
-    .update(realpathSync(file))
+    .update(
+      path.join(realpathSync(path.dirname(config)), path.basename(config)),
+    )
     .update(`:${entry.ino}:${entry.birthtimeMs}:`)
     .update(readFileSync(file))
     .digest('hex')
+}
+
+// 控えの名前に作成時の指紋を残す。設定の内容やファイル自体が変わると一致しない。
+const receiptPath = (config: string, receipt: string) =>
+  path.join(path.dirname(config), `.tabbin-permissions-${receipt}`)
+
+const sameFile = (left: string, right: string) => {
+  const a = stat(left)
+  const b = stat(right)
+  return a?.isFile() && b?.isFile() && a.dev === b.dev && a.ino === b.ino
+}
+
+// 未完成の JSON は OpenCode の探索対象外に置く。link は既存の宛先を置換しない。
+const publishPermissions = (config: string, content: string) => {
+  const directory = mkdtempSync(
+    path.join(path.dirname(config), '.tabbin-prepare-'),
+  )
+  const pending = path.join(directory, 'pending')
+  try {
+    writeFileSync(pending, content, { flag: 'wx', mode: 0o600 })
+    const receipt = fingerprint(pending, config)
+    const marker = receiptPath(config, receipt)
+    linkSync(pending, marker)
+    try {
+      if (stat(`${config}c`)) {
+        throw new Error('既存の .opencode/opencode.jsonc は変更しません。')
+      }
+      linkSync(pending, config)
+    } catch (error) {
+      if (sameFile(marker, pending)) {
+        unlinkSync(marker)
+      }
+      throw error
+    }
+    return receipt
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+/**
+ * 通知前の中断時に、作成時から変わっていない一時設定の控えだけを再表示する。
+ * @example recoverReceipt(process.cwd())
+ */
+export const recoverReceipt = (root: string) => {
+  const config = configPath(root)
+  const receipt = fingerprint(config)
+  if (!sameFile(config, receiptPath(config, receipt))) {
+    throw new Error(
+      '一時設定の作成時の控えを確認できません。設定を残しました。',
+    )
+  }
+  return receipt
 }
 
 /**
@@ -107,11 +165,11 @@ export const preparePermissions = (root: string, targets: string[]) => {
     resource,
   }))
   const settings = { agents: { tabbin: { permissions } } }
-  writeFileSync(config, `${JSON.stringify(settings, null, 2)}\n`, {
-    flag: 'wx',
-    mode: 0o600,
-  })
-  return { commands, receipt: fingerprint(config) }
+  const receipt = publishPermissions(
+    config,
+    `${JSON.stringify(settings, null, 2)}\n`,
+  )
+  return { commands, receipt }
 }
 
 /**
@@ -123,7 +181,12 @@ export const removePermissions = (root: string, receipt: string) => {
   if (receipt !== fingerprint(config)) {
     throw new Error('作成時の控えと一致しないため設定を残しました。')
   }
+  const marker = receiptPath(config, receipt)
+  const owned = sameFile(config, marker)
   unlinkSync(config)
+  if (owned) {
+    unlinkSync(marker)
+  }
 }
 
 if (import.meta.main) {
@@ -134,11 +197,13 @@ if (import.meta.main) {
     console.error(
       `設計担当の撤去用: bun tools/scripts/opencode-task-permissions.ts remove ${receipt}`,
     )
+  } else if (operation === 'recover' && args.length === 0) {
+    console.log(recoverReceipt(process.cwd()))
   } else if (operation === 'remove' && args.length === 1 && args[0]) {
     removePermissions(process.cwd(), args[0])
   } else {
     throw new Error(
-      'prepare <対象パス...> または remove <作成時の控え> を指定してください。',
+      'prepare <対象パス...>、recover または remove <作成時の控え> を指定してください。',
     )
   }
 }

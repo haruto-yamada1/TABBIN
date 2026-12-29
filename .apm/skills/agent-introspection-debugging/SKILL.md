@@ -1,14 +1,15 @@
 ---
 name: agent-introspection-debugging
 disable-model-invocation: true
-description: エージェント workflow がループ、過去判断と矛盾、source-of-truth 境界の喪失、またはプロダクトコードではなく tool/context 挙動で失敗しているときに使います。
+description: 本人または設計担当がエージェントの作業手順やツールの失敗原因を明示的に調査するときに使います。
 ---
 
 # エージェント自己診断デバッグ
 
-失敗がエージェントプロセス自体にあるときにこの skill を使います: 同じ失敗コマンドの繰り返し、compaction 後の古い前提、無視された repo 指示、tool 出力の flood、source-of-truth の drift、根拠のない完了報告。
-
-ユーザーの指摘や振り返り依頼を待たず、作業中にこれらを観測した時点で使います。
+本人または設計担当が `$agent-introspection-debugging` を明示的に指定した場合に使います。
+通常の実装では自動起動しません。呼び出し後は、同じ失敗の反復、指示の見落とし、
+過剰なログ、原本と生成物のずれ、検証漏れを記録から確認します。
+実装担当の停止条件や公開権限は変更しません。
 原因が分かり、現在の作業に関係する可逆なローカル改善なら、
 [harness-optimizer](../harness-optimizer/SKILL.md) に従って修正と検証まで進めます。
 原因が未確定なら候補と不足証拠を残し、同じ失敗の反復や根拠のないルール追加を止めます。

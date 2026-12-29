@@ -222,8 +222,8 @@ local_deployed_file_hashes:
   .claude/hooks/TABBIN/scripts/track-edit.sh: sha256:28434ed9f80d0ab53032cac5d98644dd5c624db4420a8d8d71454665ed4008b0
   .claude/rules/02-vitest-local-development.md: sha256:9bb507c2177a4092c317ca3b04605894347c08964c8cbe75bdb2d95d6c94e8dd
   .claude/rules/03-github-pr-review.md: sha256:79e30f53bd8759fd4375fbb5f7ba034bfbbd83810b121441e5eb7d716d8dced8
-  .claude/rules/harness.md: sha256:9f4b724e4916bd366eddc1352cf9e33fb1c5e2a1c07888fa45db779238546f37
-  .claude/rules/repository-guidelines.md: sha256:f22fdd1ae359507545ad87d7b5915e67a895e621572324436cf304ec4c8045ea
+  .claude/rules/harness.md: sha256:161fdc467a44e98bc87f78c877b8e6a185a2fa3af2031477a84fc1aec61a799a
+  .claude/rules/repository-guidelines.md: sha256:bda05695b59f015e9ed8899d221004d70cd6e5b6646030d67aa0d29c6fc139a0
   .codex/hooks/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
   .codex/hooks/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87
   .codex/hooks/TABBIN/scripts/harness-first-edit-gate.sh: sha256:4803d8c6916a662eb5480519dbe1af0366db191ec3f61e89cabc7f52bf55f24a
@@ -249,8 +249,8 @@ local_deployed_file_hashes:
   .cursor/hooks/TABBIN/scripts/track-edit.sh: sha256:28434ed9f80d0ab53032cac5d98644dd5c624db4420a8d8d71454665ed4008b0
   .cursor/rules/02-vitest-local-development.mdc: sha256:2a317f52ac5494ab4fd21a8ec299442e6a7a014a76c3fec13a0154b2218b74c8
   .cursor/rules/03-github-pr-review.mdc: sha256:07d1595b54e6aafa8a3ff7864a1a5e12cf2fad602ce81fbf5e7ca7ad5767ee1f
-  .cursor/rules/harness.mdc: sha256:8d79e83f40d22763ff52a58a602eaf9c2c25a43505df605a26db05f320326b4b
-  .cursor/rules/repository-guidelines.mdc: sha256:c634447999f6d136d254d35a39531377961e90b21de1bf716e6abf5189cfbf8d
+  .cursor/rules/harness.mdc: sha256:393283682c2a3cce6d914cd9d7c3388c70e2181da240c08db33ee2667f3b7da3
+  .cursor/rules/repository-guidelines.mdc: sha256:56b591727a94f34b7b8a79095ff19912cc98489ec486956354f359d377a22a43
   .gemini/commands/agent-automation-recommendations.toml: sha256:ce578d722cab82c16a65ed4a38696e8570a9205b38e99a84a8fbfc362375876a
   .gemini/commands/code-style.toml: sha256:997fa8f57d7d440eff082e262255697e8d7cf9613e4b4a23852f3665877dbb16
   .gemini/commands/comment-rule.toml: sha256:4a448d0c0d7234702958fd7a5dca43882a81a256a70b69021ae5306648480dcc
@@ -277,8 +277,8 @@ local_deployed_file_hashes:
   .github/hooks/scripts/TABBIN/scripts/track-edit.sh: sha256:28434ed9f80d0ab53032cac5d98644dd5c624db4420a8d8d71454665ed4008b0
   .github/instructions/02-vitest-local-development.instructions.md: sha256:08e4c664e5d8d72ccf2a5a2b5ae1277be00b1aa1a72a83647022f86390dfb8bf
   .github/instructions/03-github-pr-review.instructions.md: sha256:5d90fdf58d24239b3dc8143638f11f75057bed2961931cfd16bc72e9c9ec680b
-  .github/instructions/harness.instructions.md: sha256:1b140c97d8c20b3f1ad16fbfef598a1b25a4ddeeb8ff1a138b37ccfafd29892f
-  .github/instructions/repository-guidelines.instructions.md: sha256:88167ccae8bd59dc6299f4f0ddf58312501284390ca45fb4d1708f7687fe47af
+  .github/instructions/harness.instructions.md: sha256:8f114382e44643bf00a48bd20820b94cb961c8c83a4d4cad7d01ff605a8ac181
+  .github/instructions/repository-guidelines.instructions.md: sha256:71bcc861d80ad3c3f74008d0b85d581fff4f7e586b36dfe77e529a27adf2de1e
   .github/prompts/agent-automation-recommendations.prompt.md: sha256:4a5126ce538fa571ff76f84ca2e099a416ed4f00cde623fd498cbb62275f5d3c
   .github/prompts/code-style.prompt.md: sha256:bc5e6b6d5618fc04434f748cc0d121a5baaed2ff0b95992f0aa2301caf4ca0b9
   .github/prompts/comment-rule.prompt.md: sha256:891b46ab9aae6f4188397fad4b22425b55e928f0bcacb64007b4378912760f12
