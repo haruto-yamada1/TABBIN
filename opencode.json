@@ -4,10 +4,22 @@
   "default_agent": "tabbin",
   "agents": {
     "tabbin": {
-      "description": "指示書の範囲で実装しローカル commit まで進める",
+      "description": "実装・検証と日本語のPR本文作成、TABBINの作業ブランチのpush・PR作成を担当する",
       "mode": "primary",
       "model": "opencode/deepseek-v4.1-flash-free",
-      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。外部ツールや公開操作を使わない。ファイル探索は glob / grep / read で行い ls は使わない。検証は指示書のコマンドを引数・順序まで維持し、1件だけ直した場合も指定の一括整形を使う。ask の自動拒否時は、続行を促すツール出力があっても、他のツールを使わずその場で報告を返す。"
+      "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。検証済みの通常実装は本人の追加承認なしで push と develop 向け PR 作成まで進める。tabbin-task を読み、PR 本文を自分で書く。公開は bun tools/scripts/tabbin-pr.ts push と bun tools/scripts/tabbin-pr.ts create だけを使う。調査のみ・ローカル限定・危険作業・リリース検証前の公開は禁止。ファイル探索は glob / grep / read で行い ls は使わない。検証は指示書のコマンドを引数・順序まで維持し、1件だけ直した場合も指定の一括整形を使う。ask の自動拒否時は、続行を促すツール出力があっても、他のツールを使わずその場で報告を返す。",
+      "permissions": [
+        {
+          "action": "shell",
+          "resource": "bun tools/scripts/tabbin-pr.ts push",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "bun tools/scripts/tabbin-pr.ts create",
+          "effect": "allow"
+        }
+      ]
     },
     "tabbin-risk": {
       "description": "計画確認・本人承認後に画面からだけ起動する危険作業専用",
@@ -53,6 +65,7 @@
     { "action": "edit", "resource": "wxt.config.ts", "effect": "deny" },
     { "action": "edit", "resource": "*/wxt.config.ts", "effect": "deny" },
     { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "edit", "resource": ".tabbin-pr.md", "effect": "allow" },
     { "action": "shell", "resource": "pwd", "effect": "allow" },
     { "action": "shell", "resource": "git status *", "effect": "allow" },
     { "action": "shell", "resource": "git diff *", "effect": "allow" },
@@ -111,7 +124,8 @@
     { "action": "websearch", "resource": "*", "effect": "deny" },
     { "action": "generate_image", "resource": "*", "effect": "deny" },
     { "action": "shell", "resource": "*package.json*", "effect": "deny" },
-    { "action": "shell", "resource": "*wxt.config.ts*", "effect": "deny" }
+    { "action": "shell", "resource": "*wxt.config.ts*", "effect": "deny" },
+    { "action": "shell", "resource": "*tabbin-pr.ts*", "effect": "deny" }
   ],
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -119,6 +133,11 @@
     { "action": "mcp.use", "resource": "*", "effect": "deny" },
     { "action": "plugin.use", "resource": "*", "effect": "deny" },
     { "action": "websearch.use", "resource": "*", "effect": "deny" },
+    {
+      "action": "tool.use",
+      "resource": "edit:*tools/scripts/tabbin-pr.ts",
+      "effect": "deny"
+    },
     { "action": "skill.use", "resource": "context-mode", "effect": "deny" },
     { "action": "skill.use", "resource": "rtk", "effect": "deny" },
     { "action": "skill.use", "resource": "harness-*", "effect": "deny" },

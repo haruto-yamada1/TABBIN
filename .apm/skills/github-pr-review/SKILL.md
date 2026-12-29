@@ -4,8 +4,9 @@ disable-model-invocation: true
 description: Use when an open GitHub pull request has review feedback to triage, validate, fix, push, or answer, regardless of whether the reviewer is human, CodeRabbit, or another service.
 ---
 
-> TABBIN の実装委任ではこの公開手順を使わない。実装担当は `$tabbin-task` に従い
-> commit で停止する。push・PR は本人が行う。調査だけで書き込みに進まない。
+> 通常の実装・修正は push と PR 作成まで承認済み。OpenCode 単独でも
+> DeepSeek が `$tabbin-task` の手順で本文を作り、TABBIN 専用コマンドで公開する。
+> 調査のみ、ローカル限定、段階承認の指定を優先する。マージは別途明示依頼が必要。
 
 
 # GitHub PR Review

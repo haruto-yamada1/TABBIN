@@ -129,6 +129,26 @@ describe('OpenCode implementation contract', () => {
     }
   })
 
+  it('allows only the two TABBIN publishing commands on the implementation agent', () => {
+    expect(project.agents.tabbin?.permissions).toEqual(
+      ['push', 'create'].map((operation) => ({
+        action: 'shell',
+        resource: `bun tools/scripts/tabbin-pr.ts ${operation}`,
+        effect: 'allow',
+      })),
+    )
+    expect(project.permissions).toContainEqual({
+      action: 'shell',
+      resource: '*tabbin-pr.ts*',
+      effect: 'deny',
+    })
+    expect(project.policies).toContainEqual({
+      action: 'tool.use',
+      resource: 'edit:*tools/scripts/tabbin-pr.ts',
+      effect: 'deny',
+    })
+  })
+
   it('keeps non-overridable user rules separate from agent permissions', () => {
     expect(
       globalConfig.policies.every(

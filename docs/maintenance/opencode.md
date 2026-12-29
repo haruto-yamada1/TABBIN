@@ -2,7 +2,8 @@
 
 設計・レビューは Codex または Claude Code、通常の実装は DeepSeek が担当する。
 リリースに影響する変更は実装担当が stage で止め、[設計担当が検証して commit する](#リリースに影響する変更)。
-[指示書と停止条件](../../.apm/skills/tabbin-task/SKILL.md) に従い、本人がテストを含む差分を確認して push・PR を行う。
+[指示書と停止条件](../../.apm/skills/tabbin-task/SKILL.md) に従い、DeepSeek が日本語の PR 本文も作成する。
+通常の push と PR 作成は追加承認なしで進め、マージ前の差分確認は本人が行う。
 
 ## 初回と各タスク
 
@@ -30,8 +31,29 @@ env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 \
 
 同じ環境で末尾の `opencode models --standalone` を `opencode --standalone` に替えて画面を開く。
 通常は `tabbin` と `opencode/deepseek-v4.1-flash-free` を確認し、指示書を渡す。
+OpenCode だけで作業する場合も、専用ブランチで `tabbin-task` の実装・検証・公開手順を使う。
 ファイル探索は `glob` / `grep` / `read` を使う。自動承認・自動切替は使わない。無料枠の上限時は差分を残し、本人の返答を待つ。
 既定モデルだけでは提供終了時の切替を防げない。ログイン、Go、追加の課金設定は行わない。
+
+## 作業ブランチの公開
+
+Git の origin と GitHub CLI の認証を事前に整える。モデルにトークンを渡さない。
+通常の実装では DeepSeek が検証して commit 後に `.tabbin-pr.md` を作る。
+1行目は `# 題名`、2行目は `<!-- head: 40桁のSHA -->` とし、3行目以降の本文に原因・変更・
+受け入れ条件・検証・リスクと該当する Issue を記載する。実際の SHA は `git rev-parse HEAD` で取得する。
+下書きは Git の管理外で、作業後もローカルに残る。
+
+```sh
+bun tools/scripts/tabbin-pr.ts push
+bun tools/scripts/tabbin-pr.ts create
+```
+
+通常の `tabbin` にこの2コマンドだけを追加許可する。対象は `haruto-yamada1/TABBIN` の
+現在の作業ブランチに限る。push は検査した commit だけを同名ブランチに送る。
+create はリモートとの一致を確認し、develop 向けの Open PR を作成する。
+同一 PR があれば URL を返し、既存の本文は維持する。異なる対象・Draft・終了済み PR、
+未コミット変更、別 HEAD の下書き、認証エラーでは停止する。
+自由な送信先指定、強制更新、マージ、パッケージ公開には使わない。ローカル限定の依頼も尊重する。
 
 ## 対象を絞った検証
 
@@ -108,7 +130,7 @@ bun tools/scripts/opencode-task-permissions.ts recover
 
 ## 制限と確認方法
 
-- 全体では push、代表的な公開操作、プロジェクト外へのツールアクセスを拒否。
+- 全体では任意の `git push`・`gh pr create` の直接実行、ほかの公開操作、プロジェクト外へのツールアクセスを拒否。
   TABBIN ではさらに設定ファイル・Git hook の編集、MCP・プラグイン・外部委任を制限する。
   通常のファイル編集と指定のテストは許可し、未登録のシェル操作は確認対象にする。
 - **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、

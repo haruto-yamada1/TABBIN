@@ -18,5 +18,6 @@ applyTo: '**/*'
   `bun run apm:sync` で生成し `bun run apm:check` で検査する。
 - 調査・レビューだけの依頼では書き込まない。許可された実装は対象パスだけ stage し、
   日本語の件名で commit 後に clean を確認。他者の変更を戻さない。
-  Issue 作成・返信・close・approve は個別の明示依頼が必要。実装担当は公開操作禁止。
+  base ブランチへの直接 push、force push、リリース公開は禁止。
+  Issue 作成・返信・close・approve・マージは個別の明示依頼が必要。
 - 通常作業は指示書で進める。旧ハーネスの run は明示された監査時だけ使用する。

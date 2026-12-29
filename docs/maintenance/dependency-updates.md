@@ -261,6 +261,16 @@ package も追加していない。
 
 ## Vulnerability response
 
+### node-forge の緊急更新（2026-12-29）
+
+1.4.3 で監査を停止した [GHSA-9qhm-wq3j-j774](https://github.com/advisories/GHSA-9qhm-wq3j-j774)
+と [GHSA-q5xr-2c22-5qfr](https://github.com/advisories/GHSA-q5xr-2c22-5qfr)
+を解消し、[後続のセキュリティ修正](https://github.com/digitalbazaar/forge/blob/v1.6.0/CHANGELOG.md)
+も含む npm 公開版 1.6.0 を採用した。公開は 2026-12-29T00:21:49.292Z。
+今回の初回解決のみ、一時ディレクトリの Bun 設定で node-forge を7日待機から外した。
+レジストリの integrity と lock を照合し、追加の依存やインストールスクリプトがないことを確認した。
+通常設定、監査の High / Critical 判定、署名検証、ライセンス検証は維持する。
+
 ### node-forge 公開版移行 (2026-11-10、Issue #1067)
 
 `web-ext → @devicefarmer/adbkit → node-forge` は開発ツールの依存で、
@@ -270,7 +280,7 @@ production bundle には含めない。旧 Git snapshot と NULL-parameter patch
 には 1.4.1 以降の nested DigestAlgorithm 要素数・非正規 NULL の拒否と、
 1.4.3 の追加 security fix が記録されている。
 
-直接依存と override は `1.4.3` に固定し、すべての nested / aliased lock 解決を
+直接依存と override は `1.6.0` に固定し、すべての nested / aliased lock 解決を
 公開 npm artifact の integrity と照合する。`tools/security-audit-policy.json` の
 schemaVersion 2 が active な公開版の source、owner、根拠、tracking Issue を記録し、
 `node-forge-release-policy.ts` の固定 version / integrity と一致することを検証する。

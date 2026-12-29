@@ -1,7 +1,7 @@
 # TABBIN のスキル
 
 [実装指示書](skills/tabbin-task/SKILL.md) と [OpenCode の使い方](../docs/maintenance/opencode.md) を参照。
-通常の実装は commit まで。公開系スキルは実装担当には渡さない。
+通常の実装は DeepSeek が PR 本文も作成し、作業ブランチの通常 push と develop 向け PR 作成まで追加承認なしで進める。
 必要な手順だけを読み、生成先の変更は `.apm` から同期する。
 
 ## 旧ハーネスの監査

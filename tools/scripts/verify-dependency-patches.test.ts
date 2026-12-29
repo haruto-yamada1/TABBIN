@@ -88,10 +88,10 @@ const verifyForge = (
   )
 
 const releasedForgeEntry = [
-  'node-forge@1.4.3',
+  'node-forge@1.6.0',
   '',
   {},
-  'sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==',
+  'sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==',
 ]
 const retirementBase = {
   ...forgeHead,
@@ -104,8 +104,8 @@ const retirementBase = {
   patchedDependencies: { ...forgeHead.patchedDependencies, [id]: path },
 }
 const retirementHead = {
-  workspaces: { '': { devDependencies: { 'node-forge': '1.4.3' } } },
-  overrides: { 'node-forge': '1.4.3' },
+  workspaces: { '': { devDependencies: { 'node-forge': '1.6.0' } } },
+  overrides: { 'node-forge': '1.6.0' },
   packages: {
     'node-forge': releasedForgeEntry,
     'nested/node-forge': releasedForgeEntry,
@@ -231,7 +231,7 @@ describe('reviewed node-forge backport retirement', () => {
     for (const snapshot of [
       { ...retirementHead, packages: {} },
       { ...retirementHead, workspaces: {} },
-      { ...retirementHead, overrides: { 'node-forge': '^1.4.3' } },
+      { ...retirementHead, overrides: { 'node-forge': '^1.6.0' } },
       {
         ...retirementHead,
         packages: { ...retirementHead.packages, alias: forgeEntry },
