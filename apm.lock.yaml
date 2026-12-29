@@ -63,6 +63,7 @@ local_deployed_files:
   - .agents/skills/subagent-driven-development
   - .agents/skills/systematic-debugging
   - .agents/skills/tabbin-task
+  - .agents/skills/tabbin-unslop
   - .agents/skills/test-driven-development
   - .agents/skills/test-selection
   - .agents/skills/using-git-worktrees
@@ -132,6 +133,7 @@ local_deployed_files:
   - .claude/skills/subagent-driven-development
   - .claude/skills/systematic-debugging
   - .claude/skills/tabbin-task
+  - .claude/skills/tabbin-unslop
   - .claude/skills/test-driven-development
   - .claude/skills/test-selection
   - .claude/skills/using-git-worktrees
