@@ -132,11 +132,15 @@ bun tools/scripts/opencode-task-permissions.ts recover
   [依存更新手順](dependency-updates.md#local-dependency-cooldown) に沿って
   `deps:check`、`deps:update`、`deps:verify`、`deps:install` を実行する。
   legacy tooling には記載どおりの引数を使う。素の `bun install` も許可する。
+  lockfile の調整が必要な場合は、専用 worktree で引数なしの `bun update` を使える。
+  宣言範囲内で manifest も更新され得るため、実行後は manifest と lockfile の差分を確認し、
+  `deps:verify` を実行する。パッケージ名やオプション付きの更新は拒否する。
+  Bun 1.3.14 の `bun update playwright-core` は、間接依存を直接依存として追加する。
 - `tabbin` には、ルートの `package.json` と `tools/legacy-tooling/package.json` に限り
   Edit と個別の `git diff --`、`git diff --cached --`、`git add --` を許可する。
   例外は project の広い deny に続いて評価される agent の権限に置く。
   `bun.lock` の直接編集、ほかの manifest、`wxt.config.ts`、待機設定、エージェント設定、
-  Git hook の編集、および `bun add`、`bun remove`、`bun update`、パッケージ指定の
+  Git hook の編集、および `bun add`、`bun remove`、`bun i`、パッケージ指定の
   `bun install` は拒否する。3ファイル限定の復旧コマンドは専用 worktree の復旧条件を確認して使う。
 - `deps:verify` は手編集を含む manifest の差分を検証する。検証後、`tabbin` が対象だけを
   stage して設計担当に引き継ぐ。設計担当は依存の差分レビューとリリース検証を行う。

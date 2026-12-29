@@ -65,6 +65,7 @@
           "effect": "deny"
         },
         { "action": "shell", "resource": "bun update *", "effect": "deny" },
+        { "action": "shell", "resource": "bun update", "effect": "allow" },
         { "action": "shell", "resource": "bun i *", "effect": "deny" },
         { "action": "shell", "resource": "bun remove *", "effect": "deny" },
         { "action": "shell", "resource": "bun rm *", "effect": "deny" },
