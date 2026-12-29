@@ -119,7 +119,12 @@ bun tools/scripts/opencode-task-permissions.ts recover
 
 - 全体では直接の `git push`、マージ、リリース、publish、deploy、プロジェクト外へのツールアクセスを拒否する。
   force push と保護ブランチへの直接 push も含む。TABBIN では設定ファイル・Git hook の編集、
-  MCP・プラグイン・外部委任も制限する。
+  プラグイン・外部委任も制限する。
+- OpenCode V2 ではプロジェクトの `mcp.servers` にある Playwright と Context7 を有効にし、
+  プロジェクトの `mcp.use` で利用を拒否しない。設定変更後は対象 worktree で
+  OpenCode を起動し直し、`/mcps` で両方が接続済みか確認する。CLI では同じ worktree から
+  `opencode mcp list` を実行して確認できる。表示されない場合は全体設定や管理設定の
+  `mcp.use` と、サーバーの `disabled` を確認する。
 - 通常の `tabbin` は `bun` を含む通常のシェル操作を確認なしで実行する。
   `bun install --frozen-lockfile`、`bun run deps:check`、品質検査・カバレッジ・監査を実行できる。
   設定の内容確認には OpenCode の `read` を使う。`git diff -- opencode.json` はシェルで拒否される。
