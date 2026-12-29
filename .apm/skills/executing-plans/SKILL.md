@@ -1,5 +1,6 @@
 ---
 name: executing-plans
+disable-model-invocation: true
 description: 既存の実装計画を引き継ぎ、依存関係と指定されたレビューポイントに沿って実行するときに使います。
 ---
 

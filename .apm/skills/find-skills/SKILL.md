@@ -1,5 +1,6 @@
 ---
 name: find-skills
+disable-model-invocation: true
 description: 「X のやり方は？」「X 用の skill を探して」「X できる skill はある？」など、install 可能な agent skill を探したいとき、または agent 能力の拡張に興味を示したときに使います。
 ---
 

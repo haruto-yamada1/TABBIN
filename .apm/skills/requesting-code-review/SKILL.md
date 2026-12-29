@@ -1,5 +1,6 @@
 ---
 name: requesting-code-review
+disable-model-invocation: true
 description: タスク完了時、大きな機能実装後、merge 前に要件を満たしているか検証するときに使います。
 ---
 

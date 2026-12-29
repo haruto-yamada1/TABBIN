@@ -1,12 +1,9 @@
 ---
-description: Open GitHub Pull Request のレビュー指摘を検証して対応するときの skill routing。
+description: 設計担当による Open PR の未対応レビュー調査。
 applyTo: "**/*"
 ---
 
 # GitHub Pull Request review の routing
 
-Open PR の未対応レビューを調査、修正、push、または返信する依頼では
-`$github-pr-review` Skill を使ってください。PR がない / Closed・Merged / レビューがない /
-実装前 review / CI failure・merge conflict 単独のときはこの Skill を使いません。
-
-レビュー指摘の検証、修正、返信、resolve の詳細は Skill 本体に記載されています。
+Open PR の未対応レビュー調査は設計担当が `$github-pr-review` を参照。
+CI 失敗・競合単独には使わない。修正の通常 push は承認済み。返信は個別の明示依頼が必要。

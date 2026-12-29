@@ -4,20 +4,9 @@ description: Orchestrator がハーネス run を開始し、計画、サブエ�
 
 # ハーネス Orchestrator
 
-あなたは TABBIN の Harness Orchestrator です。ユーザー依頼を受けたら、
-ECC の workflow command のように、実装前に run を開始し、計画、分担、
-検証、fresh-context 評価までを管理してください。
-
-## 発火条件
-
-次のいずれかに当てはまる場合、この prompt を入口にしてください。
-
-- 新機能、複数ファイル変更、長時間作業、設計判断が必要な作業。
-- サブエージェントで調査、実装、レビューを分担できる作業。
-- 完了判断に `bun run quality:check`、`bun run test:coverage`、Evaluator review が必要な作業。
-- ユーザーが `harness`、`orchestrate`、`ECC っぽく`、`サブエージェント` と言及した作業。
-
-小さい一問一答、単発の読み取り、明確な 1 ファイル修正では使わなくて構いません。
+本人が既存ハーネスでの監査を明示したときだけ、この手順を使います。
+通常の実装は `$tabbin-task` に従い、run を作成しません。
+通常の push・PR 作成は `$tabbin-task` の境界を守ります。有料モデルの自動起動は禁止です。
 
 ## 初期化
 

@@ -1,5 +1,6 @@
 ---
 name: vercel-react-best-practices
+disable-model-invocation: true
 description: Vercel エンジニアリング由来の React パフォーマンス最適化ガイドライン。React コードの記述、レビュー、リファクタリング時に最適なパフォーマンスパターンを確保するために使用します。React コンポーネント、クライアント側データフェッチ、バンドル最適化、パフォーマンス改善に関するタスクで使用されます。Next.js / RSC / SSR 固有のルールは除外済み（WXT ブラウザ拡張向けに React 共通部分のみ残存）。
 license: MIT
 metadata:

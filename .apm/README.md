@@ -1,6 +1,6 @@
 # TABBIN APM パッケージ
 
-このディレクトリは、Codex、Claude Code、Cursor、Gemini、GitHub Copilot
+このディレクトリは、Codex、Claude Code、OpenCode、Cursor、Gemini、GitHub Copilot
 で共通利用するエージェント資産の管理元です。
 
 ## 内容
@@ -34,12 +34,15 @@ bun run apm:check
 
 1. `02-vitest-local-development.instructions.md` — Vitest ローカル実行ガイド
 2. `03-github-pr-review.instructions.md` — PR review 対応時の skill routing
-3. `harness.instructions.md` — Orchestrator/Planner/Generator/Evaluator ハーネス規約
+3. `harness.instructions.md` — 指示書・実装分担・危険作業の承認
 4. `repository-guidelines.instructions.md` — リポジトリ全体のガイドライン
 
 新規 instruction を追加するときは、優先度に応じて `04-` / `05-` の番号プレフィックスを
 付けるか、全般ガイドとして番号なしにするかを意識的に選んでください。番号なしは
 「常に参照される全般ガイド」の意味で使います。
+
+通常は [指示書](skills/tabbin-task/SKILL.md) で進めます。
+[OpenCode の使い方](../docs/maintenance/opencode.md) と [スキル一覧](SKILLS.md) を参照してください。
 
 ## Codex の context 運用
 

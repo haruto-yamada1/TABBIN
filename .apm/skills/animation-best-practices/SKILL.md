@@ -1,5 +1,6 @@
 ---
 name: animation-best-practices
+disable-model-invocation: true
 description: レスポンシブで洗練された UI の CSS / UI アニメーションパターン。hover 効果、tooltip、ボタンフィードバック、transition の実装、ちらつきやガタつきなどのアニメーション問題修正時に使います。
 version: 1.0.0
 ---

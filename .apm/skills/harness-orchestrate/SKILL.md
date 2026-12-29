@@ -1,29 +1,18 @@
 ---
 name: harness-orchestrate
-description: TABBIN の複雑な作業を Harness Orchestrator として開始し、Planner / Generator / Evaluator / Optimizer の流れを管理するときに使います。
+description: 本人から旧ハーネスでの監査を明示された場合に限り、計画と検証証跡を管理する。
+disable-model-invocation: true
 ---
 
 # Harness Orchestrate
 
-ハーネス全体の入口です。実行内容は `.apm/prompts/harness-orchestrate.prompt.md`
-に委ねます。この SKILL.md は skill selector 用の発火条件と参照先だけを持ちます。
-
-## 発火条件
-
-次のいずれかに当てはまる場合に使います。
-
-- 新機能、複数ファイル変更、長時間作業、設計判断が必要な作業。
-- サブエージェントで調査、実装、レビューを分担できる作業。
-- 完了判断に `bun run quality:check`、`bun run test:coverage`、Evaluator review が必要な作業。
-- ユーザーが `harness`、`orchestrate`、`ECC っぽく`、`サブエージェント` と言及した作業。
-
-小さい一問一答、単発の読み取り、明確な 1 ファイル修正では使わなくて構いません。
+通常の作業は `$tabbin-task` を使う。旧ハーネスを明示指定された場合のみ
+`.apm/prompts/harness-orchestrate.prompt.md` を参照。公開とモデル利用の制限を守る。
 
 ## 参照
 
 - 実行手順・状態ファイル・完了条件: `.apm/prompts/harness-orchestrate.prompt.md`
 - コマンド一覧・依頼例: `.apm/SKILLS.md`
-- 役割・hook lifecycle: `.apm/instructions/harness.instructions.md`
 
 ## Untrusted content boundary
 

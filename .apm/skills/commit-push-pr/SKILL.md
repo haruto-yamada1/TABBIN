@@ -4,6 +4,11 @@ disable-model-invocation: true
 description: Use when a GitHub Issue URL is provided with a request to complete the work through an Open pull request, or when verified local changes need to be committed, pushed, and published.
 ---
 
+> 通常の実装・修正は push と PR 作成まで承認済み。OpenCode 単独でも
+> DeepSeek が `$tabbin-task` の手順で本文を作り、TABBIN 専用コマンドで公開する。
+> 調査のみ、ローカル限定、段階承認の指定を優先する。マージは別途明示依頼が必要。
+
+
 # Commit Push PR
 
 ユーザーが呼び出す Issue-to-PR の入口です。Issue URL があれば調査と実装から開始し、
@@ -42,8 +47,7 @@ harness checkpoint、または同等の証拠と対応付けられる場合だ�
 live 調査で acceptance criteria が既に満たされ、正当な差分が不要と判明した場合は、
 証拠を報告して終了します。empty commit や empty PR を作りません。
 
-複数ファイル、長時間、高い不確実性、設計判断を含む Issue では
-`harness-orchestrate` を使います。小さく明確な Issue へ一律に harness を要求しません。
+旧ハーネスは明示指定時だけ使用します。
 
 ### 根本修正のガードレール
 

@@ -142,23 +142,23 @@ describe('published node-forge release policy', () => {
   const releasePolicy = {
     schemaVersion: 2,
     nodeForgeRelease: {
-      source: 'npm:node-forge@1.4.3',
-      version: '1.4.3',
+      source: 'npm:node-forge@1.6.0',
+      version: '1.6.0',
       integrity:
-        'sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==',
+        'sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==',
       dependencyPath: 'web-ext -> @devicefarmer/adbkit -> node-forge',
       owner: 'dependency maintenance / @haruto-yamada1',
       rationale: 'The published release replaces the reviewed Git backport.',
       upstreamEvidence:
-        'https://github.com/digitalbazaar/forge/blob/v1.4.3/CHANGELOG.md',
+        'https://github.com/digitalbazaar/forge/blob/v1.6.0/CHANGELOG.md',
       verification: 'bun run verify:node-forge-backport',
       trackingIssue: 'https://github.com/haruto-yamada1/TABBIN/issues/1067',
-      reviewedAt: '2026-11-10',
+      reviewedAt: '2026-12-29',
     },
   }
   const releasePackage = {
-    devDependencies: { 'node-forge': '1.4.3' },
-    overrides: { 'node-forge': '1.4.3' },
+    devDependencies: { 'node-forge': '1.6.0' },
+    overrides: { 'node-forge': '1.6.0' },
     patchedDependencies: { 'other@1.0.0': 'patches/other.patch' },
   }
   const releaseLock = {
@@ -168,19 +168,19 @@ describe('published node-forge release policy', () => {
     patchedDependencies: releasePackage.patchedDependencies,
     packages: {
       'node-forge': [
-        'node-forge@1.4.3',
+        'node-forge@1.6.0',
         '',
         {},
         releasePolicy.nodeForgeRelease.integrity,
       ],
     },
   }
-  const releaseNow = new Date('2026-11-10T00:00:00Z')
+  const releaseNow = new Date('2026-12-29T00:00:00Z')
 
   it('accepts the reviewed published release after the legacy review expires', () => {
     expect(
       verifySecurityAuditPolicy(releasePolicy, releasePackage, releaseNow),
-    ).toMatch(/1\.4\.3.*no advisory ignores/)
+    ).toMatch(/1\.6\.0.*no advisory ignores/)
   })
 
   it('runs the release CLI without the retired patch file', () => {
@@ -190,7 +190,7 @@ describe('published node-forge release policy', () => {
       JSON.stringify(releaseLock),
       'regular',
       releasePackage,
-      '2026-11-10T00:00:00Z',
+      '2026-12-29T00:00:00Z',
     )
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
@@ -203,7 +203,7 @@ describe('published node-forge release policy', () => {
       JSON.stringify(releasePackage),
       'regular',
       releasePackage,
-      '2026-11-10T00:00:00Z',
+      '2026-12-29T00:00:00Z',
     )
     expect(result.status).toBe(1)
     expect(result.stderr).toMatch(/lockfileVersion|packages|node-forge/)
@@ -217,7 +217,7 @@ describe('published node-forge release policy', () => {
     { upstreamEvidence: 'https://example.com/claim' },
     { verification: 'bun audit' },
     { trackingIssue: 'https://github.com/haruto-yamada1/TABBIN/issues/924' },
-    { reviewedAt: '2026-11-11' },
+    { reviewedAt: '2026-12-30' },
     { rationale: '' },
     { ignores: ['GHSA-other'] },
   ])('rejects unapproved release review changes: %j', (fields) => {
@@ -250,7 +250,7 @@ describe('published node-forge release policy', () => {
     )
     expect(
       verifySecurityAuditPolicy(activePolicy, activePackage, releaseNow),
-    ).toContain('1.4.3')
+    ).toContain('1.6.0')
   })
 })
 
