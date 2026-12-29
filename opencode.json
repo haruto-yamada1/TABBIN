@@ -10,6 +10,32 @@
       "system": "通常の実装専用。危険作業は計画に留める。指示書と AGENTS.md を守る。権限不足は回避せず即停止。同じ失敗2回で停止。git add -- 対象パス、git commit -m 日本語件名を使う。検証済みの通常実装は本人の追加承認なしで push と develop 向け PR 作成まで進める。tabbin-task を読み、PR 本文を自分で書く。公開は bun tools/scripts/tabbin-pr.ts push と bun tools/scripts/tabbin-pr.ts create だけを使う。調査のみ・ローカル限定・危険作業・リリース検証前の公開は禁止。ファイル探索は glob / grep / read を使う。検証は指示書で指定された対象と手順に従う。",
       "permissions": [
         { "action": "shell", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "bun update *", "effect": "allow" },
+        { "action": "shell", "resource": "bun update */*", "effect": "deny" },
+        { "action": "shell", "resource": "bun update @*/*", "effect": "allow" },
+        {
+          "action": "shell",
+          "resource": "bun update @* */*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "bun update @*/*/*",
+          "effect": "deny"
+        },
+        { "action": "shell", "resource": "bun update *?@*", "effect": "deny" },
+        { "action": "shell", "resource": "bun update *:*", "effect": "deny" },
+        { "action": "shell", "resource": "bun update -*", "effect": "deny" },
+        { "action": "shell", "resource": "bun update * -*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i *", "effect": "allow" },
+        { "action": "shell", "resource": "bun i */*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i @*/*", "effect": "allow" },
+        { "action": "shell", "resource": "bun i @* */*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i @*/*/*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i *?@*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i *:*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i -*", "effect": "deny" },
+        { "action": "shell", "resource": "bun i * -*", "effect": "deny" },
         { "action": "shell", "resource": "*package.json*", "effect": "deny" },
         { "action": "edit", "resource": "package.json", "effect": "allow" },
         {
@@ -64,9 +90,6 @@
           "resource": "*bun *deps:update *",
           "effect": "deny"
         },
-        { "action": "shell", "resource": "bun update *", "effect": "deny" },
-        { "action": "shell", "resource": "bun update", "effect": "allow" },
-        { "action": "shell", "resource": "bun i *", "effect": "deny" },
         { "action": "shell", "resource": "bun remove *", "effect": "deny" },
         { "action": "shell", "resource": "bun rm *", "effect": "deny" },
         { "action": "shell", "resource": "bun install", "effect": "allow" },

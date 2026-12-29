@@ -248,14 +248,25 @@ describe('OpenCode implementation contract', () => {
     expect(shellEffect('bun install', 'tabbin-risk')).toBe('deny')
   })
 
-  it('allows only the argument-free Bun update for tabbin', () => {
-    expect(shellEffect('bun update')).toBe('allow')
-    expect(shellEffect('bun update', 'tabbin-risk')).toBe('ask')
-    expect(shellEffect('bun update', 'plan')).toBe('deny')
-
+  it('allows Bun update and install by name only for tabbin', () => {
     for (const command of [
+      'bun update',
       'bun update playwright-core',
+      'bun update @playwright/test',
+      'bun i',
+      'bun i some-package',
+      'bun i @playwright/test',
+    ]) {
+      expect([command, shellEffect(command)]).toEqual([command, 'allow'])
+      expect(shellEffect(command, 'tabbin-risk')).toBe('ask')
+      expect(shellEffect(command, 'plan')).toBe('deny')
+    }
+  })
+
+  it('blocks Bun update and install options and explicit versions', () => {
+    for (const command of [
       'bun update playwright-core@1.66.1',
+      'bun update @playwright/test@latest',
       'bun update --latest',
       'bun update playwright-core --latest',
       'bun update -l',
@@ -265,6 +276,20 @@ describe('OpenCode implementation contract', () => {
       'bun update --minimum-release-age=0',
       'bun update --config other.toml',
       'bun update -c other.toml',
+      'bun update github:owner/package',
+      'bun update owner/package',
+      'bun update @playwright/test owner/package',
+      'bun update package.json',
+      'bun i some-package@1.0.0',
+      'bun i @playwright/test@latest',
+      'bun i some-package --minimum-release-age=0',
+      'bun i --minimum-release-age=0 some-package',
+      'bun i -c other.toml some-package',
+      'bun i --registry https://example.invalid some-package',
+      'bun i github:owner/package',
+      'bun i owner/package',
+      'bun i @playwright/test ./package',
+      'bun i package.json',
     ]) {
       expect([command, shellEffect(command)]).toEqual([command, 'deny'])
     }
@@ -291,7 +316,6 @@ describe('OpenCode implementation contract', () => {
       'bun install some-package',
       'bun add some-package',
       'bun remove some-package',
-      'bun i some-package',
       'bun run deps:update -- --packageFile another/package.json',
       'bun run --silent deps:update',
       'bun --silent run deps:update',
