@@ -26,6 +26,7 @@ const collect = (
     }
     return [{ source: { url: 'moz-extension://fixture/chunks/app.js' } }]
   })
+  const importESModule = vi.fn(() => ({ addDebuggerToGlobal: () => {} }))
   class Debugger {
     findAllGlobals = () => globals
     addDebuggee = addDebuggee
@@ -37,14 +38,22 @@ const collect = (
       Sandbox: () => ({ Debugger }),
       isDeadWrapper: (window: object) => deadWindows.has(window),
     },
-    ChromeUtils: { importESModule: () => ({ addDebuggerToGlobal: () => {} }) },
+    ChromeUtils: { importESModule },
     Services: { scriptSecurityManager: { getSystemPrincipal: () => ({}) } },
     sendAsyncMessage: send,
   })
-  return { send, addDebuggee, findScripts, removeAllDebuggees }
+  return { send, addDebuggee, findScripts, removeAllDebuggees, importESModule }
 }
 
 describe('Firefox parsed JavaScript source collection', () => {
+  it('loads jsdebugger from the Firefox 162 moz-src module', () => {
+    const result = collect([])
+
+    expect(result.importESModule).toHaveBeenCalledExactlyOnceWith(
+      'moz-src:///devtools/platform/jsdebugger.sys.mjs',
+    )
+  })
+
   it('ignores retired Window wrappers without reading them and still inspects the selected document', () => {
     const propertyRead = vi.fn(() => {
       throw new TypeError("can't access dead object")
