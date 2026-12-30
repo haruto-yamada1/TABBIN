@@ -142,6 +142,13 @@ bun tools/scripts/opencode-task-permissions.ts recover
   `bun.lock` の直接編集、ほかの manifest、`wxt.config.ts`、待機設定、エージェント設定、
   Git hook の編集、および `bun add`、`bun remove`、パッケージ指定の
   `bun install` は拒否する。3ファイル限定の復旧コマンドは専用 worktree の復旧条件を確認して使う。
+- Playwright の依存更新で `storybook-visual` のコンテナ image のバージョンと digest を
+  合わせる場合、`tabbin` はルートの `.github/workflows/ci.yml` を Edit できる。
+  シェルで許可するのは、同ファイルだけを指定した `git diff --`、`git diff --cached --`、
+  `git add --` の3つ。project の `policies` ではワークフロー全体の deny に続けて
+  この4操作の例外を置く。project の `permissions` でワークフローを拒否し、
+  `tabbin` の `permissions` にだけ個別の allow を置く。ほかのワークフローへの Edit と
+  パスを指定したシェル操作、および他のエージェントによる同ファイルの Edit と個別の Git 操作は拒否する。
 - `deps:verify` は手編集を含む manifest の差分を検証する。検証後、`tabbin` が対象だけを
   stage して設計担当に引き継ぐ。設計担当は依存の差分レビューとリリース検証を行う。
 - **権限設定はサンドボックスではない。** 任意のプログラム内部の通信やファイル操作、
