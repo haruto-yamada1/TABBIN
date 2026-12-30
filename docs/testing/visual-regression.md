@@ -27,7 +27,7 @@ AI Chat は完了済みの固定メッセージを使用し、ストリーミン
 自動更新、retry、失敗の許容は行いません。CI は `bun run test:visual --repeat-each=3` を実行します。
 HTML report、JSON の件数・所要時間、失敗時の trace と画像は 14 日保持します。
 
-基準環境は **Linux amd64 / Playwright 1.64.1 Noble image** です。
+基準環境は **Linux amd64 / Playwright 1.66.1 Noble image** です。
 CI は npm から固定版 Bun を導入し、OS のパッケージマネージャーや `unzip` に依存しません。
 Firefox の起動前に、Actions 専用 `/github/home` の所有者をコンテナの実行ユーザーへ揃えます。
 ホームの環境変数やブラウザの sandbox 設定は変更しません。
@@ -42,7 +42,7 @@ OS やフォント描画が異なる macOS の画像を Linux 基準として co
 ```sh
 docker run --rm --platform linux/amd64 --ipc=host \
   -v "$PWD:/work" -v /work/node_modules -w /work \
-  mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea \
+  mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 \
   bash -lc 'npm install --global bun@1.3.14 && bun install --frozen-lockfile && bun run test:visual:update && bun run test:visual --repeat-each=3'
 ```
 

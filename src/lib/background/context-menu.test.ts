@@ -66,7 +66,12 @@ const createChromeHarness = () => {
   const settingsListeners = new Set<SettingsListener>()
   const menus = new Map<
     string,
-    { id?: string; title?: string; type?: string; contexts?: readonly string[] }
+    {
+      id?: string | undefined
+      title?: string | undefined
+      type?: string | undefined
+      contexts?: readonly string[] | undefined
+    }
   >()
   const runtime: { lastError: chrome.runtime.LastError | undefined } = {
     lastError: undefined,

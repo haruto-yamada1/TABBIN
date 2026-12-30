@@ -9,7 +9,7 @@ export const parsedSourceProcessScript = (
   (() => {
     let debuggerInstance;
     try {
-      const { addDebuggerToGlobal } = ChromeUtils.importESModule('resource://gre/modules/jsdebugger.sys.mjs');
+      const { addDebuggerToGlobal } = ChromeUtils.importESModule('moz-src:///devtools/platform/jsdebugger.sys.mjs');
       const sandbox = Cu.Sandbox(Services.scriptSecurityManager.getSystemPrincipal(), { freshCompartment: true });
       addDebuggerToGlobal(sandbox);
       debuggerInstance = new sandbox.Debugger();

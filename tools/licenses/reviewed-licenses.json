@@ -1,20 +1,20 @@
 [
   {
     "name": "@ai-sdk/provider-utils",
-    "version": "5.0.81",
+    "version": "5.0.98",
     "license": "Apache-2.0",
-    "sourceUrl": "https://raw.githubusercontent.com/vercel/ai/8bc7652cdb13fc84722666eb93f45acd0d131eee/LICENSE",
-    "packageIntegrity": "sha512-pfvvdQ3d1WxdBuug/mnGEP6E48cPokwD8dMBnsFeeAUp0/rb/H2aj0f3mwOiY62gu/Cu5GO44e+SE5nDHyBWMA==",
+    "sourceUrl": "https://raw.githubusercontent.com/vercel/ai/767773c5b112fe9242f846faa39306c03ec1a01c/LICENSE",
+    "packageIntegrity": "sha512-p2vDkPKt9n/8OuP7LNnZWuNHKADkmEvkCZC0mZStFFduf4wdiAzKjBEogJfzYRzHQeLnmJVM5sV8Gn7ln/O1dw==",
     "files": [
       {
-        "path": "ai-sdk-provider-utils-5.0.81/LICENSE",
+        "path": "ai-sdk-provider-utils-5.0.98/LICENSE",
         "sha256": "b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529",
         "originalPath": "LICENSE",
-        "sourceUrl": "https://raw.githubusercontent.com/vercel/ai/8bc7652cdb13fc84722666eb93f45acd0d131eee/LICENSE"
+        "sourceUrl": "https://raw.githubusercontent.com/vercel/ai/767773c5b112fe9242f846faa39306c03ec1a01c/LICENSE"
       }
     ],
     "provenanceNote": "Official npm provenance identifies the pinned upstream commit. Original repository-root copyright and Apache-2.0 application notice from that commit. The published package contains only the vendored zod3-to-json-schema MIT license and omits its own Apache notice. Preserve the nested MIT text; complete the original Apache header with the separately verified canonical Apache 2.0 terms.",
-    "provenanceUrl": "https://registry.npmjs.org/-/npm/v1/attestations/@ai-sdk%2fprovider-utils@5.0.81"
+    "provenanceUrl": "https://registry.npmjs.org/-/npm/v1/attestations/@ai-sdk%2fprovider-utils@5.0.98"
   },
   {
     "name": "@workflow/serde",
