@@ -74,6 +74,26 @@
           "effect": "allow"
         },
         {
+          "action": "edit",
+          "resource": ".github/workflows/ci.yml",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff -- .github/workflows/ci.yml",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git diff --cached -- .github/workflows/ci.yml",
+          "effect": "allow"
+        },
+        {
+          "action": "shell",
+          "resource": "git add -- .github/workflows/ci.yml",
+          "effect": "allow"
+        },
+        {
           "action": "shell",
           "resource": "git diff -- package.json tools/legacy-tooling/package.json bun.lock",
           "effect": "allow"
@@ -230,7 +250,9 @@
     { "action": "generate_image", "resource": "*", "effect": "deny" },
     { "action": "shell", "resource": "*package.json*", "effect": "deny" },
     { "action": "shell", "resource": "*wxt.config.ts*", "effect": "deny" },
-    { "action": "shell", "resource": "*tabbin-pr.ts*", "effect": "deny" }
+    { "action": "shell", "resource": "*tabbin-pr.ts*", "effect": "deny" },
+    { "action": "edit", "resource": "*.github/workflows/*", "effect": "deny" },
+    { "action": "shell", "resource": "*.github/workflows/*", "effect": "deny" }
   ],
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
@@ -352,6 +374,11 @@
     },
     {
       "action": "tool.use",
+      "resource": "edit:.github/workflows/ci.yml",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
       "resource": "shell:*git config *",
       "effect": "deny"
     },
@@ -455,6 +482,21 @@
       "action": "tool.use",
       "resource": "shell:*.github/workflows/*",
       "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git diff -- .github/workflows/ci.yml",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git diff --cached -- .github/workflows/ci.yml",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git add -- .github/workflows/ci.yml",
+      "effect": "allow"
     },
     {
       "action": "tool.use",

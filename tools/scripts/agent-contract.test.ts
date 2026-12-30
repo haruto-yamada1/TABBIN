@@ -202,6 +202,51 @@ describe('OpenCode implementation contract', () => {
     })
   })
 
+  it('allows only tabbin to edit, diff and stage the root CI workflow', () => {
+    const workflow = '.github/workflows/ci.yml'
+    expect(permissionEffect('edit', workflow)).toBe('allow')
+    for (const command of [
+      'git diff --',
+      'git diff --cached --',
+      'git add --',
+    ]) {
+      expect(shellEffect(`${command} ${workflow}`)).toBe('allow')
+      for (const agent of ['tabbin-risk', 'plan', 'title', 'build']) {
+        expect(shellEffect(`${command} ${workflow}`, agent)).toBe('deny')
+      }
+    }
+    for (const agent of ['tabbin-risk', 'plan', 'title', 'build']) {
+      expect(permissionEffect('edit', workflow, agent)).toBe('deny')
+    }
+  })
+
+  it('denies other workflow paths and shell commands for tabbin', () => {
+    const workflow = '.github/workflows/ci.yml'
+    const otherWorkflow = '.github/workflows/release.yml'
+    for (const path of [
+      otherWorkflow,
+      `${workflow}.bak`,
+      `nested/${workflow}`,
+    ]) {
+      expect(permissionEffect('edit', path)).toBe('deny')
+      for (const command of [
+        'git diff --',
+        'git diff --cached --',
+        'git add --',
+      ]) {
+        expect(shellEffect(`${command} ${path}`)).toBe('deny')
+      }
+    }
+    for (const command of [
+      `git add -- ${workflow} ${otherWorkflow}`,
+      `git add -- ${workflow} README.md`,
+      `git restore -- ${workflow}`,
+      `cat ${workflow}`,
+    ]) {
+      expect(shellEffect(command)).toBe('deny')
+    }
+  })
+
   it('allows routine commands without prompting only for the implementation agent', () => {
     for (const command of [
       'git log --oneline -20',
@@ -411,12 +456,32 @@ describe('OpenCode implementation contract', () => {
         { action: 'provider.use', resource: 'opencode', effect: 'allow' },
         {
           action: 'tool.use',
+          resource: 'edit:.github/workflows/ci.yml',
+          effect: 'allow',
+        },
+        {
+          action: 'tool.use',
           resource: 'shell:bun install',
           effect: 'allow',
         },
         {
           action: 'tool.use',
           resource: 'shell:bun install --frozen-lockfile',
+          effect: 'allow',
+        },
+        {
+          action: 'tool.use',
+          resource: 'shell:git diff -- .github/workflows/ci.yml',
+          effect: 'allow',
+        },
+        {
+          action: 'tool.use',
+          resource: 'shell:git diff --cached -- .github/workflows/ci.yml',
+          effect: 'allow',
+        },
+        {
+          action: 'tool.use',
+          resource: 'shell:git add -- .github/workflows/ci.yml',
           effect: 'allow',
         },
       ],
