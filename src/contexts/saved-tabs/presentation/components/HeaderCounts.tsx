@@ -75,7 +75,7 @@ export const HeaderCounts = ({
     <output className='flex items-center' data-testid='header-counts'>
       <Badge
         variant='secondary'
-        className='rounded-full'
+        className='rounded-full tabular-nums'
         data-testid='header-counts-pill'
       >
         <span>{tabText}</span>

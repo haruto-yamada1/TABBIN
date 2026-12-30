@@ -157,8 +157,8 @@ export const Header = ({
   ) : null
 
   return (
-    <div className='mb-4 flex flex-wrap items-center gap-4'>
-      <div className='flex flex-1 items-center gap-1'>
+    <div className='mb-3 flex flex-wrap items-center gap-2'>
+      <div className='flex min-w-0 flex-[1_1_14rem] items-center gap-1'>
         <SearchHistoryInput
           query={searchQuery}
           entries={history.entries}

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import type { GetProjectUrlsUseCase } from '@/contexts/saved-tabs/application/use-cases/GetProjectUrlsUseCase'
 import { CardCollapseControl } from '@/contexts/saved-tabs/presentation/components/shared/CardCollapseControl'
@@ -8,6 +7,7 @@ import { CardFavoriteFilter } from '@/contexts/saved-tabs/presentation/component
 import { CardGroupActions } from '@/contexts/saved-tabs/presentation/components/shared/CardGroupActions'
 import { CardGroupTitle } from '@/contexts/saved-tabs/presentation/components/shared/CardGroupTitle'
 import { CardSortControl } from '@/contexts/saved-tabs/presentation/components/shared/CardSortControl'
+import { LabeledCountBadge } from '@/contexts/saved-tabs/presentation/components/shared/LabeledCountBadge'
 import { UrlReorderAvailabilityContext } from '@/contexts/saved-tabs/presentation/controllers/UrlReorderAvailabilityContext'
 import { useCustomProjectCard } from '@/contexts/saved-tabs/presentation/hooks/useCustomProjectCard'
 import { useSavedTabsCardCollapse } from '@/contexts/saved-tabs/presentation/hooks/useSavedTabsCardCollapse'
@@ -256,16 +256,21 @@ export const ProjectCardRoot = ({
   )
 
   const titleBadges = useMemo(
-    () => <Badge variant='secondary'>{projectUrlCount}</Badge>,
-    [projectUrlCount],
+    () => (
+      <LabeledCountBadge
+        count={projectUrlCount}
+        label={t('savedTabs.sortableCategory.tabCountLabel')}
+      />
+    ),
+    [projectUrlCount, t],
   )
 
   return (
     <ProjectCardContext value={contextValue}>
       <Card
-        className={`mb-4 w-full overflow-x-hidden ${
+        className={`mb-4 w-full overflow-x-hidden rounded-lg shadow-sm ${
           isExternalItemOver
-            ? 'border-2 border-primary bg-primary/5 shadow-lg'
+            ? 'border-2 border-primary bg-primary/5 shadow-md'
             : ''
         }`}
         data-saved-tabs-scroll-target='project'
@@ -273,10 +278,10 @@ export const ProjectCardRoot = ({
         style={style}
       >
         <CardHeader
-          className='sticky top-0 z-50 my-2 flex-row items-baseline justify-between bg-card px-3 text-foreground'
+          className='@container sticky top-0 z-50 my-2 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 text-foreground sm:px-3'
           ref={setProjectHeaderDroppableRef}
         >
-          <div className='flex grow items-center gap-2'>
+          <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:contents'>
             <CardCollapseControl
               isCollapsed={isCollapsed}
               setIsCollapsed={setUserCollapsedState}
@@ -301,7 +306,7 @@ export const ProjectCardRoot = ({
               sortableAttributes={attributes}
               activatorRef={setActivatorNodeRef}
               sortableListeners={listeners}
-              className='py-2'
+              className='py-2 @max-[26rem]:order-first @max-[26rem]:basis-full @max-[26rem]:py-0'
             />
           </div>
           <CardGroupActions

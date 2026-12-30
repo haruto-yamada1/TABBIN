@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import {
   Tooltip,
   TooltipContent,
@@ -89,8 +88,8 @@ const DrilldownRecordCard = ({
 }) => {
   const recordKey = getRecordEventKey(record)
   return (
-    <Card
-      className='rounded-2xl border-border bg-card p-3 shadow-none'
+    <div
+      className='border-b border-border pb-3 last:border-b-0 last:pb-0'
       style={deferredDrilldownCardStyle}
     >
       <div
@@ -141,7 +140,7 @@ const DrilldownRecordCard = ({
           />
         </div>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -171,10 +170,10 @@ export const AnalyticsDrilldownPanel = ({
   }
 
   return (
-    <Card
+    <section
       id='analytics-drilldown-panel'
       data-testid='analytics-drilldown-panel'
-      className='mt-4 rounded-3xl bg-background p-4 shadow-none'
+      className='rounded-xl border border-border bg-background p-4'
     >
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div>
@@ -215,6 +214,6 @@ export const AnalyticsDrilldownPanel = ({
           ))
         )}
       </div>
-    </Card>
+    </section>
   )
 }

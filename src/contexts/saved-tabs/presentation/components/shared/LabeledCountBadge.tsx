@@ -1,5 +1,3 @@
-import { Badge } from '@/components/ui/badge'
-
 type LabeledCountBadgeProps = {
   count: number
   label: string
@@ -10,7 +8,7 @@ type LabeledCountBadgeProps = {
  * ラベルと件数を常に一緒に表示する (issue #1134)。
  */
 export const LabeledCountBadge = ({ count, label }: LabeledCountBadgeProps) => (
-  <Badge variant='secondary'>
+  <span className='inline-flex items-baseline rounded-sm bg-secondary px-1 py-0.5 text-xs font-medium whitespace-nowrap text-secondary-foreground tabular-nums sm:px-1.5'>
     {label} {count}
-  </Badge>
+  </span>
 )

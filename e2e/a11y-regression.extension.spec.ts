@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import {
   createCustomCollectionFixture,
@@ -36,18 +36,20 @@ import {
 const seedTwoTabs = async (
   serviceWorker: Parameters<typeof seedSavedTabsFixture>[0],
   userSettings: Record<string, unknown> = {},
+  domain = 'example.com',
+  project = 'Project One',
 ) => {
   const now = Date.now()
   const urls = [
-    createUrlFixture('u1', 'https://example.com/1', 'needle Alpha', now),
-    createUrlFixture('u2', 'https://example.com/2', 'Beta page', now),
+    createUrlFixture('u1', `https://${domain}/1`, 'needle Alpha', now),
+    createUrlFixture('u2', `https://${domain}/2`, 'Beta page', now),
   ]
   await seedSavedTabsFixture(serviceWorker, {
     persistence: {
       categories: [],
       collections: [
-        createDomainCollectionFixture('c1', 'example.com', now),
-        createCustomCollectionFixture('p1', 'Project One', now, 1),
+        createDomainCollectionFixture('c1', domain, now),
+        createCustomCollectionFixture('p1', project, now, 1),
       ],
       groups: [],
       memberships: urls.flatMap((url, index) => [
@@ -92,6 +94,108 @@ const expectWithinViewport = async (
       viewport.width + 1,
     )
   }
+}
+
+const expectNoOverlap = async (
+  first: Locator,
+  second: Locator,
+  label: string,
+) => {
+  const [firstBox, secondBox] = await Promise.all([
+    first.boundingBox(),
+    second.boundingBox(),
+  ])
+  expect(firstBox, `${label}: first bounding box`).not.toBeNull()
+  expect(secondBox, `${label}: second bounding box`).not.toBeNull()
+  if (firstBox && secondBox) {
+    const overlaps =
+      firstBox.x < secondBox.x + secondBox.width &&
+      secondBox.x < firstBox.x + firstBox.width &&
+      firstBox.y < secondBox.y + secondBox.height &&
+      secondBox.y < firstBox.y + firstBox.height
+    expect(overlaps, `${label}: elements overlap`).toBe(false)
+  }
+}
+
+const longDomain = 'reference.documentation.design.example.com'
+const longProjectName = 'Design research and reference documentation'
+
+const assertSavedTabsNarrowLayout = async (
+  page: Page,
+  mode: 'domain' | 'custom',
+  label: string,
+) => {
+  const heading = page.getByRole('heading', {
+    level: 2,
+    name: mode === 'domain' ? longDomain : longProjectName,
+    exact: true,
+  })
+  // サイドバーが縮む前の中間フレームで幅を判定しない。
+  await expect(
+    page.locator('[data-side="left"][data-collapsible="icon"]'),
+  ).toBeVisible()
+  await expect(heading).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(async () => (await heading.boundingBox())?.width ?? 0, {
+      message: `${label}: heading visible width`,
+    })
+    .toBeGreaterThanOrEqual(80)
+
+  const search = page.getByRole('textbox', {
+    name: 'Search',
+    exact: true,
+  })
+  const headerAction = page.getByRole('button', {
+    name: mode === 'domain' ? 'Manage parent categories' : 'Add project',
+    exact: true,
+  })
+  await expect(search).toBeVisible()
+  await expect(headerAction).toBeVisible()
+  await expectNoOverlap(
+    search,
+    headerAction,
+    `${label}: search and header action`,
+  )
+  await expectWithinViewport(page, search, `${label}: search`)
+  await expectWithinViewport(page, headerAction, `${label}: header action`)
+
+  if (mode === 'domain') {
+    const openAll = page.getByRole('button', {
+      name: `Open all tabs for "${longDomain}"`,
+      exact: true,
+    })
+    const more = page.getByRole('button', {
+      name: `More actions for "${longDomain}"`,
+      exact: true,
+    })
+    await expect(openAll).toBeVisible()
+    await openAll.click({ trial: true })
+    await expect(more).toBeVisible()
+    await more.click({ trial: true })
+    await more.click()
+    const manage = page.getByRole('menuitem', {
+      name: `Manage subcategories for "${longDomain}"`,
+      exact: true,
+    })
+    await expect(manage).toBeVisible()
+    await manage.click({ trial: true })
+    await page.keyboard.press('Escape')
+  } else {
+    const openAll = page.getByRole('button', {
+      name: 'Open all tabs',
+      exact: true,
+    })
+    const manage = page.getByRole('button', {
+      name: 'Manage',
+      exact: true,
+    })
+    await expect(openAll).toBeVisible()
+    await openAll.click({ trial: true })
+    await expect(manage).toBeVisible()
+    await manage.click({ trial: true })
+  }
+
+  await expectNoHorizontalOverflow(page, label)
 }
 
 const isSearchFocused = () => {
@@ -417,4 +521,29 @@ test.describe('a11y regression accessibility', () => {
     await expect(dialog).toBeHidden()
     await expect(addProject).toBeFocused()
   })
+
+  for (const mode of ['domain', 'custom'] as const) {
+    test(`${mode} 長い見出しと操作が狭幅で重ならない`, async ({
+      extensionId,
+      page,
+      serviceWorker,
+    }) => {
+      await seedTwoTabs(serviceWorker, {}, longDomain, longProjectName)
+      await page.setViewportSize({ width: 390, height: 900 })
+      await page.goto(
+        getExtensionUrl(extensionId, `app.html#/saved-tabs?mode=${mode}`),
+      )
+      await expect(page.getByText('needle Alpha').first()).toBeVisible()
+      await assertSavedTabsNarrowLayout(page, mode, 'initial @390px')
+
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await expect(
+        page.locator('[data-side="left"][data-state="expanded"]'),
+      ).toBeVisible()
+      await page.setViewportSize({ width: 390, height: 900 })
+      await assertSavedTabsNarrowLayout(page, mode, 'shrink @390px')
+      await page.setViewportSize({ width: 320, height: 900 })
+      await assertSavedTabsNarrowLayout(page, mode, 'shrink @320px')
+    })
+  }
 })

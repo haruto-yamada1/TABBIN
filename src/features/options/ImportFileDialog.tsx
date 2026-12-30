@@ -52,14 +52,14 @@ const ImportSelectStep: React.FC<ImportSelectStepProps> = ({
 
   return (
     <>
-      <div className='mb-4 text-sm text-muted-foreground'>
+      <div className='mb-3 text-sm text-muted-foreground'>
         <p>{t('options.importExport.replaceDescription')}</p>
       </div>
 
       <div
         {...getRootProps()}
         data-testid='import-dropzone'
-        className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors ${
+        className={`cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors ${
           isDragActive
             ? 'border-primary bg-primary/5'
             : 'border-muted-foreground/20'
@@ -96,8 +96,8 @@ const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
   const { t } = useI18n()
 
   return (
-    <div className='space-y-4'>
-      <details className='rounded-md bg-muted p-3 text-sm'>
+    <div className='space-y-3'>
+      <details className='rounded-md bg-muted p-2.5 text-sm'>
         <summary className='cursor-pointer font-medium'>
           {t('options.importExport.backupDetails')}
         </summary>
@@ -156,7 +156,7 @@ const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
         />
       )}
 
-      <Alert variant='destructive' className='my-4'>
+      <Alert variant='destructive'>
         <AlertCircle className='size-4' />
         <AlertTitle>{t('options.importExport.replaceLabel')}</AlertTitle>
         <AlertDescription>
@@ -176,6 +176,7 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
 }) => {
   const { t } = useI18n()
   const [isImporting, setIsImporting] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importDialog, dispatchImportDialog] = useReducer(
     importDialogReducer,
@@ -362,10 +363,19 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
     },
     [isImporting, resetFileInput],
   )
+  const restoreTriggerFocus = useCallback((event: Event) => {
+    const trigger = triggerRef.current
+    if (!trigger || !trigger.isConnected || trigger.disabled) {
+      return
+    }
+    event.preventDefault()
+    trigger.focus()
+  }, [])
 
   return (
     <>
       <Button
+        ref={triggerRef}
         onClick={handleOpenImportDialog}
         disabled={isImporting}
         variant='outline'
@@ -388,7 +398,10 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
       />
 
       <Dialog open={importDialog.isOpen} onOpenChange={handleDialogOpenChange}>
-        <DialogContent className='flex max-h-[90vh] flex-col gap-3 p-4 sm:max-w-xl'>
+        <DialogContent
+          className='flex max-h-[90vh] flex-col gap-3 p-4 sm:max-w-xl'
+          onCloseAutoFocus={restoreTriggerFocus}
+        >
           <DialogHeader className='shrink-0'>
             <DialogTitle>
               {importDialog.step === 'preview'

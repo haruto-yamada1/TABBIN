@@ -114,7 +114,7 @@ export const SavedTabTitleSettings = () => {
     [changeEnabled],
   )
   return (
-    <section className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'>
+    <section className='mb-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'>
       <h2 className='mb-4 text-xl font-semibold text-foreground'>
         {t('options.savedTabTitle.title')}
       </h2>

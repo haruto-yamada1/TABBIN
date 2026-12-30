@@ -46,14 +46,14 @@ export const BackupImportDiffPreview = ({
   }, [currentPage])
   return (
     <section
-      className='space-y-3'
+      className='space-y-2.5'
       aria-label={t('options.importExport.diffTitle')}
     >
-      <fieldset disabled={disabled} className='space-y-2'>
-        <legend className='mb-2 font-medium'>
+      <fieldset disabled={disabled} className='space-y-1.5'>
+        <legend className='mb-1 font-medium'>
           {t('options.importExport.restoreSections')}
         </legend>
-        <p className='mb-2 text-xs text-muted-foreground'>
+        <p className='mb-1 text-xs text-muted-foreground'>
           {t('options.importExport.selectionHelp')}
         </p>
         {BACKUP_IMPORT_SECTIONS.map((section) => (
@@ -87,7 +87,7 @@ export const BackupImportDiffPreview = ({
         </p>
       ) : (
         <ul
-          className='max-h-56 divide-y overflow-y-auto rounded border px-2'
+          className='max-h-56 divide-y overflow-y-auto pr-1'
           aria-label={t('options.importExport.diffTitle')}
         >
           {selectedChanges

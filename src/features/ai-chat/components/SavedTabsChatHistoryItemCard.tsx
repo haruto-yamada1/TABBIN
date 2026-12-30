@@ -44,7 +44,7 @@ export const SavedTabsChatHistoryItemCard = ({
   return (
     <div
       className={cn(
-        'rounded-xl border px-3 py-2.5 transition',
+        'rounded-md border px-2.5 py-2 transition',
         isActive
           ? 'border-border bg-muted/50'
           : 'border-transparent hover:bg-muted/40',

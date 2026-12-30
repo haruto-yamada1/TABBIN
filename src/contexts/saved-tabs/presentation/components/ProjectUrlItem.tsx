@@ -87,8 +87,13 @@ const ProjectUrlContent = ({ item }: Pick<ProjectUrlItemProps, 'item'>) => (
     </span>
     {/* カテゴリ階層の視覚的な表示をシンプル化 */}
     {item.category?.includes('/') && (
-      <Badge variant='outline' className='ml-2 shrink-0 text-xs'>
-        {getCategoryDisplayName(item.category)}
+      <Badge
+        variant='outline'
+        className='ml-1 max-w-[40%] min-w-0 px-1.5 text-xs sm:ml-2 sm:max-w-32'
+      >
+        <span className='min-w-0 truncate'>
+          {getCategoryDisplayName(item.category)}
+        </span>
       </Badge>
     )}
   </>
@@ -152,7 +157,7 @@ const ProjectUrlHandle = ({
   const { t } = useI18n()
   if (selection.checkbox) {
     return (
-      <div className='z-10 flex w-10 shrink-0 items-center justify-center'>
+      <div className='z-10 flex w-8 shrink-0 items-center justify-center sm:w-10'>
         {selection.checkbox}
       </div>
     )
@@ -171,7 +176,7 @@ const ProjectUrlHandle = ({
       aria-label={t('savedTabs.url.dragHandleAria', undefined, {
         name: title,
       })}
-      className='flex w-10 shrink-0 cursor-grab items-center justify-center active:cursor-grabbing'
+      className='flex w-8 shrink-0 cursor-grab items-center justify-center active:cursor-grabbing sm:w-10'
       data-testid='project-url-drag-handle'
     >
       <SavedTabDragHandleIcon
@@ -193,7 +198,7 @@ const ProjectUrlActivation = ({
   const safeHref = toSafeSavedUrlHref(item.url)
   if (!safeHref) {
     return (
-      <span className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left text-foreground'>
+      <span className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground sm:px-2'>
         <ProjectUrlContent item={item} />
       </span>
     )
@@ -205,7 +210,7 @@ const ProjectUrlActivation = ({
         variant='ghost'
         size='sm'
         onClick={onClick}
-        className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left text-foreground hover:text-foreground hover:underline'
+        className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:px-2'
       >
         <ProjectUrlContent item={item} />
       </Button>
@@ -219,7 +224,7 @@ const ProjectUrlActivation = ({
       draggable={!isSelectionMode}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left text-foreground hover:text-foreground hover:underline'
+      className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:px-2'
     >
       <a
         href={safeHref}
@@ -447,7 +452,7 @@ const ProjectUrlItemComponent = ({
           title={item.title}
           isFavorite={item.isFavorite ?? false}
           disabled={selection.isSelectionMode}
-          className='ml-2 w-10'
+          className='ml-1 w-8 sm:ml-2 sm:w-10'
         />
         {/* タイトル＋バッジ部 */}
         <div className='flex min-w-0 flex-1 items-center'>

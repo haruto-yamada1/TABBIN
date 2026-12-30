@@ -105,21 +105,29 @@ const PreviewDetails = ({ preview }: { preview: CapturePreview }) => {
   const { t } = useI18n()
   return (
     <>
-      <dl className='grid grid-cols-3 gap-2 text-sm'>
+      <dl className='grid grid-cols-2 gap-2 text-sm'>
         {(
           [
             ['included', 'capturePreview.included'],
             ['excluded', 'capturePreview.excluded'],
-            ['close', 'capturePreview.close'],
           ] as const
         ).map(([count, key]) => (
-          <div key={count} className='rounded-lg bg-muted p-2.5 sm:px-4'>
-            <dt className='text-xs text-foreground'>{t(key)}</dt>
-            <dd className='mt-1 text-2xl font-semibold tabular-nums'>
+          <div
+            key={count}
+            className='flex items-baseline justify-between gap-2 rounded-md bg-muted px-2.5 py-2 sm:px-3'
+          >
+            <dt className='min-w-0 text-xs text-foreground'>{t(key)}</dt>
+            <dd className='text-xl font-semibold tabular-nums'>
               {preview[count]}
             </dd>
           </div>
         ))}
+        <div className='col-span-2 flex items-baseline gap-1.5 px-1 text-xs text-muted-foreground'>
+          <dt>{t('capturePreview.close')}</dt>
+          <dd className='font-medium text-foreground tabular-nums'>
+            {preview.close}
+          </dd>
+        </div>
       </dl>
       {preview.included === 0 && (
         <p className='text-sm'>{t('capturePreview.empty')}</p>

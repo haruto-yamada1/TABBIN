@@ -582,8 +582,8 @@ const SavedTabsChatPanel = ({
       : null
   const cardClassName =
     mode === 'page'
-      ? 'flex h-full min-h-0 flex-1 flex-col rounded-[1.5rem] border-border shadow-lg'
-      : 'flex h-full min-h-0 flex-col rounded-none border-border border-y-0 border-r-0 border-l shadow-2xl'
+      ? 'flex h-full min-h-0 flex-1 flex-col rounded-xl border-border shadow-sm'
+      : 'flex h-full min-h-0 flex-col rounded-none border-border border-y-0 border-r-0 border-l shadow-sm'
 
   const card = (
     <Card

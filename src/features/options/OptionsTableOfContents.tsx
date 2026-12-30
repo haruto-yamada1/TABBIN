@@ -67,12 +67,12 @@ export const OptionsTableOfContents = () => {
       tabIndex={-1}
       aria-label={t('options.toc.title')}
       aria-keyshortcuts={getAriaShortcut('settingsContents')}
-      className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'
+      className='mb-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
     >
-      <h2 className='mb-4 text-xl font-semibold text-foreground'>
+      <h2 className='mb-3 text-xl font-semibold text-foreground'>
         {t('options.toc.title')}
       </h2>
-      <ul className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
+      <ul className='grid grid-cols-1 gap-1.5 sm:grid-cols-2'>
         {OPTIONS_TOC_SECTIONS.map(({ id, labelKey }) => (
           <li key={id}>
             <OptionsTocLink sectionId={id} label={t(labelKey)} />

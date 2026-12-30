@@ -34,8 +34,9 @@ const SIDEBAR_WIDTH = 256
 const SIDEBAR_WIDTH_ICON = '3rem'
 const SIDEBAR_WIDTH_ICON_PX = 48
 const SIDEBAR_WIDTH_STORAGE_KEY = 'tabbin-extension-sidebar-width'
-// 初回に展開幅で開始する最小 viewport 幅 (useMobile の MOBILE_BREAKPOINT と揃える)
-const FIRST_RUN_EXPANDED_MIN_VIEWPORT_PX = 768
+// useMobile の MOBILE_BREAKPOINT と揃える。これ未満では本文を圧迫しないよう
+// 保存済みの手動幅を維持したままアイコン幅へ切り替える。
+const ICON_RAIL_MAX_VIEWPORT_PX = 768
 
 const MAX_SIDEBAR_WIDTH = 420
 const SIDEBAR_VIEWPORT_GUTTER = 96
@@ -54,6 +55,13 @@ const getMaxSidebarWidth = (): number => {
 const clampSidebarWidth = (width: number): number =>
   Math.min(Math.max(width, SIDEBAR_WIDTH_ICON_PX), getMaxSidebarWidth())
 
+// 保存幅は viewport に依存させない。狭幅で開いた際に viewport 上限で
+// 切り詰めて保存してしまうと、後で広げても元の幅へ戻らないため。
+const clampStoredSidebarWidth = (width: number): number =>
+  Math.round(
+    Math.min(Math.max(width, SIDEBAR_WIDTH_ICON_PX), MAX_SIDEBAR_WIDTH),
+  )
+
 const loadSidebarWidth = (): number => {
   if (typeof window === 'undefined') {
     return SIDEBAR_WIDTH_ICON_PX
@@ -62,24 +70,16 @@ const loadSidebarWidth = (): number => {
   const storedWidth = readLocalStorage(SIDEBAR_WIDTH_STORAGE_KEY)
   if (!storedWidth) {
     // 初回表示 (#1135): 幅が未保存 = ユーザーがサイドバーの表示状態を
-    // まだ選んでいないため、ラベル付きの展開幅で開始して行き先を
-    // アイコンの推測なしに理解できるようにする。ユーザーが畳む /
-    // 展開する / リサイズすると幅が保存され、次回以降は保存済みの
-    // 状態がそのまま使われる (既存ユーザーの状態はリセットしない)。
-    // ただし狭幅 viewport では展開幅が本文を圧迫して操作対象が画面外に
-    // 出てしまうため、モバイル判定 (useMobile の 768px) 未満では
-    // アイコン幅で開始する。
-    if (window.innerWidth < FIRST_RUN_EXPANDED_MIN_VIEWPORT_PX) {
-      return SIDEBAR_WIDTH_ICON_PX
-    }
-    return clampSidebarWidth(SIDEBAR_WIDTH)
+    // まだ選んでいないため、展開幅を初期値にする。狭幅 viewport では
+    // 実際の表示幅だけをアイコン幅へ切り替え、この初期値は上書きしない。
+    return clampStoredSidebarWidth(SIDEBAR_WIDTH)
   }
 
   const savedWidth = Number(storedWidth)
 
   return Number.isFinite(savedWidth)
-    ? clampSidebarWidth(savedWidth)
-    : clampSidebarWidth(SIDEBAR_WIDTH)
+    ? clampStoredSidebarWidth(savedWidth)
+    : clampStoredSidebarWidth(SIDEBAR_WIDTH)
 }
 
 const persistSidebarWidth = (width: number): void => {
@@ -87,7 +87,10 @@ const persistSidebarWidth = (width: number): void => {
     return
   }
 
-  writeLocalStorage(SIDEBAR_WIDTH_STORAGE_KEY, String(clampSidebarWidth(width)))
+  writeLocalStorage(
+    SIDEBAR_WIDTH_STORAGE_KEY,
+    String(clampStoredSidebarWidth(width)),
+  )
 }
 
 type SidebarContextProps = {
@@ -127,6 +130,24 @@ const SidebarProvider = ({
 }) => {
   const isMobile = useIsMobile()
   const [sidebarWidth, setSidebarWidth] = React.useState(loadSidebarWidth)
+  const [viewportWidth, setViewportWidth] = React.useState(() =>
+    typeof window === 'undefined'
+      ? ICON_RAIL_MAX_VIEWPORT_PX
+      : window.innerWidth,
+  )
+  const [hasExplicitNarrowWidth, setHasExplicitNarrowWidth] =
+    React.useState(false)
+  const isIconRailViewport =
+    !hasExplicitNarrowWidth && viewportWidth < ICON_RAIL_MAX_VIEWPORT_PX
+  const effectiveSidebarWidth = isIconRailViewport
+    ? SIDEBAR_WIDTH_ICON_PX
+    : clampSidebarWidth(sidebarWidth)
+  const setSidebarWidthWithReveal = React.useCallback<
+    React.Dispatch<React.SetStateAction<number>>
+  >((value) => {
+    setHasExplicitNarrowWidth(window.innerWidth < ICON_RAIL_MAX_VIEWPORT_PX)
+    setSidebarWidth(value)
+  }, [])
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -159,14 +180,11 @@ const SidebarProvider = ({
 
   React.useEffect(() => {
     const handleWindowResize = () => {
-      setSidebarWidth((currentWidth) => {
-        const nextWidth = clampSidebarWidth(currentWidth)
-        if (nextWidth === currentWidth) {
-          return currentWidth
-        }
-        persistSidebarWidth(nextWidth)
-        return nextWidth
-      })
+      const nextViewportWidth = window.innerWidth
+      if (nextViewportWidth >= ICON_RAIL_MAX_VIEWPORT_PX) {
+        setHasExplicitNarrowWidth(false)
+      }
+      setViewportWidth(nextViewportWidth)
     }
 
     window.addEventListener('resize', handleWindowResize)
@@ -185,22 +203,30 @@ const SidebarProvider = ({
       isMobile,
       open,
       setOpen,
-      setSidebarWidth,
-      sidebarWidth,
+      setSidebarWidth: setSidebarWidthWithReveal,
+      sidebarWidth: effectiveSidebarWidth,
       state,
       toggleSidebar,
     }),
-    [state, open, setOpen, sidebarWidth, isMobile, toggleSidebar],
+    [
+      state,
+      open,
+      setOpen,
+      setSidebarWidthWithReveal,
+      effectiveSidebarWidth,
+      isMobile,
+      toggleSidebar,
+    ],
   )
 
   const sidebarStyle = React.useMemo(
     () =>
       ({
-        '--sidebar-width': `${sidebarWidth}px`,
+        '--sidebar-width': `${effectiveSidebarWidth}px`,
         '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
         ...style,
       }) as React.CSSProperties,
-    [sidebarWidth, style],
+    [effectiveSidebarWidth, style],
   )
 
   return (
@@ -305,7 +331,7 @@ const Sidebar = ({
     return (
       <div
         className={cn(
-          'flex h-full w-[--sidebar-width] flex-col bg-sidebar text-sidebar-foreground',
+          'flex h-full w-[var(--sidebar-width)] flex-col bg-sidebar text-sidebar-foreground',
           className,
         )}
         ref={ref}
@@ -319,7 +345,7 @@ const Sidebar = ({
   return (
     <div
       ref={ref}
-      className='group peer flex shrink-0 overflow-hidden text-sidebar-foreground transition-[width] duration-200 ease-linear'
+      className='group peer flex shrink-0 overflow-hidden text-sidebar-foreground transition-[width] duration-200 ease-linear max-md:transition-none'
       data-state={state}
       data-collapsible={collapsibleState}
       data-variant={variant}
@@ -328,20 +354,20 @@ const Sidebar = ({
     >
       <div
         className={cn(
-          'flex h-svh w-[--sidebar-width] shrink-0 overflow-hidden bg-transparent transition-[width] duration-200 ease-linear',
+          'flex h-svh w-[var(--sidebar-width)] shrink-0 overflow-hidden bg-transparent transition-[width] duration-200 ease-linear max-md:transition-none',
           'group-data-[collapsible=offcanvas]:w-0',
           variant === 'floating' || variant === 'inset'
             ? 'group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]'
-            : 'group-data-[collapsible=icon]:w-[--sidebar-width-icon]',
+            : 'group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]',
           variant === 'floating' || variant === 'inset'
             ? 'p-2'
-            : 'group-data-[collapsible=icon]:w-[--sidebar-width-icon] group-data-[side=left]:border-r group-data-[side=right]:border-l',
+            : 'group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l',
           className,
         )}
       >
         <div
           data-sidebar='sidebar'
-          className='flex h-full w-[--sidebar-width] min-w-0 flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow'
+          className='flex h-full w-[var(--sidebar-width)] min-w-0 flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow'
         >
           {children}
         </div>

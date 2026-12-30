@@ -27,21 +27,21 @@ const LessonCard = ({
     <article className='h-full min-w-0'>
       <Link
         aria-label={content(lesson.titleKey)}
-        className='block h-full rounded-xl border border-border bg-card p-5 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+        className='block h-full rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
         to={`/academy/${lesson.lessonId}`}
       >
-        <div className='mb-3 flex flex-wrap items-center justify-between gap-2'>
+        <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
           <span className='text-xs text-muted-foreground'>
             {text(lesson.difficulty)} · {lesson.estimatedMinutes}{' '}
             {text('minutes')}
           </span>
           <AcademyProgressStatus progress={progress} />
         </div>
-        <h3 className='text-lg font-semibold'>{content(lesson.titleKey)}</h3>
-        <p className='mt-2 text-sm text-muted-foreground'>
+        <h3 className='font-semibold'>{content(lesson.titleKey)}</h3>
+        <p className='mt-1.5 text-sm text-muted-foreground'>
           {content(lesson.descriptionKey)}
         </p>
-        <div className='mt-4 space-y-2'>
+        <div className='mt-3 space-y-1.5'>
           <p className='text-xs text-muted-foreground'>
             {text(
               lesson.assets.some((asset) => asset.status === 'available')
@@ -83,13 +83,13 @@ export const AcademyCourseList = ({
     lessons.find((lesson) => lesson.lessonId === started?.lessonId) ??
     lessons[0]
   return (
-    <div className='space-y-8'>
+    <div className='space-y-6'>
       <section
-        className='rounded-2xl border border-border bg-card p-6'
+        className='rounded-xl border border-border bg-card p-4 sm:p-5'
         aria-label={text('progress')}
       >
-        <div className='flex flex-wrap items-start justify-between gap-5'>
-          <div className='space-y-2'>
+        <div className='flex flex-wrap items-start justify-between gap-4'>
+          <div className='space-y-1.5'>
             <div className='flex items-center gap-2'>
               <GraduationCap
                 aria-hidden='true'
@@ -115,26 +115,26 @@ export const AcademyCourseList = ({
           ) : null}
         </div>
         <progress
-          className='mt-4 h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary'
+          className='mt-3 h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary'
           aria-label={text('progress')}
           max={Math.max(1, progress.summary.denominator)}
           value={progress.summary.completed}
         />
-        <p className='mt-3 text-sm text-muted-foreground'>{text('textNote')}</p>
+        <p className='mt-2 text-sm text-muted-foreground'>{text('textNote')}</p>
       </section>
       {lessons.length === 0 ? (
-        <p className='rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground'>
+        <p className='rounded-lg border border-dashed border-border p-6 text-center text-muted-foreground'>
           {text('empty')}
         </p>
       ) : null}
-      <div className='space-y-8' aria-label={text('courses')}>
+      <div className='space-y-6' aria-label={text('courses')}>
         {courses.map((course) => (
-          <section key={course.courseId} className='space-y-4'>
-            <h2 className='flex items-center gap-2 text-xl font-semibold'>
+          <section key={course.courseId} className='space-y-3'>
+            <h2 className='flex items-center gap-2 text-lg font-semibold'>
               <BookOpen aria-hidden='true' className='size-5 text-primary' />
               {content(course.titleKey)}
             </h2>
-            <ul className='grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3'>
+            <ul className='grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3'>
               {course.lessonIds.flatMap((id) => {
                 const lesson = lessons.find((item) => item.lessonId === id)
                 return lesson

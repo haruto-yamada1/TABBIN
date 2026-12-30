@@ -148,7 +148,7 @@ const DeleteAllAction = ({
 
 /** カード操作ごとに表示と確認状態を管理する。 */
 export const CardGroupActions = (props: CardGroupActionsProps) => (
-  <div className='pointer-events-auto ml-2 flex shrink-0 gap-2'>
+  <div className='pointer-events-auto ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2'>
     {props.onManage && <ManageAction {...props} onManage={props.onManage} />}
     {props.onOpenAll && (
       <OpenAllAction {...props} onOpenAll={props.onOpenAll} />

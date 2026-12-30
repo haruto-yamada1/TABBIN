@@ -157,6 +157,50 @@ describe('Sidebar', () => {
     }
   })
 
+  it.each([390, 1024])(
+    '初期幅 %ipx から縮小・拡大しても手動幅を復元する',
+    (initialWidth) => {
+      const key = 'tabbin-extension-sidebar-width'
+      const previousWidth = window.innerWidth
+      const setViewport = (value: number) => {
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          value,
+        })
+      }
+      window.localStorage.setItem(key, '335')
+      setViewport(initialWidth)
+      try {
+        const { container } = render(
+          <SidebarProvider defaultOpen>
+            <Sidebar>sidebar-content</Sidebar>
+            <SidebarInset>main-content</SidebarInset>
+          </SidebarProvider>,
+        )
+        const wrapper = container.firstElementChild as HTMLElement
+        const width = () => wrapper.style.getPropertyValue('--sidebar-width')
+        const sidebar = screen
+          .getByRole('button', { name: resizeLabel })
+          .closest('[data-side]')
+        expect(width()).toBe(initialWidth === 390 ? '48px' : '335px')
+
+        setViewport(320)
+        fireEvent(window, new Event('resize'))
+        expect(width()).toBe('48px')
+        expect(sidebar?.getAttribute('data-collapsible')).toBe('icon')
+        expect(window.localStorage.getItem(key)).toBe('335')
+
+        setViewport(1280)
+        fireEvent(window, new Event('resize'))
+        expect(width()).toBe('335px')
+        expect(sidebar?.getAttribute('data-state')).toBe('expanded')
+        expect(window.localStorage.getItem(key)).toBe('335')
+      } finally {
+        setViewport(previousWidth)
+      }
+    },
+  )
+
   it('保存済みのアイコン幅は初回扱いでリセットされない (#1135)', () => {
     window.localStorage.setItem('tabbin-extension-sidebar-width', '48')
 

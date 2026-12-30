@@ -98,7 +98,7 @@ export const ImportExportSettings: React.FC = () => {
   }, [recoverySnapshot, refreshRecoverySnapshots, t])
 
   return (
-    <div className='space-y-4'>
+    <div className='space-y-3'>
       <Alert>
         <AlertCircle className='size-4' />
         <AlertTitle>{t('options.importExport.scopeTitle')}</AlertTitle>

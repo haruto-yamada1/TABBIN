@@ -132,12 +132,13 @@ const CanvasPane = ({
       </div>
       <div
         className={cn(
-          'min-w-0 bg-card/95 pb-4 backdrop-blur supports-backdrop-filter:bg-card/80',
-          !isReviewingHealth && 'sticky top-0 z-10',
+          'min-w-0 pb-3',
+          !isReviewingHealth &&
+            'sticky top-0 z-10 bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/80',
         )}
         data-testid='analytics-sticky-chart-panel'
       >
-        <Card className='min-w-0 rounded-3xl border-dashed bg-background/70 p-4 shadow-none'>
+        <Card className='min-w-0 rounded-xl border-border bg-background p-3 shadow-none sm:p-4'>
           <ChartRenderer
             charts={
               isUsingAiCharts && aiChartSpecs.length > 0
@@ -161,10 +162,10 @@ const CanvasPane = ({
   )
   return (
     <ScrollArea
-      className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl border border-border bg-card shadow-none'
+      className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-none'
       data-testid='analytics-canvas-pane'
     >
-      <div className='min-w-0 p-5'>{content}</div>
+      <div className='min-w-0 p-4 sm:p-5'>{content}</div>
     </ScrollArea>
   )
 }

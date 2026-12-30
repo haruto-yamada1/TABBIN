@@ -38,7 +38,7 @@ export const OllamaConnectionSettings = ({
   return (
     <section
       aria-labelledby='ollama-settings-title'
-      className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'
+      className='mb-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
     >
       <h2
         id='ollama-settings-title'

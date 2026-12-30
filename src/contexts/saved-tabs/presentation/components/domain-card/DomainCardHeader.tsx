@@ -16,8 +16,8 @@ export const DomainCardHeader = ({
   const stickyTop = categoryId ? 'top-8' : 'top-6'
 
   return (
-    <div className={`sticky ${stickyTop} z-40 w-full bg-card py-2`}>
-      <div className='flex w-full items-center justify-between gap-2'>
+    <div className={`sticky ${stickyTop} @container z-40 w-full bg-card py-2`}>
+      <div className='flex w-full flex-wrap items-center gap-x-2 gap-y-1.5 px-2 sm:px-3'>
         {children}
       </div>
     </div>

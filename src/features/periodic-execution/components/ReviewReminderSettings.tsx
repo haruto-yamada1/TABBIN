@@ -309,8 +309,8 @@ const ReminderDetailsFields = ({
   onChange,
   t,
 }: FieldsProps & { categories: Category[] }) => (
-  <div className='grid gap-6 lg:grid-cols-2'>
-    <div className='min-w-0 space-y-4'>
+  <div className='grid gap-5 lg:grid-cols-2'>
+    <div className='min-w-0 space-y-3'>
       <h3 className='flex items-center gap-2 text-sm font-semibold'>
         <SlidersHorizontal
           aria-hidden='true'
@@ -328,7 +328,7 @@ const ReminderDetailsFields = ({
         {t('options.review.noHistory')}
       </p>
     </div>
-    <div className='min-w-0 space-y-4'>
+    <div className='min-w-0 space-y-3'>
       <h3 className='flex items-center gap-2 text-sm font-semibold'>
         <CalendarClock
           aria-hidden='true'
@@ -367,7 +367,7 @@ const ReminderForm = ({
         onChange={onChange}
         t={t}
       />
-      <div className='space-y-4 rounded-xl border border-border bg-muted/20 p-4 sm:p-5'>
+      <div className='space-y-3 border-t border-border pt-4'>
         <h3 className='flex items-center gap-2 text-sm font-semibold'>
           <Moon aria-hidden='true' className='size-4 text-muted-foreground' />
           {t('periodicExecution.review.quietTitle')}
@@ -498,22 +498,22 @@ export const ReviewReminderSettings = () => {
   return (
     <section
       aria-labelledby='review-settings-title'
-      className='overflow-hidden rounded-2xl border border-border bg-card shadow-sm'
+      className='overflow-hidden rounded-xl border border-border bg-card shadow-sm'
     >
-      <div className='flex items-start gap-4 border-b border-border p-5 sm:p-6'>
-        <div className='flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary'>
+      <div className='flex items-start gap-3 border-b border-border p-4 sm:p-5'>
+        <div className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'>
           <Bell aria-hidden='true' className='size-5' />
         </div>
         <div className='min-w-0'>
-          <h2 id='review-settings-title' className='text-xl font-semibold'>
+          <h2 id='review-settings-title' className='text-lg font-semibold'>
             {t('options.review.title')}
           </h2>
-          <p className='mt-2 text-sm leading-6 text-muted-foreground'>
+          <p className='mt-1.5 text-sm leading-6 text-muted-foreground'>
             {t('options.review.description')}
           </p>
         </div>
       </div>
-      <div className='p-5 sm:p-6'>
+      <div className='p-4 sm:p-5'>
         {state.draft ? (
           <ReminderForm
             draft={state.draft}

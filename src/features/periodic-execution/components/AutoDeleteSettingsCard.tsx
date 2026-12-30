@@ -54,7 +54,10 @@ const SelectContentArea = ({
 
   return (
     <Select value={autoDeletePeriod} onValueChange={onAutoDeletePeriodChange}>
-      <SelectTrigger id='auto-delete-period' className='w-full cursor-pointer'>
+      <SelectTrigger
+        id='auto-delete-period'
+        className='min-w-0 flex-[1_1_15rem] cursor-pointer'
+      >
         <SelectValue placeholder={t('options.autoDelete.selectPlaceholder')} />
       </SelectTrigger>
       <SelectContent
@@ -145,24 +148,24 @@ export const AutoDeleteSettingsCard = ({
   }, [confirmationState.isVisible])
 
   return (
-    <section className='rounded-2xl border border-border bg-card p-6 shadow-sm'>
-      <div className='mb-5'>
-        <h2 className='text-xl font-semibold'>
+    <section className='rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'>
+      <div className='mb-4'>
+        <h2 className='text-lg font-semibold'>
           {t('options.autoDelete.title')}
         </h2>
-        <p className='mt-2 text-sm leading-6 text-muted-foreground'>
+        <p className='mt-1.5 text-sm leading-6 text-muted-foreground'>
           {t('options.autoDelete.description')}
         </p>
       </div>
 
-      <div className='mt-6 mb-4'>
+      <div className='mt-4'>
         <Label
           htmlFor='auto-delete-period'
-          className='mb-2 block font-medium text-foreground'
+          className='mb-1.5 block font-medium text-foreground'
         >
           {t('options.autoDelete.periodLabel')}
         </Label>
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <SelectContentArea
             autoDeletePeriod={
               pendingAutoDeletePeriod ?? selectedAutoDeletePeriod
