@@ -26,15 +26,28 @@ test('domain cards retain their URLs when reopening management and collapsing', 
   const card = page.locator('[data-saved-tabs-scroll-target="domain"]').filter({
     has: page.getByText('rendering-benchmark-0.example', { exact: true }),
   })
-  const manage = card.getByRole('button', { name: /Manage subcategories/u })
+  const managementLabel =
+    'Manage subcategories for "rendering-benchmark-0.example"'
+  const openManagement = async () => {
+    await card
+      .getByRole('button', {
+        name: 'More actions for "rendering-benchmark-0.example"',
+        exact: true,
+      })
+      .click()
+    await page
+      .getByRole('menuitem', { name: managementLabel, exact: true })
+      .click()
+  }
   const modal = page.getByRole('dialog', {
-    name: 'Manage subcategories for "rendering-benchmark-0.example"',
+    name: managementLabel,
+    exact: true,
   })
-  await manage.click()
+  await openManagement()
   await expect(modal).toBeVisible()
   await modal.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(modal).toBeHidden()
-  await manage.click()
+  await openManagement()
   await expect(modal).toBeVisible()
   await modal.getByRole('button', { name: 'Close', exact: true }).click()
   await card.getByRole('button', { name: /Expand/u }).click()

@@ -266,17 +266,12 @@ const Sidebar = ({
   const t = useI18nText()
   const sidebarResizeLabel = t('sidebar.resize')
   const resizeCleanupRef = React.useRef<(() => void) | null>(null)
-  const sidebarWidthRef = React.useRef(sidebarWidth)
   const isIconCollapsed = open && sidebarWidth <= SIDEBAR_WIDTH_ICON_PX
   const state = open && !isIconCollapsed ? 'expanded' : 'collapsed'
   let collapsibleState = ''
   if (state === 'collapsed') {
     collapsibleState = open ? 'icon' : collapsible
   }
-
-  React.useEffect(() => {
-    sidebarWidthRef.current = sidebarWidth
-  }, [sidebarWidth])
 
   React.useEffect(
     () => () => {
@@ -301,16 +296,23 @@ const Sidebar = ({
       stopResize()
 
       const previousBodyStyle = document.body.style.cssText
+      // 自動縮小中の表示幅は、ユーザーが保存した展開幅とは異なる。
+      let resizedWidth: number | undefined
       const handlePointerMove = (moveEvent: PointerEvent) => {
         const nextWidth =
           side === 'left'
             ? clampSidebarWidth(moveEvent.clientX)
             : clampSidebarWidth(window.innerWidth - moveEvent.clientX)
-        sidebarWidthRef.current = nextWidth
+        if (nextWidth === (resizedWidth ?? sidebarWidth)) {
+          return
+        }
+        resizedWidth = nextWidth
         setSidebarWidth(nextWidth)
       }
       const handlePointerUp = () => {
-        persistSidebarWidth(sidebarWidthRef.current)
+        if (resizedWidth !== undefined) {
+          persistSidebarWidth(resizedWidth)
+        }
         stopResize()
       }
 
@@ -324,7 +326,7 @@ const Sidebar = ({
         window.removeEventListener('pointerup', handlePointerUp)
       }
     },
-    [open, side, stopResize, setSidebarWidth],
+    [open, side, stopResize, setSidebarWidth, sidebarWidth],
   )
 
   if (collapsible === 'none') {

@@ -18,6 +18,7 @@ import type {
 } from '@/contexts/saved-tabs/presentation/components/CategoryManagementModal'
 import { EmptyCategoriesCleanup } from '@/contexts/saved-tabs/presentation/components/EmptyCategoriesCleanup'
 import { OpenTabsSection } from '@/contexts/saved-tabs/presentation/components/OpenTabsSection'
+import { parentHeaderRef } from '@/contexts/saved-tabs/presentation/components/savedTabsPresentationLayout.helpers'
 import {
   SavedTabsEmptyState,
   SearchNoResultsNotice,
@@ -36,7 +37,6 @@ import {
 import { SortableDomainCard } from '@/contexts/saved-tabs/presentation/components/SortableDomainCard'
 import { useDndAccessibility } from '@/contexts/saved-tabs/presentation/hooks/useDndAccessibility'
 import { getScopedNounActionLabel } from '@/contexts/saved-tabs/presentation/lib/accessibility'
-import type { OpenTabsRow } from '@/contexts/saved-tabs/presentation/lib/open-tabs-display'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
   SavedTabsTabGroupDto as TabGroup,
@@ -168,7 +168,7 @@ type DomainModeContainerProps = {
    * 「今開いているタブ」行。コンテンツ最上部に表示する。空または未指定の
    * ときはセクションを出さない (issue: currently open tabs)。
    */
-  openTabsRows?: readonly OpenTabsRow[]
+  openTabsRows?: ComponentProps<typeof OpenTabsSection>['rows']
   /**
    * 親カテゴリリネーム use-case（issue #502）。
    */
@@ -207,7 +207,7 @@ const resolveSearchNoResults = ({
 }: {
   hasContentTabGroupsCount: number
   onClearSearch: (() => void) | undefined
-  openTabsRows: readonly OpenTabsRow[] | undefined
+  openTabsRows: ComponentProps<typeof OpenTabsSection>['rows'] | undefined
   searchQuery: string
   tabGroupsCount: number
 }): SearchNoResults | undefined => {
@@ -357,6 +357,7 @@ const UncategorizedDomainSection = ({
       {shouldShowSectionHeader && (
         <div
           className={`sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
+          ref={parentHeaderRef}
           data-testid='uncategorized-section-header'
         >
           <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 max-sm:contents'>

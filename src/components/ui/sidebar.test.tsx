@@ -201,6 +201,41 @@ describe('Sidebar', () => {
     },
   )
 
+  it('自動縮小中に境界を押して離すだけでは保存幅を上書きしない', () => {
+    const key = 'tabbin-extension-sidebar-width'
+    window.localStorage.setItem(key, '335')
+    const previousWidth = window.innerWidth
+    const resize = (value: number) => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value })
+      fireEvent(window, new Event('resize'))
+    }
+    try {
+      const { container } = render(
+        <SidebarProvider defaultOpen>
+          <Sidebar>sidebar-content</Sidebar>
+        </SidebarProvider>,
+      )
+      const handle = screen.getByRole('button', { name: resizeLabel })
+      const wrapper = container.firstElementChild as HTMLElement
+      resize(390)
+      expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('48px')
+
+      fireEvent.pointerDown(handle, { clientX: 47 })
+      fireEvent.pointerUp(window, { clientX: 47 })
+      expect(window.localStorage.getItem(key)).toBe('335')
+
+      // 移動イベントが届いても、最小幅のままなら手動幅は変わらない。
+      fireEvent.pointerDown(handle, { clientX: 47 })
+      fireEvent.pointerMove(window, { clientX: 46 })
+      fireEvent.pointerUp(window, { clientX: 46 })
+      expect(window.localStorage.getItem(key)).toBe('335')
+      resize(1280)
+      expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('335px')
+    } finally {
+      resize(previousWidth)
+    }
+  })
+
   it('保存済みのアイコン幅は初回扱いでリセットされない (#1135)', () => {
     window.localStorage.setItem('tabbin-extension-sidebar-width', '48')
 
