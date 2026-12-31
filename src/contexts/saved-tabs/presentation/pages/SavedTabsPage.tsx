@@ -186,6 +186,8 @@ export const SavedTabsPage = (props: SavedTabsPageProps) => {
   return (
     <SavedTabsUseCasesProvider value={providerValue}>
       <div
+        // 「【」などで始まる題名の行頭が半角分へこむのを防ぐ。
+        className='[text-spacing-trim:trim-start]'
         data-testid='saved-tabs-page-presentation'
         data-loading={viewModel.loading ? 'true' : 'false'}
         data-error={viewModel.error ?? ''}

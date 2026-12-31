@@ -37,6 +37,7 @@
 | キーボード only         | Tab のみで検索到達・入力・クリア、最初の Delete tab へ Tab 移動して Enter で削除、toast の Undo へ Tab 移動して Enter で復元                                                   |
 | 削除確認ダイアログ      | custom の一括削除確認 (alertdialog) を Enter で開き、Escape で取消 (件数不変)、再度開いてダイアログ内の Delete へ Tab 移動し Enter で確定                                      |
 | ダイアログ Escape       | Add project ダイアログを Enter で開き (初期フォーカスはダイアログ内)、Escape で閉じ、トリガーから再び開けること                                                                |
+| 文字サイズ 100% / 150%  | Saved Tabs Domain/Custom で見出しと URL の文字の開始位置の差が 1px 以内、長い題名が削除ボタンに重ならないこと。「今開いているタブ」の行も含む                                  |
 
 ズーム相当の考え方: 基準幅 1280px に対し 200% = 640px、400% = 320px の
 CSS viewport 幅で再現する。これは WCAG のリフロー確認 (320 CSS px) と同じ

@@ -100,12 +100,6 @@ test('favorites synchronize modes, retain manual order, roundtrip Backup V2 and 
   await expect(domainTitles).toHaveCount(0)
   await page
     .getByRole('button', {
-      name: 'More actions for "example.com"',
-      exact: true,
-    })
-    .click()
-  await page
-    .getByRole('menuitem', {
       name: 'Delete all tabs for "example.com"',
       exact: true,
     })

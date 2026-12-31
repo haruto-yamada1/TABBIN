@@ -593,6 +593,25 @@ describe('CustomProjectCategory', () => {
     })
   })
 
+  it('見出しの操作を管理・すべて開く・すべて削除の順に並べる', () => {
+    render(
+      <CustomProjectCategory
+        {...createProps({
+          handleRenameCategory: vi.fn(),
+          handleDeleteCategory: vi.fn(),
+        })}
+      />,
+    )
+
+    const actionNames = new Set(['カテゴリ管理', 'すべて開く', 'すべて削除'])
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? '')
+        .filter((name) => actionNames.has(name)),
+    ).toEqual(['カテゴリ管理', 'すべて開く', 'すべて削除'])
+  })
+
   it('カテゴリ管理ダイアログで rename / delete の分岐とイベント停止を処理する', async () => {
     const user = userEvent.setup()
     const handleRenameCategory = vi.fn()

@@ -296,7 +296,7 @@ export const SortableUrlItem = ({
   )
 
   let urlActivation = (
-    <span className='ml-1 flex w-full min-w-0 items-center justify-start gap-1 overflow-hidden px-1 py-2 pr-8 text-foreground sm:ml-2'>
+    <span className='ml-1 flex w-full min-w-0 items-center justify-start gap-1 overflow-hidden px-1 py-2 pr-9 text-foreground sm:ml-7'>
       {buttonContent}
     </span>
   )
@@ -307,7 +307,7 @@ export const SortableUrlItem = ({
         variant='ghost'
         size='sm'
         onClick={handleOpenTabClick}
-        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground sm:ml-2'
+        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-9 text-foreground hover:text-foreground sm:ml-7'
       >
         {buttonContent}
       </Button>
@@ -319,7 +319,7 @@ export const SortableUrlItem = ({
         draggable={!selection.isSelectionMode}
         onDragStart={handleItemDragStart}
         onDragEnd={handleDragEnd}
-        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground sm:ml-2'
+        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-9 text-foreground hover:text-foreground sm:ml-7'
       >
         <a
           href={safeHref}
@@ -376,7 +376,7 @@ export const SortableUrlItem = ({
           disabled={selection.isSelectionMode}
           className='ml-1 w-8 sm:ml-2 sm:w-10'
         />
-        <div className='relative min-w-0 flex-1 overflow-hidden'>
+        <div className='relative flex min-w-0 flex-1 overflow-hidden'>
           {urlActivation}
           <SortableUrlDeleteButton
             deleteLabel={t('savedTabs.url.deleteAriaWithName', undefined, {
