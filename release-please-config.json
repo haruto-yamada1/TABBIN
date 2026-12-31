@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "0625ad924b59c4d5bad4d9b31570c55f742584b1",
+  "commit-search-depth": 2000,
+  "always-update": true,
+  "include-v-in-tag": false,
+  "include-v-in-release-name": false,
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md",
+      "changelog-sections": [
+        { "type": "feat", "section": "新機能" },
+        { "type": "fix", "section": "修正" },
+        { "type": "perf", "section": "性能改善" },
+        { "type": "revert", "section": "取り消し" },
+        { "type": "docs", "section": "文書", "hidden": true },
+        { "type": "refactor", "section": "内部整理", "hidden": true },
+        { "type": "test", "section": "テスト", "hidden": true },
+        { "type": "build", "section": "ビルド", "hidden": true },
+        { "type": "ci", "section": "CI", "hidden": true },
+        { "type": "style", "section": "書式", "hidden": true },
+        { "type": "chore", "section": "その他", "hidden": true }
+      ]
+    }
+  }
+}

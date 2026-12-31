@@ -33,6 +33,7 @@
     ".github/hooks/**",
     ".github/skills/**",
     "AGENTS.md",
+    "CHANGELOG.md",
     "CLAUDE.md",
     "GEMINI.md",
     "wxt.config.ts",

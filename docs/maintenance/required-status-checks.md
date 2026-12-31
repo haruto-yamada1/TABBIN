@@ -23,7 +23,7 @@ Chromium のリリース E2E、Chrome Web Store 公開版からの更新を検�
 
 `main` は最新 base での再検証が必須。`develop` は最新 base との同期を必須にせず、
 [Update PR Branches](../../.github/workflows/update-pr-branches.yml) が同一リポジトリの対象 PR を更新する。
-Renovate、fork、draft は自動更新の対象外。両 Ruleset は active で、PR 経由の変更、レビュー会話の解決、
+Renovate、Release Please、fork、draft は自動更新の対象外。両 Ruleset は active で、PR 経由の変更、レビュー会話の解決、
 削除・force push の禁止を適用する。2026-11-23 の Ruleset に bypass actor の登録はない。
 
 ## 結果が返らないとき
