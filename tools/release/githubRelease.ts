@@ -354,8 +354,25 @@ export const verifyRelease = async (
   }
 }
 
+const allowsOnlyDevelop = async (
+  github: GitHubReader,
+  environment: string,
+): Promise<boolean> => {
+  const response = await github.readJson(
+    `environments/${environment}/deployment-branch-policies`,
+    `GitHub Environment ${environment} のブランチ制限`,
+  )
+  const [policy] = readRecords(response.branch_policies)
+  return (
+    response.total_count === 1 &&
+    policy?.name === 'develop' &&
+    // 公式資料の応答例には type がない場合があるため、tag だけを除外する。
+    policy.type !== 'tag'
+  )
+}
+
 /**
- * 承認者とブランチ制限が設定済みの環境だけを許可する。
+ * 承認者があり、deployment を develop だけに制限した環境だけを許可する。
  * GitHub は存在しない環境を保護なしで自動作成するため、使用前に確認する。
  *
  * @example
@@ -388,9 +405,16 @@ export const assertProtectedEnvironments = async (
         rule.type === 'required_reviewers' &&
         readRecords(rule.reviewers).length > 0,
     )
-    if (!hasReviewer || !isRecord(environment.deployment_branch_policy)) {
+    const policy = environment.deployment_branch_policy
+    // 「保護ブランチのみ」は保護ブランチがないと全ブランチを許すため使わない。
+    const hasDevelopOnly =
+      isRecord(policy) &&
+      policy.custom_branch_policies === true &&
+      // eslint-disable-next-line eslint/no-await-in-loop -- 最初の設定不備で停止する
+      (await allowsOnlyDevelop(github, name))
+    if (!hasReviewer || !hasDevelopOnly) {
       throw new Error(
-        `GitHub Environment ${name} に承認者とブランチ制限を設定してください。`,
+        `GitHub Environment ${name} に承認者を登録し、deployment を develop だけに制限してください。`,
       )
     }
   }

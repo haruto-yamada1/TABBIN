@@ -277,21 +277,54 @@ describe('assertProtectedEnvironments', () => {
       { reviewers: [{ type: 'User' }], type: 'required_reviewers' },
     ],
   }
-  const check = async (reply: Reply): Promise<void> =>
-    assertProtectedEnvironments(createRuntime(() => reply).runtime, {
-      ...source,
-      environments: ['chrome-web-store-upload'],
-    })
+  const develop = { name: 'develop', type: 'branch' }
+  const check = async (
+    reply: Reply,
+    policies: unknown[] = [develop],
+  ): Promise<void> =>
+    assertProtectedEnvironments(
+      createRuntime(({ url }) =>
+        url.includes('/deployment-branch-policies')
+          ? json({ branch_policies: policies, total_count: policies.length })
+          : reply,
+      ).runtime,
+      { ...source, environments: ['chrome-web-store-upload'] },
+    )
 
-  it('accepts an environment with reviewers and a branch policy', async () => {
-    await expect(check(json(environment))).resolves.toBeUndefined()
-  })
+  it.each([[develop], [{ name: 'develop' }]])(
+    'accepts reviewers with deployments limited to %j',
+    async (policy) => {
+      await expect(check(json(environment), [policy])).resolves.toBeUndefined()
+    },
+  )
 
   it.each([
     ['no reviewer', { ...environment, protection_rules: [] }],
     ['no branch policy', { ...environment, deployment_branch_policy: null }],
+    [
+      'any protected branch',
+      {
+        ...environment,
+        deployment_branch_policy: {
+          custom_branch_policies: false,
+          protected_branches: true,
+        },
+      },
+    ],
   ])('rejects an environment with %s', async (_label, body) => {
-    await expect(check(json(body))).rejects.toThrow('承認者とブランチ制限')
+    await expect(check(json(body))).rejects.toThrow('develop だけ')
+  })
+
+  it.each([
+    ['no branch', []],
+    ['another branch', [{ name: 'main', type: 'branch' }]],
+    ['an additional branch', [develop, { name: 'main', type: 'branch' }]],
+    ['a wildcard', [{ name: '*', type: 'branch' }]],
+    ['a tag', [{ name: 'develop', type: 'tag' }]],
+  ])('rejects a policy allowing %s', async (_label, policies) => {
+    await expect(check(json(environment), policies)).rejects.toThrow(
+      'develop だけ',
+    )
   })
 
   it('rejects an environment that does not exist', async () => {

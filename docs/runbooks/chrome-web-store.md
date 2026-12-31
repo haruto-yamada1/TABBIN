@@ -25,7 +25,10 @@ GitHub Release に登録済みの Chrome ZIP を照合し、承認後に既存�
 ### Google Cloud と Chrome Web Store
 
 1. 公開者の Google アカウントで2段階認証を有効にしておく。API での更新にも必要。
-2. Google Cloud のプロジェクトで Chrome Web Store API を有効にする。
+2. Google Cloud のプロジェクトで次の API を有効にする。
+   - Chrome Web Store API
+   - 短命 token の発行に使う IAM API、Cloud Resource Manager API、
+     IAM Service Account Credentials API、Security Token Service API
 3. 専用のサービスアカウントを作る。プロジェクトの権限と JSON 鍵は付けない。
 4. Developer Dashboard の Account に、そのメールアドレスを登録する。
    登録できるのは公開者ごとに1つだけで、公開者が持つすべての拡張を操作できる。
@@ -46,7 +49,8 @@ GitHub Release に登録済みの Chrome ZIP を照合し、承認後に既存�
 `chrome-web-store-upload` と `chrome-web-store-publish` の両方に設定する。
 
 - Required reviewers に承認者を登録する。
-- Deployment branches and tags を `develop` だけにする。
+- Deployment branches and tags は Selected branches and tags を選び、ブランチ `develop` だけを登録する。
+  Protected branches only は使わない。
 - 管理者による保護の迂回を無効にする。
 - 承認者が実行者本人だけの場合、Prevent self-review は有効にできない。
   有効にすると誰も承認できなくなる。
@@ -58,8 +62,8 @@ GitHub Release に登録済みの Chrome ZIP を照合し、承認後に既存�
 | `GCP_SERVICE_ACCOUNT`            | サービスアカウントのメールアドレス        |
 | `CWS_PUBLISHER_ID`               | Developer Dashboard の設定にある公開者 ID |
 
-GitHub は存在しない環境を保護なしで自動作成する。そのため、照合 job は承認者とブランチ制限が
-設定されていることを毎回確認し、なければ停止する。
+GitHub は存在しない環境を保護なしで自動作成する。そのため、照合 job は、承認者があることと
+許可されたブランチが `develop` だけであることを毎回確認し、違えば停止する。
 
 ## 実行
 
@@ -122,4 +126,5 @@ Actions の「Chrome Web Store」を `develop` で開き、`mode` と `tag`（�
 - [upload](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/media/upload)
 - [publish](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/publish)
 - [google-github-actions/auth](https://github.com/google-github-actions/auth)
+- [Google Cloud の Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines)
 - [GitHub Environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)

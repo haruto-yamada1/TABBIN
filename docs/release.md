@@ -202,7 +202,12 @@ Bun エコシステムに標準の SBOM 生成ツールがないため、`bun.lo
 
 承認付きの自動アップロードと審査提出は
 [Chrome Web Store への承認付き配布](runbooks/chrome-web-store.md)を参照してください。
-初回設定の前や自動化を使えないときは、次の手順で手動提出します。
+初回設定の前や成果物付きの GitHub Release がない場合は、次の手順で手動提出します。
+
+自動化から手動提出に切り替える場合は、先に
+[手動公開への切り替え](runbooks/chrome-web-store.md#手動公開への切り替え)に従い、
+実行中のワークフローと二重提出がないことを確認してください。
+手順1と2では `.output` の代わりに、同じ GitHub Release の ZIP と metadata を使います。
 
 1. `bun run release:zip` で生成された `.output/*.zip` を用意します
 2. `.output/tabbin-{version}-build-metadata.json` に記録された Chrome ZIP の SHA-256 を確認します
