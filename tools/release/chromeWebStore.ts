@@ -1,12 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import {
-  appendFileSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { appendFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import type { JsonObject, Runtime, VerifiedRelease } from './githubRelease'
@@ -23,6 +15,7 @@ import {
   SHA256_PATTERN,
   verifyRelease,
 } from './githubRelease'
+import { readZipManifest } from './zipManifest'
 
 // 資格情報を扱う job で依存パッケージを導入しないため、
 // このファイルは Bun / Node の標準機能だけに依存する。
@@ -414,22 +407,6 @@ export const formatSummary = (report: {
     ...rows.map(([label, value]) => `| ${label} | ${value} |`),
     '',
   ].join('\n')
-}
-
-const readZipManifest = (zip: Uint8Array): unknown => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'tabbin-store-'))
-  try {
-    const zipPath = path.join(directory, 'extension.zip')
-    writeFileSync(zipPath, zip)
-    // 引数配列で起動し、shell に値を解釈させない。
-    return parseJson(
-      execFileSync('unzip', ['-p', zipPath, 'manifest.json'], {
-        encoding: 'utf8',
-      }),
-    )
-  } finally {
-    rmSync(directory, { force: true, recursive: true })
-  }
 }
 
 const readExtensionId = (): string => {
