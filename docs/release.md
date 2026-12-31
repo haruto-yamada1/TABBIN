@@ -204,7 +204,7 @@ Bun エコシステムに標準の SBOM 生成ツールがないため、`bun.lo
 2. `.output/tabbin-{version}-build-metadata.json` に記録された Chrome ZIP の SHA-256 を確認します
 3. [Chrome ウェブストア デベロッパーダッシュボード](https://chrome.google.com/webstore/devconsole) にアクセスします
 4. 該当の拡張機能を選択し、「新しいパッケージをアップロード」から ZIP をアップロードします
-5. ストアの掲載情報を確認し、必要に応じて更新します
+5. ストアの掲載情報を確認し、必要に応じて更新します（[掲載資料と手順](store-listing/README.md)）
 6. 審査を送信します
 
 ## Firefox アドオンへの公開
