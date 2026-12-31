@@ -39,6 +39,7 @@ export const createDefaultSettings = (
   showRelativeSavedTime: false,
   showSavedTime: false,
   // デフォルトでは保存日時を表示しない
+  autoRemoveOpenTabs: false,
   showOpenTabs: true,
   clickBehavior: 'saveSameDomainTabs',
   // デフォルトは「現在開いているドメインのタブをすべて保存」

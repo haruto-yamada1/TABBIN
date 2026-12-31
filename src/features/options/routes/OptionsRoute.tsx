@@ -162,6 +162,13 @@ const useOptionsRouteView = () => {
     [updateSetting],
   )
 
+  const handleToggleAutoRemoveOpenTabs = useCallback(
+    (checked: boolean) => {
+      void updateSetting('autoRemoveOpenTabs', checked)
+    },
+    [updateSetting],
+  )
+
   const handleToggleFocusExistingOpenTab = useCallback(
     async (checked: boolean) => {
       await updateSetting('focusExistingOpenTab', checked)
@@ -415,6 +422,28 @@ const useOptionsRouteView = () => {
           </div>
           <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.openAfterDescription')}
+          </p>
+
+          <div className='mt-6 mb-4 flex items-center gap-x-2'>
+            <Checkbox
+              id='auto-remove-open-tabs'
+              aria-describedby='auto-remove-open-tabs-description'
+              checked={settings.autoRemoveOpenTabs === true}
+              onCheckedChange={handleToggleAutoRemoveOpenTabs}
+              className='cursor-pointer'
+            />
+            <Label
+              htmlFor='auto-remove-open-tabs'
+              className='cursor-pointer text-foreground'
+            >
+              {t('options.autoDelete.openTabs')}
+            </Label>
+          </div>
+          <p
+            id='auto-remove-open-tabs-description'
+            className='mt-1 ml-6 text-sm text-muted-foreground'
+          >
+            {t('options.autoDelete.openTabsDescription')}
           </p>
 
           <div className='mt-6 mb-4 flex items-center gap-x-2'>

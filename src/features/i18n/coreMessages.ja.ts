@@ -372,7 +372,10 @@ const coreMessagesJa = {
   'options.autoDelete.focusExistingOpenTabDescription':
     'オンにすると、保存したタブを通常クリックで開く際に同じURLのタブが既にあれば、新しいタブを作らずそのタブへ移動します（修飾キー付きクリックや「すべて開く」には適用されません）。この場合、保存リストからは削除されません。「バックグラウンドタブで開く」設定は、新しいタブを開く場合にのみ適用されます。',
   'options.autoDelete.openAfterDescription':
-    'オンにすると、保存したタブを開いた後、そのタブは保存リストから自動的に削除されます。オフにすると、保存したタブを開いても、リストからは削除されません。',
+    'TABBINから保存したタブを開いたときに、そのタブを保存リストから削除します。',
+  'options.autoDelete.openTabs': '開いているタブを保存リストから自動削除する',
+  'options.autoDelete.openTabsDescription':
+    'オンにすると、通常ウィンドウで開いているタブとURLが完全に一致する項目をすぐに削除します。TABBINを閉じている間に開いたタブも対象です。ブラウザのタブは閉じません。',
   'options.autoDelete.periodLabel': 'タブの自動削除期間',
   'options.autoDelete.saveError': '設定の保存に失敗しました',
   'options.autoDelete.saveInBackground': 'バックグラウンドタブで開く',

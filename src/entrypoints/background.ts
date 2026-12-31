@@ -14,6 +14,7 @@ import {
   setupExpiredTabsCheckAlarm,
   setupExpiredUrlRecoveryPurgeAlarm,
 } from '@/lib/background/alarm-notification'
+import { registerAutoRemoveOpenTabs } from '@/lib/background/auto-remove-open-tabs'
 import { registerCapturePreviewCleanup } from '@/lib/background/capture-preview'
 import {
   reconcileContextMenus,
@@ -44,6 +45,7 @@ export default defineBackground(() => {
   registerExpiredTabsAlarmListener()
   registerReviewReminderListeners()
   registerSavedTabTitleIndicator()
+  registerAutoRemoveOpenTabs()
   registerLinkCaptureLifecycle()
   registerCapturePreviewCleanup()
   registerContextMenuClickListener()

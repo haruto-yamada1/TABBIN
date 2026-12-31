@@ -35,6 +35,9 @@ import type {
  * 値をそのまま詰め替える。
  */
 export const toUserSettingsDto = (storage: UserSettings): UserSettingsDto => ({
+  ...(storage.autoRemoveOpenTabs !== undefined
+    ? { autoRemoveOpenTabs: storage.autoRemoveOpenTabs }
+    : {}),
   ...(storage.showOpenTabs !== undefined
     ? { showOpenTabs: storage.showOpenTabs }
     : {}),
@@ -83,6 +86,9 @@ export const toStorageUserSettings = (dto: UserSettingsDto): UserSettings => {
   // OK: structural copy with optional fields stripped from undefined.
   // `excludePatterns` は必須フィールドなので常にコピーする。
   const result: UserSettings = {
+    ...(dto.autoRemoveOpenTabs !== undefined
+      ? { autoRemoveOpenTabs: dto.autoRemoveOpenTabs }
+      : {}),
     ...(dto.showOpenTabs !== undefined
       ? { showOpenTabs: dto.showOpenTabs }
       : {}),

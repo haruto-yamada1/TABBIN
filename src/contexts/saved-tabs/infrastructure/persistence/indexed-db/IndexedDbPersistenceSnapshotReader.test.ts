@@ -130,6 +130,25 @@ describe('IndexedDbPersistenceSnapshotReader', () => {
     manager.close()
   })
 
+  it('URL索引で開いているURLの完全一致を調べる', async () => {
+    const manager = new IndexedDbConnectionManager({
+      databaseName: 'open-url-index',
+      indexedDb: new IDBFactory(),
+    })
+    const writer = new IndexedDbPersistenceUnitOfWork(manager, operationGate)
+    await writer.commit({ urls: { put: [url] } })
+    const reader = new IndexedDbPersistenceSnapshotReader(
+      manager,
+      operationGate,
+    )
+    const other = `${url.url}#other`
+    await expect(reader.hasAnySavedUrl(new Set([other]))).resolves.toBe(false)
+    await expect(
+      reader.hasAnySavedUrl(new Set([other, url.url])),
+    ).resolves.toBe(true)
+    manager.close()
+  })
+
   it('移行で許可されたwarning-only snapshotを通常読込でも受理する', async () => {
     const manager = new IndexedDbConnectionManager({
       databaseName: 'snapshot-warning-only',

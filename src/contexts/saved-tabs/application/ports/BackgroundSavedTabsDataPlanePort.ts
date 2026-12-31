@@ -58,6 +58,10 @@ export type BackgroundSavedTabsDataPlane = {
     currentTime: number,
     options?: BackgroundSavedTabsRemoveExpiredUrlsOptions,
   ) => Promise<{ readonly removedCount: number; readonly sourceCount: number }>
+  readonly removeOpenUrls: (
+    getOpenUrls: () => ReadonlySet<string>,
+    options: { readonly protectFavorite: boolean },
+  ) => Promise<number>
   readonly removeUrl: (
     url: string,
     urlRecordId?: string,

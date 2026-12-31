@@ -20,6 +20,9 @@ export const toSavedTabsUserSettingsDto = (
   settings: UserSettingsDto,
 ): SavedTabsUserSettingsDto => {
   const dto: SavedTabsUserSettingsDto = {
+    ...(settings.autoRemoveOpenTabs !== undefined
+      ? { autoRemoveOpenTabs: settings.autoRemoveOpenTabs }
+      : {}),
     ...(settings.showOpenTabs !== undefined
       ? { showOpenTabs: settings.showOpenTabs }
       : {}),

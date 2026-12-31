@@ -807,6 +807,30 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
     expect(state.expiredUrls).toEqual([])
   })
 
+  it('開いているURLだけを一括で削除し、別のフラグメントと保護対象を残す', async () => {
+    const { dataPlane, state } = createDataPlane()
+    const url = 'https://example.com/docs'
+    const favorite = 'https://example.com/favorite'
+    await dataPlane.saveTabs([{ url: favorite }, { url: `${url}#section` }])
+    state.urls = state.urls.map((record) => ({
+      ...record,
+      isFavorite: record.url === favorite,
+    }))
+    const open = new Set([url, favorite])
+    await expect(
+      dataPlane.removeOpenUrls(() => open, { protectFavorite: true }),
+    ).resolves.toBe(1)
+    expect(state.urls.map((record) => record.url).toSorted()).toEqual([
+      `${url}#section`,
+      favorite,
+    ])
+    expect(state.memberships.some(({ urlId }) => urlId === 'url-1')).toBe(false)
+    await expect(
+      dataPlane.removeOpenUrls(() => open, { protectFavorite: false }),
+    ).resolves.toBe(1)
+    expect(state.urls.map((record) => record.url)).toEqual([`${url}#section`])
+  })
+
   it('外部ドロップ削除は transaction 内の最新 favorite 状態で保護する', async () => {
     const state = createState()
     state.urls = state.urls.map((url) => ({ ...url, isFavorite: true }))

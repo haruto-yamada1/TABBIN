@@ -64,6 +64,9 @@ type UserSettingsPayload = Extract<
 const toUserSettingsPresentationPayload = (
   settings: ParsedUserSettingsPayload,
 ): UserSettingsPayload => ({
+  ...(settings.autoRemoveOpenTabs !== undefined
+    ? { autoRemoveOpenTabs: settings.autoRemoveOpenTabs }
+    : {}),
   ...(settings.showOpenTabs !== undefined
     ? { showOpenTabs: settings.showOpenTabs }
     : {}),

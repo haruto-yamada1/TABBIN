@@ -41,6 +41,7 @@ export type UserSettingsDto = {
   autoDeletePeriod?: string
   showRelativeSavedTime: boolean
   showSavedTime: boolean
+  autoRemoveOpenTabs?: boolean
   showOpenTabs?: boolean
   clickBehavior:
     | 'saveCurrentTab'

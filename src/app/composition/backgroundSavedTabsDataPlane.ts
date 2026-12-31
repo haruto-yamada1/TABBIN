@@ -6,6 +6,8 @@ import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infras
 import type { BackgroundSavedTabsDataPlane } from './backgroundSavedTabsDataPlaneTypes'
 import { createBackgroundSavedTabsIndexedDbDataPlane } from './backgroundSavedTabsIndexedDbDataPlane'
 
+export { createChromeOpenTabsAdapter as createBackgroundOpenTabsSource } from '@/contexts/saved-tabs/infrastructure/browser/ChromeOpenTabsAdapter'
+
 export type {
   BackgroundSavedTabInput,
   BackgroundSavedTabsDataPlane,
@@ -22,6 +24,7 @@ const createProductionBackgroundSavedTabsDataPlane =
       runtime.operationGate,
     )
     return createBackgroundSavedTabsIndexedDbDataPlane({
+      hasAnySavedUrl: async (urls) => snapshotReader.hasAnySavedUrl(urls),
       idGenerator: () => crypto.randomUUID(),
       now: () => Date.now(),
       readExpiredUrls: async () => snapshotReader.readExpiredUrls(),

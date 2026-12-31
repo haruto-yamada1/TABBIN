@@ -89,6 +89,7 @@
       "src/lib/background/ai-chat-tools.ts",
       "src/lib/background/ai-chat.ts",
       "src/lib/background/alarm-notification.ts",
+      "src/lib/background/auto-remove-open-tabs.ts",
       "src/lib/background/capture-plan.ts",
       "src/lib/background/capture-preview.ts",
       "src/lib/background/context-menu.ts",

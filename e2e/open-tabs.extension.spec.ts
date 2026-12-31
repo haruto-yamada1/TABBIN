@@ -1,11 +1,26 @@
 /* eslint-disable playwright/expect-expect -- shared scenario asserts live browser state, query count, exact URL matching, and persistence */
 import { getExtensionUrl, test } from './helpers/extension'
 import {
+  verifyAutoRemoveOpenTabs,
   verifyOpenTabDragging,
   verifyOpenTabs,
   verifyOpenTabsBulkDelete,
   verifyOpenTabsDisplaySetting,
 } from './helpers/open-tabs'
+
+test('auto-remove matches existing tabs and later navigation without an extension page', async ({
+  extensionContext,
+  extensionId,
+  page,
+  serviceWorker,
+}) => {
+  await verifyAutoRemoveOpenTabs({
+    page,
+    context: extensionContext,
+    serviceWorker,
+    appUrl: getExtensionUrl(extensionId, 'app.html'),
+  })
+})
 
 test('currently open tabs display defaults on and preserves explicit choices', async ({
   extensionContext,

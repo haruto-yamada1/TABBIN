@@ -1,5 +1,11 @@
 import { expect } from '@playwright/test'
-import type { BrowserContext, Locator, Page, TestInfo } from '@playwright/test'
+import type {
+  BrowserContext,
+  Locator,
+  Page,
+  TestInfo,
+  Worker,
+} from '@playwright/test'
 
 import {
   createCustomCollectionFixture,
@@ -155,6 +161,48 @@ const routeOpenTabFixture = async (context: BrowserContext) => {
       body: '<!doctype html><title>Local tab fixture</title><h1>Article</h1>',
     })
   })
+}
+
+export const verifyAutoRemoveOpenTabs = async ({
+  page,
+  context,
+  appUrl,
+  serviceWorker,
+}: {
+  page: Page
+  context: BrowserContext
+  appUrl: string
+  serviceWorker: Worker
+}) => {
+  await routeOpenTabFixture(context)
+  await seedSavedTabsFixture(serviceWorker, createOpenTabsFixture())
+  const live = await context.newPage()
+  await live.goto(firstUrl)
+  await page.goto(`${appUrl}#/options`)
+  const checkbox = page.getByRole('checkbox', {
+    name: 'Automatically remove open tabs from the saved list',
+    exact: true,
+  })
+  await expect(checkbox).not.toBeChecked()
+  const remaining = async () =>
+    (
+      await readPersistenceV2Store<ReturnType<typeof createUrlFixture>>(
+        serviceWorker,
+        'urls',
+      )
+    )
+      .map(({ url }) => url)
+      .toSorted()
+  expect(await remaining()).toEqual([firstUrl, hashUrl, secondUrl])
+  await checkbox.check()
+  await expect.poll(remaining).toEqual([hashUrl, secondUrl])
+  await expect(live).toHaveURL(firstUrl)
+  await page.reload()
+  await expect(checkbox).toBeChecked()
+  await page.close()
+  await live.goto(secondUrl)
+  await expect.poll(remaining).toEqual([hashUrl])
+  await expect(live).toHaveURL(secondUrl)
 }
 
 export const verifyOpenTabsDisplaySetting = async ({

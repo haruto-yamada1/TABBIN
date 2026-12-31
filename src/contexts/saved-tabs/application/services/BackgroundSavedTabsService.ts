@@ -28,6 +28,7 @@ import {
 } from './BackgroundSavedTabsMutationsService'
 
 export type CreateBackgroundSavedTabsIndexedDbDataPlaneOptions = {
+  readonly hasAnySavedUrl?: (urls: ReadonlySet<string>) => Promise<boolean>
   readonly idGenerator: () => string
   readonly now: () => number
   readonly readExpiredUrls: () => Promise<readonly ExpiredUrlRecoveryRecord[]>
@@ -72,6 +73,7 @@ const restoreArchivedUrls = (
 }
 
 export const createBackgroundSavedTabsIndexedDbDataPlane = ({
+  hasAnySavedUrl,
   idGenerator,
   now,
   readExpiredUrls,
@@ -128,6 +130,25 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       Object.assign(state, outcome.state)
       return outcome.result
     }),
+  removeOpenUrls: async (getOpenUrls, { protectFavorite }) => {
+    if (hasAnySavedUrl && !(await hasAnySavedUrl(getOpenUrls()))) {
+      return 0
+    }
+    return session.run((state) => {
+      // Tabs may navigate or close while the index and snapshot are read.
+      const urls = getOpenUrls()
+      const selected = new Set<string>()
+      for (const record of state.urls) {
+        if (
+          urls.has(record.url) &&
+          !(protectFavorite && record.isFavorite === true)
+        ) {
+          selected.add(record.id)
+        }
+      }
+      return removeSelectedUrls(state, selected)
+    })
+  },
   removeUrl: async (url, urlRecordId, options = {}) => {
     const identity = validUrlIdentityKey(url)
     if (identity === null || identity === '') {

@@ -15,6 +15,7 @@ export const defaultUserSettings: UserSettingsDto = {
   autoDeletePeriod: 'never',
   showRelativeSavedTime: false,
   showSavedTime: false,
+  autoRemoveOpenTabs: false,
   showOpenTabs: true,
   clickBehavior: 'saveSameDomainTabs',
   excludePinnedTabs: true,
@@ -60,6 +61,7 @@ type NormalizedSettings = Omit<
   | 'colors'
   | 'fontSizePercent'
   | 'ollamaModel'
+  | 'autoRemoveOpenTabs'
   | 'showOpenTabs'
 > &
   ParsedStoredUserSettings
@@ -67,6 +69,9 @@ type NormalizedSettings = Omit<
 const toUserSettingsPresentationPatch = (
   settings: ParsedStoredUserSettings,
 ): Partial<UserSettingsDto> => ({
+  ...(settings.autoRemoveOpenTabs !== undefined
+    ? { autoRemoveOpenTabs: settings.autoRemoveOpenTabs }
+    : {}),
   ...(settings.showOpenTabs !== undefined
     ? { showOpenTabs: settings.showOpenTabs }
     : {}),
@@ -174,6 +179,7 @@ const fromNormalizedStorageUserSettings = (
     fontSizePercent,
     language,
     ollamaModel,
+    autoRemoveOpenTabs,
     showOpenTabs,
     ...settings
   } = storage
@@ -189,6 +195,7 @@ const fromNormalizedStorageUserSettings = (
     ...(fontSizePercent !== undefined ? { fontSizePercent } : {}),
     ...(language !== undefined ? { language } : {}),
     ...(ollamaModel !== undefined ? { ollamaModel } : {}),
+    ...(autoRemoveOpenTabs !== undefined ? { autoRemoveOpenTabs } : {}),
     ...(showOpenTabs !== undefined ? { showOpenTabs } : {}),
   }
 }
