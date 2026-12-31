@@ -718,6 +718,7 @@ const coreMessagesEn = {
     'Delete all tabs in this domain. This action cannot be undone.',
   'savedTabs.domain.emptyManageCategoriesHint':
     'To add categories, use category management.',
+  'savedTabs.domain.hostless': 'No domain (such as file://)',
   'savedTabs.domain.emptyNoTabs': 'This domain has no tabs',
   'savedTabs.domainOrder.canceled': 'Canceled reordering',
   'savedTabs.domainOrder.updateError': 'Failed to update the domain order',

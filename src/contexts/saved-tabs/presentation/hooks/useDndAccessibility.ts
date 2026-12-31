@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import type { ComponentProps } from 'react'
 
 import { resolveCustomProjectDisplayName } from '@/contexts/saved-tabs/presentation/lib/custom-project-display-name'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 type Item = Active | Over
@@ -35,7 +36,7 @@ export const useDndAccessibility = (mode: SaveMode = 'confirm') => {
       ) {
         return resolveCustomProjectDisplayName({ id: projectId, name }, t)
       }
-      return name
+      return resolveDomainDisplayName(name, t)
     }
     const position = (item: Item): string => {
       const sortable: unknown = item.data.current?.sortable

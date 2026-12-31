@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import type { SavedTabsTabGroupDto as TabGroup } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
@@ -161,7 +162,7 @@ const DomainRow = ({
       />
       <div className='flex-1'>
         <Label htmlFor={checkboxId} className='flex-1 cursor-pointer'>
-          {group.domain}
+          {resolveDomainDisplayName(group.domain, t)}
         </Label>
         <DomainCategoryStatus
           belongsToCategory={belongsToCategory}

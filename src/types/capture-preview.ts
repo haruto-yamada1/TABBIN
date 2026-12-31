@@ -7,6 +7,7 @@ const captureExclusionReasonSchema = z.enum([
   'pinned',
   'extension-page',
   'url-policy',
+  'not-reopenable',
   'changing',
 ])
 export type CaptureExclusionReason = z.infer<

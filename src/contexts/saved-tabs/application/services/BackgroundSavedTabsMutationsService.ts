@@ -276,7 +276,8 @@ export const saveTabs = (
   const uniqueTabs = new Map<string, Required<BackgroundSavedTabInput>>()
   for (const tab of tabs) {
     const url = validUrlIdentityKey(tab.url ?? '')
-    if (url !== null && url !== '') {
+    // ドメインのない URL を保存すると、空ドメインのコレクションができる (#1269)。
+    if (url !== null && toHostname(url) !== '') {
       uniqueTabs.set(url, { title: tab.title ?? '', url })
     }
   }

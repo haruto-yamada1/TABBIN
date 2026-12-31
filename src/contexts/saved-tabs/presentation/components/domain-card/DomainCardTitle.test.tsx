@@ -45,12 +45,31 @@ vi.mock('./DomainCardContext', () => ({
   useDomainCard: () => useDomainCardMock(),
 }))
 
+import { savedTabsHostlessDomainName } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
+
 import { DomainCardTitle } from './DomainCardTitle'
 
 describe('DomainCardTitle', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('ドメインのないグループの見出しは、代替名ではなく辞書名を表示する', () => {
+    useDomainCardMock.mockReturnValue({
+      group: {
+        id: 'group-1',
+        domain: savedTabsHostlessDomainName,
+        urls: [{ url: 'file:///tmp/notes.txt', title: 'notes.txt' }],
+      },
+      sortable: { attributes: {}, listeners: {} },
+    })
+
+    render(<DomainCardTitle />)
+
+    expect(screen.getByRole('heading').textContent).toBe(
+      'savedTabs.domain.hostless',
+    )
   })
 
   it('親カテゴリ配下ではタブ数の右に子カテゴリ数を表示する', () => {

@@ -17,6 +17,7 @@ export const capturePreviewMessagesJa = {
   'capturePreview.state.pinned': '除外 · ピン留め',
   'capturePreview.state.extension-page': '除外 · 拡張機能のページ',
   'capturePreview.state.url-policy': '除外 · 対象外の URL',
+  'capturePreview.state.not-reopenable': '除外 · TABBIN から開き直せない URL',
   'capturePreview.state.changing': '除外 · 変更中または取得できないタブ',
   'capturePreview.empty': '保存できるタブがありません。',
   'capturePreview.saveOnly': '保存のみ',

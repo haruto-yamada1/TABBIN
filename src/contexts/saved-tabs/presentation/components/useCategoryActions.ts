@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
   SavedTabsTabGroupDto as TabGroup,
@@ -276,7 +277,7 @@ export const useCategoryActions = ({
       toast.success(
         t('savedTabs.categoryModal.domainAssigned', undefined, {
           categoryName: category.name,
-          domain: selectedDomainInfo.domain,
+          domain: resolveDomainDisplayName(selectedDomainInfo.domain, t),
         }),
       )
     } catch (error) {
@@ -339,7 +340,7 @@ export const useCategoryActions = ({
       toast.success(
         t('savedTabs.categoryModal.domainRemoved', undefined, {
           categoryName: category.name,
-          domain: domainInfo.domain,
+          domain: resolveDomainDisplayName(domainInfo.domain, t),
         }),
       )
     } catch (error) {

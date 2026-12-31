@@ -654,6 +654,7 @@
       "src/contexts/saved-tabs/presentation/lib/custom-project-move.ts",
       "src/contexts/saved-tabs/presentation/lib/custom-project-search.ts",
       "src/contexts/saved-tabs/presentation/lib/display-tab-group.ts",
+      "src/contexts/saved-tabs/presentation/lib/domain-display-name.ts",
       "src/contexts/saved-tabs/presentation/lib/favorite-display.ts",
       "src/contexts/saved-tabs/presentation/lib/favorite-dnd.ts",
       "src/contexts/saved-tabs/presentation/lib/markdown-link-list.ts",

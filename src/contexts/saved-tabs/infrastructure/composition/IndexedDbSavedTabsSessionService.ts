@@ -17,6 +17,11 @@ import type {
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 
+import {
+  projectHostlessDomainCollection,
+  restoreHostlessDomainCollection,
+} from './hostlessDomainCollection'
+
 type SavedTabsWritePlan = Parameters<SavedTabsUnitOfWork['commit']>[0]
 
 export type IndexedDbSavedTabsMutableState = {
@@ -157,6 +162,24 @@ const materializeState = (
   urls: [...savedTabs.urls],
 })
 
+const materializeListedState = (
+  savedTabs: PersistenceV2Snapshot,
+): IndexedDbSavedTabsMutableState => ({
+  ...materializeState(savedTabs),
+  collections: savedTabs.collections.map(projectHostlessDomainCollection),
+})
+
+const toStoredPlan = (plan: SavedTabsWritePlan): SavedTabsWritePlan =>
+  plan.collections?.put
+    ? {
+        ...plan,
+        collections: {
+          ...plan.collections,
+          put: plan.collections.put.map(restoreHostlessDomainCollection),
+        },
+      }
+    : plan
+
 export class IndexedDbSavedTabsSessionService {
   private readonly deps: IndexedDbSavedTabsSessionServiceDeps
 
@@ -192,7 +215,7 @@ export class IndexedDbSavedTabsSessionService {
   ): Promise<Result> {
     const { savedTabs } =
       await this.deps.snapshotReaderPort.readVerifiedSavedTabsSnapshot()
-    const source = materializeState(savedTabs)
+    const source = materializeListedState(savedTabs)
     const state = structuredClone(source)
     const result = await operation(state)
     if (hasWritePlanChanges(toWritePlan(source, state))) {
@@ -248,7 +271,7 @@ export class IndexedDbSavedTabsSessionService {
       await this.deps.snapshotReaderPort.readVerifiedSavedTabsSnapshot()
     return this.runState(
       revision,
-      materializeState(savedTabs),
+      materializeListedState(savedTabs),
       operation,
       options,
     )
@@ -330,7 +353,7 @@ export class IndexedDbSavedTabsSessionService {
     revision: number,
     assertCanCommit?: () => void,
   ) {
-    return this.deps.unitOfWorkPort.commit(plan, {
+    return this.deps.unitOfWorkPort.commit(toStoredPlan(plan), {
       ...(assertCanCommit ? { assertCanCommit } : {}),
       ...(plan.expiredUrls ? { durability: 'strict' } : {}),
       expectedRevision: revision,

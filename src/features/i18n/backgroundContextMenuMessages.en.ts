@@ -31,6 +31,10 @@ const backgroundContextMenuMessagesEn = {
   'background.saveTabs.notificationTitle': 'Tab saved',
   'background.saveTabs.noneSavedExtensionPage':
     'Extension pages cannot be saved.',
+  'background.saveTabs.noneSavedNotReopenable':
+    'Tabs were not saved because TABBIN cannot reopen URLs such as file://. They were left open.',
+  'background.saveTabs.notReopenableSummary':
+    'Not saved and left open: {{count}}. TABBIN cannot reopen URLs such as file://.',
   'background.saveTabs.noneSavedPinned':
     'Pinned tabs were not saved because the setting to exclude pinned tabs is on.',
   'background.saveTabs.noneSavedTitle': 'No tabs saved',

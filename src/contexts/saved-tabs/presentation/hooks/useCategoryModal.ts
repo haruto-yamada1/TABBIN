@@ -7,6 +7,7 @@ import type { GetSavedTabsPageDataQuery } from '@/contexts/saved-tabs/applicatio
 import type { AssignDomainToCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/AssignDomainToCategoryUseCase'
 import type { CreateParentCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/CreateParentCategoryUseCase'
 import type { DeleteParentCategoryUseCase } from '@/contexts/saved-tabs/application/use-cases/DeleteParentCategoryUseCase'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { toStorageParentCategory } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
@@ -149,7 +150,7 @@ const applyDomainSelectionChange = async (params: {
       undefined,
       {
         categoryName: selectedCategory.name,
-        domain: groupDomain,
+        domain: resolveDomainDisplayName(groupDomain, t),
       },
     ),
     {

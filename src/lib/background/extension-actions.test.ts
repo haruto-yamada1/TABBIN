@@ -894,6 +894,57 @@ describe('extension-actions モジュール', () => {
       )
     })
 
+    it('開き直せない URL のタブは保存も閉じることもせず、件数と理由を通知する', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([
+        tab({ id: 10, title: 'A', url: 'https://example.test/a' }),
+        tab({ id: 11, title: 'notes', url: 'file:///tmp/notes.txt' }),
+        tab({ id: 12, title: 'inline', url: 'data:text/html,inline' }),
+        tab({ id: 13, pinned: true, url: 'https://example.test/b' }),
+      ])
+
+      await expect(handleSaveWindowTabs()).resolves.toEqual([
+        { title: 'A', url: 'https://example.test/a' },
+      ])
+
+      expect(chromeTabs.remove).toHaveBeenCalledExactlyOnceWith(10)
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        '1個のタブが保存されました。タブを閉じます。\n保存できない1個のタブをスキップしました。\n2個のタブは、TABBINから開き直せないURL（file:// など）のため保存せず、開いたままにしました。',
+      )
+    })
+
+    it('開き直せない URL のタブだけの場合は保存せず理由を通知する', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([tab({ id: 11, url: 'file:///tmp/notes.txt' })])
+
+      await expect(handleSaveCurrentTab()).resolves.toEqual([])
+
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブは保存されませんでした',
+        'file:// など、TABBINから開き直せないURLのタブは保存できません。タブは開いたままです。',
+      )
+    })
+
+    it('1件も保存できず理由が混在する場合も、開き直せないタブの件数を通知する', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([
+        tab({ id: 10, pinned: true, url: 'https://example.test/a' }),
+        tab({ id: 11, pinned: true, url: 'https://example.test/b' }),
+        tab({ id: 12, url: 'file:///tmp/notes.txt' }),
+      ])
+
+      await expect(handleSaveWindowTabs()).resolves.toEqual([])
+
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブは保存されませんでした',
+        'ピン留めタブを除外する設定が有効なため、対象のピン留めタブは保存されませんでした。\n1個のタブは、TABBINから開き直せないURL（file:// など）のため保存せず、開いたままにしました。',
+      )
+    })
+
     it('保存結果に含まれなかったタブは成功通知のスキップ件数に含める', async () => {
       const chromeTabs = createChromeTabsHarness()
       chromeTabs.setTabs([

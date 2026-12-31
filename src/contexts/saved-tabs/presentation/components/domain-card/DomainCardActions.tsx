@@ -10,6 +10,7 @@ import {
 import { useSavedTabsUseCases } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import { getScopedNounActionLabel } from '@/contexts/saved-tabs/presentation/lib/accessibility'
 import { handleSaveKeywords } from '@/contexts/saved-tabs/presentation/lib/category-keywords'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { redactUrlForLog } from '@/lib/logging/redact-url'
 
@@ -35,7 +36,7 @@ export const DomainCardActions = () => {
   } = useDomainCard()
   const useCases = useSavedTabsUseCases()
   const { keywordModal, parentCategories, categoryActions } = state
-  const domainName = group.domain
+  const domainName = resolveDomainDisplayName(group.domain, t)
   const urlCount = group.urls?.length ?? 0
 
   const hasSearchQuery = searchQuery.trim().length > 0

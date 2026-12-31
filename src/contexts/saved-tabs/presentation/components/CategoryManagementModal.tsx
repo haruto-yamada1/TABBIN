@@ -24,6 +24,7 @@ import {
   SavedTabsResponsiveLabel,
   SavedTabsResponsiveTooltipContent,
 } from '@/contexts/saved-tabs/presentation/components/shared/SavedTabsResponsive'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { toSavedTabsDisplayTabGroupViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
 import type {
   SavedTabsDisplayTabGroupDto as TabGroup,
@@ -169,7 +170,7 @@ const DomainBadge = ({
       variant='outline'
       className='flex items-center gap-1 rounded px-2 py-1'
     >
-      {domain.domain}
+      {resolveDomainDisplayName(domain.domain, t)}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -180,7 +181,7 @@ const DomainBadge = ({
             aria-label={t(
               'savedTabs.categoryManagement.removeDomainAriaWithName',
               undefined,
-              { name: domain.domain },
+              { name: resolveDomainDisplayName(domain.domain, t) },
             )}
             disabled={isProcessing}
           >
@@ -410,7 +411,7 @@ const AddDomainSection = ({
                   value={domain.id}
                   className='cursor-pointer'
                 >
-                  {domain.domain}
+                  {resolveDomainDisplayName(domain.domain, t)}
                 </SelectItem>
               ))}
             </SelectContent>
