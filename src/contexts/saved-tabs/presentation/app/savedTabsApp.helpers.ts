@@ -56,7 +56,6 @@ export type {
 export {
   getSnapshotSavedTabs,
   toDomainParentCategories,
-  toDomainTabGroupsForReorder,
   toStorageCustomProject,
   toStorageParentCategory,
   toStorageTabGroup,

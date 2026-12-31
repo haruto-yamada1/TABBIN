@@ -5,8 +5,6 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
-import { toSavedTabsTabGroupDto } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
-import { toDomainTabGroupsForReorder } from '@/contexts/saved-tabs/presentation/app/savedTabsApp.helpers'
 import type { SavedTabsTabGroupDto as TabGroup } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import type { TranslateFn } from '@/features/i18n/context/I18nProvider'
 
@@ -16,7 +14,6 @@ type UseUncategorizedReorderHandlersDeps = {
   tempUncategorizedOrder: TabGroup[]
   setTempUncategorizedOrder: Dispatch<SetStateAction<TabGroup[]>>
   uncategorized: TabGroup[]
-  categorized: Record<string, TabGroup[]>
   refreshTabGroupsWithUrls: (tabGroups?: TabGroup[]) => Promise<TabGroup[]>
   savedTabsUseCases: SavedTabsUseCases
   t: TranslateFn
@@ -28,7 +25,6 @@ export const useUncategorizedReorderHandlers = ({
   tempUncategorizedOrder,
   setTempUncategorizedOrder,
   uncategorized,
-  categorized,
   refreshTabGroupsWithUrls,
   savedTabsUseCases,
   t,
@@ -92,22 +88,12 @@ export const useUncategorizedReorderHandlers = ({
       return
     }
     try {
-      const categorizedDomains = Object.values(categorized).flat()
-
-      // 新しい順序：カテゴリ分類されたドメイン + 並び替えた未分類ドメイン
-      const newTabGroups = [...categorizedDomains, ...tempUncategorizedOrder]
-
-      // 並び替え保存は `ReorderTabGroupsUseCase` 経由で
-      // `TabGroupRepository.saveAll` に委譲する
-      // （旧 storage 直叩きは use-case 経由へ移行済み、issue #494）。
-      // Repository 実装側の mapper が
-      // `urls` / `urlSubCategories` などのリッチ補助フィールドを持ち越す。
+      // 画面の一覧は検索で絞り込まれていることがあるため、並び替えた項目の
+      // ID だけを渡し、画面側も保存済みの全ドメインを読み直す (#1267)。
       await savedTabsUseCases.reorderTabGroups({
-        tabGroups: toDomainTabGroupsForReorder(newTabGroups).map(
-          toSavedTabsTabGroupDto,
-        ),
+        tabGroupIds: tempUncategorizedOrder.map(({ id }) => id),
       })
-      await refreshTabGroupsWithUrls(newTabGroups)
+      await refreshTabGroupsWithUrls()
 
       // 並び替えモードを終了
       setIsUncategorizedReorderMode(false)
@@ -121,7 +107,6 @@ export const useUncategorizedReorderHandlers = ({
     isUncategorizedReorderMode,
     setIsUncategorizedReorderMode,
     setTempUncategorizedOrder,
-    categorized,
     tempUncategorizedOrder,
     refreshTabGroupsWithUrls,
     savedTabsUseCases,

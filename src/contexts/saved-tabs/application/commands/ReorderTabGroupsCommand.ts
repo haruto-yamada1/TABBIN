@@ -1,13 +1,15 @@
-import type { SavedTabsTabGroupDto } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDto'
-
 /**
  * `ReorderTabGroupsUseCase` の入力。
  *
- * 未分類ドメインのドラッグ並び替えを確定するときに、UI 側で
- * `[...categorizedDomains, ...tempUncategorizedOrder]` の形に
- * 並べ替えた完全な一覧を渡す。use-case はそのまま
- * `TabGroupRepository.saveAll` に委譲する（issue #494）。
+ * 並び替えた項目の ID だけを、新しい順番で渡す。画面が持つ一覧は検索で
+ * 絞り込まれていたり、別の画面での保存より古かったりするため、
+ * ドメインの内容は渡さない (#1267)。
+ *
+ * @example
+ * ```ts
+ * await useCases.reorderTabGroups({ tabGroupIds: ['group-2', 'group-1'] })
+ * ```
  */
 export type ReorderTabGroupsCommand = {
-  readonly tabGroups: readonly SavedTabsTabGroupDto[]
+  readonly tabGroupIds: readonly string[]
 }

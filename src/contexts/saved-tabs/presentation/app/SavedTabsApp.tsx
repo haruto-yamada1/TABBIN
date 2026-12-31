@@ -329,7 +329,6 @@ const useSavedTabsAppView = ({
     tempUncategorizedOrder,
     setTempUncategorizedOrder,
     uncategorized,
-    categorized,
     refreshTabGroupsWithUrls,
     savedTabsUseCases,
     t,
