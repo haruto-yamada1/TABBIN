@@ -1,12 +1,18 @@
+import { IDBFactory } from 'fake-indexeddb'
 import * as fc from 'fast-check'
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import {
   EXPIRED_URL_RECOVERY_DAYS,
   MAX_EXPIRED_URL_RECOVERY_COUNT,
 } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
 import type { ExpiredUrlRecoveryState } from '@/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService'
+import { IndexedDbSavedTabsSessionService } from '@/contexts/saved-tabs/infrastructure/composition/IndexedDbSavedTabsSessionService'
 import type { IndexedDbSavedTabsMutableState } from '@/contexts/saved-tabs/infrastructure/composition/IndexedDbSavedTabsSessionService'
+import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
+import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
+import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 
 import { createBackgroundSavedTabsIndexedDbDataPlane } from './backgroundSavedTabsIndexedDbDataPlane'
 
@@ -105,6 +111,18 @@ const createDataPlane = (initialState = createState(), now = () => 10) => {
     ): Promise<Result> => {
       sessionRun(operation)
       return operation(state)
+    },
+    runGuarded: async <Result>(
+      operation: (
+        value: IndexedDbSavedTabsMutableState,
+      ) => Promise<Result> | Result,
+      assertCanCommit: () => void,
+    ): Promise<Result> => {
+      const next = structuredClone(state)
+      const result = await operation(next)
+      assertCanCommit()
+      Object.assign(state, next)
+      return result
     },
   }
   const dataPlane = createBackgroundSavedTabsIndexedDbDataPlane({
@@ -831,6 +849,75 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
     expect(state.urls.map((record) => record.url)).toEqual([`${url}#section`])
   })
 
+  it.each([
+    { withdrawn: true, removed: 0 },
+    { withdrawn: false, removed: 1 },
+  ])(
+    '書き込みの開始待ちに対象が取り下げられたかを確定時に検査する (取り下げ: $withdrawn)',
+    async ({ withdrawn, removed }) => {
+      let holdWrite: (() => Promise<void>) | undefined
+      const gate: PersistenceOperationGatePort = {
+        runIndexedDbRead: async (operation) => operation(),
+        runIndexedDbWrite: async (operation) => {
+          await holdWrite?.()
+          return operation()
+        },
+      }
+      const manager = new IndexedDbConnectionManager({
+        databaseName: 'auto-remove-open-tabs',
+        indexedDb: new IDBFactory(),
+      })
+      const reader = new IndexedDbPersistenceSnapshotReader(manager, gate)
+      const unitOfWork = new IndexedDbPersistenceUnitOfWork(manager, gate)
+      const dataPlane = createBackgroundSavedTabsIndexedDbDataPlane({
+        hasAnySavedUrl: async (urls) => reader.hasAnySavedUrl(urls),
+        idGenerator: () => 'unused',
+        now: () => 10,
+        readExpiredUrls: async () => reader.readExpiredUrls(),
+        readSnapshot: async () => reader.readVerifiedSavedTabsSnapshot(),
+        session: new IndexedDbSavedTabsSessionService({
+          snapshotReaderPort: reader,
+          unitOfWorkPort: unitOfWork,
+        }),
+      })
+      try {
+        const { categories, collections, groups, memberships, urls } =
+          createState()
+        await unitOfWork.commit({
+          categories: { put: categories },
+          collections: { put: collections },
+          groups: { put: groups },
+          memberships: { put: memberships },
+          urls: { put: urls },
+        })
+        const before = await reader.readVerifiedSavedTabsSnapshot()
+
+        let open = new Set(urls.map(({ url }) => url))
+        const held = Promise.withResolvers<undefined>()
+        const reached = Promise.withResolvers<undefined>()
+        holdWrite = async () => {
+          reached.resolve(undefined)
+          await held.promise
+        }
+        const removal = dataPlane.removeOpenUrls(() => open, {
+          protectFavorite: true,
+        })
+        await reached.promise
+        if (withdrawn) {
+          open = new Set()
+        }
+        held.resolve(undefined)
+
+        await expect(removal).resolves.toBe(removed)
+        const after = await reader.readVerifiedSavedTabsSnapshot()
+        expect(after.savedTabs.urls).toHaveLength(1 - removed)
+        expect(after.revision).toBe(before.revision + removed)
+      } finally {
+        manager.close()
+      }
+    },
+  )
+
   it('外部ドロップ削除は transaction 内の最新 favorite 状態で保護する', async () => {
     const state = createState()
     state.urls = state.urls.map((url) => ({ ...url, isFavorite: true }))
@@ -873,6 +960,9 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
       run: vi.fn(async () => {
         throw error
       }),
+      runGuarded: vi.fn(async () => {
+        throw error
+      }),
     }
     const dataPlane = createBackgroundSavedTabsIndexedDbDataPlane({
       idGenerator: () => 'unused',
@@ -884,6 +974,11 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
 
     await expect(dataPlane.removeUrlIds(['url-1'])).rejects.toBe(error)
     expect(session.run).toHaveBeenCalledOnce()
+    await expect(
+      dataPlane.removeOpenUrls(() => new Set(['https://example.com/docs']), {
+        protectFavorite: true,
+      }),
+    ).rejects.toBe(error)
   })
 
   it('exact URL-only delete resolves one persistent ID and preserves lookalikes', async () => {

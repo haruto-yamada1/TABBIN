@@ -161,6 +161,31 @@ describe('IndexedDbSavedTabsSessionService', () => {
   })
 
   // 既存レコードの変更は categories / collections でも put として計画する。
+  it('passes the commit guard to the unit of work and propagates its rejection', async () => {
+    const { commit, unitOfWork } = createUnitOfWork()
+    const service = new IndexedDbSavedTabsSessionService({
+      snapshotReaderPort: createSnapshotReaderPort(),
+      unitOfWorkPort: unitOfWork,
+    })
+    const withdrawn = new Error('withdrawn before commit')
+    const guard = vi.fn((): void => {
+      throw withdrawn
+    })
+    const removeAll = (state: { memberships: unknown[]; urls: unknown[] }) => {
+      state.memberships = []
+      state.urls = []
+      return 1
+    }
+
+    await expect(service.runGuarded(removeAll, guard)).rejects.toBe(withdrawn)
+    expect(commit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      assertCanCommit: guard,
+      expectedRevision: 7,
+    })
+    guard.mockImplementation(() => {})
+    await expect(service.runGuarded(removeAll, guard)).resolves.toBe(1)
+  })
+
   it('commits changed categories and collections as puts', async () => {
     const snapshotReaderPort = createSnapshotReaderPort()
     const { commit, unitOfWork } = createUnitOfWork()

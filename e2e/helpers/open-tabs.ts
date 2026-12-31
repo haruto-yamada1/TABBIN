@@ -199,7 +199,13 @@ export const verifyAutoRemoveOpenTabs = async ({
   await expect(live).toHaveURL(firstUrl)
   await page.reload()
   await expect(checkbox).toBeChecked()
-  await page.close()
+  // The install flow opens its own Saved Tabs page besides the fixture page.
+  const extensionPages = () =>
+    context
+      .pages()
+      .filter((candidate) => candidate.url().startsWith('chrome-extension://'))
+  await Promise.all(extensionPages().map(async (opened) => opened.close()))
+  expect(extensionPages()).toHaveLength(0)
   await live.goto(secondUrl)
   await expect.poll(remaining).toEqual([hashUrl])
   await expect(live).toHaveURL(secondUrl)

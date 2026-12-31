@@ -134,20 +134,36 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
     if (hasAnySavedUrl && !(await hasAnySavedUrl(getOpenUrls()))) {
       return 0
     }
-    return session.run((state) => {
-      // Tabs may navigate or close while the index and snapshot are read.
-      const urls = getOpenUrls()
-      const selected = new Set<string>()
-      for (const record of state.urls) {
-        if (
-          urls.has(record.url) &&
-          !(protectFavorite && record.isFavorite === true)
-        ) {
-          selected.add(record.id)
-        }
+    const withdrawn = new Error('Open tab removal was withdrawn.')
+    try {
+      return await session.runGuarded(
+        (state) => {
+          // Tabs may navigate or close while the index and snapshot are read.
+          const urls = getOpenUrls()
+          const selected = new Set<string>()
+          for (const record of state.urls) {
+            if (
+              urls.has(record.url) &&
+              !(protectFavorite && record.isFavorite === true)
+            ) {
+              selected.add(record.id)
+            }
+          }
+          return removeSelectedUrls(state, selected)
+        },
+        () => {
+          // Turning the setting off empties the set while the write is queued.
+          if (getOpenUrls().size === 0) {
+            throw withdrawn
+          }
+        },
+      )
+    } catch (error) {
+      if (error === withdrawn) {
+        return 0
       }
-      return removeSelectedUrls(state, selected)
-    })
+      throw error
+    }
   },
   removeUrl: async (url, urlRecordId, options = {}) => {
     const identity = validUrlIdentityKey(url)

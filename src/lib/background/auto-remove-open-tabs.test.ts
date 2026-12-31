@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
       _options: { protectFavorite: boolean },
     ) => 1,
   ),
+  // 削除処理が索引や snapshot の読み込みを待つ時間を再現する。
+  wait: vi.fn(async () => {}),
   warn: vi.fn(),
 }))
 vi.mock('wxt/browser', () => ({
@@ -38,7 +40,10 @@ vi.mock('@/app/composition/backgroundSavedTabsDataPlane', () => ({
     removeOpenUrls: async (
       getOpenUrls: () => ReadonlySet<string>,
       options: { protectFavorite: boolean },
-    ) => mocks.remove(getOpenUrls(), options),
+    ) => {
+      await mocks.wait()
+      return mocks.remove(getOpenUrls(), options)
+    },
   }),
 }))
 vi.mock('@/lib/logging/logger', () => ({ logger: { warn: mocks.warn } }))
@@ -63,13 +68,44 @@ const start = () => {
       },
       area,
     )
-  return { change, toggle, startup }
+  const protect = (next: boolean) => {
+    mocks.read.mockResolvedValue({
+      autoRemoveOpenTabs: true,
+      protectFavoriteFromAutoRemoval: next,
+    })
+    settings(
+      {
+        userSettings: {
+          newValue: {
+            autoRemoveOpenTabs: true,
+            protectFavoriteFromAutoRemoval: next,
+          },
+          oldValue: {
+            autoRemoveOpenTabs: true,
+            protectFavoriteFromAutoRemoval: !next,
+          },
+        },
+      },
+      'local',
+    )
+  }
+  return { change, protect, toggle, startup }
+}
+
+const holdRemoval = () => {
+  const held = Promise.withResolvers<undefined>()
+  mocks.wait.mockImplementationOnce(async () => held.promise)
+  return () => held.resolve(undefined)
 }
 
 describe('開いているタブの自動削除', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    mocks.read.mockResolvedValue({
+      autoRemoveOpenTabs: true,
+      protectFavoriteFromAutoRemoval: true,
+    })
     mocks.query.mockResolvedValue([
       { id: 1, url: first },
       { id: 2, url: first },
@@ -88,7 +124,7 @@ describe('開いているタブの自動削除', () => {
     })
     startup()
     await vi.runAllTimersAsync()
-    mocks.read.mockRejectedValueOnce(new Error('invalid'))
+    mocks.read.mockRejectedValue(new Error('invalid'))
     change({ type: 'upsert', tab: { id: 1, url: first } })
     await vi.runAllTimersAsync()
     expect(mocks.query).not.toHaveBeenCalled()
@@ -152,6 +188,130 @@ describe('開いているタブの自動削除', () => {
     toggle(true)
     await vi.runAllTimersAsync()
     expect(mocks.remove).not.toHaveBeenCalled()
+  })
+
+  it('削除処理の待機中にオフにしたら、削除直前の対象を空にする', async () => {
+    const { change, toggle } = start()
+    const release = holdRemoval()
+    change({ type: 'upsert', tab: { id: 1, url: first } })
+    await vi.runAllTimersAsync()
+    expect(mocks.wait).toHaveBeenCalledOnce()
+    toggle(false)
+    release()
+    await vi.runAllTimersAsync()
+    expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(new Set(), {
+      protectFavorite: true,
+    })
+  })
+
+  it('削除処理の待機中に閉じたタブを、削除直前の対象から除く', async () => {
+    const { change } = start()
+    const release = holdRemoval()
+    change({ type: 'upsert', tab: { id: 1, url: first } })
+    await vi.runAllTimersAsync()
+    expect(mocks.wait).toHaveBeenCalledOnce()
+    change({ type: 'remove', tabId: 1 })
+    release()
+    await vi.runAllTimersAsync()
+    expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(new Set(), {
+      protectFavorite: true,
+    })
+  })
+
+  it.each([true, false])(
+    '待機中にお気に入り保護を %s へ変えたら、その対象だけを最新の設定で照合し直す',
+    async (next) => {
+      const { change, protect } = start()
+      mocks.read.mockResolvedValue({
+        autoRemoveOpenTabs: true,
+        protectFavoriteFromAutoRemoval: !next,
+      })
+      const release = holdRemoval()
+      change({ type: 'upsert', tab: { id: 1, url: first } })
+      await vi.runAllTimersAsync()
+      protect(next)
+      release()
+      await vi.runAllTimersAsync()
+      expect(mocks.remove.mock.calls).toEqual([
+        [new Set(), { protectFavorite: !next }],
+        [new Set([first]), { protectFavorite: next }],
+      ])
+      expect(mocks.query).not.toHaveBeenCalled()
+    },
+  )
+
+  it('一時的な失敗では、その間に変わったタブを除いて再試行する', async () => {
+    const { change } = start()
+    mocks.remove.mockImplementationOnce(async () => {
+      change({ type: 'remove', tabId: 1 })
+      change({ type: 'upsert', tab: { id: 2, url: second } })
+      throw new Error('revision conflict')
+    })
+    change({ type: 'upsert', tab: { id: 1, url: first } })
+    change({ type: 'upsert', tab: { id: 2, url: first } })
+    change({ type: 'upsert', tab: { id: 3, url: `${first}#kept` } })
+    await vi.runAllTimersAsync()
+    expect(mocks.remove).toHaveBeenCalledTimes(2)
+    expect(mocks.remove).toHaveBeenLastCalledWith(
+      new Set([second, `${first}#kept`]),
+      { protectFavorite: true },
+    )
+    expect(mocks.warn).not.toHaveBeenCalled()
+  })
+
+  it('一括照合の失敗では、最新のタブを取り直して再試行する', async () => {
+    const { toggle } = start()
+    mocks.remove.mockRejectedValueOnce(new Error('revision conflict'))
+    toggle(true)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(mocks.remove).toHaveBeenCalledOnce()
+    mocks.query.mockResolvedValue([{ id: 2, url: second }])
+    await vi.runAllTimersAsync()
+    expect(mocks.query).toHaveBeenCalledTimes(2)
+    expect(mocks.remove).toHaveBeenLastCalledWith(new Set([second]), {
+      protectFavorite: true,
+    })
+  })
+
+  it('失敗が続いたら間隔を広げて3回で打ち切り、次の変化から再開する', async () => {
+    const { change } = start()
+    mocks.remove
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockRejectedValueOnce(new Error('unavailable'))
+    change({ type: 'upsert', tab: { id: 1, url: first } })
+    const expectAttemptAfter = async (delay: number, attempts: number) => {
+      await vi.advanceTimersByTimeAsync(delay - 1)
+      expect(mocks.remove).toHaveBeenCalledTimes(attempts - 1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(mocks.remove).toHaveBeenCalledTimes(attempts)
+    }
+    await expectAttemptAfter(200, 1)
+    await expectAttemptAfter(400, 2)
+    await expectAttemptAfter(800, 3)
+    await expectAttemptAfter(1600, 4)
+    expect(mocks.warn).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+
+    change({ type: 'upsert', tab: { id: 2, url: second } })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(mocks.remove).toHaveBeenCalledTimes(5)
+    expect(mocks.remove).toHaveBeenLastCalledWith(new Set([second]), {
+      protectFavorite: true,
+    })
+  })
+
+  it('オフにした後の失敗は再試行も警告もしない', async () => {
+    const { change, toggle } = start()
+    mocks.remove.mockImplementationOnce(async () => {
+      toggle(false)
+      throw new Error('revision conflict')
+    })
+    change({ type: 'upsert', tab: { id: 1, url: first } })
+    await vi.runAllTimersAsync()
+    expect(mocks.remove).toHaveBeenCalledOnce()
+    expect(mocks.warn).not.toHaveBeenCalled()
   })
 
   it('監視APIが使えなくても起動を妨げない', () => {

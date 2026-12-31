@@ -8,6 +8,17 @@ import { logger } from '@/lib/logging/logger'
 import { requireUserSettings } from '@/lib/storage/settings'
 
 const BATCH_DELAY_MS = 200
+const MAX_RETRIES = 3
+
+type Batch = {
+  /** Match every open tab instead of only the tabs that changed. */
+  readonly all: boolean
+  /** Tabs that navigated or closed after this batch started. */
+  readonly changed: Set<number>
+  readonly tabs: Map<number, string>
+  /** False once a settings change has made this batch obsolete. */
+  valid: boolean
+}
 
 const enabled = (value: unknown): boolean =>
   typeof value === 'object' &&
@@ -22,37 +33,29 @@ export const registerAutoRemoveOpenTabs = (): void => {
   const pending = new Map<number, string>()
   let scanAll = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  let running = false
-  let invalidated: Set<number> | undefined
-  let generation = 0
+  let current: Batch | undefined
+  let failures = 0
 
-  const flush = async () => {
-    const all = scanAll
-    scanAll = false
-    const batch = all ? new Map<number, string>() : new Map(pending)
-    pending.clear()
-    const version = generation
-    const changed = new Set<number>()
-    invalidated = changed
+  const remove = async (batch: Batch) => {
     const settings = await requireUserSettings()
     if (settings.autoRemoveOpenTabs !== true) {
       return
     }
-    if (all) {
+    if (batch.all) {
       for (const { id, url } of await source.query()) {
         if (url) {
-          batch.set(id, url)
+          batch.tabs.set(id, url)
         }
       }
     }
     const getOpenUrls = () => {
-      if (version !== generation) {
+      if (!batch.valid) {
         return new Set<string>()
       }
-      for (const id of changed) {
-        batch.delete(id)
+      for (const id of batch.changed) {
+        batch.tabs.delete(id)
       }
-      return new Set(batch.values())
+      return new Set(batch.tabs.values())
     }
     if (getOpenUrls().size > 0) {
       await getBackgroundSavedTabsDataPlane().removeOpenUrls(getOpenUrls, {
@@ -60,24 +63,57 @@ export const registerAutoRemoveOpenTabs = (): void => {
       })
     }
   }
-
-  const schedule = () => {
-    if (timer !== undefined || running || (!scanAll && pending.size === 0)) {
+  // A full scan reads the tabs again. Otherwise newer events already own the
+  // tabs that changed, so only the untouched ones go back to the queue.
+  const requeue = ({ all, changed, tabs }: Batch) => {
+    if (all) {
+      scanAll = true
       return
     }
-    timer = setTimeout(() => {
-      timer = undefined
-      running = true
-      void flush()
-        .catch(() => {
-          logger.warn('background_auto_remove_open_tabs_failed')
-        })
-        .finally(() => {
-          invalidated = undefined
-          running = false
-          schedule()
-        })
-    }, BATCH_DELAY_MS)
+    for (const [id, url] of tabs) {
+      if (!changed.has(id)) {
+        pending.set(id, url)
+      }
+    }
+  }
+
+  const flush = async () => {
+    const batch: Batch = {
+      all: scanAll,
+      changed: new Set(),
+      tabs: new Map(scanAll ? [] : pending),
+      valid: true,
+    }
+    scanAll = false
+    pending.clear()
+    current = batch
+    try {
+      await remove(batch)
+      failures = 0
+    } catch {
+      if (batch.valid && failures < MAX_RETRIES) {
+        failures += 1
+        requeue(batch)
+      } else if (batch.valid) {
+        failures = 0
+        logger.warn('background_auto_remove_open_tabs_failed')
+      }
+    }
+    current = undefined
+    schedule()
+  }
+
+  const schedule = () => {
+    if (timer !== undefined || current || (!scanAll && pending.size === 0)) {
+      return
+    }
+    timer = setTimeout(
+      () => {
+        timer = undefined
+        void flush()
+      },
+      BATCH_DELAY_MS * 2 ** failures,
+    )
   }
   const scan = () => {
     scanAll = true
@@ -86,7 +122,7 @@ export const registerAutoRemoveOpenTabs = (): void => {
   try {
     source.subscribe((change) => {
       const id = change.type === 'remove' ? change.tabId : change.tab.id
-      invalidated?.add(id)
+      current?.changed.add(id)
       if (change.type === 'upsert' && change.tab.url) {
         pending.set(id, change.tab.url)
         schedule()
@@ -101,11 +137,19 @@ export const registerAutoRemoveOpenTabs = (): void => {
         return
       }
       if (!enabled(settings.newValue)) {
-        generation += 1
+        if (current) {
+          current.valid = false
+        }
+        failures = 0
         pending.clear()
         scanAll = false
       } else if (!enabled(settings.oldValue)) {
         scan()
+      } else if (current?.valid) {
+        // The running batch read the old settings (e.g. favorite protection).
+        current.valid = false
+        failures = 0
+        requeue(current)
       }
     })
   } catch {

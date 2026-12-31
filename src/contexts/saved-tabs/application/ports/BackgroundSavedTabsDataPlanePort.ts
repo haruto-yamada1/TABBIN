@@ -58,6 +58,7 @@ export type BackgroundSavedTabsDataPlane = {
     currentTime: number,
     options?: BackgroundSavedTabsRemoveExpiredUrlsOptions,
   ) => Promise<{ readonly removedCount: number; readonly sourceCount: number }>
+  /** 開いている URL の削除。`getOpenUrls` が確定直前に空なら何も書き込まず 0 を返す。 */
   readonly removeOpenUrls: (
     getOpenUrls: () => ReadonlySet<string>,
     options: { readonly protectFavorite: boolean },

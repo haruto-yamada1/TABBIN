@@ -49,6 +49,7 @@ type SessionResult<Result> = {
 }
 
 type SessionOptions<Result> = {
+  readonly assertCanCommit?: () => void
   readonly onCommitFailure?:
     | ((error: unknown, result: Result) => never)
     | undefined
@@ -173,6 +174,16 @@ export class IndexedDbSavedTabsSessionService {
     return result
   }
 
+  async runGuarded<Result>(
+    operation: (
+      state: IndexedDbSavedTabsMutableState,
+    ) => Promise<Result> | Result,
+    assertCanCommit: () => void,
+  ): Promise<Result> {
+    const { result } = await this.runSavedTabs(operation, { assertCanCommit })
+    return result
+  }
+
   /** 読み取り用 snapshot 上で実行し、意図しない更新を commit せず拒否する。 */
   async runQuery<Result>(
     operation: (
@@ -282,10 +293,12 @@ export class IndexedDbSavedTabsSessionService {
               ) ?? [],
           }
     const inverse = options.undo && toWritePlan(state, undoSource)
-    const commit = this.commit(plan, revision).catch((error: unknown) => {
-      options.onCommitFailure?.(error, result)
-      throw error
-    })
+    const commit = this.commit(plan, revision, options.assertCanCommit).catch(
+      (error: unknown) => {
+        options.onCommitFailure?.(error, result)
+        throw error
+      },
+    )
     if (!inverse || !hasWritePlanChanges(inverse)) {
       await commit
       return { result }
