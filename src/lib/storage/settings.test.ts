@@ -52,6 +52,46 @@ describe('settings storage', () => {
     })
   })
 
+  it('開いているタブの自動削除は明示的に有効にした場合だけ保存・再読込できる', async () => {
+    const {
+      defaultSettings,
+      requireUserSettings,
+      saveUserSettings,
+      normalizeUserSettings,
+    } = await loadModule()
+    let userSettings: unknown = { removeTabAfterOpen: true }
+    mocks.getChromeStorageLocal.mockReturnValue({
+      get: async () => ({ userSettings }),
+      set: async (data: { userSettings: unknown }) => {
+        userSettings = data.userSettings
+      },
+    })
+    expect(defaultSettings).toHaveProperty('autoRemoveOpenTabs', false)
+    await expect(requireUserSettings()).resolves.toMatchObject({
+      autoRemoveOpenTabs: false,
+    })
+    const verifySavedSetting = async (autoRemoveOpenTabs: boolean) => {
+      await saveUserSettings({
+        ...defaultSettings,
+        autoRemoveOpenTabs,
+        showOpenTabs: false,
+      })
+      await expect(requireUserSettings()).resolves.toMatchObject({
+        autoRemoveOpenTabs,
+        showOpenTabs: false,
+      })
+      expect(normalizeUserSettings({ userSettings }).normalized).toMatchObject({
+        autoRemoveOpenTabs,
+      })
+    }
+    await verifySavedSetting(true)
+    await verifySavedSetting(false)
+    userSettings = { autoRemoveOpenTabs: 'true' }
+    await expect(requireUserSettings()).rejects.toMatchObject({
+      status: 'invalid',
+    })
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
   })

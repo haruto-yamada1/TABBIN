@@ -277,6 +277,19 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
     })
   }
 
+  /** Avoid materializing the entire saved list on unrelated browser navigations. */
+  async hasAnySavedUrl(urls: ReadonlySet<string>): Promise<boolean> {
+    return this.operationGate.runIndexedDbRead(async () => {
+      const database = await this.connectionManager.open()
+      const store = PERSISTENCE_STORE_NAMES.urls
+      const transaction = database.transaction(store, 'readonly')
+      const index = transaction.objectStore(store).index('normalizedUrl')
+      const requests = Array.from(urls, (url) => index.getKey(url))
+      await waitForIndexedDbTransaction(transaction)
+      return requests.some((request) => request.result !== undefined)
+    })
+  }
+
   async readVerifiedSavedTabsSnapshot(): Promise<PersistenceVersionedSavedTabsSnapshot> {
     return this.operationGate.runIndexedDbRead(async () => {
       const database = await this.connectionManager.open()

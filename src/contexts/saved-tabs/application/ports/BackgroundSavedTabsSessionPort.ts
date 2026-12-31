@@ -24,4 +24,9 @@ export type NativeSession = {
   readonly run: <Result>(
     operation: (state: SavedTabsMutableState) => Promise<Result> | Result,
   ) => Promise<Result>
+  /** 確定直前に transaction 内で同期検査し、例外なら何も書き込まずにそのまま返す。 */
+  readonly runGuarded: <Result>(
+    operation: (state: SavedTabsMutableState) => Promise<Result> | Result,
+    assertCanCommit: () => void,
+  ) => Promise<Result>
 }

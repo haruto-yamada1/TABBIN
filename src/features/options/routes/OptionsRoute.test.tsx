@@ -220,6 +220,28 @@ describe('OptionsRoute', () => {
     expect(optionsRouteMocks.resetInvalidSettings).toHaveBeenCalledTimes(1)
   })
 
+  it.each([{}, { autoRemoveOpenTabs: true }])(
+    '開いているタブの自動削除は表示設定から独立して切り替わる %j',
+    async (setting) => {
+      optionsRouteMocks.settings = createSettings({
+        ...setting,
+        showOpenTabs: false,
+      })
+      const user = userEvent.setup()
+      render(<OptionsRoute />)
+      const checkbox = screen.getByRole('checkbox', {
+        name: 'options.autoDelete.openTabs',
+      })
+      const enabled = 'autoRemoveOpenTabs' in setting
+      expect(checkbox).toHaveProperty('checked', enabled)
+      await user.click(checkbox)
+      expect(optionsRouteMocks.updateSetting).toHaveBeenCalledExactlyOnceWith(
+        'autoRemoveOpenTabs',
+        !enabled,
+      )
+    },
+  )
+
   it('今開いているタブの表示は未設定ならONで表示する', () => {
     optionsRouteMocks.settings = createSettings()
     render(<OptionsRoute />)

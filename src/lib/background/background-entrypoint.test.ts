@@ -6,6 +6,7 @@ const mocked = vi.hoisted(() => ({
   setupExpiredTabsCheckAlarm: vi.fn(),
   setupExpiredUrlRecoveryPurgeAlarm: vi.fn<() => Promise<void>>(),
   registerReviewReminderListeners: vi.fn(),
+  registerAutoRemoveOpenTabs: vi.fn(),
   registerSavedTabTitleIndicator: vi.fn(),
   registerLinkCaptureLifecycle: vi.fn(),
   reconcileReviewReminderAlarm: vi.fn(async () => {}),
@@ -53,6 +54,9 @@ vi.mock('@/lib/background/review-reminders', () => ({
 }))
 vi.mock('@/lib/background/link-capture-lifecycle', () => ({
   registerLinkCaptureLifecycle: mocked.registerLinkCaptureLifecycle,
+}))
+vi.mock('@/lib/background/auto-remove-open-tabs', () => ({
+  registerAutoRemoveOpenTabs: mocked.registerAutoRemoveOpenTabs,
 }))
 vi.mock('@/lib/background/saved-tab-title-indicator', () => ({
   registerSavedTabTitleIndicator: mocked.registerSavedTabTitleIndicator,
@@ -290,6 +294,7 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
       },
     })
     expect(mocked.registerReviewReminderListeners).toHaveBeenCalledOnce()
+    expect(mocked.registerAutoRemoveOpenTabs).toHaveBeenCalledOnce()
     expect(mocked.registerSavedTabTitleIndicator).toHaveBeenCalledOnce()
     expect(mocked.registerLinkCaptureLifecycle).toHaveBeenCalledOnce()
     expect(mocked.reconcileReviewReminderAlarm).not.toHaveBeenCalled()

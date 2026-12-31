@@ -373,7 +373,11 @@ const coreMessagesEn = {
   'options.autoDelete.focusExistingOpenTabDescription':
     'When enabled, a regular click on a saved tab switches to the existing tab with the same URL instead of creating a new one (this does not apply to modifier-key clicks or Open All). In that case the saved tab is not removed from the list. The "Open in background tabs" setting only applies when a new tab is created.',
   'options.autoDelete.openAfterDescription':
-    'When enabled, a saved tab is removed from the list after you open it. When disabled, the tab stays in the list.',
+    'Remove a saved tab from the list when you open it from TABBIN.',
+  'options.autoDelete.openTabs':
+    'Automatically remove open tabs from the saved list',
+  'options.autoDelete.openTabsDescription':
+    'Turning this on immediately removes saved entries that exactly match URLs open in regular windows. It also applies to tabs you open later, even when TABBIN is closed. Browser tabs stay open.',
   'options.autoDelete.periodLabel': 'Auto-delete period for tabs',
   'options.autoDelete.saveError': 'Failed to save settings',
   'options.autoDelete.saveInBackground': 'Open in background tabs',
