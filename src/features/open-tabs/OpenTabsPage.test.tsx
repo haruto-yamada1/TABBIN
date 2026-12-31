@@ -68,7 +68,7 @@ describe('OpenTabsPage', () => {
     const publish = mount()
     publish([tab])
     const all = screen.getByRole('checkbox', { name: 'Select all' })
-    const close = screen.getByRole('button', { name: 'Save & close' })
+    const close = screen.getByRole('button', { name: 'Save and close tabs' })
     await user.click(all)
     publish([{ ...tab, title: 'Renamed' }])
     expect(close).toBeEnabled()

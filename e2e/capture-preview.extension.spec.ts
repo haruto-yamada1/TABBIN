@@ -116,7 +116,10 @@ test('bulk toolbar preview supports keyboard cancel, focus containment and acces
   })
   const cancel = dialog.getByRole('button', { name: 'Cancel' })
   const saveOnly = dialog.getByRole('button', { name: 'Save only' })
-  const saveAndClose = dialog.getByRole('button', { name: 'Save & close' })
+  const saveAndClose = dialog.getByRole('button', {
+    name: 'Save and close tabs',
+    exact: true,
+  })
   const list = dialog.getByRole('region', { name: 'Tabs in this capture' })
   await expect(dialog.getByText('Excluded · Pinned')).toBeVisible()
   await expect(
@@ -219,7 +222,9 @@ test('all-windows preview skips tabs that navigate, move or close and ignores ne
   await disappeared.close()
   const late = await openFixture(extensionContext, 'late')
 
-  await preview.getByRole('button', { name: 'Save & close' }).click()
+  await preview
+    .getByRole('button', { name: 'Save and close tabs', exact: true })
+    .click()
   await expect(preview.getByRole('status')).toHaveText(
     /Saved: 2 · Failed: 0 · Skipped: \d+ · Closed: 2/,
   )
@@ -253,7 +258,7 @@ test('an empty window preview explains exclusions and disables both save decisio
   await expect(dialog.getByText('保存できるタブがありません。')).toBeVisible()
   await expect(dialog.getByRole('button', { name: '保存のみ' })).toBeDisabled()
   await expect(
-    dialog.getByRole('button', { name: '保存して閉じる' }),
+    dialog.getByRole('button', { name: '保存してタブを閉じる', exact: true }),
   ).toBeDisabled()
   await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeEnabled()
 })

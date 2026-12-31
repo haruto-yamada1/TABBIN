@@ -57,7 +57,10 @@ test('開いているタブをドメイン・ウィンドウ別に確認し、�
     name: '「docs.example.test」を選択',
   })
   const save = page.getByRole('button', { name: '保存', exact: true })
-  const saveAndClose = page.getByRole('button', { name: '保存して閉じる' })
+  const saveAndClose = page.getByRole('button', {
+    name: '保存してタブを閉じる',
+    exact: true,
+  })
   const search = page.getByRole('searchbox')
   await expect(
     docs.getByRole('checkbox', { name: /コンポーネント一覧/ }),
