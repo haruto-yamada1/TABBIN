@@ -296,4 +296,29 @@ describe('ドメインの並べ替えで他のドメインを失わない (#1267
       'foo-a',
     ])
   })
+
+  it('検索中に親カテゴリ内のドメインを並べ替えても、一致しないドメインの分類が残る', async () => {
+    const { read, useCases } = await createFixture()
+    const before = await read()
+    const { tabGroups } = await useCases.getSavedTabsPageData()
+    const visible = tabGroups.filter(({ collection }) =>
+      ['foo-work-1', 'foo-work-3'].includes(collection.id),
+    )
+
+    await useCases.reorderDomainsInCategory({
+      categoryId: 'work',
+      updatedDomains: visible.toReversed(),
+    })
+
+    const after = await read()
+    const groupIds = ({ collections }: PersistenceV2Snapshot) =>
+      Object.fromEntries(collections.map(({ groupId, id }) => [id, groupId]))
+    expect(groupIds(after)).toEqual(groupIds(before))
+    expect(idsInOrder(after)).toEqual([
+      'foo-work-3',
+      'bar-work-2',
+      'foo-work-1',
+      ...uncategorizedIds,
+    ])
+  })
 })

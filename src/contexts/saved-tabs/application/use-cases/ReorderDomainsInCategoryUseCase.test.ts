@@ -71,7 +71,7 @@ describe('createReorderDomainsInCategoryUseCase', () => {
     expect(saveAllSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('updatedDomains が空の場合、domains も空にして saveAll する (旧挙動と一致)', async () => {
+  it('updatedDomains が空でも、カテゴリの既存ドメインを外さない (#1267)', async () => {
     const useCase = createReorderDomainsInCategoryUseCase(createDeps(repo))
     const saveAllSpy = vi.spyOn(repo, 'saveAll')
     const result = await useCase({
@@ -79,7 +79,11 @@ describe('createReorderDomainsInCategoryUseCase', () => {
       updatedDomains: [],
     })
     const docs = result.find((c) => c.id === 'cat-docs')
-    expect(docs?.collections.map(({ id }) => id)).toStrictEqual([])
+    expect(docs?.collections.map(({ id }) => id)).toStrictEqual([
+      'tab-1',
+      'tab-2',
+      'tab-3',
+    ])
     expect(saveAllSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -87,7 +91,8 @@ describe('createReorderDomainsInCategoryUseCase', () => {
     // 旧 `handleUpdateDomainsOrder` は `updatedDomains.map((d) => d.id)`
     // をそのまま保存していたため、 `domainNames` 経由でのみ表示されて
     // いたエントリも並び替え時に explicit な `domains` へ昇格していた。
-    // 新実装も同じ挙動を保つ。
+    // 新実装も同じ挙動を保つ。渡されなかった既存ドメインは元の位置に残す
+    // (#1267)。
     const useCase = createReorderDomainsInCategoryUseCase(createDeps(repo))
     const result = await useCase({
       categoryId: 'cat-docs',
@@ -99,6 +104,8 @@ describe('createReorderDomainsInCategoryUseCase', () => {
     const docs = result.find((c) => c.id === 'cat-docs')
     expect(docs?.collections.map(({ id }) => id)).toStrictEqual([
       'tab-extra',
+      'tab-2',
+      'tab-3',
       'tab-1',
     ])
   })
@@ -117,7 +124,7 @@ describe('createReorderDomainsInCategoryUseCase', () => {
     ])
   })
 
-  it('domainNames は変更しない (並び替えは domains のみ)', async () => {
+  it('渡されなかったドメインを、ドメイン名も位置も変えずに残す (#1267)', async () => {
     const useCase = createReorderDomainsInCategoryUseCase(createDeps(repo))
     const result = await useCase({
       categoryId: 'cat-docs',
@@ -129,6 +136,7 @@ describe('createReorderDomainsInCategoryUseCase', () => {
     const docs = result.find((c) => c.id === 'cat-docs')
     expect(docs?.collections.map(({ domain }) => domain)).toStrictEqual([
       'extra.com',
+      'docs.com',
       'example.com',
     ])
   })

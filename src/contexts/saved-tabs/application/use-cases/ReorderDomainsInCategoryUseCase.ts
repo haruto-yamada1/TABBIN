@@ -4,6 +4,7 @@ import { toSavedTabsParentCategoryDto } from '@/contexts/saved-tabs/application/
 import { tabGroupDomainName } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { ParentCategoryRepository } from '@/contexts/saved-tabs/domain/repositories/ParentCategoryRepository'
 import { reorderDomainsInCategory } from '@/contexts/saved-tabs/domain/services/CategoryDomainOrderingService'
+import { mergeVisibleOrder } from '@/contexts/saved-tabs/domain/services/VisibleOrderMerger'
 import {
   createDomainName,
   normalizeDomainString,
@@ -32,7 +33,9 @@ export type ReorderDomainsInCategoryUseCase = (
  * `ReorderDomainsInCategoryUseCase` を生成する。
  *
  * 責務 (issue #525):
- * 1. UI 側の `TabGroup[]` を `TabGroupId[]` に変換する。
+ * 1. UI 側の `TabGroup[]` の順番を、保存済みの対象カテゴリの並びに反映する。
+ *    検索中や別の画面での保存後は一部のドメインしか渡されないため、
+ *    渡されなかったドメインも元の位置に残す (#1267)。
  * 2. domain `CategoryDomainOrderingService.reorderDomainsInCategory` で
  *    対象カテゴリの `domains` 順序を組み替える。
  * 3. `parentCategoryRepository.saveAll` で全カテゴリを書き戻す。
@@ -52,12 +55,24 @@ export const createReorderDomainsInCategoryUseCase = (
 ): ReorderDomainsInCategoryUseCase => {
   return async (command) => {
     const allCategories = await deps.parentCategoryRepository.findAll()
-    const collections = command.updatedDomains.map((group) => ({
-      domain: createDomainName(
-        normalizeDomainString(tabGroupDomainName(group)),
-      ),
-      id: createTabGroupId(group.id),
-    }))
+    const currentCollections =
+      allCategories.find(({ id }) => id === command.categoryId)?.collections ??
+      []
+    const currentIds = new Set<string>(currentCollections.map(({ id }) => id))
+    // ドメイン名だけでこのカテゴリに表示されていた項目は、従来どおり
+    // 並び替えの確定時に明示的な所属へ加える (issue #525)。
+    const newCollections = command.updatedDomains
+      .filter(({ id }) => !currentIds.has(id))
+      .map((group) => ({
+        domain: createDomainName(
+          normalizeDomainString(tabGroupDomainName(group)),
+        ),
+        id: createTabGroupId(group.id),
+      }))
+    const collections = mergeVisibleOrder(
+      [...currentCollections, ...newCollections],
+      command.updatedDomains.map(({ id }) => id),
+    )
     const { updatedCategories } = reorderDomainsInCategory({
       categories: allCategories,
       categoryId: command.categoryId,

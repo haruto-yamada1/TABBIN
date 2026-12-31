@@ -96,7 +96,7 @@ const dragDomain = async (page: Page, from: string, to: string) => {
   )
 }
 
-for (const categorized of [false]) {
+for (const categorized of [false, true]) {
   test(`reordering ${categorized ? 'categorized' : 'uncategorized'} domains while searching keeps the domains that do not match`, async ({
     extensionId,
     page,
