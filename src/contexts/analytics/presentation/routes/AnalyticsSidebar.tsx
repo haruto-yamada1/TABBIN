@@ -443,14 +443,14 @@ export const AnalyticsSidebar = ({
 
   return (
     <aside
-      className='min-h-0 min-w-0'
+      className='min-h-0 min-w-0 lg:h-full'
       data-testid='analytics-sidebar-pane-container'
     >
       <ScrollArea
         className='h-full overflow-y-auto overscroll-contain'
         data-testid='analytics-sidebar-pane'
       >
-        <div className='space-y-3 pr-3'>
+        <div className='space-y-3 lg:pr-3'>
           <Card className='rounded-xl border-border p-4 shadow-none'>
             <CardHeader className='gap-1 p-0'>
               <CardTitle className='text-base'>

@@ -3,6 +3,7 @@ import type { ChangeEvent, ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/ui/loading-state'
+import { NativeSelect } from '@/components/ui/native-select'
 import {
   STARTUP_PAGE_MODES,
   legacyStartupSettings,
@@ -84,9 +85,10 @@ export const PageAccessSettings = () => {
           >
             {t('options.startupPage.modeLabel')}
           </label>
-          <select
+          <NativeSelect
             id='startup-page-mode'
-            className='mb-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:w-auto'
+            wrapperClassName='mb-4 w-full sm:w-fit'
+            className='w-full py-2 text-foreground sm:w-auto'
             value={
               settings.startupPageMode ?? legacyStartupSettings.startupPageMode
             }
@@ -97,7 +99,7 @@ export const PageAccessSettings = () => {
                 {t(`options.startupPage.${mode}`)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
           <div className='flex items-start gap-2'>
             <input
               id='startup-page-pin'

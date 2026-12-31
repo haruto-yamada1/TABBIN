@@ -43,7 +43,7 @@ export const CategoryGroupContent = () => {
   }
 
   return (
-    <CardContent>
+    <CardContent className='flex flex-col gap-1'>
       <DndContext
         accessibility={accessibility}
         sensors={sensors}

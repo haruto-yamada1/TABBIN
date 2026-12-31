@@ -356,7 +356,7 @@ const UncategorizedDomainSection = ({
     >
       {shouldShowSectionHeader && (
         <div
-          className={`sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
+          className={`sticky top-[max(0px,calc(var(--saved-selection-height,0px)-1px))] z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
           ref={parentHeaderRef}
           data-testid='uncategorized-section-header'
         >
@@ -378,7 +378,7 @@ const UncategorizedDomainSection = ({
             )}
           </div>
 
-          <div className='ml-auto flex flex-wrap items-center justify-end'>
+          <div className='ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
             {displayedDomainCount > 0 && (
               <CardGroupActions
                 onOpenAll={handleOpenAll}

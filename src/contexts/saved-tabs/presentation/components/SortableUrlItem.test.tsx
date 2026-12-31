@@ -12,13 +12,18 @@ const { useSortableMock } = vi.hoisted(() => ({
 const sortableUrlItemI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
 }))
-const selectionState = vi.hoisted(() => ({ active: false, click: vi.fn() }))
+const selectionState = vi.hoisted(() => ({
+  active: false,
+  selected: false,
+  click: vi.fn(),
+}))
 vi.mock('./selection/SavedTabsSelectionProvider', () => ({
   useSavedTabSelectionItem: () => ({
     checkbox: selectionState.active ? (
       <input type='checkbox' aria-label='Select Example' />
     ) : null,
     handleSelectionClick: selectionState.click,
+    isSelected: selectionState.selected,
     isSelectionMode: selectionState.active,
     isSelectionBusy: false,
   }),
@@ -123,6 +128,7 @@ describe('SortableUrlItem', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     selectionState.active = false
+    selectionState.selected = false
     selectionState.click.mockReturnValue(false)
     useSortableMock.mockReturnValue({
       attributes: {},
@@ -174,6 +180,24 @@ describe('SortableUrlItem', () => {
     expect(useSortableMock).toHaveBeenLastCalledWith(
       expect.objectContaining({ disabled: true }),
     )
+  })
+
+  it('選択済みの行は bg-accent で表示する', () => {
+    selectionState.active = true
+    selectionState.selected = true
+    render(
+      <SortableUrlItem
+        url='https://example.com/'
+        title='Example'
+        id='url'
+        groupId='group'
+        settings={defaultSettings}
+        handleDeleteUrl={vi.fn()}
+        handleOpenTab={vi.fn()}
+        handleUpdateUrls={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('sortable-url-item')).toHaveClass('bg-accent')
   })
 
   it('長いタイトルでも縮小可能なclassを維持し、クリックと削除を処理する', async () => {

@@ -91,20 +91,32 @@ const DeleteConfirmSection = ({
     return null
   }
 
-  const deleteDescription =
-    t('savedTabs.categoryManagement.deleteConfirmDescription', undefined, {
-      name: localCategoryName,
-    }) +
-    (domains.length > 0
-      ? `\n${t('savedTabs.categoryManagement.deleteConfirmDomains', undefined, { count: String(domains.length) })}`
-      : '')
-
   return (
     <DeleteEntityConfirmPanel
-      description={deleteDescription}
+      description={
+        <>
+          {t(
+            'savedTabs.categoryManagement.deleteConfirmDescription',
+            undefined,
+            {
+              name: localCategoryName,
+            },
+          )}
+          {domains.length > 0 ? (
+            <span className='mt-1 block text-xs text-muted-foreground'>
+              {t(
+                'savedTabs.categoryManagement.deleteConfirmDomains',
+                undefined,
+                {
+                  count: String(domains.length),
+                },
+              )}
+            </span>
+          ) : null}
+        </>
+      }
       cancelLabel={t('common.cancel')}
       deleteLabel={t('common.delete')}
-      deleteTooltip={t('savedTabs.categoryManagement.deleteAction')}
       isProcessing={isProcessing}
       onCancel={handleHideDeleteConfirm}
       onDelete={handleDelete}
@@ -164,7 +176,7 @@ const DomainBadge = ({
             variant='ghost'
             size='sm'
             onClick={handleRemove}
-            className='ml-1 cursor-pointer text-zinc-400 hover:text-zinc-200'
+            className='ml-1 cursor-pointer text-muted-foreground hover:text-foreground'
             aria-label={t(
               'savedTabs.categoryManagement.removeDomainAriaWithName',
               undefined,
@@ -197,6 +209,7 @@ const RenameActionButton = ({
           size='sm'
           onClick={handleStartRenaming}
           className='flex cursor-pointer items-center gap-2 rounded px-2 py-1'
+          aria-label={t('savedTabs.categoryManagement.renameAction')}
         >
           <Edit size={14} />
           <SavedTabsResponsiveLabel>
@@ -228,6 +241,7 @@ const DeleteActionButton = ({
           onClick={handleShowDeleteConfirm}
           className='flex cursor-pointer items-center gap-2 rounded px-2 py-1'
           disabled={isProcessing}
+          aria-label={t('savedTabs.categoryManagement.deleteAction')}
         >
           <Trash2 size={14} />
           <SavedTabsResponsiveLabel>
@@ -286,7 +300,7 @@ const CategoryRenameSection = ({
 
       {isRenaming ? (
         <div className='mt-2 w-full rounded border p-3'>
-          <div className='mb-2 text-sm text-zinc-300'>
+          <div className='mb-2 text-sm text-muted-foreground'>
             {t('savedTabs.categoryManagement.renamePrompt', undefined, {
               name: localCategoryName,
             })}
@@ -297,12 +311,12 @@ const CategoryRenameSection = ({
             value={newCategoryName}
             onChange={handleCategoryNameChange}
             placeholder={t('savedTabs.categoryManagement.renamePlaceholder')}
-            className={`w-full flex-1 rounded border p-2 ${categoryNameError ? 'border-red-500' : ''}`}
+            className={`w-full flex-1 rounded border p-2 ${categoryNameError ? 'border-destructive' : ''}`}
             onBlur={onBlur}
             onKeyDown={onKeyDown}
           />
           {categoryNameError && (
-            <p className='mt-1 text-xs text-red-500'>{categoryNameError}</p>
+            <p className='mt-1 text-xs text-destructive'>{categoryNameError}</p>
           )}
         </div>
       ) : (
@@ -337,7 +351,7 @@ const RegisteredDomainsSection = ({
       </Label>
       <div className='flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded border p-2'>
         {domains.length === 0 ? (
-          <p className='text-zinc-500'>
+          <p className='text-muted-foreground'>
             {t('savedTabs.categoryManagement.registeredDomainsEmpty')}
           </p>
         ) : (
@@ -421,7 +435,7 @@ const AddDomainSection = ({
           </Tooltip>
         </div>
       ) : (
-        <p className='text-zinc-500'>
+        <p className='text-muted-foreground'>
           {t('savedTabs.categoryManagement.noAvailableDomains')}
         </p>
       )}
@@ -633,7 +647,7 @@ const useCategoryManagementModalView = ({
           </DialogTitle>
         </DialogHeader>
 
-        <div ref={modalContentRef} className='gap-y-4'>
+        <div ref={modalContentRef}>
           <CategoryRenameSection
             localCategoryName={localCategoryName}
             isRenaming={isRenaming}

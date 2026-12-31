@@ -41,6 +41,7 @@ const RenameSubCategoryButton = () => {
           data-tour='academy-child-rename-action'
           className='flex cursor-pointer items-center gap-1 rounded px-2 py-1'
           disabled={!subcategory.activeCategory}
+          aria-label={t('savedTabs.subCategory.rename')}
         >
           <Edit size={14} />
           <SavedTabsResponsiveLabel>
@@ -74,6 +75,7 @@ const DeleteSubCategoryButton = () => {
           onClick={handleShowDelete}
           className='flex cursor-pointer items-center gap-1 rounded px-2 py-1'
           disabled={!subcategory.activeCategory}
+          aria-label={t('savedTabs.subCategory.deleteSelected')}
         >
           <Trash2 size={14} />
           <SavedTabsResponsiveLabel>

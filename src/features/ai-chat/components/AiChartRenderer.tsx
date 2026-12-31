@@ -27,6 +27,7 @@ import {
   XAxis,
   YAxis,
 } from '@/lib/lazy-recharts'
+import { cn } from '@/lib/utils'
 
 type AiChartPointSelection = {
   label: string
@@ -42,6 +43,27 @@ const PIE_CHART_COLOR_TOKENS = [
   'chart-4',
   'chart-5',
 ] as const
+
+// 棒が少ないうちは名前を斜めにして全件見せ、多いときは間引く。
+const MAX_BARS_WITH_ALL_LABELS = 10
+// 半角を1、全角を2と数えた幅。斜めの名前が凡例へ重ならない上限。
+const MAX_AXIS_LABEL_WIDTH = 12
+
+const shouldShowAllAxisLabels = (spec: AiChartSpec): boolean =>
+  spec.type === 'bar' && spec.data.length <= MAX_BARS_WITH_ALL_LABELS
+
+const truncateAxisLabel = (value: unknown): string => {
+  let label = ''
+  let width = 0
+  for (const character of String(value)) {
+    width += /[ -~]/.test(character) ? 1 : 2
+    if (width > MAX_AXIS_LABEL_WIDTH) {
+      return `${label}…`
+    }
+    label += character
+  }
+  return label
+}
 
 const getChartColor = (colorToken: string) => `var(--${colorToken})`
 
@@ -272,6 +294,15 @@ const CartesianChartContent = ({
     <XAxis
       axisLine={false}
       tickLine={false}
+      {...(shouldShowAllAxisLabels(spec)
+        ? {
+            angle: -45,
+            height: 64,
+            interval: 0 as const,
+            textAnchor: 'end' as const,
+            tickFormatter: truncateAxisLabel,
+          }
+        : { interval: 'preserveStartEnd' as const, minTickGap: 8 })}
       {...(spec.xKey !== undefined ? { dataKey: spec.xKey } : {})}
     />
     <YAxis axisLine={false} tickLine={false} />
@@ -536,9 +567,11 @@ const ChartTooltipWithFormat = ({
 }
 
 const AiChart = ({
+  isFramed,
   onChartPointClick,
   spec,
 }: {
+  isFramed: boolean
   onChartPointClick?: (selection: AiChartPointSelection) => void
   spec: AiChartSpec
 }) => {
@@ -562,7 +595,12 @@ const AiChart = ({
   }
 
   return (
-    <section className='space-y-3 rounded-lg border border-border/70 bg-background/70 p-3'>
+    <section
+      className={cn(
+        'space-y-3',
+        isFramed && 'rounded-lg border border-border/70 bg-background/70 p-3',
+      )}
+    >
       <div className='space-y-1'>
         <h3 className='text-sm font-medium'>{spec.title}</h3>
         {spec.description ? (
@@ -570,7 +608,12 @@ const AiChart = ({
         ) : null}
       </div>
 
-      <div className='relative h-60 w-full overflow-visible'>
+      <div
+        className={cn(
+          'relative w-full overflow-visible',
+          shouldShowAllAxisLabels(spec) ? 'h-72' : 'h-60',
+        )}
+      >
         <ChartContainer
           className='aspect-auto h-full w-full overflow-visible'
           config={config}
@@ -584,9 +627,12 @@ const AiChart = ({
 
 const AiChartRenderer = ({
   charts,
+  isFramed = true,
   onChartPointClick,
 }: {
   charts?: AiChartSpec[]
+  /** 呼び出し側が枠を持つときは false にして、枠の二重表示を避ける。 */
+  isFramed?: boolean
   onChartPointClick?: (selection: AiChartPointSelection) => void
 }) => {
   const renderableCharts = (charts ?? []).filter(isRenderableChartSpec)
@@ -596,9 +642,10 @@ const AiChartRenderer = ({
   }
 
   return (
-    <div className='space-y-3 pt-3'>
+    <div className={isFramed ? 'space-y-3 pt-3' : 'space-y-6'}>
       {renderableCharts.map((spec) => (
         <AiChart
+          isFramed={isFramed}
           spec={spec}
           {...(onChartPointClick !== undefined ? { onChartPointClick } : {})}
           key={`${spec.type}-${spec.title}`}

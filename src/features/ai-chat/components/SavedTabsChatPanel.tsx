@@ -151,7 +151,7 @@ const AssistantMessageDiagnostics = ({
   }
 
   return (
-    <div className='gap-y-2 pl-1 wrap-break-word'>
+    <div className='flex flex-col gap-y-2 pl-1 wrap-break-word'>
       {displayReasoning ? (
         <Reasoning
           className='mb-0 rounded-md border border-border/70 bg-background/70 px-3 py-2'
@@ -171,7 +171,7 @@ const AssistantMessageDiagnostics = ({
         </div>
       ) : null}
       {toolTraces.length > 0 ? (
-        <div className='gap-y-2'>
+        <div className='flex flex-col gap-y-2'>
           <p className='pl-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
             {t('aiChat.toolsRun')}
           </p>
@@ -206,7 +206,7 @@ const AssistantMessageDiagnostics = ({
       ) : null}
       {toolTraces.length === 0 &&
       sanitizedReasoning.hiddenToolCalls.length > 0 ? (
-        <div className='gap-y-2'>
+        <div className='flex flex-col gap-y-2'>
           <p className='pl-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
             {t('aiChat.toolsRun')}
           </p>
@@ -252,7 +252,7 @@ const renderChatPromptIntro = ({
   ))
 
   return (
-    <div className='shrink-0 gap-y-3' data-testid='ai-chat-intro'>
+    <div className='flex shrink-0 flex-col gap-y-3' data-testid='ai-chat-intro'>
       <p className='text-sm text-muted-foreground'>{t('aiChat.intro')}</p>
       {isCompactLayout ? (
         <div className='grid gap-2'>{suggestionItems}</div>
@@ -365,7 +365,7 @@ const renderChatConversationMessage = ({
         className={cn(
           message.role === 'user'
             ? 'bg-primary text-primary-foreground'
-            : 'bg-muted text-foreground',
+            : 'text-foreground',
           hasCharts && 'w-full overflow-visible',
           'wrap-break-word whitespace-pre-wrap',
         )}
@@ -624,7 +624,7 @@ const SavedTabsChatPanel = ({
           isCompactLayout={isCompactLayout}
         />
         <div
-          className='mt-auto shrink-0 gap-y-3'
+          className='mt-auto flex shrink-0 flex-col gap-y-3'
           data-testid='ai-chat-bottom-dock'
         >
           {introContent}

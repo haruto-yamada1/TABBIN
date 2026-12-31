@@ -206,6 +206,37 @@ describe('saved tab selection', () => {
     expect(screen.getByText('1 tab selected')).toBeInTheDocument()
   })
 
+  it('keeps the selection toolbar button names while showing compact icons', async () => {
+    setup({ onCopyMarkdown: vi.fn(async () => {}) })
+    await enterSelection()
+
+    for (const name of [
+      'Select all visible',
+      'Clear selection',
+      'Copy as Markdown',
+      'Open selected',
+      'Delete selected',
+    ]) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveAttribute('title', name)
+      expect(within(button).getByText(name)).toHaveClass('max-sm:sr-only')
+    }
+  })
+
+  it('makes the selection toolbar sticky only while selecting', async () => {
+    setup()
+    const toolbar = screen.getByRole('group', { name: 'Saved tab selection' })
+    expect(toolbar).not.toHaveClass('sticky')
+    expect(toolbar).not.toHaveClass('z-[60]')
+
+    await enterSelection()
+    expect(toolbar).toHaveClass('sticky', 'top-0', 'z-[60]', 'bg-background')
+
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    expect(toolbar).not.toHaveClass('sticky')
+    expect(toolbar).not.toHaveClass('z-[60]')
+  })
+
   it('does not show the copy button without a copy handler', async () => {
     setup({})
     await enterSelection()

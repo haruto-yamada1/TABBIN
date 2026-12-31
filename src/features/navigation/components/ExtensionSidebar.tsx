@@ -267,12 +267,18 @@ const TopLevelNavItem = ({
           label={accessibleLabel}
         >
           <item.icon className='size-5 shrink-0' />
-          <span className='group-data-[collapsible=icon]:hidden'>{label}</span>
           {item.id === 'academy' ? (
-            <span className='shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground group-data-[collapsible=icon]:hidden'>
-              {t('sidebar.academyPreview')}
+            <span className='flex min-w-0 flex-col items-start leading-tight group-data-[collapsible=icon]:hidden'>
+              <span>{label}</span>
+              <span className='text-xs font-medium whitespace-nowrap text-muted-foreground'>
+                {t('sidebar.academyPreview')}
+              </span>
             </span>
-          ) : null}
+          ) : (
+            <span className='group-data-[collapsible=icon]:hidden'>
+              {label}
+            </span>
+          )}
         </LinkLabel>
       </SidebarMenuButton>
     </SidebarMenuItem>

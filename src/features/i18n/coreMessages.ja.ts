@@ -601,7 +601,7 @@ const coreMessagesJa = {
   'persistenceMigrationNotice.title': 'データの保存方式を更新しました。',
   'persistenceMigrationNotice.warning':
     '旧形式のバックアップは現在インポートできません。',
-  'options.previewColorCustomization': '(preview)カラーカスタマイズ',
+  'options.previewColorCustomization': 'カラーカスタマイズ',
   'options.previewColorCustomizationReset': 'リセット',
   'options.previewFontSizeCustomization': 'フォントサイズ',
   'options.related.periodicExecutionDescription':
@@ -670,11 +670,11 @@ const coreMessagesJa = {
     'すべてのドメインがカテゴリに分類されています',
   'savedTabs.categoryModal.assignmentGuideAction': 'ドメインを割り当てる',
   'savedTabs.categoryModal.assignmentGuideDescription':
-    '次に、下のドメイン一覧で割り当てるドメインにチェックを入れてください。割り当てたドメインは Domain モードの一覧でこのカテゴリの下に表示され、この一覧のチェック状態でも確認できます。',
+    '次に、下のドメイン一覧で割り当てるドメインにチェックを入れてください。割り当てたドメインはドメインモードの一覧でこのカテゴリの下に表示され、この一覧のチェック状態でも確認できます。',
   'savedTabs.categoryModal.assignmentGuideTitle': '「{{name}}」を作成しました',
   'savedTabs.categoryModal.createAction': 'カテゴリを作成',
   'savedTabs.categoryModal.createGuide':
-    'カテゴリを作成すると、続けて下のドメイン一覧でドメインを割り当てられます。割り当てたドメインは、Domain モードの一覧でこのカテゴリの下にまとまって表示されます。',
+    'カテゴリを作成すると、続けて下のドメイン一覧でドメインを割り当てられます。割り当てたドメインは、ドメインモードの一覧でこのカテゴリの下にまとまって表示されます。',
   'savedTabs.categoryModal.belongsToCategory': '所属カテゴリ: {{name}}',
   'savedTabs.categoryModal.createError': 'カテゴリの作成に失敗しました',
   'savedTabs.categoryModal.createLabel': '新規親カテゴリ名',
@@ -804,6 +804,7 @@ const coreMessagesJa = {
   'savedTabs.projectCategory.deleteWarning':
     'カテゴリを削除すると、このカテゴリに属するすべてのタブは未分類になります。',
   'savedTabs.projectCategory.deleted': 'カテゴリ「{{name}}」を削除しました',
+  'savedTabs.projectCategory.emptyDropHint': 'ここにタブをドラッグして追加',
   'savedTabs.projectCategory.manage': 'カテゴリ管理',
   'savedTabs.projectCategory.orderUpdateError':
     'カテゴリの順序更新に失敗しました',
@@ -963,9 +964,9 @@ const coreMessagesJa = {
   'savedTabs.subCategory.keywordManagerTitle': '子カテゴリキーワード管理',
   'savedTabs.subCategory.rename': '子カテゴリ名を変更',
   'savedTabs.subCategory.renameError': 'カテゴリ名の変更に失敗しました',
-  'savedTabs.subCategory.renameHint': 'Enter で確定、Escape でキャンセル',
+  'savedTabs.subCategory.renameHint': 'Enter で保存、Escape でキャンセル',
   'savedTabs.subCategory.renamePrompt':
-    '「{{name}}」の新しい名前を入力してください。入力後、フォーカスを外すかEnterキーで保存されます。キャンセルするにはEscを押してください',
+    '「{{name}}」の新しい子カテゴリ名を入力してください',
   'savedTabs.subCategory.renamed':
     'カテゴリ名を「{{before}}」から「{{after}}」に変更しました',
   'savedTabs.subCategory.reorderCanceled':

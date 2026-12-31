@@ -28,9 +28,11 @@ describe('EmptyCategoriesCleanup', () => {
       />,
     )
 
-    expect(
-      screen.getByText('savedTabs.emptyCategoriesTitle'),
-    ).toBeInTheDocument()
+    const heading = screen.getByRole('heading', {
+      name: 'savedTabs.emptyCategoriesTitle',
+    })
+    expect(heading).toBeInTheDocument()
+    expect(heading).toHaveClass('font-semibold')
     expect(
       screen.getByText('savedTabs.emptyCategoriesDescription'),
     ).toBeInTheDocument()

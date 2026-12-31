@@ -88,7 +88,6 @@ const DomainCategoryStatus = ({
         aria-label={t('savedTabs.categoryModal.uncategorizedAria')}
         variant='ghost'
       >
-        <span className='mr-1 inline-block size-2 rounded-full bg-muted-foreground' />
         <span>{t('savedTabs.categoryModal.uncategorized')}</span>
       </Button>
     )
@@ -110,7 +109,6 @@ const DomainCategoryStatus = ({
       )}
       variant='ghost'
     >
-      <span className='mr-1 inline-block size-2 rounded-full bg-primary' />
       <span>
         {t(
           isCurrentCategory

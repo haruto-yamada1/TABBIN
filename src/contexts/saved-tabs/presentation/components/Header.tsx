@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useCallback, useId, useRef, useState } from 'react'
 
 import { KeyboardShortcutKeys } from '@/components/KeyboardShortcutKeys'
@@ -45,6 +46,7 @@ type HeaderProps = {
   onModeChange: (mode: ViewMode) => void
   searchQuery: string
   showSearchSummary?: boolean
+  searchActions?: ReactNode
   onSearchChange: (query: string) => void
   searchHistoryPort?: SavedTabsSearchHistoryPort | undefined
   onOpenFilter?: () => void
@@ -93,6 +95,7 @@ export const Header = ({
   onModeChange,
   searchQuery,
   showSearchSummary = true,
+  searchActions,
   onSearchChange,
   searchHistoryPort,
   customProjects = EMPTY_CUSTOM_PROJECTS,
@@ -168,6 +171,7 @@ export const Header = ({
           onRemove={history.handleRemove}
           onCompositionChange={setIsComposing}
         />
+        {searchActions}
       </div>
       <div className='flex shrink-0 items-center gap-1 whitespace-nowrap'>
         <Tooltip>
@@ -197,9 +201,7 @@ export const Header = ({
         {!isCompactLayout && counts}
       </div>
       {isCompactLayout && showSearchSummary && (
-        <div className='w-full' data-testid='header-counts-row'>
-          {counts}
-        </div>
+        <div data-testid='header-counts-row'>{counts}</div>
       )}
       {descriptionId && (
         <p id={descriptionId} className='w-full text-sm text-muted-foreground'>

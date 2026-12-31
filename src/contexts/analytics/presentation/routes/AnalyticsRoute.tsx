@@ -132,9 +132,9 @@ const CanvasPane = ({
       </div>
       <div
         className={cn(
-          'min-w-0 pb-3',
+          'min-w-0 py-3',
           !isReviewingHealth &&
-            'sticky top-0 z-10 bg-card/95 backdrop-blur supports-backdrop-filter:bg-card/80',
+            'sticky top-0 z-10 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80',
         )}
         data-testid='analytics-sticky-chart-panel'
       >
@@ -145,6 +145,7 @@ const CanvasPane = ({
                 ? aiChartSpecs
                 : generatedChartSpecs.charts
             }
+            isFramed={false}
             onChartPointClick={handleChartPointClick}
           />
         </Card>
@@ -162,10 +163,10 @@ const CanvasPane = ({
   )
   return (
     <ScrollArea
-      className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-border bg-card shadow-none'
+      className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain'
       data-testid='analytics-canvas-pane'
     >
-      <div className='min-w-0 p-4 sm:p-5'>{content}</div>
+      <div className='min-w-0'>{content}</div>
     </ScrollArea>
   )
 }
@@ -812,10 +813,10 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
       className='flex h-screen min-h-0 min-w-0 items-stretch overflow-hidden bg-background'
       data-testid='analytics-page-layout'
     >
-      <main className='min-h-0 min-w-0 flex-1 overflow-hidden bg-muted/10'>
-        <div className='mx-auto flex h-full min-h-0 max-w-7xl min-w-0 flex-col gap-4'>
+      <main className='min-h-0 min-w-0 flex-1 overflow-y-auto bg-muted/10 lg:overflow-hidden'>
+        <div className='mx-auto flex min-h-0 max-w-7xl min-w-0 flex-col gap-4 p-3 sm:p-4 lg:h-full'>
           <section
-            className='grid min-h-0 min-w-0 flex-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]'
+            className='grid min-w-0 flex-1 gap-4 lg:min-h-0 lg:grid-cols-[240px_minmax(0,1fr)]'
             data-testid='analytics-layout-grid'
           >
             <AnalyticsSidebar

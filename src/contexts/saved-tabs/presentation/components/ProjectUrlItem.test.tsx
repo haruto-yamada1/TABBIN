@@ -194,6 +194,10 @@ describe('ProjectUrlItem', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'タブを選択' }))
     expect(screen.queryByTestId('project-url-drag-handle')).toBeNull()
+    const actionBar = screen.getByTestId('project-url-action-bar')
+    expect(actionBar).toHaveClass('invisible')
+    expect(actionBar).not.toHaveClass('group-hover:opacity-100')
+    expect(screen.getByTestId('project-url-item')).not.toHaveClass('bg-accent')
 
     const link = screen.getByRole('link', { name: 'Example' })
     await user.click(link)
@@ -201,6 +205,7 @@ describe('ProjectUrlItem', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Exampleを選択' }),
     ).toBeChecked()
+    expect(screen.getByTestId('project-url-item')).toHaveClass('bg-accent')
 
     await user.click(screen.getByRole('button', { name: '選択したタブを削除' }))
     expect(onDelete).toHaveBeenCalledExactlyOnceWith([
@@ -448,7 +453,7 @@ describe('ProjectUrlItem', () => {
     expect(listItem?.className).toContain('bg-secondary/50')
     expect(listItem?.className).toContain('opacity-50')
     expect(listItem?.className).toContain('pl-2')
-    expect(listItem?.className).toContain('border-l-2')
+    expect(listItem?.className).not.toContain('border-l-2')
     expect(listItem?.getAttribute('data-category')).toBe('Parent/Child')
     expect(listItem?.getAttribute('data-has-category')).toBe('true')
     expect(listItem?.getAttribute('data-category-level')).toBe('1')

@@ -337,7 +337,7 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
         'options.excludePatterns.title': 'Exclude settings',
         'options.excludePatterns.removeAria':
           'Remove exclude pattern {{pattern}}',
-        'options.previewColorCustomization': '(preview) Color customization',
+        'options.previewColorCustomization': 'Color customization',
         'options.previewFontSizeCustomization': 'Font size',
         'options.previewColorCustomizationReset': 'Reset',
         'options.releaseNotes': 'Release Notes',

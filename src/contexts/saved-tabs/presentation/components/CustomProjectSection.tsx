@@ -81,8 +81,8 @@ const ProjectDragPreview = ({ project }: { project: CustomProject }) => {
   )
 
   return (
-    <Card className='mb-4 w-full max-w-[600px] overflow-x-hidden rounded-lg shadow-sm'>
-      <CardHeader className='@container sticky top-0 z-50 my-2 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 text-foreground sm:px-3'>
+    <Card className='mb-4 w-full max-w-[600px] overflow-clip rounded-lg shadow-sm'>
+      <CardHeader className='@container sticky top-0 z-50 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 py-2 text-foreground sm:px-3'>
         <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:contents'>
           <CardCollapseControl
             isCollapsed={false}
@@ -393,10 +393,10 @@ const CreateProjectDialogContent = ({
             {...nameField}
             onKeyDown={handleNameKeyDown}
             placeholder={t('savedTabs.customProjects.createPlaceholder')}
-            className={`w-full ${nameError ? 'border-red-500' : ''}`}
+            className={`w-full ${nameError ? 'border-destructive' : ''}`}
           />
           {nameError && (
-            <p className='mt-1 text-xs text-red-500'>{nameError}</p>
+            <p className='mt-1 text-xs text-destructive'>{nameError}</p>
           )}
         </div>
       </div>

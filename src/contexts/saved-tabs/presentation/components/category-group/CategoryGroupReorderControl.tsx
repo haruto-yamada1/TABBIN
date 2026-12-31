@@ -13,7 +13,7 @@ export const CategoryGroupReorderControl = () => {
       onCancel={reorder.handleCancelReorder}
       // eslint-disable-next-line typescript/no-misused-promises
       onConfirm={reorder.handleConfirmReorder}
-      className='pointer-events-auto ml-2 gap-2'
+      className='pointer-events-auto ml-2 flex gap-2'
     />
   )
 }

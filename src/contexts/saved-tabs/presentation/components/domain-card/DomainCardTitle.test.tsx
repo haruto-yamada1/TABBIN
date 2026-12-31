@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { useDomainCardMock } = vi.hoisted(() => ({
@@ -73,8 +73,16 @@ describe('DomainCardTitle', () => {
     expect(screen.getByText('example.com')).toBeTruthy()
     const dragHandle = screen.getByTestId('drag-handle')
     expect(dragHandle).not.toHaveClass('text-muted-foreground/80')
-    expect(screen.getByText('タブ数 1')).toBeTruthy()
-    expect(screen.getByText('子カテゴリ数 2')).toBeTruthy()
+    const badges = screen.getByTestId('domain-card-title-badges')
+    expect(within(badges).getByText('タブ数 1')).toBeTruthy()
+    expect(within(badges).getByText('子カテゴリ数 2')).toBeTruthy()
+    expect(badges).toHaveClass(
+      'flex',
+      'shrink-0',
+      'flex-wrap',
+      'items-center',
+      'gap-2',
+    )
   })
 
   it('親カテゴリ配下でない場合は子カテゴリ数を表示しない', () => {
@@ -95,5 +103,26 @@ describe('DomainCardTitle', () => {
     render(<DomainCardTitle />)
 
     expect(screen.queryByText('子カテゴリ数 2')).toBeNull()
+  })
+
+  it('子カテゴリ数が 0 の場合は子カテゴリ数を表示しない', () => {
+    useDomainCardMock.mockReturnValue({
+      group: {
+        id: 'group-1',
+        domain: 'example.com',
+        urls: [{ url: 'https://example.com/a', title: 'A' }],
+      },
+      categoryId: 'parent-1',
+      visibleSubCategoryCount: 0,
+      sortable: {
+        attributes: {},
+        listeners: {},
+      },
+    })
+
+    render(<DomainCardTitle />)
+
+    expect(screen.getByText('タブ数 1')).toBeTruthy()
+    expect(screen.queryByText(/子カテゴリ数/)).toBeNull()
   })
 })

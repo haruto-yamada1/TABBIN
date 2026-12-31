@@ -130,8 +130,8 @@ const PromptEditorPanel = ({
   )
 
   return (
-    <div className='gap-y-5'>
-      <div className='gap-y-2'>
+    <div className='flex flex-col gap-y-5'>
+      <div className='flex flex-col gap-y-2'>
         <Label htmlFor='system-prompt-name'>
           {t('aiChat.systemPrompt.nameLabel')}
         </Label>
@@ -170,7 +170,7 @@ const PromptEditorPanel = ({
         </div>
       </div>
 
-      <div className='gap-y-2'>
+      <div className='flex flex-col gap-y-2'>
         <Label htmlFor='system-prompt-template'>
           {t('aiChat.systemPrompt.bodyLabel')}
         </Label>
@@ -183,8 +183,8 @@ const PromptEditorPanel = ({
         />
       </div>
 
-      <div className='gap-y-3'>
-        <div className='gap-y-1'>
+      <div className='flex flex-col gap-y-3'>
+        <div className='flex flex-col gap-y-1'>
           <p className='text-sm font-medium'>
             {t('aiChat.systemPrompt.availableTools')}
           </p>

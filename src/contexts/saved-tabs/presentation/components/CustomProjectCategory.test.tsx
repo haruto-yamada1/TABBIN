@@ -314,6 +314,25 @@ describe('CustomProjectCategory', () => {
     vi.restoreAllMocks()
   })
 
+  it('uses overflow-clip and shows the drag hint for an empty category', () => {
+    render(<CustomProjectCategory {...createProps({ urls: [] })} />)
+
+    const card = screen.getByTestId('card')
+    expect(card).toHaveClass('overflow-clip')
+    expect(card).not.toHaveClass('overflow-x-hidden')
+    expect(card).not.toHaveClass('mb-2')
+    expect(screen.getByTestId('empty-state')).toHaveTextContent(
+      'ここにタブをドラッグして追加',
+    )
+
+    cleanup()
+    customProjectCategoryI18nState.language = 'en'
+    render(<CustomProjectCategory {...createProps({ urls: [] })} />)
+    expect(screen.getByTestId('empty-state')).toHaveTextContent(
+      'Drag tabs here to add them',
+    )
+  })
+
   it('exposes the shared drop state when a category is highlighted', () => {
     render(<CustomProjectCategory {...createProps({ isHighlighted: true })} />)
 
@@ -409,7 +428,9 @@ describe('CustomProjectCategory', () => {
     const card = screen.getByTestId('card')
     expect(card.getAttribute('id')).toBe('category-drop-project-1-Work')
     expect(card.getAttribute('data-category')).toBe('Work')
-    expect(screen.getByText('Work')).toBeTruthy()
+    const heading = screen.getByRole('heading', { name: 'Work' })
+    expect(heading).toBeTruthy()
+    expect(heading).toHaveClass('text-base', 'font-semibold')
     expect(screen.getByText('タブ数 3')).toBeTruthy()
     expect(screen.getAllByTestId('project-url-item').length).toBe(3)
     expect(screen.getAllByTestId('project-url-item')[0]?.textContent).toContain(

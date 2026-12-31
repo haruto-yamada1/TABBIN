@@ -86,7 +86,7 @@ export const EmptyCategoriesCleanup = ({
       data-testid='empty-categories-cleanup'
       className='mt-6 flex flex-col gap-3 rounded-lg border border-border bg-card p-4'
     >
-      <h2 className='text-lg text-foreground'>
+      <h2 className='text-lg font-semibold text-foreground'>
         {t('savedTabs.emptyCategoriesTitle')}
       </h2>
       <p className='text-muted-foreground'>

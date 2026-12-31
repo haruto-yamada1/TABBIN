@@ -12,8 +12,10 @@ export const CategoryGroupHeader = ({
 }) => (
   <CardHeader
     ref={parentHeaderRef}
-    className='sticky top-0 z-50 flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 bg-card px-2 py-2 sm:px-3'
+    className='@container sticky top-[max(0px,calc(var(--saved-selection-height,0px)-1px))] z-50 w-full bg-card py-2'
   >
-    {children}
+    <div className='flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3'>
+      {children}
+    </div>
   </CardHeader>
 )

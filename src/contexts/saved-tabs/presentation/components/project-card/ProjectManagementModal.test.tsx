@@ -16,6 +16,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { SavedTabsResponsiveLayoutProvider } from '@/contexts/saved-tabs/presentation/components/SavedTabsResponsiveLayoutContext'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
 const projectManagementModalI18nState = vi.hoisted(() => ({
@@ -552,5 +553,30 @@ describe('ProjectManagementModal', () => {
     expect(onDeleteProject).toHaveBeenCalledTimes(1)
 
     resolveDelete?.()
+  })
+
+  it('compact layout でも操作ボタンの読み上げ名と削除確定ボタンの文字を保つ', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <SavedTabsResponsiveLayoutProvider isCompactLayout>
+        <ProjectManagementModal
+          isOpen
+          onClose={vi.fn()}
+          project={project}
+          onDeleteProject={vi.fn()}
+        />
+      </SavedTabsResponsiveLayoutProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: '名前を変更' })).toHaveAttribute(
+      'aria-label',
+      '名前を変更',
+    )
+    await user.click(screen.getByRole('button', { name: 'プロジェクトを削除' }))
+    const confirmDeleteButton = screen.getByRole('button', { name: '削除' })
+    expect(within(confirmDeleteButton).getByText('削除')).not.toHaveClass(
+      'hidden',
+    )
   })
 })

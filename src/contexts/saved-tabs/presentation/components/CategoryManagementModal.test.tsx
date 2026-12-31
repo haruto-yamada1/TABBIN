@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,6 +27,7 @@ import type {
   CategoryManagementModalUseCases,
 } from '@/contexts/saved-tabs/presentation/components/CategoryManagementModal'
 import { categoryNameSchema } from '@/contexts/saved-tabs/presentation/components/categoryNameSchema'
+import { SavedTabsResponsiveLayoutProvider } from '@/contexts/saved-tabs/presentation/components/SavedTabsResponsiveLayoutContext'
 import { toTabGroupFromViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
@@ -1601,5 +1603,32 @@ describe('CategoryManagementModal', () => {
     await waitFor(() => {
       expect(console.error).toHaveBeenCalled()
     })
+  })
+
+  it('compact layout でも操作ボタンの読み上げ名と削除確定ボタンの文字を保つ', async () => {
+    const user = userEvent.setup()
+    const { deps, useCases } = setupMocks()
+
+    render(
+      <SavedTabsResponsiveLayoutProvider isCompactLayout>
+        <CategoryManagementModal
+          isOpen
+          onClose={vi.fn()}
+          category={createCategory()}
+          domains={createDomains()}
+          deps={deps}
+          useCases={useCases}
+        />
+      </SavedTabsResponsiveLayoutProvider>,
+    )
+
+    expect(
+      screen.getByRole('button', { name: '親カテゴリ名を変更' }),
+    ).toHaveAttribute('aria-label', '親カテゴリ名を変更')
+    await user.click(screen.getByRole('button', { name: '親カテゴリを削除' }))
+    const confirmDeleteButton = screen.getByRole('button', { name: '削除' })
+    expect(within(confirmDeleteButton).getByText('削除')).not.toHaveClass(
+      'hidden',
+    )
   })
 })

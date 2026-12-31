@@ -51,43 +51,45 @@ export const ProjectCardCategoryList = () => {
       items={categorySortableIds}
       strategy={verticalListSortingStrategy}
     >
-      {categoryOrder.map((categoryName) => (
-        <div key={`${project.id}-${categoryName}`} className='mb-4'>
-          <CustomProjectCategory
-            projectId={project.id}
-            category={categoryName}
-            urls={categoryUrlsByName.get(categoryName) ?? EMPTY_CATEGORY_URLS}
-            // eslint-disable-next-line react/jsx-handler-names
-            handleOpenUrl={handlers.handleOpenUrl}
-            // eslint-disable-next-line react/jsx-handler-names
-            handleDeleteUrl={handlers.handleDeleteUrl}
-            {...(handlers.handleDeleteUrlsFromProject !== undefined
-              ? {
-                  handleDeleteUrlsFromProject:
-                    handlers.handleDeleteUrlsFromProject,
-                }
-              : {})}
-            // eslint-disable-next-line react/jsx-handler-names
-            handleDeleteCategory={handlers.handleDeleteCategory}
-            // eslint-disable-next-line react/jsx-handler-names
-            handleSetUrlCategory={handlers.handleSetUrlCategory}
-            // eslint-disable-next-line react/jsx-handler-names
-            handleAddCategory={handlers.handleAddCategory}
-            {...(handlers.handleRenameCategory !== undefined
-              ? { handleRenameCategory: handlers.handleRenameCategory }
-              : {})}
-            settings={settings}
-            {...(handlers.handleOpenAllUrls !== undefined
-              ? { handleOpenAllUrls: handlers.handleOpenAllUrls }
-              : {})}
-            dragData={CATEGORY_DRAG_DATA}
-            isHighlighted={dnd.draggedOverCategory === categoryName}
-            isDraggingCategory={dnd.isDraggingCategory}
-            draggedCategoryName={dnd.draggedCategoryName}
-            isCategoryReorder={dnd.isDraggingCategory}
-          />
-        </div>
-      ))}
+      <div className='px-2 pt-2 sm:px-3'>
+        {categoryOrder.map((categoryName) => (
+          <div key={`${project.id}-${categoryName}`} className='mb-2'>
+            <CustomProjectCategory
+              projectId={project.id}
+              category={categoryName}
+              urls={categoryUrlsByName.get(categoryName) ?? EMPTY_CATEGORY_URLS}
+              // eslint-disable-next-line react/jsx-handler-names
+              handleOpenUrl={handlers.handleOpenUrl}
+              // eslint-disable-next-line react/jsx-handler-names
+              handleDeleteUrl={handlers.handleDeleteUrl}
+              {...(handlers.handleDeleteUrlsFromProject !== undefined
+                ? {
+                    handleDeleteUrlsFromProject:
+                      handlers.handleDeleteUrlsFromProject,
+                  }
+                : {})}
+              // eslint-disable-next-line react/jsx-handler-names
+              handleDeleteCategory={handlers.handleDeleteCategory}
+              // eslint-disable-next-line react/jsx-handler-names
+              handleSetUrlCategory={handlers.handleSetUrlCategory}
+              // eslint-disable-next-line react/jsx-handler-names
+              handleAddCategory={handlers.handleAddCategory}
+              {...(handlers.handleRenameCategory !== undefined
+                ? { handleRenameCategory: handlers.handleRenameCategory }
+                : {})}
+              settings={settings}
+              {...(handlers.handleOpenAllUrls !== undefined
+                ? { handleOpenAllUrls: handlers.handleOpenAllUrls }
+                : {})}
+              dragData={CATEGORY_DRAG_DATA}
+              isHighlighted={dnd.draggedOverCategory === categoryName}
+              isDraggingCategory={dnd.isDraggingCategory}
+              draggedCategoryName={dnd.draggedCategoryName}
+              isCategoryReorder={dnd.isDraggingCategory}
+            />
+          </div>
+        ))}
+      </div>
     </SortableContext>
   )
 }

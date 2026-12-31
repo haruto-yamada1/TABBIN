@@ -66,10 +66,10 @@ const TooltipIconButton = ({
   <Tooltip>
     <TooltipTrigger asChild>
       <Button
-        variant='secondary'
+        variant='ghost'
         size='sm'
         onClick={onClick}
-        className='flex cursor-pointer items-center gap-1'
+        className='flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground'
         aria-label={ariaLabel}
       >
         <Icon size={14} />
@@ -251,16 +251,11 @@ export const OpenTabsSection = ({
           'w-full',
           mode === 'domain'
             ? 'mb-6'
-            : 'mb-4 overflow-x-hidden rounded-xl border bg-card text-card-foreground shadow',
+            : 'mb-4 overflow-clip rounded-xl border bg-card text-card-foreground shadow',
         )}
         data-testid='open-tabs-section'
       >
-        <div
-          className={cn(
-            'sticky top-0 z-50 flex flex-wrap items-center justify-between gap-2 bg-card',
-            mode === 'domain' ? 'mb-2' : 'my-2 px-3',
-          )}
-        >
+        <div className='sticky top-[max(0px,calc(var(--saved-selection-height,0px)-1px))] z-50 flex flex-wrap items-center justify-between gap-2 bg-card px-2 py-2 sm:px-3'>
           <div className='flex min-w-0 items-center gap-2'>
             <TooltipIconButton
               icon={CollapseIcon}
@@ -309,9 +304,9 @@ export const OpenTabsSection = ({
             >
               <ul
                 className={cn(
-                  'space-y-0.5',
+                  'space-y-0.5 px-2 sm:px-3',
                   mode === 'custom' &&
-                    'space-y-2 overflow-hidden rounded border border-dashed border-muted px-3 [&>li]:border-b [&>li]:border-border [&>li:last-child]:pb-1',
+                    'space-y-0.5 overflow-hidden rounded border border-dashed border-muted px-3 [&>li]:border-b [&>li]:border-border [&>li:last-child]:pb-1',
                 )}
               >
                 {orderedRows.map((row) => (

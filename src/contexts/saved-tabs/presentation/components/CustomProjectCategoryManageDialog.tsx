@@ -50,7 +50,7 @@ const RenameInputSection = ({
   const { t } = useI18n()
 
   return (
-    <div>
+    <div className='flex flex-col gap-2'>
       <Label htmlFor='rename-input'>
         {t('savedTabs.projectCategory.renameLabel')}
       </Label>
@@ -60,12 +60,10 @@ const RenameInputSection = ({
         onChange={onNameChange}
         onBlur={onBlur}
         placeholder={t('savedTabs.projectCategory.renamePlaceholder')}
-        className={`w-full rounded border p-2 ${renameError ? 'border-red-500' : ''}`}
+        className={`w-full rounded border p-2 ${renameError ? 'border-destructive' : ''}`}
         onKeyDown={onKeyDown}
       />
-      {renameError && (
-        <p className='mt-1 text-xs text-red-500'>{renameError}</p>
-      )}
+      {renameError && <p className='text-xs text-destructive'>{renameError}</p>}
     </div>
   )
 }
@@ -85,7 +83,7 @@ const DeleteSection = ({
 
   return (
     <div className='border-t pt-4'>
-      <p className='text-sm text-zinc-600'>
+      <p className='text-sm text-muted-foreground'>
         {t('savedTabs.projectCategory.deleteWarning')}
       </p>
       {showDeleteConfirm ? (
@@ -171,7 +169,7 @@ export const CustomProjectCategoryManageDialog = ({
             })}
           </DialogDescription>
         </DialogHeader>
-        <div className='gap-y-4'>
+        <div className='flex flex-col gap-4'>
           <RenameInputSection
             newCategoryName={newCategoryName}
             renameError={renameError}

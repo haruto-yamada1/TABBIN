@@ -333,7 +333,7 @@ describe('Header', () => {
     )
 
     const row = screen.getByTestId('header-counts-row')
-    expect(row.className).toContain('w-full')
+    expect(row).not.toHaveClass('w-full')
     expect(row.contains(screen.getByTestId('header-counts'))).toBe(true)
     expect(screen.getByText('タブ:3')).toBeTruthy()
     expect(screen.getByText('ドメイン:2')).toBeTruthy()

@@ -29,16 +29,21 @@ export const DomainCardTitle = () => {
         <h2 className='min-w-0 flex-[1_1_8rem] truncate text-lg font-semibold text-foreground'>
           {group.domain}
         </h2>
-        <LabeledCountBadge
-          count={group.urls?.length ?? 0}
-          label={t('savedTabs.sortableCategory.tabCountLabel')}
-        />
-        {categoryId ? (
+        <div
+          className='flex shrink-0 flex-wrap items-center gap-2'
+          data-testid='domain-card-title-badges'
+        >
           <LabeledCountBadge
-            count={visibleSubCategoryCount}
-            label={t('savedTabs.subCategoryCountLabel')}
+            count={group.urls?.length ?? 0}
+            label={t('savedTabs.sortableCategory.tabCountLabel')}
           />
-        ) : null}
+          {categoryId && visibleSubCategoryCount > 0 ? (
+            <LabeledCountBadge
+              count={visibleSubCategoryCount}
+              label={t('savedTabs.subCategoryCountLabel')}
+            />
+          ) : null}
+        </div>
       </div>
     </div>
   )

@@ -74,7 +74,7 @@ export const ProjectCardUncategorizedArea = () => {
       >
         {project.categories.length > 0 && (
           <h3
-            className='uncategorized-heading text-md mb-2 px-2 font-semibold'
+            className='uncategorized-heading px-2 pt-2 pb-1 text-base font-semibold'
             data-type='uncategorized'
             data-uncategorized-area='true'
           >
@@ -87,7 +87,7 @@ export const ProjectCardUncategorizedArea = () => {
           strategy={verticalListSortingStrategy}
         >
           <ul
-            className='uncategorized-area uncategorized-list space-y-2'
+            className='uncategorized-area uncategorized-list space-y-0.5'
             data-type='uncategorized'
             data-parent-id={`uncategorized-${project.id}`}
             data-uncategorized-area='true'

@@ -339,6 +339,7 @@ export const MessageResponse = memo(
     <StreamdownMarkdown
       className={cn(
         'size-full max-w-full min-w-0 wrap-anywhere [&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
+        '[&_ol]:list-outside [&_ol]:pl-5 [&_ul]:list-outside [&_ul]:pl-5',
         '[&_li]:wrap-anywhere [&_p]:wrap-anywhere',
         '[&_pre]:max-w-full [&_pre]:overflow-x-hidden [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap',
         '**:data-[streamdown=code-block]:max-w-full [&_code]:wrap-break-word',

@@ -46,7 +46,7 @@ export const CategoryCreateSection = () => {
           onKeyDown={create.handleKeyDown}
           onBlur={create.handleBlur}
           placeholder={t('savedTabs.categoryModal.placeholder')}
-          className={create.nameError ? 'border-red-500' : ''}
+          className={create.nameError ? 'border-destructive' : ''}
         />
         <Button
           type='button'
@@ -59,7 +59,7 @@ export const CategoryCreateSection = () => {
         </Button>
       </div>
       {create.nameError && (
-        <p className='mt-1 text-xs text-red-500'>{create.nameError}</p>
+        <p className='mt-1 text-xs text-destructive'>{create.nameError}</p>
       )}
       <p className='mt-2 text-sm text-muted-foreground'>
         {t('savedTabs.categoryModal.createGuide')}

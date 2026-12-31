@@ -4,6 +4,7 @@ import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { useFocusShortcut } from '@/hooks/useKeyboardShortcuts'
 import { getAriaShortcut } from '@/lib/keyboardShortcuts'
@@ -53,28 +54,30 @@ const ReviewCandidateRow = ({
     onDelete([candidate.id])
   }, [candidate.id, onDelete])
   return (
-    <div className='flex items-start gap-3 py-3'>
+    <div className='flex items-start gap-3 py-2'>
       <input
         type='checkbox'
-        className='mt-1 h-4 w-4 shrink-0 accent-primary'
+        className='mt-0.5 h-4 w-4 shrink-0 accent-primary'
         aria-label={`${t('reviewReminder.select')} ${title}`}
         checked={checked}
         disabled={disabled}
         onChange={handleSelect}
       />
-      <div className='min-w-0 flex-1 space-y-2'>
-        <h2 className='font-medium wrap-anywhere'>{title}</h2>
-        <p className='text-sm break-all text-muted-foreground'>
-          {candidate.url}
-        </p>
-        <p className='text-xs text-muted-foreground'>
-          {savedDate === undefined
-            ? t('reviewReminder.unknownDate')
-            : t('reviewReminder.savedDate', undefined, {
-                date: dateFormat.format(savedDate),
-              })}
-        </p>
-        <div className='flex flex-wrap items-center gap-3'>
+      <div className='flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3'>
+        <div className='min-w-0 space-y-0.5'>
+          <h2 className='text-sm font-medium wrap-anywhere'>{title}</h2>
+          <p className='text-sm break-all text-muted-foreground'>
+            {candidate.url}
+          </p>
+          <p className='text-xs text-muted-foreground'>
+            {savedDate === undefined
+              ? t('reviewReminder.unknownDate')
+              : t('reviewReminder.savedDate', undefined, {
+                  date: dateFormat.format(savedDate),
+                })}
+          </p>
+        </div>
+        <div className='flex shrink-0 flex-wrap items-center gap-3'>
           {href && (
             <a
               href={href}
@@ -90,11 +93,11 @@ const ReviewCandidateRow = ({
             variant='ghost'
             size='sm'
             disabled={disabled}
-            className='text-destructive'
+            className='text-muted-foreground hover:text-destructive'
             aria-label={`${t('reviewReminder.delete')} ${title}`}
             onClick={handleDelete}
           >
-            <Trash2 aria-hidden='true' className='mr-2 h-4 w-4' />
+            <Trash2 aria-hidden='true' />
             {t('reviewReminder.delete')}
           </Button>
         </div>
@@ -239,7 +242,7 @@ export const ReviewCandidateList = ({
             <label htmlFor='review-sort' className='text-sm font-medium'>
               {t('reviewReminder.sort')}
             </label>
-            <select
+            <NativeSelect
               id='review-sort'
               value={sort}
               disabled={disabled}
@@ -249,7 +252,7 @@ export const ReviewCandidateList = ({
               <option value='oldest'>{t('reviewReminder.sortOldest')}</option>
               <option value='newest'>{t('reviewReminder.sortNewest')}</option>
               <option value='title'>{t('reviewReminder.sortTitle')}</option>
-            </select>
+            </NativeSelect>
           </div>
         </div>
         <div className='flex flex-wrap items-center justify-between gap-3'>
@@ -297,7 +300,7 @@ export const ReviewCandidateList = ({
             disabled={disabled || selected.size === 0}
             onClick={handleDeleteSelected}
           >
-            <Trash2 aria-hidden='true' className='mr-2 h-4 w-4' />
+            <Trash2 aria-hidden='true' />
             {t('reviewReminder.deleteSelected', undefined, {
               count: String(selected.size),
             })}

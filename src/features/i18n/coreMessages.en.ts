@@ -607,7 +607,7 @@ const coreMessagesEn = {
   'persistenceMigrationNotice.title': 'Data storage was updated',
   'persistenceMigrationNotice.warning':
     'Backups created with older versions are no longer supported.',
-  'options.previewColorCustomization': '(preview) Color customization',
+  'options.previewColorCustomization': 'Color customization',
   'options.previewColorCustomizationReset': 'Reset',
   'options.previewFontSizeCustomization': 'Font size',
   'options.related.periodicExecutionDescription':
@@ -812,6 +812,7 @@ const coreMessagesEn = {
   'savedTabs.projectCategory.deleteWarning':
     'Deleting this category makes all tabs in it uncategorized.',
   'savedTabs.projectCategory.deleted': 'Deleted category "{{name}}"',
+  'savedTabs.projectCategory.emptyDropHint': 'Drag tabs here to add them',
   'savedTabs.projectCategory.manage': 'Manage category',
   'savedTabs.projectCategory.orderUpdateError':
     'Failed to update the category order',
@@ -970,10 +971,9 @@ const coreMessagesEn = {
   'savedTabs.subCategory.keywordManagerTitle': 'Manage subcategory keywords',
   'savedTabs.subCategory.rename': 'Rename subcategory',
   'savedTabs.subCategory.renameError': 'Failed to rename the category',
-  'savedTabs.subCategory.renameHint':
-    'Press Enter to save, or Escape to cancel',
+  'savedTabs.subCategory.renameHint': 'Press Enter to save, Escape to cancel',
   'savedTabs.subCategory.renamePrompt':
-    'Enter a new name for "{{name}}". After typing, blur or press Enter to save. Press Escape to cancel.',
+    'Enter a new subcategory name for "{{name}}"',
   'savedTabs.subCategory.renamed':
     'Renamed the category from "{{before}}" to "{{after}}"',
   'savedTabs.subCategory.reorderCanceled': 'Canceled subcategory reordering',

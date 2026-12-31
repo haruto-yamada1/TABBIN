@@ -36,7 +36,7 @@ const academyGuides: Record<string, Guide> = {
       'Expand a domain to inspect its saved URLs. The search field helps find a title or URL across the saved list.',
     ],
     ja: [
-      'サイドバーからDomainモードを開きます。同じドメインのURLがまとまるため、サイトごとに探しやすくなります。',
+      'サイドバーからドメインモードを開きます。同じドメインのURLがまとまるため、サイトごとに探しやすくなります。',
       'ドメインを開くと保存URLを確認できます。検索欄では、保存済みのタイトルやURLから探せます。',
     ],
   },
@@ -46,7 +46,7 @@ const academyGuides: Record<string, Guide> = {
       'Move domains into that category to organize whole sites. Open the parent category settings, edit its name and save. Check the new name and domain assignment after reopening the list.',
     ],
     ja: [
-      'Domainモードのカテゴリ操作から親カテゴリを作成し、内容が分かる名前を付けます。',
+      'ドメインモードのカテゴリ操作から親カテゴリを作成し、内容が分かる名前を付けます。',
       'ドメインを親カテゴリに移動すると、サイト全体を分類できます。親カテゴリの設定を開き、名前を編集して保存します。一覧を開き直して名前と割り当てを確認します。',
     ],
   },
@@ -56,7 +56,7 @@ const academyGuides: Record<string, Guide> = {
       'Edit a child category’s name and keywords. Keywords match saved URL titles and move matching URLs into the category.',
     ],
     ja: [
-      'ドメインカードのカテゴリ操作から子カテゴリを作成します。子カテゴリはそのドメイン内のURLを分類します。Customモードのカテゴリ構造とは別です。',
+      'ドメインカードのカテゴリ操作から子カテゴリを作成します。子カテゴリはそのドメイン内のURLを分類します。カスタムモードのカテゴリ構造とは別です。',
       '子カテゴリの名前とキーワードを編集します。保存URLのタイトルがキーワードに一致すると、その子カテゴリへ再分類されます。',
     ],
   },

@@ -135,7 +135,7 @@ export const CategorySection = ({
         id={`category-${categoryName}-${groupId}`}
       >
         <SortableContext items={urlIds} strategy={verticalListSortingStrategy}>
-          <ul className='space-y-0.5'>
+          <ul className='space-y-0.5 px-2 sm:px-3'>
             {displayUrls.map((item) => (
               <SortableUrlItem
                 isFavorite={item.isFavorite ?? false}

@@ -61,10 +61,10 @@ const TooltipIconButton = ({
   <Tooltip>
     <TooltipTrigger asChild>
       <Button
-        variant='secondary'
+        variant='ghost'
         size='sm'
         onClick={onClick}
-        className={className}
+        className={`${className} text-muted-foreground hover:text-foreground`}
         aria-label={ariaLabel}
         disabled={disabled}
       >
@@ -309,67 +309,67 @@ const useSortableCategorySectionView = ({
         data-testid='sortable-category-section'
       >
         <div
-          className={`category-header sticky ${stickyTop} z-30 mb-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-background pb-0.5`}
+          className={`category-header sticky ${stickyTop} @container z-30 w-full border-b border-border bg-card`}
           data-testid='sortable-category-header'
         >
-          {/* 折りたたみ切り替えボタン */}
-          <TooltipIconButton
-            icon={CollapseIcon}
-            onClick={handleToggleCollapse}
-            className={collapseButtonClassName}
-            ariaLabel={collapseButtonLabel}
-            disabled={isReorderMode}
-            tooltip={collapseTooltipText}
-          />
-          {/* ソート順切り替え */}
-          <TooltipIconButton
-            icon={SortIcon}
-            onClick={handleToggleSort}
-            className='flex cursor-pointer items-center gap-1'
-            ariaLabel={sortLabel}
-            tooltip={sortLabel}
-          />
-          {/* ドラッグハンドル部分 */}
-          <div
-            className={`flex min-w-0 flex-[1_1_10rem] flex-wrap items-center gap-x-2 gap-y-1 ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
-            ref={setActivatorNodeRef}
-            data-tour='academy-child-drag'
-            {...attributes}
-            {...getTouchHandleListeners(listeners)}
-            aria-label={t('savedTabs.category.dragHandleAria', undefined, {
-              name: displayedCategoryName,
-            })}
-          >
-            <div className='text-muted-foreground'>
+          <div className='flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1 sm:px-3'>
+            {/* 折りたたみ切り替えボタン */}
+            <TooltipIconButton
+              icon={CollapseIcon}
+              onClick={handleToggleCollapse}
+              className={collapseButtonClassName}
+              ariaLabel={collapseButtonLabel}
+              disabled={isReorderMode}
+              tooltip={collapseTooltipText}
+            />
+            {/* ソート順切り替え */}
+            <TooltipIconButton
+              icon={SortIcon}
+              onClick={handleToggleSort}
+              className='flex cursor-pointer items-center gap-1'
+              ariaLabel={sortLabel}
+              tooltip={sortLabel}
+            />
+            {/* ドラッグハンドル部分 */}
+            <div
+              className={`flex min-w-0 flex-[1_1_10rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:order-first @max-[26rem]:basis-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
+              ref={setActivatorNodeRef}
+              data-tour='academy-child-drag'
+              {...attributes}
+              {...getTouchHandleListeners(listeners)}
+              aria-label={t('savedTabs.category.dragHandleAria', undefined, {
+                name: displayedCategoryName,
+              })}
+            >
               <GripVertical
                 size={16}
                 aria-hidden='true'
                 data-saved-tabs-drag-handle='true'
-                className='touch-none'
+                className='shrink-0 touch-none text-muted-foreground'
+              />
+              <h3 className='min-w-0 flex-[1_1_6rem] text-base font-semibold break-words text-foreground'>
+                {displayedCategoryName}
+              </h3>
+              <LabeledCountBadge
+                count={urlCount}
+                label={t('savedTabs.sortableCategory.tabCountLabel')}
               />
             </div>
-            <h3 className='min-w-0 flex-[1_1_6rem] font-medium break-words text-foreground'>
-              {displayedCategoryName}
-            </h3>
-            <LabeledCountBadge
-              count={urlCount}
-              label={t('savedTabs.sortableCategory.tabCountLabel')}
+
+            <CategoryBulkActionButtons
+              isDeleting={isDeleting}
+              showDeleteAction={Boolean(handleDeleteAllTabs)}
+              openLabel={t('savedTabs.openAll')}
+              openAriaLabel={openAllTabsLabel}
+              openTooltip={openAllTabsLabel}
+              deleteLabel={t('savedTabs.deleteAll')}
+              deletingLabel={t('savedTabs.deletingAll')}
+              deleteAriaLabel={deleteAllTabsLabel}
+              deleteTooltip={deleteAllTabsLabel}
+              onOpenAll={handleOpenAllClick}
+              onDeleteAll={onDeleteAllTabs}
             />
           </div>
-
-          <CategoryBulkActionButtons
-            isDeleting={isDeleting}
-            showDeleteAction={Boolean(handleDeleteAllTabs)}
-            openLabel={t('savedTabs.openAll')}
-            openAriaLabel={openAllTabsLabel}
-            openTooltip={openAllTabsLabel}
-            deleteLabel={t('savedTabs.deleteAll')}
-            deletingLabel={t('savedTabs.deletingAll')}
-            deleteAriaLabel={deleteAllTabsLabel}
-            deleteTooltip={deleteAllTabsLabel}
-            onOpenAll={handleOpenAllClick}
-            onDeleteAll={onDeleteAllTabs}
-          />
         </div>
 
         {!isCollapsed && (

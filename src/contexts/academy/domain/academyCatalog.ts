@@ -82,7 +82,7 @@ const chapters: Chapter[] = [
       'Expand an existing saved domain to inspect its URLs, or use the text guide if the list is empty.',
     ],
     ja: [
-      'Domainモードを見る',
+      'ドメインモードを見る',
       '同じドメインの保存URLがまとまる表示を学びます。',
       '現在保存しているドメインのURLを確認します。一覧が空の場合はテキストを参考にします。',
     ],

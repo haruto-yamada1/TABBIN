@@ -7,7 +7,7 @@ const favoriteMessagesJa = {
     '設定を適用すると、すでに期限切れのタブはすぐに復元候補に移動する場合があります。',
   'options.autoDelete.protectFavorites': 'お気に入りのURLを自動削除しない',
   'options.autoDelete.protectFavoritesDescription':
-    'ONの場合、URLを開いたあとや期限切れなどの自動整理では消えません。手動削除は可能です',
+    'オンにすると、URLを開いたあとや期限切れなどの自動整理では消えません。手動削除は可能です',
 
   'savedTabs.favorite.toggle': 'お気に入り: {{name}}',
   'savedTabs.favorite.protection':

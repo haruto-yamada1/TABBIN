@@ -3,6 +3,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as ConversationHistoryModule from '@/features/ai-chat/lib/conversation-history'
+
 const mocked = vi.hoisted(() => ({
   loadConversationHistory: vi.fn(),
   saveConversationHistory: vi.fn(),
@@ -21,7 +23,10 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
   }),
 }))
 
-vi.mock('@/features/ai-chat/lib/conversation-history', () => {
+vi.mock('@/features/ai-chat/lib/conversation-history', async () => {
+  const actual = await vi.importActual<typeof ConversationHistoryModule>(
+    '@/features/ai-chat/lib/conversation-history',
+  )
   const buildConversationTitle = (messages: { content: string }[]) => {
     const content = messages[0]?.content
     if (!content) {
@@ -30,6 +35,7 @@ vi.mock('@/features/ai-chat/lib/conversation-history', () => {
     return content
   }
   return {
+    ...actual,
     buildConversationTitle,
     createConversationRecord: ({
       id = 'new-conversation',

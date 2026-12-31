@@ -8,6 +8,7 @@ import { DomainCardActions } from './domain-card/DomainCardActions'
 import { DomainCardContent } from './domain-card/DomainCardContent'
 import {
   DomainCardCollapseControl,
+  DomainCardFavoriteControl,
   DomainCardReorderControl,
   DomainCardSortControl,
 } from './domain-card/DomainCardControls'
@@ -80,6 +81,7 @@ const SortableDomainCardComponent = ({
         <DomainCardCollapseControl />
         <DomainCardSortControl />
         <DomainCardTitle />
+        <DomainCardFavoriteControl />
         <DomainCardReorderControl />
         <DomainCardActions />
       </DomainCardHeader>

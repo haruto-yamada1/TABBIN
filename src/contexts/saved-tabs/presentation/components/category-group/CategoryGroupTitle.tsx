@@ -40,6 +40,7 @@ export const CategoryGroupTitle = () => {
       badges={badges}
       sortableAttributes={sortable.attributes}
       sortableListeners={sortable.listeners}
+      className='@max-[26rem]:order-first @max-[26rem]:basis-full'
     />
   )
 }

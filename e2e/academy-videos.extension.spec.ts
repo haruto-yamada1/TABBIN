@@ -32,7 +32,7 @@ const chapters = [
     id: 'domain-mode',
     seconds: 30,
     en: 'Explore Domain mode',
-    ja: 'Domainモードを見る',
+    ja: 'ドメインモードを見る',
   },
   {
     id: 'parent-categories',

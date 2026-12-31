@@ -413,7 +413,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.openAfter')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.openAfterDescription')}
           </p>
 
@@ -432,7 +432,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.focusExistingOpenTab')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.focusExistingOpenTabDescription')}
           </p>
 
@@ -451,7 +451,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.externalDrop')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.externalDropDescription')}
           </p>
 
@@ -470,7 +470,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.protectFavorites')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.protectFavoritesDescription')}
           </p>
 
@@ -489,7 +489,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.excludePinned')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.excludePinnedDescription')}
           </p>
 
@@ -508,7 +508,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.background')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.saveInBackgroundDescription')}
           </p>
 
@@ -527,7 +527,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.allWindows')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.allWindowsDescription')}
           </p>
 
@@ -546,7 +546,7 @@ const useOptionsRouteView = () => {
               {t('options.showOpenTabs')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.showOpenTabsDescription')}
           </p>
 
@@ -565,11 +565,11 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.savedTime')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.savedTimeDescription')}
           </p>
 
-          <div className='mt-4 ml-7 flex items-center gap-x-2'>
+          <div className='mt-4 ml-6 flex items-center gap-x-2'>
             <Checkbox
               id='show-relative-saved-time'
               checked={settings.showRelativeSavedTime}
@@ -601,7 +601,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.confirmDeleteEach')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.confirmDeleteEachDescription')}
           </p>
 
@@ -620,7 +620,7 @@ const useOptionsRouteView = () => {
               {t('options.autoDelete.confirmDeleteAll')}
             </Label>
           </div>
-          <p className='mt-1 ml-7 text-sm text-muted-foreground'>
+          <p className='mt-1 ml-6 text-sm text-muted-foreground'>
             {t('options.autoDelete.confirmDeleteAllDescription')}
           </p>
 
@@ -746,28 +746,27 @@ const useOptionsRouteView = () => {
           sectionId={OPTIONS_SECTION_IDS.colors}
         />
 
-        <div className='mt-4'>
+        <div className='mt-4 flex flex-wrap gap-2'>
           <Button
             type='button'
+            variant='outline'
             onClick={handleClickContact}
-            className='w-full cursor-pointer'
+            className='cursor-pointer'
           >
             {t('options.contact')}
           </Button>
-        </div>
-        <p className='mt-2 text-sm text-muted-foreground'>
-          {t('options.contactDescription')}
-        </p>
-
-        <div className='mt-8 mb-10 text-center'>
           <Button
             type='button'
-            className='w-full cursor-pointer'
+            variant='outline'
+            className='cursor-pointer'
             onClick={handleClickReleaseNotes}
           >
             {t('options.releaseNotes')}
           </Button>
         </div>
+        <p className='mt-2 mb-10 text-sm text-muted-foreground'>
+          {t('options.contactDescription')}
+        </p>
       </div>
     </div>
   )

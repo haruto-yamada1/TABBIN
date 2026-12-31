@@ -31,6 +31,9 @@ vi.mock('./domain-card/DomainCardControls', () => ({
     <div data-testid='domain-card-collapse-button' />
   ),
   DomainCardSortControl: () => <div data-testid='domain-card-sort-button' />,
+  DomainCardFavoriteControl: () => (
+    <div data-testid='domain-card-favorite-button' />
+  ),
   DomainCardReorderControl: () => (
     <div data-testid='domain-card-reorder-controls' />
   ),
@@ -135,7 +138,14 @@ describe('SortableDomainCard', () => {
     expect(screen.getByTestId('domain-card-header')).toBeTruthy()
     expect(screen.getByTestId('domain-card-collapse-button')).toBeTruthy()
     expect(screen.getByTestId('domain-card-sort-button')).toBeTruthy()
-    expect(screen.getByTestId('domain-card-title')).toBeTruthy()
+    const title = screen.getByTestId('domain-card-title')
+    const favorite = screen.getByTestId('domain-card-favorite-button')
+    expect(title).toBeTruthy()
+    expect(favorite).toBeTruthy()
+    expect(
+      title.compareDocumentPosition(favorite) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
     expect(screen.getByTestId('domain-card-reorder-controls')).toBeTruthy()
     expect(screen.getByTestId('domain-card-actions')).toBeTruthy()
     expect(screen.getByTestId('domain-card-content')).toBeTruthy()
