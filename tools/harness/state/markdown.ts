@@ -49,7 +49,6 @@ function stateSummaryLines(snapshot: HarnessSnapshot) {
     stateSummaryLine('Evaluator', snapshot.evaluator),
     stateSummaryLine('Decision', snapshot.decision),
     stateSummaryLine('Scorecard', snapshot.scorecard),
-    stateSummaryLine('Learning', snapshot.learning),
   ]
 }
 
@@ -61,7 +60,6 @@ function stateSummaryLine(label: string, state: HarnessStateFile | null) {
   return `- ${label}: \`${state.status ?? 'unknown'}\` - ${state.summary ?? 'summary なし'}`
 }
 
-// eslint-disable-next-line eslint/complexity
 function verificationLines(snapshot: HarnessSnapshot) {
   const records = [
     ...(snapshot.orchestrator?.verification ?? []),
@@ -70,7 +68,6 @@ function verificationLines(snapshot: HarnessSnapshot) {
     ...(snapshot.evaluator?.verification ?? []),
     ...(snapshot.decision?.verification ?? []),
     ...(snapshot.scorecard?.verification ?? []),
-    ...(snapshot.learning?.verification ?? []),
   ]
 
   if (records.length === 0) {
@@ -110,8 +107,6 @@ function nextActionLines(snapshot: HarnessSnapshot) {
       `Decision: ${snapshot.decision.next_action}`,
     snapshot.scorecard?.next_action &&
       `Scorecard: ${snapshot.scorecard.next_action}`,
-    snapshot.learning?.next_action &&
-      `Learning: ${snapshot.learning.next_action}`,
   ].filter((line): line is string => Boolean(line))
 
   return listLines(actions, '次アクションなし。')
@@ -213,39 +208,6 @@ export function buildHarnessAudit(
   return `${lines.join('\n')}\n`
 }
 
-export function buildHarnessRepoStatus(options: HarnessRunOptions): string {
-  const snapshot = loadHarnessSnapshot(options)
-  const validation = validateHarnessRun(options)
-  const categories = buildSurfaceAuditCategories(options.projectRoot)
-  const securityFindings = collectSecurityFindings(options.projectRoot)
-  const score = summarizeScore(categories)
-  const readiness =
-    score.overallScore === score.maxScore && securityFindings.length === 0
-      ? 'ready'
-      : 'needs_attention'
-  const schemaStatus = snapshot
-    ? schemaStatusForOptionalRun(validation)
-    : 'not_applicable'
-  const lines = [
-    '# ハーネス Repo Status',
-    '',
-    `- ACTIVE run: ${snapshot ? `\`${snapshot.runId}\`` : 'なし'}`,
-    `- readiness: ${readiness}`,
-    `- overall_score: ${score.overallScore}/${score.maxScore}`,
-    `- schema: ${schemaStatus}`,
-    `- security_findings: ${securityFindings.length}`,
-    '',
-    '## 次アクション',
-    ...listLines(
-      topActionLines(categories, securityFindings),
-      '追加アクションなし。',
-    ),
-    '',
-  ]
-
-  return `${lines.join('\n')}\n`
-}
-
 export function buildHarnessSurfaceAudit(options: HarnessRunOptions): string {
   const categories = buildSurfaceAuditCategories(options.projectRoot)
   const sourceFindings = collectSourceOfTruthFindings(options.projectRoot)
@@ -330,26 +292,6 @@ export function buildHarnessSecurityAudit(options: HarnessRunOptions): string {
   ]
 
   return `${lines.join('\n')}\n`
-}
-
-export function buildHarnessProfile(_options: HarnessRunOptions): string {
-  return [
-    '# ハーネス profile',
-    '',
-    '- harness-planner: 要件分解、検証設計、担当分割を扱う。',
-    '- harness-generator: 実装と checkpoint 証跡を扱う。',
-    '- harness-evaluator: fresh-context 評価を扱う。hook から Evaluator は起動しません。',
-    '- harness-optimizer: 評価結果と governance event から学習候補を抽出する。',
-    '',
-    '## commands',
-    '- harness:start: run を作成する。',
-    '- harness:plan: planner.json と orchestrator.json の plan を更新する。',
-    '- harness:checkpoint: generator.json に検証証跡を追記する。',
-    '- harness:evaluate: evaluator.json を fresh-context 起動待ちにする。',
-    '- harness:surface-audit: deterministic scorecard と APM 同期を確認する。',
-    '- harness:learn: learning.json に学習候補を抽出する。',
-    '',
-  ].join('\n')
 }
 
 export function writeHarnessStatusSnapshot(

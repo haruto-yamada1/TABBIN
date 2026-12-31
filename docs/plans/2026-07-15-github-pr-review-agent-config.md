@@ -1,7 +1,5 @@
 # GitHub PR Review Agent Configuration Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Add a source-agnostic `github-pr-review` workflow, a validated review-learning loop, and a safe idempotent APM synchronization command, then publish an Open PR to `develop`.
 
 **Architecture:** Keep `.apm` as the only authored agent-configuration source. Put GitHub review orchestration in a dedicated skill that reuses `receiving-code-review`, keep reusable decisions in a searchable docs index, and run APM install/compile through a repository script that copies the APM project into a scratch directory and verifies two complete deployments before touching generated surfaces.

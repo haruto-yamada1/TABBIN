@@ -13,7 +13,7 @@ Generator は次の情報を提供しているはずです。
 - `generator.json` の checkpoint と検証証跡。
 - `scorecard.json` または `bun run harness:surface-audit` の score 付き
   deterministic scorecard。
-- 必要に応じた `bun run harness:security-audit` と `bun run harness:repo-status` の結果。
+- 必要に応じた `bun run harness:security-audit` の結果。
 - 実装 diff。
 - Generator による検証証跡。
 
@@ -30,8 +30,7 @@ Generator の作業を次の観点でレビューしてください。
 - Orchestrator が分解した plan、agents、next_action が実際の成果物と対応しているか。
 - Planner が分解した plan と Generator の checkpoint が対応しているか。
 - `bun run harness:status`、`bun run harness:validate`、
-  `bun run harness:surface-audit`、`bun run harness:security-audit`、
-  `bun run harness:repo-status` の結果。
+  `bun run harness:surface-audit`、`bun run harness:security-audit` の結果。
 - 検証証跡。コード変更がある場合は特に `bun run quality:check` と
   `bun run test:coverage`。
 

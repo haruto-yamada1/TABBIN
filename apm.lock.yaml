@@ -20,58 +20,17 @@ mcp_configs:
     registry: false
     command: npx
 local_deployed_files:
-  - .agents/skills/agent-automation-recommender
-  - .agents/skills/agent-introspection-debugging
-  - .agents/skills/animation-best-practices
-  - .agents/skills/babysit
-  - .agents/skills/brainstorming
-  - .agents/skills/cavecrew
-  - .agents/skills/caveman
-  - .agents/skills/caveman-commit
-  - .agents/skills/caveman-compress
-  - .agents/skills/caveman-review
-  - .agents/skills/caveman-stats
   - .agents/skills/check
   - .agents/skills/commit-push-pr
-  - .agents/skills/context-mode
-  - .agents/skills/create-hook
-  - .agents/skills/create-rule
-  - .agents/skills/create-skill
-  - .agents/skills/create-subagent
-  - .agents/skills/dispatching-parallel-agents
   - .agents/skills/e2e-testing
-  - .agents/skills/executing-plans
-  - .agents/skills/find-skills
-  - .agents/skills/finishing-a-development-branch
-  - .agents/skills/github-issue-implementation
   - .agents/skills/github-pr-review
-  - .agents/skills/grill-with-docs
-  - .agents/skills/harness-evaluator
-  - .agents/skills/harness-generator
-  - .agents/skills/harness-optimizer
   - .agents/skills/harness-orchestrate
-  - .agents/skills/harness-planner
-  - .agents/skills/migrate-to-skills
   - .agents/skills/react-doctor
-  - .agents/skills/receiving-code-review
-  - .agents/skills/requesting-code-review
-  - .agents/skills/rtk
   - .agents/skills/security-review
-  - .agents/skills/shell
-  - .agents/skills/split-to-prs
-  - .agents/skills/statusline
-  - .agents/skills/subagent-driven-development
   - .agents/skills/systematic-debugging
   - .agents/skills/tabbin-task
   - .agents/skills/tabbin-unslop
-  - .agents/skills/test-driven-development
   - .agents/skills/test-selection
-  - .agents/skills/using-git-worktrees
-  - .agents/skills/vercel-composition-patterns
-  - .agents/skills/vercel-react-best-practices
-  - .agents/skills/verification-before-completion
-  - .agents/skills/web-design-guidelines
-  - .agents/skills/writing-plans
   - .claude/commands/agent-automation-recommendations.md
   - .claude/commands/code-style.md
   - .claude/commands/comment-rule.md
@@ -90,58 +49,17 @@ local_deployed_files:
   - .claude/rules/03-github-pr-review.md
   - .claude/rules/harness.md
   - .claude/rules/repository-guidelines.md
-  - .claude/skills/agent-automation-recommender
-  - .claude/skills/agent-introspection-debugging
-  - .claude/skills/animation-best-practices
-  - .claude/skills/babysit
-  - .claude/skills/brainstorming
-  - .claude/skills/cavecrew
-  - .claude/skills/caveman
-  - .claude/skills/caveman-commit
-  - .claude/skills/caveman-compress
-  - .claude/skills/caveman-review
-  - .claude/skills/caveman-stats
   - .claude/skills/check
   - .claude/skills/commit-push-pr
-  - .claude/skills/context-mode
-  - .claude/skills/create-hook
-  - .claude/skills/create-rule
-  - .claude/skills/create-skill
-  - .claude/skills/create-subagent
-  - .claude/skills/dispatching-parallel-agents
   - .claude/skills/e2e-testing
-  - .claude/skills/executing-plans
-  - .claude/skills/find-skills
-  - .claude/skills/finishing-a-development-branch
-  - .claude/skills/github-issue-implementation
   - .claude/skills/github-pr-review
-  - .claude/skills/grill-with-docs
-  - .claude/skills/harness-evaluator
-  - .claude/skills/harness-generator
-  - .claude/skills/harness-optimizer
   - .claude/skills/harness-orchestrate
-  - .claude/skills/harness-planner
-  - .claude/skills/migrate-to-skills
   - .claude/skills/react-doctor
-  - .claude/skills/receiving-code-review
-  - .claude/skills/requesting-code-review
-  - .claude/skills/rtk
   - .claude/skills/security-review
-  - .claude/skills/shell
-  - .claude/skills/split-to-prs
-  - .claude/skills/statusline
-  - .claude/skills/subagent-driven-development
   - .claude/skills/systematic-debugging
   - .claude/skills/tabbin-task
   - .claude/skills/tabbin-unslop
-  - .claude/skills/test-driven-development
   - .claude/skills/test-selection
-  - .claude/skills/using-git-worktrees
-  - .claude/skills/vercel-composition-patterns
-  - .claude/skills/vercel-react-best-practices
-  - .claude/skills/verification-before-completion
-  - .claude/skills/web-design-guidelines
-  - .claude/skills/writing-plans
   - .codex/hooks/TABBIN/scripts/format-check-on-edit.sh
   - .codex/hooks/TABBIN/scripts/harness-config-protection.sh
   - .codex/hooks/TABBIN/scripts/harness-first-edit-gate.sh
@@ -208,11 +126,11 @@ local_deployed_files:
   - .opencode/commands/harness-evaluator.md
   - .opencode/commands/harness-orchestrate.md
 local_deployed_file_hashes:
-  .claude/commands/agent-automation-recommendations.md: sha256:f6a4ff4422ee67a743a174f2eba7fd3d9f5571bc0b800344fb85e15e6e64f033
+  .claude/commands/agent-automation-recommendations.md: sha256:6e13687abb1ecf8c056d59ab5f87a9700005958f0859fdcd8472623108c7fa73
   .claude/commands/code-style.md: sha256:92e72362699c129acd601ee5d1f68291e5bd6376b7026f84b54deedc68cca2a4
   .claude/commands/comment-rule.md: sha256:3b98a5328af95a4c48044587e834c15344c974c6e0fda468fd371fc62185aa15
-  .claude/commands/harness-evaluator.md: sha256:e424ad92a1f09aa3d3a437b48347e2e74313923b339f52378e21a6e6a709657d
-  .claude/commands/harness-orchestrate.md: sha256:3985e2e0d8987f85543631278411b8522e42cdedbe758a6b17b4a83a26385a43
+  .claude/commands/harness-evaluator.md: sha256:2b6d9c28f2eb454dbfb0c303c2a982a5ba295c5de935c5f7de46bd0a20dc41ec
+  .claude/commands/harness-orchestrate.md: sha256:f6ca130524928f9df19bc93d359346a750a48bdbaca1d2b7902f326df71dd1cd
   .claude/hooks/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
   .claude/hooks/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87
   .claude/hooks/TABBIN/scripts/harness-first-edit-gate.sh: sha256:4803d8c6916a662eb5480519dbe1af0366db191ec3f61e89cabc7f52bf55f24a
@@ -235,11 +153,11 @@ local_deployed_file_hashes:
   .codex/hooks/TABBIN/scripts/rtk-usage-replace.sh: sha256:34bdb524f350984291ad01d76562a1366e85dd52353a86f61c94b29fc1df30fd
   .codex/hooks/TABBIN/scripts/stop-verify.sh: sha256:efab965b5b1ee76eeedab8b647cf65721909903db4607db2f4b3f56cd2901522
   .codex/hooks/TABBIN/scripts/track-edit.sh: sha256:28434ed9f80d0ab53032cac5d98644dd5c624db4420a8d8d71454665ed4008b0
-  .cursor/commands/agent-automation-recommendations.md: sha256:f6a4ff4422ee67a743a174f2eba7fd3d9f5571bc0b800344fb85e15e6e64f033
+  .cursor/commands/agent-automation-recommendations.md: sha256:6e13687abb1ecf8c056d59ab5f87a9700005958f0859fdcd8472623108c7fa73
   .cursor/commands/code-style.md: sha256:92e72362699c129acd601ee5d1f68291e5bd6376b7026f84b54deedc68cca2a4
   .cursor/commands/comment-rule.md: sha256:3b98a5328af95a4c48044587e834c15344c974c6e0fda468fd371fc62185aa15
-  .cursor/commands/harness-evaluator.md: sha256:e424ad92a1f09aa3d3a437b48347e2e74313923b339f52378e21a6e6a709657d
-  .cursor/commands/harness-orchestrate.md: sha256:3985e2e0d8987f85543631278411b8522e42cdedbe758a6b17b4a83a26385a43
+  .cursor/commands/harness-evaluator.md: sha256:2b6d9c28f2eb454dbfb0c303c2a982a5ba295c5de935c5f7de46bd0a20dc41ec
+  .cursor/commands/harness-orchestrate.md: sha256:f6ca130524928f9df19bc93d359346a750a48bdbaca1d2b7902f326df71dd1cd
   .cursor/hooks/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
   .cursor/hooks/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87
   .cursor/hooks/TABBIN/scripts/harness-first-edit-gate.sh: sha256:4803d8c6916a662eb5480519dbe1af0366db191ec3f61e89cabc7f52bf55f24a
@@ -253,11 +171,11 @@ local_deployed_file_hashes:
   .cursor/rules/03-github-pr-review.mdc: sha256:67290be36d26e56aae0e41ea6cac58473157ecb64fc1a12bec2d753f46c53a66
   .cursor/rules/harness.mdc: sha256:1dbc61591c6a45fd95885504c09383ba2b0c81b7164846fb2b24e4901472d6f2
   .cursor/rules/repository-guidelines.mdc: sha256:7a283c297ba5d06dd7f100ae852fd06d6613cbb6222600b45973b8a4651338f3
-  .gemini/commands/agent-automation-recommendations.toml: sha256:ce578d722cab82c16a65ed4a38696e8570a9205b38e99a84a8fbfc362375876a
+  .gemini/commands/agent-automation-recommendations.toml: sha256:58d1a2e07a52cd4e58dff660596521d6d78145b61915e285b3c425963308baf6
   .gemini/commands/code-style.toml: sha256:997fa8f57d7d440eff082e262255697e8d7cf9613e4b4a23852f3665877dbb16
   .gemini/commands/comment-rule.toml: sha256:4a448d0c0d7234702958fd7a5dca43882a81a256a70b69021ae5306648480dcc
-  .gemini/commands/harness-evaluator.toml: sha256:b0748224d373ddf2777ee6969db265ec708e0f670039d886267a9b03121585df
-  .gemini/commands/harness-orchestrate.toml: sha256:f33efb000d26bb166cf76fb52c0baf1f5de8dde4c99defcfabd0c70a9507f7b2
+  .gemini/commands/harness-evaluator.toml: sha256:2920351779aaaf4cb8752751599cfd07f743270f9dc043182a7558698b40e601
+  .gemini/commands/harness-orchestrate.toml: sha256:a1d517dc879dc8fc942fd4467d9deddaffed365b859959f17b638ece602c919a
   .gemini/hooks/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
   .gemini/hooks/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87
   .gemini/hooks/TABBIN/scripts/harness-first-edit-gate.sh: sha256:4803d8c6916a662eb5480519dbe1af0366db191ec3f61e89cabc7f52bf55f24a
@@ -281,13 +199,13 @@ local_deployed_file_hashes:
   .github/instructions/03-github-pr-review.instructions.md: sha256:8ea64638d69bc2e3d848f8e4de95dbf9de087edbd9a03d6e0d94898d152fda7e
   .github/instructions/harness.instructions.md: sha256:bb2295b0168767771ab6888cb99b2386c2355fece2c709bb6cbc457cd60dcd72
   .github/instructions/repository-guidelines.instructions.md: sha256:9d1bcc6aee80154227da8b6b2a65454a90d6fd96d4360f35cd89e54acaf14a26
-  .github/prompts/agent-automation-recommendations.prompt.md: sha256:4a5126ce538fa571ff76f84ca2e099a416ed4f00cde623fd498cbb62275f5d3c
+  .github/prompts/agent-automation-recommendations.prompt.md: sha256:06008b510d89ebad5cae7817c26afb9d2a3422995dbf0dad8492b89eb5228974
   .github/prompts/code-style.prompt.md: sha256:bc5e6b6d5618fc04434f748cc0d121a5baaed2ff0b95992f0aa2301caf4ca0b9
   .github/prompts/comment-rule.prompt.md: sha256:891b46ab9aae6f4188397fad4b22425b55e928f0bcacb64007b4378912760f12
-  .github/prompts/harness-evaluator.prompt.md: sha256:51e53a1c1299a5e2f9a4311d989e425950170bd1c6180a9f71759000adaaa7a9
-  .github/prompts/harness-orchestrate.prompt.md: sha256:f1d63c878da0c6dd2593eee1cbf144438e6ccad6cf248ea24dfc8dd4f71b2ee6
-  .opencode/commands/agent-automation-recommendations.md: sha256:f6a4ff4422ee67a743a174f2eba7fd3d9f5571bc0b800344fb85e15e6e64f033
+  .github/prompts/harness-evaluator.prompt.md: sha256:653536bc7c69ae9d5433202b3edbb407d949e7e93438462383f73c67fa1457f5
+  .github/prompts/harness-orchestrate.prompt.md: sha256:dbcb4a501ce3bb608c0b1255d64c520cc0f4a394dd39df834d12c6ca8a299e0b
+  .opencode/commands/agent-automation-recommendations.md: sha256:6e13687abb1ecf8c056d59ab5f87a9700005958f0859fdcd8472623108c7fa73
   .opencode/commands/code-style.md: sha256:92e72362699c129acd601ee5d1f68291e5bd6376b7026f84b54deedc68cca2a4
   .opencode/commands/comment-rule.md: sha256:3b98a5328af95a4c48044587e834c15344c974c6e0fda468fd371fc62185aa15
-  .opencode/commands/harness-evaluator.md: sha256:e424ad92a1f09aa3d3a437b48347e2e74313923b339f52378e21a6e6a709657d
-  .opencode/commands/harness-orchestrate.md: sha256:3985e2e0d8987f85543631278411b8522e42cdedbe758a6b17b4a83a26385a43
+  .opencode/commands/harness-evaluator.md: sha256:2b6d9c28f2eb454dbfb0c303c2a982a5ba295c5de935c5f7de46bd0a20dc41ec
+  .opencode/commands/harness-orchestrate.md: sha256:f6ca130524928f9df19bc93d359346a750a48bdbaca1d2b7902f326df71dd1cd

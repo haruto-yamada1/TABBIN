@@ -84,7 +84,7 @@ jobs:
           set -euo pipefail
           # path traversal 防止: 固定 allowlist のみ許可
           case "$SKILL" in
-            github-pr-review|github-issue-implementation|commit-push-pr|harness-orchestrate|check)
+            github-pr-review|commit-push-pr|harness-orchestrate|check)
               ;;
             *)
               echo "::error::Skill is not in the allowlist"

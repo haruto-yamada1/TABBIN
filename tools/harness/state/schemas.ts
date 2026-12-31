@@ -1,8 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
-
 import { deepEqual, isObject, joinPointer } from './io'
-import { schemaRoot, stateStatuses } from './types'
+import { stateStatuses } from './types'
 import type {
   HarnessFileName,
   HarnessValidationIssue,
@@ -80,18 +77,6 @@ const scorecardSchema: JsonSchema = {
     score: { type: 'number' },
     max_score: { type: 'number' },
     findings: { type: 'array', items: { type: 'string' } },
-  },
-}
-
-const learningSchema: JsonSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['source', 'summary', 'status'],
-  properties: {
-    source: { type: 'string' },
-    summary: { type: 'string' },
-    status: { type: 'string' },
-    target: { type: 'string' },
   },
 }
 
@@ -188,38 +173,6 @@ export const harnessSchemas: Record<HarnessFileName, JsonSchema> = {
       categories: { type: 'array', items: scorecardSchema },
     },
   },
-  'learning.json': {
-    type: 'object',
-    additionalProperties: false,
-    required: [
-      'status',
-      'summary',
-      'updated_at',
-      'next_action',
-      'candidates',
-      'verification',
-    ],
-    properties: {
-      ...baseStateProperties,
-      candidates: { type: 'array', items: learningSchema },
-    },
-  },
-}
-
-export function writeHarnessSchemaFiles(projectRoot: string) {
-  const outputRoot = path.join(projectRoot, schemaRoot)
-  mkdirSync(outputRoot, { recursive: true })
-
-  for (const [fileName, schema] of Object.entries(harnessSchemas)) {
-    const schemaPath = path.join(
-      outputRoot,
-      fileName.replace('.json', '.schema.json'),
-    )
-    writeFileSync(
-      schemaPath,
-      `${JSON.stringify({ $schema: 'https://json-schema.org/draft/2020-12/schema', ...schema }, null, 2)}\n`,
-    )
-  }
 }
 
 // eslint-disable-next-line eslint/complexity

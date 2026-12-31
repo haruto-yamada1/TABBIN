@@ -1,8 +1,5 @@
 # Issue #727 PersistenceBootstrap Implementation Plan
 
-> **For Codex:** REQUIRED SUB-SKILL: Use test-driven-development and execute each
-> behavior RED, GREEN, then refactor.
-
 **Goal:** Guarantee migration readiness and fail-closed persistence routing at
 repository and persistence-facade boundaries across extension contexts.
 

@@ -7,10 +7,6 @@ import {
   readTextIfExists,
   writeJsonFile,
 } from './io'
-import {
-  learningTargetForFinding,
-  readGovernanceLearningCandidates,
-} from './learning'
 import { harnessSchemas, validateJsonSchema } from './schemas'
 import { surfaceAuditCategoryNames } from './scorecard'
 import { harnessRoot, RUN_ID_SUFFIX_LENGTH, runRoot } from './types'
@@ -18,7 +14,6 @@ import type {
   HarnessCheckpointOptions,
   HarnessEvaluateOptions,
   HarnessFileResult,
-  HarnessGovernanceEvent,
   HarnessPlanOptions,
   HarnessRunOptions,
   HarnessSnapshot,
@@ -26,7 +21,6 @@ import type {
   HarnessValidationResult,
   InitializeHarnessRunOptions,
   InitializeHarnessRunResult,
-  LearningRecord,
 } from './types'
 
 function requireHarnessRun(options: HarnessRunOptions) {
@@ -98,9 +92,6 @@ function loadHarnessSnapshot(
     scorecard: readStateIfExists(
       path.join(resolved.runDirectory, 'scorecard.json'),
     ),
-    learning: readStateIfExists(
-      path.join(resolved.runDirectory, 'learning.json'),
-    ),
   }
 }
 
@@ -143,19 +134,19 @@ export function initializeHarnessRun(
     plan: [],
     agents: [
       {
-        name: 'harness-planner',
+        name: 'planner',
         role: 'Planner',
         responsibility: '要件、制約、検証方針を作業単位へ分解する。',
         status: 'pending',
       },
       {
-        name: 'harness-generator',
+        name: 'generator',
         role: 'Generator',
         responsibility: '計画に沿って実装し、検証証跡を残す。',
         status: 'pending',
       },
       {
-        name: 'harness-evaluator',
+        name: 'evaluator',
         role: 'Evaluator',
         responsibility:
           'fresh-context で成果物、証跡、source-of-truth を評価する。',
@@ -191,15 +182,6 @@ export function initializeHarnessRun(
       evidence: '未実行',
       notes: 'surface-audit で更新する。',
     })),
-    verification: [],
-  })
-  writeJsonFile(path.join(runDirectory, 'learning.json'), {
-    status: 'pending',
-    summary: '学習候補は未抽出。',
-    updated_at: updatedAt,
-    next_action:
-      '`bun run harness:learn` で Evaluator / governance から候補を抽出する。',
-    candidates: [],
     verification: [],
   })
 
@@ -293,7 +275,7 @@ export function planHarnessRun(options: HarnessPlanOptions): HarnessFileResult {
   const plan = tasks.map((title, index) => ({
     id: `plan-${String(index + 1).padStart(2, '0')}`,
     title,
-    owner: index === 0 ? 'harness-generator' : 'harness-orchestrator',
+    owner: index === 0 ? 'generator' : 'orchestrator',
     files: [],
     status: 'pending',
   }))
@@ -392,71 +374,6 @@ export function evaluateHarnessRun(
   })
 
   return { path: evaluatorPath }
-}
-
-export function learnFromHarnessRun(
-  options: HarnessRunOptions,
-): HarnessFileResult {
-  const resolved = requireHarnessRun(options)
-  const snapshot = loadHarnessSnapshot(options)
-  const candidates: LearningRecord[] = [
-    ...(snapshot?.evaluator?.findings ?? []).map((finding) => ({
-      source: 'evaluator.json',
-      summary: finding.summary ?? 'Evaluator finding summary なし',
-      status: 'candidate',
-      target: learningTargetForFinding(finding),
-    })),
-    ...readGovernanceLearningCandidates(resolved.runDirectory),
-  ]
-  const learningPath = path.join(resolved.runDirectory, 'learning.json')
-
-  writeJsonFile(learningPath, {
-    status: 'done',
-    summary:
-      candidates.length > 0 ? '学習候補を抽出した。' : '学習候補はありません。',
-    updated_at: new Date().toISOString(),
-    next_action:
-      '必要な候補だけ follow-up issue または `.apm/instructions` に手動反映する。',
-    candidates:
-      candidates.length > 0
-        ? candidates
-        : [
-            {
-              source: 'learn',
-              summary: '学習候補なし',
-              status: 'recorded',
-              target: 'follow-up issue または .apm/instructions',
-            },
-          ],
-    verification: [],
-  })
-
-  return { path: learningPath }
-}
-
-export function recordHarnessGovernanceEvent(options: {
-  event: HarnessGovernanceEvent
-  projectRoot: string
-  runId?: string
-}): HarnessFileResult {
-  const resolved = resolveHarnessRun({
-    projectRoot: options.projectRoot,
-    ...(options.runId !== undefined ? { runId: options.runId } : {}),
-  })
-  const eventDirectory =
-    resolved?.runDirectory ?? path.join(options.projectRoot, harnessRoot)
-  const outputPath = path.join(eventDirectory, 'governance.jsonl')
-  const payload = {
-    ...options.event,
-    updated_at: new Date().toISOString(),
-  }
-
-  mkdirSync(eventDirectory, { recursive: true })
-  writeFileSync(outputPath, `${JSON.stringify(payload)}\n`, {
-    flag: 'a',
-  })
-
-  return { path: outputPath }
 }
 
 export {

@@ -37,6 +37,29 @@ const launch = async (profileDir: string, addonDir: string) =>
     ],
   })
 
+/**
+ * Chromium restores pinned tabs before --load-extension registers the extension.
+ * A restored extension URL can then stay on an uncommitted empty document, and
+ * launchPersistentContext waits for that page until it times out. Unpin the tabs
+ * so the next launch restores none; the extension opens its own startup page.
+ */
+const closeBeforeRelaunch = async (
+  context: BrowserContext,
+  worker: Worker,
+): Promise<void> => {
+  await worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({ pinned: true })
+    await Promise.all(
+      tabs.map(async ({ id }) =>
+        id === undefined
+          ? undefined
+          : chrome.tabs.update(id, { pinned: false }),
+      ),
+    )
+  })
+  await context.close()
+}
+
 const reopenSavedTabsPage = async (
   context: BrowserContext,
   worker: Worker,
@@ -60,8 +83,8 @@ const reopenSavedTabsPage = async (
     .toBeDefined()
   assert.notEqual(pinnedId, undefined)
 
-  // Startup can close a second Saved Tabs page. Reuse the restored pinned
-  // tab, including when Chrome restored it before the extension was loaded.
+  // Startup can close a second Saved Tabs page. Reuse the pinned tab that the
+  // extension opened at startup.
   const url = await worker.evaluate(async (tabId) => {
     const target = chrome.runtime.getURL('app.html#/saved-tabs?mode=domain')
     await chrome.tabs.update(tabId, { url: target })
@@ -370,7 +393,7 @@ try {
     },
   )
   const obsoleteStorageBefore = await readObsoleteStorage(worker)
-  await context.close()
+  await closeBeforeRelaunch(context, worker)
   context = undefined
 
   await rm(addonDir, { force: true, recursive: true })
@@ -455,7 +478,7 @@ try {
     exported.data.userSettings.aiSystemPrompts,
     userSettingsSeed.aiSystemPrompts,
   )
-  await context.close()
+  await closeBeforeRelaunch(context, worker)
   context = undefined
 
   context = await launch(profileDir, addonDir)

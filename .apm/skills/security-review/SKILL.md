@@ -1,50 +1,34 @@
 ---
 name: security-review
-description: TABBIN のブラウザ拡張 security、permission、storage handling、user-provided content、dependency change、release-sensitive code をレビューするときに使います。
+description: TABBIN の差分を、権限、storage、利用者の入力、AI 入出力、通信、依存の安全面からレビューする。manifest、import、markdown 表示、background message、依存に触れるときに使う。一般のコードレビューや PR の指摘対応には使わない。
 ---
 
-# Security Review
+# 安全面のレビュー
 
-変更が user data、extension permission、rendered content、network access、
-storage、background action、import、release packaging に影響し得る場合に
-この skill を使います。
+レビューの依頼では書き込まない。データ移行・拡張権限・AI 入力の信頼境界の実装は、
+`$tabbin-task` の「危険作業」に従い、計画の承認を先に得る。
 
-## レビュー範囲
+## 手順
 
-TABBIN の browser extension threat model に照らして変更を確認します。
+1. 差分が触る入口を特定する: 画面の入力、background message、storage、読み込んだファイル、AI の出力、browser API、依存。
+2. 入口から、表示・保存・通信・タブ操作に至るまで値を追う。どこで検証しているかを確かめる。
+3. 新しい権限や保存項目は、なくても実現できないかを先に確かめる。
+4. 防げていない経路には、検証、無害化、権限、保存の挙動を確かめるテストを提案する。
 
-- `manifest` と host permission が最小限で、理由を説明できる。
-- `chrome.storage` / `browser.storage` に secret、不要な personal data、
-  retention behavior の無い無制限 data を保存していない。
-- user-provided title、URL、AI output、markdown、imported JSON を unsafe HTML path
-  経由で render していない。
-- background action が tabs、windows、storage、notification state を変更する前に
-  input を validate している。
-- URL handling が scheme と origin boundary を保ち、trusted page context を
-  仮定していない。
-- log と error が token、prompt content、private URL、imported tab data を
-  漏らしていない。
-- dependency と dynamic import が必要で、active に維持されており、既存の
-`bun run quality:check` / `bun run test:coverage` gate を弱めていない。
+## 確認すること
 
-## ワークフロー
+- `manifest` と host permission が最小で、理由を説明できる。
+- 題名、URL、AI の出力、markdown、読み込んだ JSON を、安全でない HTML として表示しない。
+- background がタブ、window、storage、通知を変える前に入力を検証する。検証が画面側だけにない。
+- 閉じる・移動・削除・復元の対象を、表示名だけで決めていない。
+- URL の scheme と origin の境界を保ち、開いているページを信頼しない。
+- 秘密値、不要な個人データ、期限のない無制限のデータを保存しない。URL 全体、prompt、import データの保存に理由がある。
+- ログとエラーに token、prompt、非公開の URL、読み込んだタブの内容を出さない。
+- browser API の失敗を握りつぶし、storage と画面がずれることがない。
+- 依存と動的 import が必要で、保守されている。追加は本人の確認を得ている。
+- 既存の wrapper（`src/lib/`）と型を通し、直接の API 呼び出しで検証を迂回しない。
 
-1. diff が触る security-sensitive surface を特定します。
-2. entry point から sink まで data を追跡します。対象は UI input、storage、
-   background message、imported file、AI output、browser API です。
-3. 新しい capability を提案する前に permission と storage の最小化を確認します。
-4. ad hoc な browser API call より、`src/lib/` の既存 wrapper と typed data
-   structure を優先します。
-5. risk がまだ覆われていない場合は、validation、sanitization、permission、
-   storage behavior に focused test を追加または調整します。
-6. findings を最初に報告し、file path と具体的な exploit path / failure path を
-   示します。問題が無い場合は、残る risk と実行した check を述べます。
+## 報告
 
-## TABBIN 固有の Red Flag
-
-- 新しい `dangerouslySetInnerHTML` 使用、または markdown / AI output escaping の変更。
-- 新しい broad host permission、optional permission、background capability。
-- 明確な必要性が無い full URL、prompt、imported data の保存。
-- display text だけに基づく tab の close、move、delete、restore。
-- storage と UI が diverge し得る箇所で browser API failure を握りつぶすこと。
-- background code が直接 callable なまま、security check が UI code にしか無いこと。
+指摘を先に、重大なものから、ファイルの場所と具体的な悪用または失敗の経路を添えて示す。
+見た範囲だけで断定できないものは、未確認と書く。問題がなければ、実行した確認と残る危険を述べる。

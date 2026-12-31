@@ -67,15 +67,15 @@ describe('collectAgentContextFindings — strengthened agent context health', ()
     const projectRoot = createProject()
     writeSkill(
       projectRoot,
-      'create-skill',
-      'name: create-skill',
+      'github-pr-review',
+      'name: github-pr-review',
       '# skill\nmentions disable-model-invocation: true in prose only\n',
     )
 
     const findings = collectAgentContextFindings(projectRoot)
 
     expect(findings).toContain(
-      '.apm/skills/create-skill/SKILL.md: 副作用 Skill に disable-model-invocation: true がありません。',
+      '.apm/skills/github-pr-review/SKILL.md: 副作用 Skill に disable-model-invocation: true がありません。',
     )
   })
 

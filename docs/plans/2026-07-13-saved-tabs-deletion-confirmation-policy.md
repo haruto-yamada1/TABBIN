@@ -1,7 +1,5 @@
 # Saved Tabs Deletion Confirmation Policy Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Make Saved Tabs destructive-action defaults explicit and consistent, and remove hidden deletion behavior that cannot be fully undone.
 
 **Architecture:** Define the five action defaults in the Saved Tabs domain and compose them into both domain and storage defaults. Keep Custom-project mutations project-scoped while retaining Domain-mode global deletion as the owner of cross-project cleanup.
