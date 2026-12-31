@@ -2,8 +2,8 @@
   "mcpServers": {
     "playwright": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp"]
+      "command": "bun",
+      "args": ["x", "--package", "@playwright/mcp", "playwright-mcp"]
     },
     "context7": {
       "type": "http",

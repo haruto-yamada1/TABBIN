@@ -18,10 +18,12 @@ dependencies:
     - name: playwright
       registry: false
       transport: stdio
-      command: npx
+      command: bun
       args:
-        - -y
+        - x
+        - --package
         - '@playwright/mcp'
+        - playwright-mcp
     - name: context7
       registry: false
       transport: http
