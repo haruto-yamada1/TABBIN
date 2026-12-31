@@ -87,7 +87,7 @@ const CategoryHeaderMain = ({
   }, [])
 
   return (
-    <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1'>
+    <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:contents'>
       <CardCollapseControl
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
@@ -101,25 +101,29 @@ const CategoryHeaderMain = ({
         onPointerDown={handleSortPointerDown}
       />
 
-      <button
-        type='button'
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={t('savedTabs.category.dragHandleAria', undefined, {
-          name: category,
-        })}
-        className='shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing'
-      >
-        <GripVertical size={16} aria-hidden='true' />
-      </button>
-      <h3 className='m-0 min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-lg font-medium break-words'>
-        {category}
-      </h3>
-      <LabeledCountBadge
-        count={urlCount}
-        label={t('savedTabs.sortableCategory.tabCountLabel')}
-      />
+      <div className='flex min-w-0 flex-1 items-center gap-2 @max-[26rem]:order-first @max-[26rem]:basis-full'>
+        <button
+          type='button'
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={t('savedTabs.category.dragHandleAria', undefined, {
+            name: category,
+          })}
+          className='shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing'
+        >
+          <GripVertical size={16} aria-hidden='true' />
+        </button>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
+          <h3 className='m-0 min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-base font-semibold break-words'>
+            {category}
+          </h3>
+          <LabeledCountBadge
+            count={urlCount}
+            label={t('savedTabs.sortableCategory.tabCountLabel')}
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -145,6 +149,7 @@ type CategoryContentProps = {
 }
 
 const CategoryContent = (props: CategoryContentProps) => {
+  const { t } = useI18n()
   const projectUrlItemProps = {
     handleOpenUrl: props.onOpenUrl,
     handleDeleteUrl: props.onDeleteUrl,
@@ -168,7 +173,7 @@ const CategoryContent = (props: CategoryContentProps) => {
           strategy={verticalListSortingStrategy}
         >
           <ul
-            className={`gap-y-1 ${props.isOver ? 'rounded bg-primary/5' : ''}`}
+            className={`space-y-0.5 ${props.isOver ? 'rounded bg-primary/5' : ''}`}
             data-testid='category-url-list'
           >
             {props.urls.map((item) => (
@@ -189,7 +194,9 @@ const CategoryContent = (props: CategoryContentProps) => {
             props.isOver ? 'border-primary bg-primary/10' : ''
           }`}
           data-testid='empty-state'
-        />
+        >
+          {t('savedTabs.projectCategory.emptyDropHint')}
+        </div>
       )}
     </CardContent>
   )
@@ -285,7 +292,7 @@ const useCustomProjectCategoryView = ({
     }),
     [transform, transition],
   )
-  const cardClassName = `mb-2 overflow-x-hidden rounded-lg shadow-sm ${feedback.className} ${isSelfDragging ? 'opacity-50' : ''}`
+  const cardClassName = `overflow-clip rounded-lg shadow-sm ${feedback.className} ${isSelfDragging ? 'opacity-50' : ''}`
   const categoryDisplayName =
     category === '__uncategorized' ? t('savedTabs.uncategorized') : category
   const showManageActions = Boolean(
@@ -404,27 +411,29 @@ const useCustomProjectCategoryView = ({
           name: category,
         })}
       >
-        <CardHeader className='flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 py-2 sm:px-3'>
-          <CategoryHeaderMain
-            attributes={attributes}
-            listeners={listeners}
-            setActivatorNodeRef={setActivatorNodeRef}
-            category={category}
-            isCollapsed={isCollapsed}
-            isCollapseDisabled={isCollapseDisabled}
-            sortOrder={sortOrder}
-            urlCount={sortedCategoryUrls.length}
-            setIsCollapsed={setUserCollapsedState}
-            setUserCollapsedState={setUserCollapsedState}
-            setSortOrder={setSortOrder}
-          />
-          <CustomProjectCategoryHeaderActions
-            showManageActions={showManageActions}
-            showBulkActions={showBulkActions}
-            onOpenManageDialog={handleOpenManageDialog}
-            onOpenAllClick={handleOpenAllClick}
-            onDeleteAllClick={handleDeleteAllClick}
-          />
+        <CardHeader className='@container py-2'>
+          <div className='flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3'>
+            <CategoryHeaderMain
+              attributes={attributes}
+              listeners={listeners}
+              setActivatorNodeRef={setActivatorNodeRef}
+              category={category}
+              isCollapsed={isCollapsed}
+              isCollapseDisabled={isCollapseDisabled}
+              sortOrder={sortOrder}
+              urlCount={sortedCategoryUrls.length}
+              setIsCollapsed={setUserCollapsedState}
+              setUserCollapsedState={setUserCollapsedState}
+              setSortOrder={setSortOrder}
+            />
+            <CustomProjectCategoryHeaderActions
+              showManageActions={showManageActions}
+              showBulkActions={showBulkActions}
+              onOpenManageDialog={handleOpenManageDialog}
+              onOpenAllClick={handleOpenAllClick}
+              onDeleteAllClick={handleDeleteAllClick}
+            />
+          </div>
         </CardHeader>
 
         {!isCollapsed && (

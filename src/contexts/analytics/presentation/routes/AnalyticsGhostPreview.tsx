@@ -29,7 +29,7 @@ const AnalyticsGhostPreview = ({
       aria-label={t('analytics.ghost.title')}
       data-testid='analytics-ghost-preview'
     >
-      <Card className='mb-4 gap-3 rounded-3xl border-dashed p-4 shadow-none'>
+      <Card className='mb-4 flex flex-col gap-3 rounded-3xl border-dashed p-4 shadow-none'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <h2 className='text-lg font-semibold'>
             {t('analytics.ghost.title')}
@@ -54,7 +54,7 @@ const AnalyticsGhostPreview = ({
       >
         <AnalyticsHealthPanel health={health} onReview={noop} />
         <Card className='min-w-0 rounded-3xl border-dashed bg-background/70 p-4 shadow-none'>
-          <ChartRenderer charts={chartSpecs} />
+          <ChartRenderer charts={chartSpecs} isFramed={false} />
         </Card>
       </div>
     </section>

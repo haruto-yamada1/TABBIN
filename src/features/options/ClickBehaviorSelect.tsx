@@ -28,23 +28,21 @@ export const ClickBehaviorSelect: React.FC<ClickBehaviorSelectProps> = ({
       >
         {t('options.clickBehaviorLabel')}
       </Label>
-      <div className='gap-y-2'>
-        <Select value={value} onValueChange={onValueChange}>
-          <SelectTrigger
-            id='click-behavior'
-            className='w-full cursor-pointer bg-background'
-          >
-            <SelectValue placeholder={t('options.clickBehaviorPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            {clickBehaviorOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {t(option.labelKey)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger
+          id='click-behavior'
+          className='w-full cursor-pointer bg-background'
+        >
+          <SelectValue placeholder={t('options.clickBehaviorPlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {clickBehaviorOptions.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }

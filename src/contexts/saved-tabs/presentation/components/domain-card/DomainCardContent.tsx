@@ -74,7 +74,7 @@ const CategorySectionItem = ({
       handleOpenAllTabs={handleOpenAllTabs}
       handleDeleteAllTabs={handleDeleteAllTabs}
       settings={settings}
-      stickyTop='top-[calc(var(--saved-parent-height,0px)+var(--saved-domain-height,0px))]'
+      stickyTop='top-[calc(var(--saved-selection-height,0px)+var(--saved-parent-height,0px)+var(--saved-domain-height,0px)-5px)]'
       isReorderMode={isCategoryReorderMode}
       reorderTabGroupUrlsUseCase={reorderTabGroupUrlsUseCase}
     />
@@ -113,8 +113,8 @@ export const DomainCardContent = () => {
 
   if (!hasUrls) {
     return (
-      <CardContent className='gap-y-1'>
-        <div className='py-4 text-center text-zinc-400'>
+      <CardContent className='flex flex-col gap-2 pb-2'>
+        <div className='py-4 text-center text-muted-foreground'>
           {(group.urls?.length ?? 0) === 0
             ? t('savedTabs.domain.emptyNoTabs')
             : t('savedTabs.domain.emptyManageCategoriesHint')}
@@ -127,7 +127,7 @@ export const DomainCardContent = () => {
     const singleCategoryName =
       categoryReorder.allCategoryIds[0] ?? '__uncategorized'
     return (
-      <CardContent className='gap-y-1'>
+      <CardContent className='flex flex-col gap-2 pb-2'>
         <CategorySection
           categoryName={singleCategoryName}
           {...(manualUrls !== undefined ? { manualUrls } : {})}
@@ -145,7 +145,7 @@ export const DomainCardContent = () => {
   }
 
   return (
-    <CardContent className='gap-y-1'>
+    <CardContent className='flex flex-col gap-2 pb-2'>
       <DndContext
         accessibility={accessibility}
         sensors={sensors}

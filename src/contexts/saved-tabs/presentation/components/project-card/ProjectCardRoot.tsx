@@ -109,6 +109,9 @@ const ProjectCardManagementModal = ({
   />
 )
 
+const getProjectCardHeaderBorderClass = (isCollapsed: boolean): string =>
+  isCollapsed ? '' : 'border-b border-border'
+
 /**
  * ProjectCard の複合コンポーネントルート
  * Card + useSortable + useDroppable + useCustomProjectCard + DndContext を提供する
@@ -268,7 +271,7 @@ export const ProjectCardRoot = ({
   return (
     <ProjectCardContext value={contextValue}>
       <Card
-        className={`mb-4 w-full overflow-x-hidden rounded-lg shadow-sm ${
+        className={`mb-4 w-full overflow-clip rounded-lg shadow-sm ${
           isExternalItemOver
             ? 'border-2 border-primary bg-primary/5 shadow-md'
             : ''
@@ -278,7 +281,7 @@ export const ProjectCardRoot = ({
         style={style}
       >
         <CardHeader
-          className='@container sticky top-0 z-50 my-2 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 text-foreground sm:px-3'
+          className={`@container sticky top-[max(0px,calc(var(--saved-selection-height,0px)-2px))] z-50 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 py-2 text-foreground sm:px-3 ${getProjectCardHeaderBorderClass(isCollapsed)}`}
           ref={setProjectHeaderDroppableRef}
         >
           <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:contents'>
@@ -294,12 +297,6 @@ export const ProjectCardRoot = ({
               sortOrder={sortOrder}
               setSortOrder={setSortOrder}
             />
-            <CardFavoriteFilter
-              only={favoritesOnly}
-              setOnly={setFavoritesOnly}
-              name={displayName}
-              hasFavorites={urls.projectUrls.some((url) => url.isFavorite)}
-            />
             <CardGroupTitle
               title={displayName}
               badges={titleBadges}
@@ -307,6 +304,12 @@ export const ProjectCardRoot = ({
               activatorRef={setActivatorNodeRef}
               sortableListeners={listeners}
               className='py-2 @max-[26rem]:order-first @max-[26rem]:basis-full @max-[26rem]:py-0'
+            />
+            <CardFavoriteFilter
+              only={favoritesOnly}
+              setOnly={setFavoritesOnly}
+              name={displayName}
+              hasFavorites={urls.projectUrls.some((url) => url.isFavorite)}
             />
           </div>
           <CardGroupActions
@@ -336,7 +339,7 @@ export const ProjectCardRoot = ({
             )}
           />
         </CardHeader>
-        <CardContent className='overflow-x-hidden'>
+        <CardContent>
           {!isCollapsed && (
             <ProjectCardBody
               isLoading={urls.isLoadingUrls}

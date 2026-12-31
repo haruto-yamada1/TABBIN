@@ -41,6 +41,27 @@ const isConversation = (value: unknown): value is AiChatConversation =>
       (message.role === 'user' || message.role === 'assistant'),
   )
 
+export const toPlainTextPreview = (content: string): string =>
+  content
+    .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(
+      /^[ \t]*\|?(?:[ \t]*:?-{3,}:?[ \t]*\|)+(?:[ \t]*:?-{3,}:?)?[ \t]*$/gm,
+      '',
+    )
+    .replace(/^[ \t]*\|.*$/gm, (row) => row.replaceAll('|', ' '))
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 export const buildConversationTitle = (
   messages: AiChatConversationMessage[],
   defaultTitle = DEFAULT_CONVERSATION_TITLE,

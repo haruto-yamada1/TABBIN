@@ -230,7 +230,7 @@ const ChatHistoryDropdown = ({
         </PopoverTrigger>
         <PopoverContent
           align='start'
-          className='w-72 gap-y-2 p-2'
+          className='flex w-72 flex-col gap-y-2 p-2'
           onEscapeKeyDown={handleEscapeKeyDown}
           side='bottom'
         >
@@ -247,7 +247,7 @@ const ChatHistoryDropdown = ({
             value={searchQuery}
           />
 
-          <div className='max-h-80 gap-y-1 overflow-y-auto'>
+          <div className='flex max-h-80 flex-col gap-y-1 overflow-y-auto'>
             {renderHistoryContent()}
           </div>
         </PopoverContent>

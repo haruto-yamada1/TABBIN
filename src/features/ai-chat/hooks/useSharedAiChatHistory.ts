@@ -5,6 +5,7 @@ import {
   createConversationRecord,
   loadConversationHistory,
   saveConversationHistory,
+  toPlainTextPreview,
 } from '@/features/ai-chat/lib/conversation-history'
 import type {
   AiChatConversation,
@@ -52,8 +53,12 @@ const sortConversationsByRecent = (
 const getConversationPreview = (
   conversation: AiChatConversation,
   defaultPreview: string,
-): AiChatHistoryItem['preview'] =>
-  conversation.messages.at(-1)?.content || defaultPreview // eslint-disable-line typescript/prefer-nullish-coalescing -- empty content should fall through
+): AiChatHistoryItem['preview'] => {
+  const preview = toPlainTextPreview(
+    conversation.messages.at(-1)?.content ?? '',
+  )
+  return preview.length > 0 ? preview : defaultPreview
+}
 
 const resolveCurrentConversationId = (
   activeConversationId: string | null,

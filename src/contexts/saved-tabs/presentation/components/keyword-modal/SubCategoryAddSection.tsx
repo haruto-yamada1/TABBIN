@@ -31,7 +31,7 @@ export const SubCategoryAddSection = () => {
 
   return (
     <div className='mb-4'>
-      <h4 className='text-md mb-2 font-medium text-zinc-300'>
+      <h4 className='mb-2 text-sm font-medium text-foreground'>
         {t('savedTabs.subCategory.addTitle')}
       </h4>
       <div className='flex flex-col'>
@@ -40,12 +40,12 @@ export const SubCategoryAddSection = () => {
           value={subcategory.newSubCategory}
           onChange={subcategory.handleSubCategoryNameChange}
           placeholder={t('savedTabs.subCategory.addPlaceholder')}
-          className={`grow rounded border p-2 ${subcategory.subCategoryNameError ? 'border-red-500' : ''}`}
+          className={`grow rounded border p-2 ${subcategory.subCategoryNameError ? 'border-destructive' : ''}`}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
         />
         {subcategory.subCategoryNameError && (
-          <p className='mt-1 text-xs text-red-500'>
+          <p className='mt-1 text-xs text-destructive'>
             {subcategory.subCategoryNameError}
           </p>
         )}

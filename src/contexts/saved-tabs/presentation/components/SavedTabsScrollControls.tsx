@@ -131,7 +131,7 @@ const SavedTabsScrollControlButton = ({
       <TooltipTrigger asChild>
         <Button
           type='button'
-          variant='secondary'
+          variant='ghost'
           size='icon-sm'
           aria-disabled={disabled}
           aria-label={ariaLabel}
@@ -142,7 +142,7 @@ const SavedTabsScrollControlButton = ({
           onMouseDown={startRepeating}
           onMouseLeave={stopRepeating}
           onMouseUp={stopRepeating}
-          className='shadow-sm'
+          className='text-muted-foreground hover:text-foreground'
         >
           {children}
         </Button>
@@ -386,7 +386,7 @@ const useSavedTabsScrollControlsView = ({
             while content loads; only the buttons are hidden. */}
         <div
           aria-hidden='true'
-          className='flex h-full w-12 shrink-0 border-l border-border bg-background/80'
+          className='flex h-full w-12 shrink-0 bg-background/80'
         />
         <output aria-live='polite' className='sr-only'>
           {announcement}

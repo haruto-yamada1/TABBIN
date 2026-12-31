@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import type { SemanticEmbeddingModel } from '@/contexts/saved-tabs/application/ports/EmbeddingProviderPort'
 import { semanticEmbeddingModels } from '@/contexts/saved-tabs/application/ports/EmbeddingProviderPort'
@@ -92,7 +93,7 @@ const SemanticIndexControls = ({
       <div className='flex flex-wrap items-end gap-2'>
         <div className='grid min-w-0 gap-1.5'>
           <Label htmlFor={modelId}>{t('savedTabs.semanticSearch.model')}</Label>
-          <select
+          <NativeSelect
             id={modelId}
             className={selectClassName}
             disabled={busy || building}
@@ -104,7 +105,7 @@ const SemanticIndexControls = ({
                 {model}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <Button
           type='button'
@@ -215,7 +216,7 @@ const SemanticQueryControls = ({
           <Label htmlFor={categoryId}>
             {t('savedTabs.semanticSearch.scope')}
           </Label>
-          <select
+          <NativeSelect
             id={categoryId}
             className={selectClassName}
             value={scopeId}
@@ -227,7 +228,7 @@ const SemanticQueryControls = ({
                 {label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className='flex min-h-8 items-center gap-2'>
           <Checkbox

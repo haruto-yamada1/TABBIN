@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { SavedTabsResponsiveLayoutProvider } from '@/contexts/saved-tabs/presentation/components/SavedTabsResponsiveLayoutContext'
+
+import type * as SubCategoryDeleteConfirmModule from './SubCategoryDeleteConfirm'
 
 const subCategoryI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
@@ -112,5 +116,52 @@ describe('SubCategorySelector', () => {
       2,
     )
     expect(screen.getByText('Select a subcategory to manage')).toBeTruthy()
+  })
+
+  it('compact layout でも子カテゴリ操作ボタンの読み上げ名を保つ', () => {
+    useKeywordModalMock.mockReturnValue(createKeywordModalState())
+
+    render(
+      <SavedTabsResponsiveLayoutProvider isCompactLayout>
+        <SubCategorySelector />
+      </SavedTabsResponsiveLayoutProvider>,
+    )
+
+    expect(
+      screen.getByRole('button', { name: '子カテゴリ名を変更' }),
+    ).toHaveAttribute('aria-label', '子カテゴリ名を変更')
+    expect(
+      screen.getByRole('button', { name: '選択中の子カテゴリを削除' }),
+    ).toHaveAttribute('aria-label', '選択中の子カテゴリを削除')
+  })
+
+  it('compact layout でも削除確定ボタンの文字を表示する', async () => {
+    const { SubCategoryDeleteConfirm } = await vi.importActual<
+      typeof SubCategoryDeleteConfirmModule
+    >('./SubCategoryDeleteConfirm')
+    useKeywordModalMock.mockReturnValue({
+      state: {
+        subcategory: { activeCategory: 'news' },
+        deletion: {
+          showDeleteConfirm: true,
+          setShowDeleteConfirm: vi.fn(),
+          handleDeleteCategory: vi.fn(),
+        },
+      },
+    })
+
+    render(
+      <SavedTabsResponsiveLayoutProvider isCompactLayout>
+        <SubCategoryDeleteConfirm />
+      </SavedTabsResponsiveLayoutProvider>,
+    )
+
+    expect(screen.getByText('「news」子カテゴリを削除しますか？')).toHaveClass(
+      'text-foreground',
+    )
+    const confirmDeleteButton = screen.getByRole('button', { name: '削除' })
+    expect(within(confirmDeleteButton).getByText('削除')).not.toHaveClass(
+      'hidden',
+    )
   })
 })

@@ -428,7 +428,7 @@ const ProjectUrlItemComponent = ({
       <li
         ref={setNodeRef}
         style={style}
-        className={`group relative flex min-w-0 items-center overflow-hidden border-b border-border pb-1 last:border-0 ${isDragging ? 'bg-secondary/50 opacity-50' : ''} ${liIndentClass} ${item.category ? 'border-l-2 border-l-primary/30' : ''} `}
+        className={`group relative flex min-w-0 items-center overflow-hidden border-b border-border pb-1 last:border-b-0 ${isDragging ? 'bg-secondary/50 opacity-50' : ''} ${selection.isSelected ? 'bg-accent' : ''} ${liIndentClass} `}
         data-testid='project-url-item'
         data-url={originalUrl}
         data-project-id={projectId}
@@ -467,7 +467,11 @@ const ProjectUrlItemComponent = ({
         </div>
         {/* ボタン群 */}
         <div
-          className='flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100'
+          className={`flex shrink-0 items-center gap-1 transition-opacity duration-200 ${
+            selection.isSelectionMode
+              ? 'invisible opacity-0'
+              : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'
+          }`}
           data-testid='project-url-action-bar'
         >
           <Button

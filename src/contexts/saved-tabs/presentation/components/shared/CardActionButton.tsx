@@ -32,7 +32,7 @@ export const CardActionButton = ({
         variant='secondary'
         size='sm'
         onClick={onClick}
-        className='flex cursor-pointer items-center gap-1 max-sm:px-2'
+        className='flex cursor-pointer items-center gap-1 shadow-none max-sm:px-2'
         aria-label={accessibleLabel}
         data-tour={dataTour}
       >

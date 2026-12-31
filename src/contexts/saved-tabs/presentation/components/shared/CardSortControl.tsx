@@ -71,11 +71,11 @@ export const CardSortControl = ({
       <TooltipTrigger asChild>
         <Button
           disabled={disabled}
-          variant='secondary'
+          variant='ghost'
           size='sm'
           onPointerDown={onPointerDown}
           onClick={handleClick}
-          className='flex cursor-pointer items-center gap-1'
+          className='flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground'
           aria-label={label}
         >
           {icon}

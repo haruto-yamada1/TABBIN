@@ -45,7 +45,7 @@ export const CategoryBulkActionButtons = ({
           variant='secondary'
           size='sm'
           onClick={onOpenAll}
-          className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1'
+          className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1 shadow-none'
           style={RELATIVE_POSITION_STYLE}
           aria-label={openAriaLabel}
         >
@@ -65,7 +65,7 @@ export const CategoryBulkActionButtons = ({
             variant='secondary'
             size='sm'
             onClick={onDeleteAll}
-            className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1'
+            className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1 shadow-none'
             style={RELATIVE_POSITION_STYLE}
             aria-label={deleteAriaLabel}
             disabled={isDeleting}

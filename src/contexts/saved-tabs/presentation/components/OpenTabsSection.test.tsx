@@ -291,6 +291,14 @@ describe('OpenTabsSection', () => {
     },
   )
 
+  it('custom mode uses overflow-clip instead of overflow-x-hidden', () => {
+    const props = baseProps()
+    render(<OpenTabsSection {...props} mode='custom' />)
+    const section = screen.getByTestId('open-tabs-section')
+    expect(section).toHaveClass('overflow-clip')
+    expect(section).not.toHaveClass('overflow-x-hidden')
+  })
+
   it('hides rows when collapsed and keeps the count badge visible', async () => {
     const props = baseProps()
     const user = userEvent.setup()

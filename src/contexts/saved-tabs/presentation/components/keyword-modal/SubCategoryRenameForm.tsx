@@ -41,12 +41,12 @@ export const SubCategoryRenameForm = () => {
 
   return (
     <div className='mt-2 mb-3 rounded border p-3'>
-      <div className='mb-2 text-sm text-zinc-300'>
+      <div className='mb-2 text-sm text-muted-foreground'>
         {t('savedTabs.subCategory.renamePrompt', undefined, {
           name: subcategory.activeCategory,
         })}
         <br />
-        <span className='text-xs text-zinc-400'>
+        <span className='text-xs text-muted-foreground'>
           {t('savedTabs.subCategory.renameHint')}
         </span>
       </div>
@@ -55,7 +55,7 @@ export const SubCategoryRenameForm = () => {
         value={rename.newCategoryName}
         onChange={rename.handleRenameCategoryNameChange}
         placeholder={t('savedTabs.subCategory.addPlaceholder')}
-        className={`w-full rounded border p-2 ${rename.categoryRenameError ? 'border-red-500' : ''}`}
+        className={`w-full rounded border p-2 ${rename.categoryRenameError ? 'border-destructive' : ''}`}
         data-rename-input='true'
         data-tour='academy-child-rename'
         // eslint-disable-next-line typescript/no-misused-promises
@@ -63,7 +63,7 @@ export const SubCategoryRenameForm = () => {
         onKeyDown={handleKeyDown}
       />
       {rename.categoryRenameError && (
-        <p className='mt-1 text-xs text-red-500'>
+        <p className='mt-1 text-xs text-destructive'>
           {rename.categoryRenameError}
         </p>
       )}

@@ -98,7 +98,7 @@ export const KeyboardShortcutsHelp = ({
               className={
                 compact
                   ? 'size-11'
-                  : 'h-auto min-h-11 w-full justify-start gap-2 rounded-lg px-3 text-left text-base whitespace-normal'
+                  : 'h-auto min-h-11 w-full justify-start gap-2 rounded-lg px-3 text-left text-sm whitespace-normal'
               }
               aria-label={title}
               aria-keyshortcuts={getAriaShortcut('help')}

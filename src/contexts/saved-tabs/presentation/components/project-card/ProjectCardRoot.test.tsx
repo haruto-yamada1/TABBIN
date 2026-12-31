@@ -380,6 +380,30 @@ describe('ProjectCardRoot', () => {
     expect(props.hookHandlers.handleDeleteUrl).not.toHaveBeenCalled()
   })
 
+  it('places the favorite filter after the project name', () => {
+    const hookState = createHookState({ projectUrlsLength: 1 })
+    const [firstUrl] = hookState.urls.projectUrls
+    if (firstUrl) {
+      Object.assign(firstUrl, { isFavorite: true })
+    }
+    useCustomProjectCardMock.mockReturnValue(hookState)
+
+    render(
+      <ProjectCardRoot {...createProps()}>
+        <div>children</div>
+      </ProjectCardRoot>,
+    )
+
+    const title = screen.getByTestId('card-group-title')
+    const favoriteFilter = screen.getByRole('button', {
+      name: 'Project Aのお気に入りのみ表示',
+    })
+    expect(
+      title.compareDocumentPosition(favoriteFilter) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('プロジェクト名とドラッグハンドルを表示し、DnD コールバックを呼び出す', async () => {
     const props = createProps()
     const hookState = createHookState()
@@ -393,6 +417,8 @@ describe('ProjectCardRoot', () => {
 
     expect(screen.getByText('Project A')).toBeTruthy()
     expect(screen.queryByText('Project Description')).toBeNull()
+    expect(screen.getByTestId('card')).toHaveClass('overflow-clip')
+    expect(screen.getByTestId('card')).not.toHaveClass('overflow-x-hidden')
     expect(screen.getByTestId('card').style.contentVisibility).toBe('auto')
     expect(screen.getByTestId('card').style.containIntrinsicSize).toBe('360px')
 
@@ -627,6 +653,35 @@ describe('ProjectCardRoot', () => {
       }),
     ).toBeTruthy()
     expect(screen.queryByText('children')).toBeNull()
+  })
+
+  it('展開中だけヘッダーの下線を表示し、折りたたむと外す', async () => {
+    const user = userEvent.setup()
+    render(
+      <ProjectCardRoot {...createProps()}>
+        <div>children</div>
+      </ProjectCardRoot>,
+    )
+
+    const header = screen.getByTestId('card-header')
+    expect(header).toHaveClass('border-b', 'border-border')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: '「Project A」を折りたたむ',
+        expanded: true,
+      }),
+    )
+    expect(header).not.toHaveClass('border-b')
+    expect(header).not.toHaveClass('border-border')
+
+    await user.click(
+      screen.getByRole('button', {
+        name: '「Project A」を展開',
+        expanded: false,
+      }),
+    )
+    expect(header).toHaveClass('border-b', 'border-border')
   })
 
   it('折りたたみボタンで表示を切り替え、並び替えボタンでソート順を循環できる', async () => {

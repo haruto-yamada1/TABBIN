@@ -29,9 +29,9 @@ export const CardFavoriteFilter = ({
   return (
     <Button
       type='button'
-      variant={only ? 'default' : 'secondary'}
+      variant={only ? 'default' : 'ghost'}
       size='sm'
-      className='shrink-0 cursor-pointer'
+      className={`shrink-0 cursor-pointer ${only ? '' : 'text-muted-foreground hover:text-foreground'}`}
       aria-pressed={only}
       aria-label={t('savedTabs.favorite.filter', undefined, { name })}
       title={t('savedTabs.favorite.orderHint')}

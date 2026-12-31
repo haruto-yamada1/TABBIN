@@ -71,11 +71,11 @@ export const CardCollapseControl = ({
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          variant='secondary'
+          variant='ghost'
           size='sm'
           onPointerDown={onPointerDown}
           onClick={handleClick}
-          className={`flex items-center gap-1 ${
+          className={`flex items-center gap-1 text-muted-foreground hover:text-foreground ${
             isDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
           }`}
           aria-expanded={!isCollapsed}

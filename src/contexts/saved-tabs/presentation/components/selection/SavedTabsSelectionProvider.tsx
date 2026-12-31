@@ -1,3 +1,4 @@
+import { Copy, ExternalLink, ListChecks, SquareX, Trash } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
 import {
   createContext,
@@ -14,6 +15,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { selectionToolbarRef } from '@/contexts/saved-tabs/presentation/components/savedTabsPresentationLayout.helpers'
 import { ActionConfirmDialog } from '@/contexts/saved-tabs/presentation/components/shared/ActionConfirmDialog'
 import { buildMarkdownLinkList } from '@/contexts/saved-tabs/presentation/lib/markdown-link-list'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -155,13 +157,31 @@ const SelectionToolbar = ({
   const handleEnter = store.enter
   const locked = state.busy !== null || state.confirmation !== null
   const empty = state.selected.size === 0
+  const selectAllLabel = t('savedTabs.selection.selectAll')
+  const clearLabel = t('savedTabs.selection.clear')
+  const copyLabel = t(
+    state.busy === 'copy'
+      ? 'savedTabs.selection.copying'
+      : 'savedTabs.selection.copyMarkdown',
+  )
+  const openLabel = t(
+    state.busy === 'open'
+      ? 'savedTabs.selection.opening'
+      : 'savedTabs.selection.open',
+  )
+  const deleteLabel = t(
+    state.busy === 'delete'
+      ? 'savedTabs.selection.deleting'
+      : 'savedTabs.selection.delete',
+  )
   if (!hasSelectableTabs && !state.active) {
     return null
   }
   return (
     <>
       <fieldset
-        className='mb-2 flex min-w-0 flex-wrap items-center gap-1.5 max-sm:gap-1 max-sm:[&>button]:px-2'
+        ref={state.active ? selectionToolbarRef : undefined}
+        className={`mb-2 flex min-w-0 flex-wrap items-center gap-1.5 max-sm:gap-1 max-sm:[&>button]:px-2 ${state.active ? 'sticky top-0 z-[60] bg-background py-2' : ''}`}
         aria-label={t('savedTabs.selection.toolbar')}
         aria-describedby={state.active ? instructionsId : undefined}
         aria-busy={state.busy !== null}
@@ -182,16 +202,24 @@ const SelectionToolbar = ({
                 { count: String(state.selected.size) },
               )}
             </output>
-            <Button size='sm' variant='outline' onClick={handleSelectAll}>
-              {t('savedTabs.selection.selectAll')}
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={handleSelectAll}
+              title={selectAllLabel}
+            >
+              <ListChecks size={14} aria-hidden='true' className='sm:hidden' />
+              <span className='max-sm:sr-only'>{selectAllLabel}</span>
             </Button>
             <Button
               size='sm'
               variant='outline'
               disabled={empty}
               onClick={handleClear}
+              title={clearLabel}
             >
-              {t('savedTabs.selection.clear')}
+              <SquareX size={14} aria-hidden='true' className='sm:hidden' />
+              <span className='max-sm:sr-only'>{clearLabel}</span>
             </Button>
             {callbacks.onCopyMarkdown !== undefined && (
               <Button
@@ -199,32 +227,34 @@ const SelectionToolbar = ({
                 variant='outline'
                 disabled={empty}
                 onClick={handleCopy}
+                title={copyLabel}
               >
-                {t(
-                  state.busy === 'copy'
-                    ? 'savedTabs.selection.copying'
-                    : 'savedTabs.selection.copyMarkdown',
-                )}
+                <Copy size={14} aria-hidden='true' className='sm:hidden' />
+                <span className='max-sm:sr-only'>{copyLabel}</span>
               </Button>
             )}
-            <Button size='sm' disabled={empty} onClick={handleOpen}>
-              {t(
-                state.busy === 'open'
-                  ? 'savedTabs.selection.opening'
-                  : 'savedTabs.selection.open',
-              )}
+            <Button
+              size='sm'
+              disabled={empty}
+              onClick={handleOpen}
+              title={openLabel}
+            >
+              <ExternalLink
+                size={14}
+                aria-hidden='true'
+                className='sm:hidden'
+              />
+              <span className='max-sm:sr-only'>{openLabel}</span>
             </Button>
             <Button
               size='sm'
               variant='destructive'
               disabled={empty}
               onClick={handleDelete}
+              title={deleteLabel}
             >
-              {t(
-                state.busy === 'delete'
-                  ? 'savedTabs.selection.deleting'
-                  : 'savedTabs.selection.delete',
-              )}
+              <Trash size={14} aria-hidden='true' className='sm:hidden' />
+              <span className='max-sm:sr-only'>{deleteLabel}</span>
             </Button>
             <Button size='sm' variant='ghost' onClick={handleExit}>
               {t('savedTabs.selection.done')}
@@ -381,6 +411,7 @@ export const useSavedTabSelectionItem = (item: SavedTabSelectionItem) => {
   })
   const active = Boolean(flags & ACTIVE)
   const disabled = Boolean(flags & (BUSY | CONFIRMING))
+  const isSelected = Boolean(flags & SELECTED)
   const handleSelectionClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
       if (!store?.getSnapshot().active) {
@@ -406,6 +437,7 @@ export const useSavedTabSelectionItem = (item: SavedTabSelectionItem) => {
         />
       ) : null,
     handleSelectionClick,
+    isSelected,
     isSelectionMode: active,
     isSelectionBusy: disabled,
   }

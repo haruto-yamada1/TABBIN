@@ -34,7 +34,7 @@ export const CustomProjectCategoryHeaderActions = ({
             <Button
               variant='secondary'
               size='sm'
-              className='flex cursor-pointer items-center gap-1'
+              className='flex cursor-pointer items-center gap-1 shadow-none'
               onClick={onOpenManageDialog}
               aria-label={t('savedTabs.projectCategory.manage')}
             >
@@ -57,7 +57,7 @@ export const CustomProjectCategoryHeaderActions = ({
               <Button
                 variant='secondary'
                 size='sm'
-                className='flex cursor-pointer items-center gap-1'
+                className='flex cursor-pointer items-center gap-1 shadow-none'
                 onClick={onOpenAllClick}
                 aria-label={t('savedTabs.openAll')}
               >
@@ -77,7 +77,7 @@ export const CustomProjectCategoryHeaderActions = ({
               <Button
                 variant='secondary'
                 size='sm'
-                className='flex cursor-pointer items-center gap-1'
+                className='flex cursor-pointer items-center gap-1 shadow-none'
                 onClick={onDeleteAllClick}
                 aria-label={t('savedTabs.deleteAll')}
               >

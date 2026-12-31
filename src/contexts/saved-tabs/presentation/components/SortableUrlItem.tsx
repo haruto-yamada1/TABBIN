@@ -73,6 +73,7 @@ type SortableUrlDeleteButtonProps = {
   deleteLabel: string
   deleteTitle: string
   disabled: boolean
+  selectionMode: boolean
   onClick: (event: React.MouseEvent) => void
 }
 
@@ -82,6 +83,7 @@ const SortableUrlDeleteButton = ({
   deleteLabel,
   deleteTitle,
   disabled,
+  selectionMode,
   onClick,
 }: SortableUrlDeleteButtonProps) => (
   <Button
@@ -89,7 +91,11 @@ const SortableUrlDeleteButton = ({
     size='icon'
     onClick={onClick}
     disabled={disabled}
-    className='pointer-events-none invisible absolute top-0 right-0 bottom-0 my-auto shrink-0 cursor-pointer opacity-0 transition-opacity group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:visible focus-visible:opacity-100'
+    className={`pointer-events-none invisible absolute top-0 right-0 bottom-0 my-auto shrink-0 cursor-pointer opacity-0 transition-opacity ${
+      selectionMode
+        ? ''
+        : 'group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:visible focus-visible:opacity-100'
+    }`}
     title={deleteTitle}
     aria-label={deleteLabel}
   >
@@ -333,7 +339,7 @@ export const SortableUrlItem = ({
       <li
         ref={setNodeRef}
         style={style}
-        className='group relative flex min-w-0 items-center overflow-hidden pb-1 last:border-0 last:pb-0'
+        className={`group relative flex min-w-0 items-center overflow-hidden pb-1 last:border-0 last:pb-0 ${selection.isSelected ? 'bg-accent' : ''}`}
         data-category-context={categoryContext}
         data-testid='sortable-url-item'
       >
@@ -378,6 +384,7 @@ export const SortableUrlItem = ({
             })}
             deleteTitle={t('savedTabs.url.deleteAria')}
             disabled={selection.isSelectionMode}
+            selectionMode={selection.isSelectionMode}
             onClick={handleDeleteButtonClick}
           />
         </div>

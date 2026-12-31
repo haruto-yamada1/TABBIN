@@ -591,7 +591,10 @@ describe('DomainModeContainer', () => {
       behavior: 'smooth',
       top: 704,
     })
-    expect(header).toHaveClass('sticky', 'top-0')
+    expect(header).toHaveClass(
+      'sticky',
+      'top-[max(0px,calc(var(--saved-selection-height,0px)-1px))]',
+    )
   })
 
   it('未分類ヘッダーが非表示なら親カテゴリの移動先を作らない', () => {

@@ -22,6 +22,8 @@ export type AnalyticsChatMessage = {
 export type AnalyticsRouteProps = {
   readonly ChartRenderer: ComponentType<{
     charts: AnalyticsChart[]
+    /** 呼び出し側が枠を持つときは false にして、枠の二重表示を避ける。 */
+    isFramed?: boolean
     onChartPointClick?: (selection: AnalyticsChartSelection) => void
   }>
   readonly ChatWidget: ComponentType<{

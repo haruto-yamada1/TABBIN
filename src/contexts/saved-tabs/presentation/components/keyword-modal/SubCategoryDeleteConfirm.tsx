@@ -2,7 +2,6 @@ import { Trash } from 'lucide-react'
 import { useCallback } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { SavedTabsResponsiveLabel } from '@/contexts/saved-tabs/presentation/components/shared/SavedTabsResponsive'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import { useKeywordModal } from './KeywordModalContext'
@@ -26,12 +25,11 @@ export const SubCategoryDeleteConfirm = () => {
 
   return (
     <div className='mt-2 mb-3 rounded border p-3'>
-      <p className='mb-2 text-zinc-300'>
+      <p className='mb-2 text-foreground'>
         {t('savedTabs.subCategory.deleteConfirmTitle', undefined, {
           name: subcategory.activeCategory,
         })}
-        <br />
-        <span className='text-xs'>
+        <span className='mt-1 block text-xs text-muted-foreground'>
           {t('savedTabs.subCategory.deleteConfirmHint')}
         </span>
       </p>
@@ -51,10 +49,8 @@ export const SubCategoryDeleteConfirm = () => {
           onClick={deletion.handleDeleteCategory}
           className='flex cursor-pointer items-center gap-1'
         >
-          <Trash size={14} />
-          <SavedTabsResponsiveLabel>
-            {t('common.delete')}
-          </SavedTabsResponsiveLabel>
+          <Trash size={14} aria-hidden='true' />
+          <span>{t('common.delete')}</span>
         </Button>
       </div>
     </div>

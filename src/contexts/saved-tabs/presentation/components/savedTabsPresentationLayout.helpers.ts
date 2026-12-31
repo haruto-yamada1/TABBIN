@@ -106,8 +106,11 @@ export { getLeftPaneWidthStoreSnapshot }
 // 見出し直下の内容は、同じセクション内でだけ高さを継承する。
 // 階層ごとに Observer を共有し、画面外の全カードを同期計測しない。
 const createHeaderRef = (
-  property: '--saved-parent-height' | '--saved-domain-height',
-): RefCallback<HTMLDivElement> => {
+  property:
+    | '--saved-parent-height'
+    | '--saved-domain-height'
+    | '--saved-selection-height',
+): RefCallback<HTMLElement> => {
   let observer: ResizeObserver | undefined
   return (header) => {
     const section = header?.parentElement
@@ -140,3 +143,4 @@ const createHeaderRef = (
 
 export const parentHeaderRef = createHeaderRef('--saved-parent-height')
 export const domainHeaderRef = createHeaderRef('--saved-domain-height')
+export const selectionToolbarRef = createHeaderRef('--saved-selection-height')

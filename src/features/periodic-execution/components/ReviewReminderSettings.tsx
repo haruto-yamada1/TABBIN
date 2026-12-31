@@ -11,6 +11,7 @@ import type { ChangeEvent, SubmitEvent } from 'react'
 import { getReviewCategories } from '@/app/composition/reviewReminders'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import type { TranslateFn } from '@/features/i18n/context/I18nProvider'
 import type { ReviewReminderSettings as ReminderSettings } from '@/features/review-reminders/lib/reviewReminderSettings'
@@ -103,7 +104,7 @@ const ReviewSelect = ({
     <Label htmlFor={`review-${name}`} className='mb-2 block'>
       {label}
     </Label>
-    <select
+    <NativeSelect
       id={`review-${name}`}
       name={name}
       value={value}
@@ -115,7 +116,7 @@ const ReviewSelect = ({
           {option.label}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   </div>
 )
 

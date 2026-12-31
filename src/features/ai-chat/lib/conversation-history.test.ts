@@ -14,6 +14,7 @@ import {
   createConversationRecord,
   loadConversationHistory,
   saveConversationHistory,
+  toPlainTextPreview,
 } from './conversation-history'
 
 describe('conversation-history', () => {
@@ -46,6 +47,24 @@ describe('conversation-history', () => {
         },
       ]),
     ).toBe('新しい会話')
+  })
+
+  it('会話プレビューから Markdown 記法と改行を取り除く', () => {
+    expect(
+      toPlainTextPreview(
+        '# 見出し\n\n- **重要**なタブを[まとめる](https://example.com)\n```ts\nconst x = 1\n```\n> 引用',
+      ),
+    ).toBe('見出し 重要なタブをまとめる const x = 1 引用')
+    expect(toPlainTextPreview('   \n\t  ')).toBe('')
+  })
+
+  it('会話プレビューの表は罫線を除き、文中の縦棒は残す', () => {
+    expect(
+      toPlainTextPreview(
+        '集計：\n\n| 分類 | 件数 |\n|:---|---:|\n| 記事 | 3 |\n| 動画 | 5 |',
+      ),
+    ).toBe('集計： 分類 件数 記事 3 動画 5')
+    expect(toPlainTextPreview('a | b を選ぶ')).toBe('a | b を選ぶ')
   })
 
   it('履歴が空なら新しい会話を 1 件返す', async () => {

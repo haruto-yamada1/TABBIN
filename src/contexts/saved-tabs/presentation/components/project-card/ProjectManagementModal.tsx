@@ -127,7 +127,7 @@ const ProjectKeywordSection = ({
   }, [newKeyword, onBlurKeyword])
 
   return (
-    <div className='gap-y-2'>
+    <div className='flex flex-col gap-2'>
       <Label htmlFor={inputId}>{label}</Label>
       <p className='text-xs text-muted-foreground'>{description}</p>
       <Input
@@ -190,6 +190,7 @@ const ProjectActions = ({
             size='sm'
             onClick={handleStartRenaming}
             className='flex cursor-pointer items-center gap-2 rounded px-2 py-1'
+            aria-label={renameActionLabel}
           >
             <Edit size={14} />
             <SavedTabsResponsiveLabel>
@@ -209,6 +210,7 @@ const ProjectActions = ({
             onClick={handleShowDeleteConfirm}
             className='flex cursor-pointer items-center gap-2 rounded px-2 py-1'
             disabled={isProcessing}
+            aria-label={deleteActionLabel}
           >
             <Trash2 size={14} />
             <SavedTabsResponsiveLabel>
@@ -515,8 +517,8 @@ const useProjectManagementModalView = ({
           </DialogTitle>
         </DialogHeader>
 
-        <div className='gap-y-4'>
-          <div className='mb-4'>
+        <div className='flex flex-col gap-4'>
+          <div>
             <div className='mb-2 flex items-center justify-between'>
               <Label>{t('savedTabs.projectManagement.nameLabel')}</Label>
               <ProjectActions
@@ -536,7 +538,7 @@ const useProjectManagementModalView = ({
 
             {isRenaming ? (
               <div className='mt-2 w-full rounded border p-3'>
-                <div className='mb-2 text-sm text-zinc-300'>
+                <div className='mb-2 text-sm text-muted-foreground'>
                   {t('savedTabs.projectManagement.renamePrompt')}
                 </div>
                 <Input
@@ -546,12 +548,12 @@ const useProjectManagementModalView = ({
                   placeholder={t(
                     'savedTabs.projectManagement.renamePlaceholder',
                   )}
-                  className={`w-full flex-1 rounded border p-2 ${projectNameError ? 'border-red-500' : ''}`}
+                  className={`w-full flex-1 rounded border p-2 ${projectNameError ? 'border-destructive' : ''}`}
                   onBlur={handleRenameBlur}
                   onKeyDown={handleRenameKeyDown}
                 />
                 {projectNameError && (
-                  <p className='mt-1 text-xs text-red-500'>
+                  <p className='mt-1 text-xs text-destructive'>
                     {projectNameError}
                   </p>
                 )}
@@ -570,14 +572,14 @@ const useProjectManagementModalView = ({
           </div>
 
           <div className='rounded border p-3'>
-            <div className='mb-3 gap-y-1'>
+            <div className='mb-3 flex flex-col gap-1'>
               <Label>{t('savedTabs.projectManagement.autoAssignLabel')}</Label>
               <p className='text-xs text-muted-foreground'>
                 {t('savedTabs.projectManagement.autoAssignDescription')}
               </p>
             </div>
 
-            <div className='gap-y-3'>
+            <div className='flex flex-col gap-4'>
               <ProjectKeywordSection
                 label={t('savedTabs.projectManagement.keywordTitleLabel')}
                 description={t(
@@ -645,14 +647,13 @@ const useProjectManagementModalView = ({
                       name: localProjectName,
                     },
                   )}
-                  <span className='mt-1 block max-w-full truncate text-xs'>
+                  <span className='mt-1 block max-w-full truncate text-xs text-muted-foreground'>
                     {t('savedTabs.projectManagement.deleteConfirmHint')}
                   </span>
                 </>
               }
               cancelLabel={t('common.cancel')}
               deleteLabel={t('common.delete')}
-              deleteTooltip={t('savedTabs.projectManagement.deleteAction')}
               isProcessing={isProcessing}
               onCancel={handleCancelDelete}
               // eslint-disable-next-line typescript/no-misused-promises

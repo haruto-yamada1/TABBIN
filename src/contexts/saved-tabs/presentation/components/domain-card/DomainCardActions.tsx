@@ -191,7 +191,7 @@ export const DomainCardActions = () => {
             <Button
               variant='secondary'
               size='sm'
-              className='flex cursor-pointer items-center gap-1'
+              className='flex cursor-pointer items-center gap-1 shadow-none'
               aria-label={moreActionsLabel}
               data-tour='academy-domain-more-actions'
             >

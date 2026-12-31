@@ -8,6 +8,7 @@ const mocked = vi.hoisted(() => ({
   barChartProps: [] as Record<string, unknown>[],
   pieProps: [] as Record<string, unknown>[],
   tooltipProps: [] as Record<string, unknown>[],
+  xAxisProps: [] as Record<string, unknown>[],
 }))
 
 vi.mock('recharts', () => {
@@ -48,7 +49,11 @@ vi.mock('recharts', () => {
     PolarGrid: passthrough('polar-grid'),
     Radar: passthrough('radar'),
     RadarChart: passthrough('radar-chart'),
-    XAxis: passthrough('x-axis'),
+    XAxis: (props: Record<string, unknown>) => {
+      mocked.xAxisProps.push(props)
+
+      return <div data-testid='x-axis' />
+    },
     YAxis: passthrough('y-axis'),
   }
 })
@@ -107,6 +112,54 @@ describe('AiChartRenderer', () => {
     mocked.barProps.length = 0
     mocked.pieProps.length = 0
     mocked.tooltipProps.length = 0
+    mocked.xAxisProps.length = 0
+  })
+
+  it('呼び出し側が枠を持つときは自分の枠を出さない', async () => {
+    const { container, rerender } = render(
+      <AiChartRenderer charts={[PIE_SPEC]} />,
+    )
+    await screen.findByTestId('pie')
+    expect(container.innerHTML).toContain('border-border/70')
+
+    rerender(<AiChartRenderer charts={[PIE_SPEC]} isFramed={false} />)
+    expect(screen.getByText(PIE_SPEC.title)).toBeTruthy()
+    expect(container.innerHTML).not.toContain('border-border/70')
+  })
+
+  it('棒が10件以下なら横軸の名前を間引かず、長い名前だけ省略する', async () => {
+    const createBarSpec = (count: number): AiChartSpec => ({
+      data: Array.from({ length: count }, (_, index) => ({
+        count: index + 1,
+        label: `domain-${index}`,
+      })),
+      series: [{ colorToken: 'chart-1', dataKey: 'count', label: '保存数' }],
+      title: `ドメイン ${count} 件`,
+      type: 'bar',
+      xKey: 'label',
+    })
+
+    const { rerender } = render(
+      <AiChartRenderer charts={[createBarSpec(10)]} />,
+    )
+    await screen.findByTestId('x-axis')
+    const axis = mocked.xAxisProps.at(-1)
+    expect(axis).toMatchObject({ angle: -45, interval: 0, textAnchor: 'end' })
+    const format = axis?.tickFormatter as (value: unknown) => string
+    expect(format('123456789012')).toBe('123456789012')
+    expect(format('1234567890123')).toBe('123456789012…')
+    expect(format('あいうえおか')).toBe('あいうえおか')
+    expect(format('あいうえおかき')).toBe('あいうえおか…')
+
+    rerender(<AiChartRenderer charts={[createBarSpec(11)]} />)
+    await screen.findByText('ドメイン 11 件')
+    await waitFor(() => {
+      expect(mocked.xAxisProps.at(-1)).toMatchObject({
+        interval: 'preserveStartEnd',
+        minTickGap: 8,
+      })
+    })
+    expect(mocked.xAxisProps.at(-1)).not.toHaveProperty('angle')
   })
 
   it('pie chart を描画する', async () => {

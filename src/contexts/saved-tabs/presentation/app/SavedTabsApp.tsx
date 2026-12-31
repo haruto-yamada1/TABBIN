@@ -572,8 +572,8 @@ const useSavedTabsAppView = ({
         data-testid='saved-tabs-layout'
         className={`${
           isAiSidebarOpen
-            ? 'min-h-screen w-full'
-            : 'container mx-auto min-h-screen'
+            ? 'min-h-screen w-full px-2 sm:px-4'
+            : 'container mx-auto min-h-screen px-2 sm:px-4'
         } py-2${isDomainEmptyState ? ' relative' : ''}`}
       >
         <h1 className='sr-only'>{t('sidebar.tabList')}</h1>

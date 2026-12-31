@@ -49,6 +49,7 @@ export const CategorySelector = () => {
                   onClick={deletion.handleDeleteClick}
                   disabled={isLoading}
                   className='cursor-pointer'
+                  aria-label={t('savedTabs.categoryModal.deleteSelected')}
                 >
                   <Trash2 size={16} />
                   <SavedTabsResponsiveLabel>
