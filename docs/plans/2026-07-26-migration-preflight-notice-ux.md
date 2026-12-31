@@ -87,7 +87,7 @@ per page launch, and let the app render even when the internal check rejects.
 
 **守る契約:**
 
-- `$test-selection`、`$react-doctor`、`$verification-before-completion` に従う。
+- `$test-selection`、`$react-doctor` に従う。
 - coverage thresholdは変更しない。
 
 **Acceptance criteria:**

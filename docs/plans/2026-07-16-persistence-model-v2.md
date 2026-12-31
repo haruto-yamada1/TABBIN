@@ -1,7 +1,5 @@
 # Persistence Model v2 Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Define the reviewed Persistence Model v2 contract required by Issue
 #725 without implementing IndexedDB or changing current persistence behavior.
 

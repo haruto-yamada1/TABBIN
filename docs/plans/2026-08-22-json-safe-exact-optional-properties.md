@@ -1,7 +1,5 @@
 # JSON-safe Optional Properties Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Persistence V2 の optional property を runtime と compile time の両方で厳密化し、JSON-safe write failure を再発防止する。
 
 **Architecture:** Domain factory は所有する既知の optional field のみを canonicalize し、IndexedDB 直前の fail-closed validation は維持する。その後 `exactOptionalPropertyTypes` を repository 全体で有効化し、property の存在意味に応じて object construction または型契約を修正する。

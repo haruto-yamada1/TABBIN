@@ -1,8 +1,5 @@
 # Issue #739 Persistence Invalidation Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to
-> implement this plan task-by-task.
-
 **Goal:** Publish JSON-safe cross-context invalidation hints only after an
 IndexedDB commit and make scope-aware consumers re-query current state while
 remaining correct after duplicate, stale, or missed events.

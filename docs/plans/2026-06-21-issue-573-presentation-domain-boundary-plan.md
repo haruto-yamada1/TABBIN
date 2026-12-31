@@ -1,7 +1,5 @@
 # Issue 573 Presentation Domain Boundary Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Replace every saved-tabs presentation dependency on domain internals with application DTO, mapper, query, use-case, or port contracts.
 
 **Architecture:** Application owns all conversion between domain models and plain presentation DTOs. Presentation receives readonly DTOs, sends primitive commands, and never receives repository interfaces or branded domain values.

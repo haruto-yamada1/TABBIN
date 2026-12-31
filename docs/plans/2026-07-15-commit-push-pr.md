@@ -1,7 +1,5 @@
 # Commit Push PR Issue-to-PR Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Make `commit-push-pr` plus a GitHub Issue URL sufficient to complete Issue intake, root-cause implementation, verification, commit, push, and an Open PR to `develop`.
 
 **Architecture:** Keep `commit-push-pr` as the user-facing orchestrator and publish phase. Reuse `github-issue-implementation` as a non-circular intake and implementation phase, while keeping stable repository defaults in APM instructions and generated artifacts synchronized through APM.

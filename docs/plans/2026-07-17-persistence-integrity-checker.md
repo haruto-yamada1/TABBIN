@@ -1,7 +1,5 @@
 # Persistence Integrity Checker Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use test-driven-development to implement this plan task-by-task.
-
 **Goal:** Add a pure Persistence Model v2 integrity checker and a separate typed repair-plan generator for Issue #712.
 
 **Architecture:** Keep the Issue #725 entity contract in `PersistenceModelV2.ts`. Add two saved-tabs domain services: one for deterministic audit findings and one for dry-run repair planning. Export only pure functions, types, and invariant policy through the context public API.

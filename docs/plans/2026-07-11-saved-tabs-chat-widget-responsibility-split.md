@@ -1,7 +1,5 @@
 # SavedTabsChatWidget Responsibility Split Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Split `SavedTabsChatWidget` into a thin composition component, a controller hook, focused browser-I/O hooks, and view-only panel components without changing behavior.
 
 **Architecture:** Keep streaming and conversation lifecycle semantics in one controller while extracting resize, clipboard, and Ollama model settings into hooks that own their effects and cleanup. Keep Header, Composer, and Panel presentational: they receive values and callbacks and do not access Chrome storage, runtime ports, or settings persistence.

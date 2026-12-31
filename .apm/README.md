@@ -10,9 +10,7 @@
 - `skills/`: 対応エージェントへ配布するユーザー管理の skill。
 - `prompts/`: 対応クライアントのコマンドとして APM が配布する prompt。
 - `hooks/`: 対応クライアントへ配布する hook 定義とスクリプト。
-- `harness/`: Orchestrator/Generator/Evaluator ハーネスの schema など、運用補助の
-  source-of-truth。
-- `SKILLS.md`: ハーネスの頼み方と、配布 skill / agent の用途一覧。
+- `SKILLS.md`: 配布 skill の用途一覧と、旧ハーネスの監査コマンド。
 
 ## 使い方
 
@@ -52,19 +50,23 @@ bun run apm:check
 [Codex context optimization runbook](../docs/maintenance/codex-context-optimization.md)
 を参照してください。APM 同期は Headroom や context-mode の導入を行いません。
 
-- [`rtk`](skills/rtk/SKILL.md): 長い test / lint / build ログの圧縮。短い観測、厳密な
-  diff、少量 JSON は native tools または `rtk proxy` で原文を保持します。
-- [`context-mode`](skills/context-mode/SKILL.md): 大量集計・横断検索・長い履歴の復旧時に
-  明示的に選びます。未配備なら対象を絞った native tools で続けます。
-
-これらは用途別 Skill です。全 shell に RTK や context-mode を要求しません。
+長いログの圧縮（RTK）と大量集計・履歴の復旧（context-mode）の選び方も同じ文書にあります。
+全 shell に RTK や context-mode を要求しません。
 Claude Code など他 client は各環境の routing と既存 hook に従い、Codex の方針から
 hook を無効化しません。取得・編集・publish の許可境界は各環境の規則を維持します。
 
 ## メンテナンス運用
 
+skill を足す前に、既存の skill、instructions、docs、hook で足りないかを確かめます。
+一般的な手順やモデルが既に知っている内容、一度しか使わない手順は skill にしません。
+`description` には、何をするか、いつ使うか、使わない場面（重なる skill との境界）を書きます。
+`SKILL.md` は 500 行以内とし、必要時だけ読む詳細は `references/` か `docs/` に置きます。
+skill を消すときは、本文だけでなく `rg` で参照を探し、instructions、docs、evals、CI の一覧も更新します。
+判断の基準と 2026-12-31 の棚卸しは
+[スキル最小化の記録](../docs/maintenance/skill-minimization.md) を参照してください。
+
 各 instruction の frontmatter の `description` にはトリガー条件を明記し、
 LLM がルーティング判断をしやすくしてください。実測時間やテスト本数など環境・時期で
 変わる数値は、最終計測日を本文中に併記してください（02-vitest の実測時間が該当します）。
 
-最終同期: APM 0.18.0 / 2026-07-19
+最終同期: APM 0.18.0 / 2026-12-31

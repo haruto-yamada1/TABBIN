@@ -1,8 +1,5 @@
 # Issue #719 Backup Resource Contract Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use test-driven-development to implement
-> this plan task-by-task in the active harness run.
-
 **Goal:** Define one executable Backup V2 resource envelope that preserves the
 `import(export(x))` contract, replace the arbitrary 10 MiB import cap, and hand
 the same policy to #730 and #740.

@@ -1,4 +1,6 @@
 interface:
-  display_name: "Harness Orchestrate"
-  short_description: "ハーネス全体の入口として TABBIN の複雑な作業を管理します"
-  default_prompt: "TABBIN の Harness Orchestrator として、必要なら run を開始し、Planner / Generator / Evaluator / Optimizer の流れを管理してください。"
+  display_name: "旧ハーネスの監査"
+  short_description: "本人が明示したときだけ、旧ハーネスの run で監査します"
+  default_prompt: "旧ハーネスでの監査を開始し、計画、検証証跡、独立評価を run に記録してください。"
+policy:
+  allow_implicit_invocation: false

@@ -26,12 +26,12 @@ Saved Tabs の変更前には `docs/architecture/ddd.md` と `src/contexts/saved
 - `bun run dev` / `bun run dev:firefox`: Chrome / Firefox 向けに WXT dev mode を起動します。
 - `bun run build` / `bun run build:firefox`: 本番用の拡張機能をビルドします。
 - `bun run zip` / `bun run zip:firefox`: 拡張機能の zip 成果物を作成します。
-- `bun run compile`: TypeScript の型チェックを実行します（`tsgo --noEmit`）。
+- `bun run compile`: TypeScript の型チェックを実行します（`tsc --noEmit`）。
 - `bun run test` / `bun run test:coverage`: Vitest テストを実行します（coverage は任意）。
 - `bun run e2e`: Playwright のブラウザテストを実行します。
 - `bun run quality:check`: format、lint、test、Knip、重複チェックを実行します。
 
-テスト実行コマンドの使い分け（`test:node` / `test:dom` / `test:changed` / `test:related` / `test:coverage`）の詳細は `02-vitest-local-development` を参照してください。本ファイルではビルド・開発・品質ゲートの主要コマンドだけ列挙し、テスト実行コマンドの使い分けはそちらへ委ねます。
+テスト実行コマンドの使い分けは `$test-selection` を参照してください。
 
 ## コーディングスタイルと命名規則
 

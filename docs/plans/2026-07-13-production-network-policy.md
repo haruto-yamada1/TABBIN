@@ -1,7 +1,5 @@
 # Production Network Policy Implementation Plan
 
-> **For Codex:** REQUIRED SUB-SKILL: Use test-driven-development and verification-before-completion task-by-task.
-
 **Goal:** Enforce TABBIN's local-only production outbound network policy across source inventory, generated manifests, and extension E2E flows.
 
 **Architecture:** A shared typed policy supplies Ollama's runtime origin and WXT host permissions. A TypeScript-AST verifier compares discovered call sites with a checked-in inventory and validates built manifests. The Playwright fixture attributes requests to extension pages/service workers and fails on disallowed outbound origins.

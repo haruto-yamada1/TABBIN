@@ -1,7 +1,5 @@
 # IndexedDB Keyword Reclassification Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** 子カテゴリキーワード保存時に、IndexedDB上の既存タブmembershipを旧経路と同じ規則で再分類する。
 
 **Architecture:** `SetCategoryKeywordsUseCase`の既存contractは維持し、IndexedDB側 `setCategoryKeywordsPort` のatomic mutationを補完する。カテゴリ保存後のordered categoryとURLタイトルから最初の一致を求め、対象collectionのmembershipだけをimmutable更新する。

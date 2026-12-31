@@ -1,8 +1,5 @@
 # AI Chat Stream Abort Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use test-driven-development to implement
-> this plan task-by-task.
-
 **Goal:** Abort the Ollama generation owned by a disconnected AI chat stream
 port and suppress every late server message.
 

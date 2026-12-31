@@ -1,7 +1,5 @@
 # Issue #711 Storage Concurrency Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Complete the current `chrome.storage` writer inventory, make URL cache reads coherent across extension contexts, and preserve deterministic evidence for queue, lost-update, restart, and migration handoff boundaries.
 
 **Architecture:** Keep Markdown as the human/AI-readable writer-inventory source of truth and enforce it with a repository verifier. Add context-local `chrome.storage.onChanged` cache invalidation with cache bypass when the event API is unavailable. Reproduce current cross-context lost updates instead of adding a temporary transaction layer, and hand the durable guarantee to Persistence Model v2 Issues.

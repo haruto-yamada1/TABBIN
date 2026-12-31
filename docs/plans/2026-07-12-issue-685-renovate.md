@@ -1,7 +1,5 @@
 # Issue #685 Renovate Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Renovate を手動 review 前提の安全な依存更新基盤として TABBIN に導入する。
 
 **Architecture:** Renovate policy を `.github/renovate.json` に集約し、CI、workflow、

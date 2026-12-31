@@ -1,7 +1,5 @@
 # Issue #713 Backup Schema Versioning Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Add a generic, validated, sequential backup-schema migration pipeline that separates backup `schemaVersion` from application and IndexedDB versions without pre-empting Issue #730's concrete Backup V2 model.
 
 **Architecture:** Put the reusable envelope, format detector, typed errors, and migration registry in `src/lib/persistence`. Callers provide the current version and Zod schemas; the pipeline detects legacy input without migrating it, rejects unsupported versions, validates both sides of every pure migration step, and bypasses migrations for current input. Golden fixtures prove a V2 -> V3 -> V4 example while production version ownership remains with #730.
