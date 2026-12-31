@@ -54,6 +54,15 @@ jobs:
                 continue;
               }
 
+              // Release Please rebuilds its branch on every develop push.
+              if (pull.head.ref.startsWith('release-please--')) {
+                skipped.push({
+                  number: pull.number,
+                  reason: 'release-please',
+                });
+                continue;
+              }
+
               if (pull.draft) {
                 skipped.push({ number: pull.number, reason: 'draft' });
                 continue;

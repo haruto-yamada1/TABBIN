@@ -38,7 +38,8 @@ UI では承認された表示名と色値を明記し、翻訳・近傍テス�
    テストは挙動の回帰を検出するよう追加し、削除、skip、比較の弱体化、対象除外、品質設定変更をしない。
 3. 近傍テスト、`bun run quality:check` と必要なカバレッジ検査を通す。
    対象だけを `git add -- <対象パス>` で stage し、`git diff --cached --check`、`git diff --cached`、
-   `git status --short` で検証対象と一致することを確認する。通常は実装担当が日本語の件名で commit する。
+   `git status --short` で検証対象と一致することを確認する。通常は実装担当が `fix: 日本語の説明` 形式の件名で commit する。
+   種類は [リリース手順](../../../docs/release.md#commit-と-pr-の件名) に従う。
 4. **リリースに影響する場合は commit 前に停止**し、stage した差分を設計担当に渡す。
    設計担当が同じ worktree で `bun run release:check` を実行し、成功かつ差分が変わっていない場合だけ
    commit する。失敗・変更時は commit せず再検証する。
@@ -59,7 +60,7 @@ OpenCode 単独なら通常の `tabbin` が検証と公開まで担当する。
    既存の無関係な下書きを上書きしない。下書きは Git に含めない。
 
    ```md
-   # 変更の要点を示す題名
+   # fix: 変更の要点を示す題名
    <!-- head: ここに現在の40桁のSHA -->
 
    ## 背景と変更

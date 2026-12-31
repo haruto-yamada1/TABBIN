@@ -1,0 +1,77 @@
+name: Release Please
+
+# develop への push では Release PR の作成・更新だけを行う。
+# タグと GitHub Release は、本人が手動実行で publish を選んだときだけ作る。
+# 運用と復旧手順は docs/release.md を参照。
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'release-pr: Release PR の更新だけ / publish: マージ済み Release PR のタグと GitHub Release を作成'
+        required: true
+        type: choice
+        default: release-pr
+        options:
+          - release-pr
+          - publish
+
+permissions:
+  contents: read
+
+# PR の更新と publish を直列にし、途中で取り消さない。
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    name: Update Release PR
+    if: ${{ github.ref == 'refs/heads/develop' && (github.event_name == 'push' || inputs.operation == 'release-pr') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # Release PR のブランチへ commit する
+      issues: write # Release PR のラベルを作成・付与する
+      pull-requests: write # Release PR を作成・更新する
+    steps:
+      - name: Create or update the Release PR without tagging
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          target-branch: develop
+          skip-github-release: true
+
+  publish:
+    name: Publish GitHub Release
+    if: ${{ github.ref == 'refs/heads/develop' && github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # タグと GitHub Release を作成する
+      issues: write # Release PR のラベル更新と結果のコメントに使う
+      pull-requests: write # マージ済み Release PR を読み取り、ラベルを更新する
+    # GITHUB_TOKEN で作った release は後続 workflow を起動しない。
+    # 後続処理は、この出力を使う同じ workflow 内の job として追加する。
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - name: Tag the merged Release PR
+        id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          target-branch: develop
+          skip-github-pull-request: true
+      - name: Report the published release
+        env:
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          if [[ "$RELEASE_CREATED" == true ]]; then
+            printf 'Published %s at %s\n' "$TAG_NAME" "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No merged, untagged Release PR was found. Nothing was published.' >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -3,7 +3,94 @@
 ## バージョン更新
 
 拡張機能のバージョンは `package.json` の `version` を authoritative source とする。
-リリース前に `package.json` の `version` を更新するだけでよく、`wxt.config.ts` やバックアップコードに version literal を重複定義する必要はない。
+`wxt.config.ts` やバックアップコードに version literal を重複定義しない。
+通常は [Release Please](https://github.com/googleapis/release-please-action) の Release PR が
+`package.json` と `CHANGELOG.md` を更新する。`.release-please-manifest.json` は Release Please が
+前回の版を知るための記録で、`package.json` との一致を
+`tools/scripts/release-please-workflow.test.ts` で検査する。
+manifest version との一致は従来どおり `bun run verify:app-version` で確認する。
+
+## Release PR とタグ
+
+### ブランチの責務
+
+| 対象      | 役割                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `develop` | 開発ブランチ。Release PR の base で、タグもここにある Release PR のマージ commit に付ける |
+| `main`    | 公開した版の記録。`release/v<version>` の PR で反映し、Release Please は main を触らない  |
+
+`develop` への push では、[Release Please workflow](../.github/workflows/release-please.yml) が
+Release PR を作成・更新するだけで、タグも GitHub Release も作らない。
+タグと GitHub Release は、本人が `publish` を手動実行したときだけ作る。ストアへの提出は行わない。
+
+### commit と PR の件名
+
+件名は `種類(範囲): 日本語の説明` の形にする（例: `fix(capture): 保存後の通知を直す`）。
+形式に合わない件名は、バージョンにも CHANGELOG にも反映されない。
+
+| 件名                                                   | 次の版   | CHANGELOG |
+| ------------------------------------------------------ | -------- | --------- |
+| `feat:`                                                | マイナー | 載る      |
+| `fix:`                                                 | パッチ   | 載る      |
+| `perf:` / `revert:`                                    | パッチ   | 載る      |
+| `feat!:` など `!` 付き、本文の `BREAKING CHANGE: 説明` | メジャー | 載る      |
+| `docs:` / `refactor:` / `test:` / `ci:` / `chore:` 等  | 変えない | 載らない  |
+
+- 文書だけの変更は `docs:` にする。文書だけでは Release PR は作られない。
+- スクワッシュマージでは、確定する件名を上の形式にする。commit が1つの PR では PR の題名ではなく
+  commit の件名が入るため、マージ画面で確認する。
+- マージコミットでは PR 内の各 commit が集計される。PR の題名も同じ形式だと、同じ変更が2行載る。
+  1行にまとめたい PR はスクワッシュマージを選ぶ。
+- 版を指定したいときは、commit 本文の最後に `Release-As: 2.0.21` のように書く。
+
+### 初回導入
+
+1. Settings → Actions → General の **Allow GitHub Actions to create and approve pull requests** を有効にする。
+   無効のままだと Release PR の作成に失敗する。タグやリリースは作られない。
+2. 導入 PR を `develop` にマージすると、`2.0.20` のタグより後の commit だけを集計した Release PR ができる。
+   起点は `release-please-config.json` の `bootstrap-sha` と既存の GitHub Release `2.0.20` で決まる。
+3. Release PR の版と CHANGELOG を確認する。まだ出さない場合は、開いたままにしてよい。
+
+### 通常のリリース
+
+1. Release PR の版と CHANGELOG を確認する。`develop` が進むたびに自動で更新される。
+2. Release PR の **Approve workflows to run** を押して CI を始める。`GITHUB_TOKEN` が作った PR の CI は
+   [承認待ちで作られる](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)。
+   更新のたびに承認が必要なので、リリースする直前にまとめて行う。
+3. 必須チェックの成功後、本人が Release PR をマージする。
+4. マージ commit の clean な checkout で `bun run release:zip` を成功させる。
+5. Actions → Release Please → Run workflow で、ブランチ `develop`、operation `publish` を選ぶ。
+   Release PR のマージ commit に `2.1.0` 形式（`v` なし）のタグと GitHub Release ができる。
+   `publish` するまで、次の Release PR は作られない。
+6. タグの commit から `release/v<version>` を作り、`main` への PR を**マージコミット**でマージする。
+7. ストアへの提出は、下の各ストアの手順で本人が行う。
+
+長期間有効なトークンを置かないため、GitHub App や PAT ではなく `GITHUB_TOKEN` を使う。
+この token で作った release は `on: release` の workflow を起動しない。後続の自動処理は、
+`publish` job の出力 `release_created` / `tag_name` を使う同じ workflow 内の job として追加する。
+
+### 緊急修正
+
+- `develop` をそのまま出せるなら、`fix:` の PR をマージして通常の手順で出す。
+- 出せない変更が `develop` にあるなら、最新のタグからブランチを作って修正し、`package.json` と
+  `.release-please-manifest.json` を次のパッチ版に、`CHANGELOG.md` に内容を手で書く。
+  `bun run release:zip` の成功後、本人が `v` なしのタグと GitHub Release を作る。
+  続けて `main` と `develop` の両方へ**マージコミット**で反映する。
+  `develop` にタグの commit が含まれないと、Release Please は次の集計の起点を見つけられない。
+
+### 失敗時の復旧
+
+| 状態                                              | 対応                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Release PR の作成・更新に失敗した                 | 原因を直し、operation `release-pr` で再実行する。同じ PR が更新される                                                                      |
+| `publish` が途中で失敗した                        | 同じ operation で再実行する。タグと Release が既にあれば、二重に作らず重複エラーで止まり、PR のラベルだけが `autorelease: tagged` に変わる |
+| `publish` 済みの状態で再実行した                  | 対象がないため何も作らずに終わる                                                                                                           |
+| Release PR をマージしたが、`publish` 前に中止する | マージを取り消す PR を `develop` にマージし、元の Release PR から `autorelease: pending` ラベルを外す                                      |
+| `publish` 後に問題が見つかった                    | タグと Release を消したり付け直したりしない。`fix:` を入れて次の版を出す                                                                   |
+| 次の Release PR が作られない                      | マージ済み Release PR に `autorelease: pending` が残っていないか確認し、`publish` か上の中止手順を行う                                     |
+
+自動化を止めるときは Actions 画面で Release Please workflow を無効にする。その間は `package.json`、
+`.release-please-manifest.json`、`CHANGELOG.md` を手で更新し、従来どおりタグを付ける。
 
 ## 事前チェック
 

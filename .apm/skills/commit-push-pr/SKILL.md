@@ -48,7 +48,7 @@ merge、close、approve、force push、base への直接 push、リリース公�
 
 今回の path だけを `git add -- <対象パス>` で stage し、`git add .` は使わない。
 `git diff --cached --check` と `git diff --cached` を読み、秘密値、巨大な生成物、意図しないバイナリがあれば停止する。
-日本語の簡潔な件名で commit し、`git status --short --branch` で残りを確認する。
+`feat:` や `fix:` などの種類に日本語の簡潔な説明を続けた件名で commit し（[種類の選び方](../../../docs/release.md#commit-と-pr-の件名)）、`git status --short --branch` で残りを確認する。
 
 ## 4. push と PR 作成
 
