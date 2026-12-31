@@ -1,6 +1,5 @@
 const harnessRoot = '.agents/harness'
 const runRoot = `${harnessRoot}/runs`
-const schemaRoot = '.apm/harness/schemas'
 
 const TOP_ACTIONS_DISPLAY_LIMIT = 3
 const RUN_ID_SUFFIX_LENGTH = 8
@@ -40,7 +39,6 @@ export type HarnessFileName =
   | 'evaluator.json'
   | 'decision.json'
   | 'scorecard.json'
-  | 'learning.json'
 
 export type HarnessValidationIssue = {
   file: string
@@ -83,13 +81,6 @@ export type ScorecardRecord = {
   status?: string
 }
 
-export type LearningRecord = {
-  target?: string
-  source?: string
-  status?: string
-  summary?: string
-}
-
 export type SecurityFinding = {
   file: string
   severity: string
@@ -98,7 +89,6 @@ export type SecurityFinding = {
 
 export type HarnessStateFile = {
   agents?: AgentRecord[]
-  candidates?: LearningRecord[]
   categories?: ScorecardRecord[]
   checklist?: ChecklistRecord[]
   findings?: FindingRecord[]
@@ -132,7 +122,6 @@ export type HarnessSnapshot = {
   decision: HarnessStateFile | null
   evaluator: HarnessStateFile | null
   generator: HarnessStateFile | null
-  learning: HarnessStateFile | null
   orchestrator: HarnessStateFile | null
   planner: HarnessStateFile | null
   runDirectory: string
@@ -155,13 +144,6 @@ export type InitializeHarnessRunOptions = {
 export type InitializeHarnessRunResult = {
   runDirectory: string
   runId: string
-}
-
-export type HarnessGovernanceEvent = {
-  kind: string
-  message: string
-  severity: string
-  source: string
 }
 
 export type HarnessFileResult = {
@@ -192,7 +174,6 @@ export {
   LINE_PREFIX_OFFSET,
   RUN_ID_SUFFIX_LENGTH,
   runRoot,
-  schemaRoot,
   SCORE_PASSED,
   SCORE_REVIEW,
   stateStatuses,

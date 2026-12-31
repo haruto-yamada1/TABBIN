@@ -47,7 +47,7 @@ const specialTests = new Map([
     'tools/scripts/vitest-ci-contract.integration.test.ts',
     'node:test (test:vitest-ci-contract)',
   ],
-  ['tests/profile/saved-tabs-profiler.test.ts', 'profiling (harness:profile)'],
+  ['tests/profile/saved-tabs-profiler.test.ts', 'profiling (manual)'],
 ])
 
 export const testOwner = (file: string): string | undefined => {

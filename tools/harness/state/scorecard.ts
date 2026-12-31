@@ -11,6 +11,9 @@ import {
 } from './types'
 import type { ScorecardRecord, SecurityFinding } from './types'
 
+const CONTEXT_OPTIMIZATION_DOC =
+  'docs/maintenance/codex-context-optimization.md'
+
 function surfaceAuditCategoryNames() {
   return [
     'Tool Coverage',
@@ -46,16 +49,19 @@ function buildSurfaceAuditCategories(projectRoot: string): ScorecardRecord[] {
   > = {
     'Tool Coverage': {
       ok:
-        existsSync(path.join(projectRoot, '.apm/skills/harness-planner')) &&
-        existsSync(path.join(projectRoot, '.apm/skills/harness-evaluator')),
-      evidence: '.apm/skills/harness-*',
+        existsSync(
+          path.join(projectRoot, '.apm/skills/harness-orchestrate/SKILL.md'),
+        ) &&
+        existsSync(
+          path.join(projectRoot, '.apm/prompts/harness-orchestrate.prompt.md'),
+        ),
+      evidence: 'harness-orchestrate skill + prompt',
     },
     'Context Efficiency': {
       ok:
-        existsSync(
-          path.join(projectRoot, '.apm/skills/context-mode/SKILL.md'),
-        ) && alwaysInjectedBytes <= ALWAYS_INJECTED_BYTES_LIMIT,
-      evidence: `context-mode skill + ${alwaysInjectedBytes} bytes always-injected (~${Math.ceil(alwaysInjectedBytes / 4)} tokens)`,
+        existsSync(path.join(projectRoot, CONTEXT_OPTIMIZATION_DOC)) &&
+        alwaysInjectedBytes <= ALWAYS_INJECTED_BYTES_LIMIT,
+      evidence: `${CONTEXT_OPTIMIZATION_DOC} + ${alwaysInjectedBytes} bytes always-injected (~${Math.ceil(alwaysInjectedBytes / 4)} tokens)`,
     },
     'Agent Context Health': {
       ok: checkAgentContextHealth(projectRoot),
@@ -66,8 +72,7 @@ function buildSurfaceAuditCategories(projectRoot: string): ScorecardRecord[] {
       ok:
         scriptNames.includes('harness:validate') &&
         scriptNames.includes('harness:surface-audit') &&
-        scriptNames.includes('harness:security-audit') &&
-        scriptNames.includes('harness:repo-status'),
+        scriptNames.includes('harness:security-audit'),
       evidence: 'package.json scripts',
     },
     'Memory Persistence': {
@@ -103,12 +108,10 @@ function buildSurfaceAuditCategories(projectRoot: string): ScorecardRecord[] {
     },
     'Cost Efficiency': {
       ok:
-        existsSync(path.join(projectRoot, '.apm/skills/rtk/SKILL.md')) &&
         existsSync(
-          path.join(projectRoot, '.apm/skills/context-mode/SKILL.md'),
-        ) &&
-        agentsMdTokens <= 20_000,
-      evidence: `context-mode / RTK skills + AGENTS.md ~${agentsMdTokens} tokens`,
+          path.join(projectRoot, '.apm/hooks/scripts/rtk-usage-replace.sh'),
+        ) && agentsMdTokens <= 20_000,
+      evidence: `RTK hook + AGENTS.md ~${agentsMdTokens} tokens`,
     },
     'GitHub Integration': {
       ok:
@@ -219,7 +222,7 @@ const ALWAYS_INJECTED_COUNT_LIMIT = 5
 const ALWAYS_INJECTED_BYTES_LIMIT = 30_000
 
 const SIDE_EFFECT_SKILL_PATTERN =
-  /^(commit-push-pr|github-issue-implementation|github-pr-review|babysit|finishing-a-development-branch|statusline|harness-(planner|generator|evaluator|optimizer)|create-(hook|rule|skill|subagent)|caveman(-commit|-compress|-review|-stats)?)$/
+  /^(commit-push-pr|github-pr-review|harness-orchestrate)$/
 
 type ParsedSkillFrontmatter = {
   disableModelInvocation: boolean

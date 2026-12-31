@@ -4,15 +4,13 @@
 //   - types     : 型 / 定数
 //   - io        : ファイル I/O + JSON バリデーション
 //   - schemas   : JSON schema 定義 + validator
-//   - run       : run ライフサイクル (initialize/plan/checkpoint/evaluate/learn/validate)
+//   - run       : run ライフサイクル (initialize/plan/checkpoint/evaluate/validate)
 //   - scorecard : surface audit + source-of-truth チェック
-//   - learning  : security findings + learning 候補抽出
-//   - markdown  : status / audit / repo / profile / surface / security の markdown 生成
+//   - learning  : security findings + 再発防止候補の抽出
+//   - markdown  : status / audit / surface / security の markdown 生成
 
 export {
   buildHarnessAudit,
-  buildHarnessProfile,
-  buildHarnessRepoStatus,
   buildHarnessSecurityAudit,
   buildHarnessSurfaceAudit,
   buildHarnessStatusMarkdown,
@@ -44,11 +42,9 @@ export {
   defaultRunId,
   evaluateHarnessRun,
   initializeHarnessRun,
-  learnFromHarnessRun,
   loadHarnessSnapshot,
   planHarnessRun,
   readActiveRun,
-  recordHarnessGovernanceEvent,
   requireHarnessRun,
   resolveHarnessRun,
   validateHarnessRun,
@@ -57,10 +53,7 @@ export {
 export {
   collectLearningCandidates,
   collectSecurityFindings,
-  learningTargetForFinding,
-  learningTargetForSummary,
   listFiles,
-  readGovernanceLearningCandidates,
   safeRead,
   securityRelevantContent,
 } from './learning'
@@ -82,7 +75,6 @@ export {
   matchesType,
   validateJsonSchema,
   validationIssueLines,
-  writeHarnessSchemaFiles,
 } from './schemas'
 
 export type {
@@ -92,7 +84,6 @@ export type {
   HarnessCheckpointOptions,
   HarnessEvaluateOptions,
   HarnessFileResult,
-  HarnessGovernanceEvent,
   HarnessPlanOptions,
   HarnessRunOptions,
   HarnessSnapshot,
@@ -106,7 +97,6 @@ export type {
   JsonPrimitive,
   JsonSchema,
   JsonValue,
-  LearningRecord,
   PlanRecord,
   ScorecardRecord,
   SecurityFinding,

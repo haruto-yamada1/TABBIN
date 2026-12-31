@@ -256,7 +256,7 @@ Vitest type tests (`*.test-d.ts`). It assigns the configured extension,
 story, Firefox, IndexedDB, visual and benchmark specs to Playwright, the
 retained demo under `tests-examples` to manual Playwright use, stories to
 Storybook, external `__snapshots__/*.snap` files to Vitest as supporting
-artifacts, the profiler under `tests/profile` to `harness:profile`, CI-audit and contract integration
+artifacts, the profiler under `tests/profile` to manual profiling, CI-audit and contract integration
 tests to `node:test`, and the hidden Codex evaluation test templates to
 their evaluation harness. The inventory and Vitest share the list of ignored
 directories. Dependencies, internal caches and worktrees can be ignored at any

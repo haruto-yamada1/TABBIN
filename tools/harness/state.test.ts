@@ -14,8 +14,6 @@ import { describe, expect, test } from 'vitest'
 
 import {
   buildHarnessAudit,
-  buildHarnessProfile,
-  buildHarnessRepoStatus,
   buildHarnessSecurityAudit,
   buildHarnessSurfaceAudit,
   buildHarnessStatusMarkdown,
@@ -24,12 +22,9 @@ import {
   evaluateHarnessRun,
   getErrorMessage,
   initializeHarnessRun,
-  learnFromHarnessRun,
   listLines,
   oneLine,
   planHarnessRun,
-  readGovernanceLearningCandidates,
-  recordHarnessGovernanceEvent,
   summarizeScore,
   toProjectRelativePath,
   topActionLines,
@@ -37,7 +32,6 @@ import {
   validateHarnessRun,
   validationIssueLines,
   writeHarnessStatusSnapshot,
-  writeHarnessSchemaFiles,
 } from './state'
 
 function makeProject() {
@@ -78,11 +72,11 @@ function writeJson(filePath: string, value: unknown) {
 function makeSurfaceReadyProject() {
   const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
   for (const directory of [
-    '.apm/skills/harness-planner',
-    '.apm/skills/harness-evaluator',
+    '.apm/skills/harness-orchestrate',
     '.apm/hooks/scripts',
     '.apm/instructions',
     '.apm/prompts',
+    'docs/maintenance',
     '.github/instructions',
   ]) {
     mkdirSync(path.join(projectRoot, directory), { recursive: true })
@@ -92,7 +86,6 @@ function makeSurfaceReadyProject() {
     JSON.stringify({
       scripts: {
         'harness:evaluate': 'bun tools/scripts/harness.ts evaluate',
-        'harness:repo-status': 'bun tools/scripts/harness.ts repo-status',
         'harness:security-audit': 'bun tools/scripts/harness.ts security-audit',
         'harness:surface-audit': 'bun tools/scripts/harness.ts surface-audit',
         'harness:validate': 'bun tools/scripts/harness.ts validate',
@@ -111,17 +104,21 @@ function makeSurfaceReadyProject() {
     path.join(projectRoot, '.apm/hooks/scripts/harness-config-protection.sh'),
     '#!/bin/sh\n',
   )
-  mkdirSync(path.join(projectRoot, '.apm/skills/context-mode'), {
-    recursive: true,
-  })
-  mkdirSync(path.join(projectRoot, '.apm/skills/rtk'), { recursive: true })
   writeFileSync(
-    path.join(projectRoot, '.apm/skills/context-mode/SKILL.md'),
-    '---\nname: context-mode\n---\n# context-mode\n',
+    path.join(projectRoot, '.apm/hooks/scripts/rtk-usage-replace.sh'),
+    '#!/bin/sh\n',
   )
   writeFileSync(
-    path.join(projectRoot, '.apm/skills/rtk/SKILL.md'),
-    '---\nname: rtk\n---\n# rtk\n',
+    path.join(projectRoot, 'docs/maintenance/codex-context-optimization.md'),
+    '# context\n',
+  )
+  writeFileSync(
+    path.join(projectRoot, '.apm/skills/harness-orchestrate/SKILL.md'),
+    '---\nname: harness-orchestrate\ndisable-model-invocation: true\n---\n',
+  )
+  writeFileSync(
+    path.join(projectRoot, '.apm/prompts/harness-orchestrate.prompt.md'),
+    '# orchestrate\n',
   )
   writeFileSync(
     path.join(projectRoot, '.apm/prompts/harness-evaluator.prompt.md'),
@@ -132,16 +129,7 @@ function makeSurfaceReadyProject() {
 
 describe('harness pure helpers', () => {
   test('fallback 表示と score/path 正規化を扱う', () => {
-    const { projectRoot, runDir } = makeProject()
-    writeFileSync(
-      path.join(runDir, 'governance.jsonl'),
-      [
-        '{bad json',
-        JSON.stringify({ kind: 'manual' }),
-        JSON.stringify({ message: 'hook guardrail を改善する' }),
-        '',
-      ].join('\n'),
-    )
+    const { projectRoot } = makeProject()
 
     expect(listLines([], '空です')).toEqual(['- 空です'])
 
@@ -194,14 +182,6 @@ describe('harness pure helpers', () => {
       } as never),
     ).toEqual([])
 
-    expect(readGovernanceLearningCandidates(runDir)).toEqual([
-      {
-        source: 'governance:manual',
-        status: 'candidate',
-        summary: 'hook guardrail を改善する',
-        target: '.apm/hooks または .apm/instructions/harness.instructions.md',
-      },
-    ])
     expect(
       summarizeScore([
         {
@@ -247,25 +227,6 @@ describe('harness pure helpers', () => {
       '[A] 証跡 を確認し、source-of-truth から不足を補う。',
       '[Source-of-truth Sync] source drift',
     ])
-  })
-
-  test('ACTIVE がない governance 記録は harness root へ書き込む', () => {
-    const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
-
-    const result = recordHarnessGovernanceEvent({
-      event: {
-        kind: 'manual',
-        message: 'governance fallback',
-        severity: 'info',
-        source: 'test',
-      },
-      projectRoot,
-    })
-
-    expect(result.path).toBe(
-      path.join(projectRoot, '.agents/harness/governance.jsonl'),
-    )
-    expect(readFileSync(result.path, 'utf8')).toContain('governance fallback')
   })
 })
 
@@ -662,13 +623,6 @@ describe('buildHarnessStatusMarkdown', () => {
       next_action: 'scorecard を確認する',
       verification: [],
     })
-    writeJson(path.join(runDir, 'learning.json'), {
-      status: 'done',
-      summary: 'learning 作成済み',
-      updated_at: '2026-05-20T00:00:00Z',
-      next_action: 'learning を確認する',
-      verification: [],
-    })
 
     const markdown = buildHarnessStatusMarkdown({ projectRoot })
 
@@ -679,7 +633,6 @@ describe('buildHarnessStatusMarkdown', () => {
     expect(markdown).toContain('Planner: Generator へ渡す')
     expect(markdown).toContain('Decision: 完了する')
     expect(markdown).toContain('Scorecard: scorecard を確認する')
-    expect(markdown).toContain('Learning: learning を確認する')
   })
 })
 
@@ -805,9 +758,6 @@ describe('initializeHarnessRun', () => {
     expect(existsSync(path.join(result.runDirectory, 'scorecard.json'))).toBe(
       true,
     )
-    expect(existsSync(path.join(result.runDirectory, 'learning.json'))).toBe(
-      true,
-    )
 
     const validation = validateHarnessRun({
       projectRoot,
@@ -818,7 +768,7 @@ describe('initializeHarnessRun', () => {
 })
 
 describe('high fidelity harness commands', () => {
-  test('plan / evaluate / checkpoint / learn が状態ファイルを更新する', () => {
+  test('plan / evaluate / checkpoint が状態ファイルを更新する', () => {
     const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
     const result = initializeHarnessRun({
       projectRoot,
@@ -841,7 +791,6 @@ describe('high fidelity harness commands', () => {
       projectRoot,
       summary: 'Evaluator を fresh-context で起動する準備ができた',
     })
-    learnFromHarnessRun({ projectRoot })
 
     expect(
       readFileSync(path.join(result.runDirectory, 'planner.json'), 'utf8'),
@@ -852,12 +801,6 @@ describe('high fidelity harness commands', () => {
     expect(
       readFileSync(path.join(result.runDirectory, 'evaluator.json'), 'utf8'),
     ).toContain('fresh-context')
-    expect(
-      readFileSync(path.join(result.runDirectory, 'learning.json'), 'utf8'),
-    ).toContain('学習候補')
-    expect(
-      readFileSync(path.join(result.runDirectory, 'learning.json'), 'utf8'),
-    ).toContain('follow-up issue または .apm/instructions')
 
     expect(validateHarnessRun({ projectRoot }).ok).toBe(true)
   })
@@ -905,11 +848,11 @@ describe('high fidelity harness commands', () => {
 
     expect(orchestrator.plan).toEqual([
       expect.objectContaining({
-        owner: 'harness-generator',
+        owner: 'generator',
         title: '最初の作業',
       }),
       expect.objectContaining({
-        owner: 'harness-orchestrator',
+        owner: 'orchestrator',
         title: '次の作業',
       }),
     ])
@@ -980,75 +923,6 @@ describe('high fidelity harness commands', () => {
     )
   })
 
-  test('learn は evaluator findings と governance から target を分類する', () => {
-    const { projectRoot, runDir } = makeProject()
-    writeJson(path.join(runDir, 'evaluator.json'), {
-      status: 'blocked',
-      summary: '学習候補あり',
-      updated_at: '2026-05-20T00:00:00Z',
-      next_action: '候補を確認する',
-      findings: [
-        {
-          severity: 'medium',
-          evidence: 'PreToolUse',
-        },
-        {
-          severity: 'medium',
-          summary: 'Evaluator prompt を更新する',
-          evidence: '.apm/prompts/harness-evaluator.prompt.md',
-        },
-        {
-          severity: 'medium',
-          summary: 'follow-up issue を作る',
-          evidence: 'issue',
-        },
-        {
-          severity: 'medium',
-          summary: '証跡なしの follow-up issue',
-        },
-        {
-          severity: 'low',
-          summary: '通常の運用メモ',
-          evidence: 'notes',
-        },
-      ],
-      checklist: [],
-      verification: [],
-    })
-    writeFileSync(
-      path.join(runDir, 'governance.jsonl'),
-      [
-        '{invalid',
-        JSON.stringify({ kind: 'hook', message: 'Stop hook を調整する' }),
-        JSON.stringify({ message: 'skill prompt を整理する' }),
-        JSON.stringify({ kind: 'empty' }),
-        '',
-      ].join('\n'),
-    )
-
-    learnFromHarnessRun({ projectRoot })
-
-    const learning = readFileSync(path.join(runDir, 'learning.json'), 'utf8')
-    expect(learning).toContain('Evaluator finding summary なし')
-    expect(learning).toContain('.apm/hooks または')
-    expect(learning).toContain('.apm/skills または .apm/prompts')
-    expect(learning).toContain('follow-up issue')
-    expect(learning).toContain('governance:manual')
-  })
-
-  test('learn は evaluator がない run でも governance 候補を書ける', () => {
-    const { projectRoot, runDir } = makeProject()
-    writeFileSync(
-      path.join(runDir, 'governance.jsonl'),
-      `${JSON.stringify({ message: 'manual follow-up issue' })}\n`,
-    )
-
-    learnFromHarnessRun({ projectRoot })
-
-    const learning = readFileSync(path.join(runDir, 'learning.json'), 'utf8')
-    expect(learning).toContain('manual follow-up issue')
-  })
-
   test('ACTIVE が空または run directory がない command は実行前に失敗する', () => {
     const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
     mkdirSync(path.join(projectRoot, '.agents/harness'), { recursive: true })
@@ -1100,10 +974,7 @@ describe('high fidelity harness commands', () => {
 
   test('surface audit は score と top actions を出力する', () => {
     const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
-    mkdirSync(path.join(projectRoot, '.apm/skills/harness-evaluator'), {
-      recursive: true,
-    })
-    mkdirSync(path.join(projectRoot, '.apm/skills/harness-planner'), {
+    mkdirSync(path.join(projectRoot, '.apm/skills/harness-orchestrate'), {
       recursive: true,
     })
     mkdirSync(path.join(projectRoot, '.apm/hooks/scripts'), { recursive: true })
@@ -1271,33 +1142,7 @@ describe('high fidelity harness commands', () => {
     expect(audit).toContain('危険な agent surface は検出されませんでした。')
   })
 
-  test('repo status は ACTIVE run がなくても readiness を出力する', () => {
-    const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
-
-    const status = buildHarnessRepoStatus({ projectRoot })
-
-    expect(status).toContain('# ハーネス Repo Status')
-    expect(status).toContain('ACTIVE run: なし')
-    expect(status).toContain('readiness')
-  })
-
-  test('repo status は完全な surface と有効な ACTIVE run を ready として出力する', () => {
-    const projectRoot = makeSurfaceReadyProject()
-    initializeHarnessRun({
-      projectRoot,
-      runId: 'run-repo-ready',
-      task: 'repo status を確認する',
-    })
-
-    const status = buildHarnessRepoStatus({ projectRoot })
-
-    expect(status).toContain('ACTIVE run: `run-repo-ready`')
-    expect(status).toContain('readiness: ready')
-    expect(status).toContain('schema: valid')
-    expect(status).toContain('追加アクションなし')
-  })
-
-  test('repo status は壊れた ACTIVE run を schema invalid として出力する', () => {
+  test('surface audit は壊れた ACTIVE run を schema invalid として出力する', () => {
     const projectRoot = makeSurfaceReadyProject()
     const runDir = path.join(projectRoot, '.agents/harness/runs/run-invalid')
     mkdirSync(runDir, { recursive: true })
@@ -1307,10 +1152,10 @@ describe('high fidelity harness commands', () => {
     )
     writeFileSync(path.join(runDir, 'generator.json'), '{')
 
-    const status = buildHarnessRepoStatus({ projectRoot })
+    const audit = buildHarnessSurfaceAudit({ projectRoot })
 
-    expect(status).toContain('ACTIVE run: `run-invalid`')
-    expect(status).toContain('schema: invalid')
+    expect(audit).toContain('- run: `run-invalid`')
+    expect(audit).toContain('- schema: invalid')
   })
 
   test('surface audit は package.json 破損、APM source 欠落、壊れた skill symlink を扱う', () => {
@@ -1330,16 +1175,6 @@ describe('high fidelity harness commands', () => {
 
     expect(audit).toContain('generated marker はあるが .apm source')
     expect(audit).toContain('Quality Gates')
-  })
-
-  test('profile は hook / agent / command の運用面を出力する', () => {
-    const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
-
-    const profile = buildHarnessProfile({ projectRoot })
-
-    expect(profile).toContain('harness-planner')
-    expect(profile).toContain('harness:evaluate')
-    expect(profile).toContain('hook から Evaluator は起動しません')
   })
 
   test('CLI は追加 command surface を実行できる', () => {
@@ -1368,16 +1203,11 @@ describe('high fidelity harness commands', () => {
       '対象テストが通過した',
     ])
     runHarnessCli(projectRoot, 'evaluate')
-    runHarnessCli(projectRoot, 'learn')
     const audit = readHarnessCli(projectRoot, 'surface-audit')
     const securityAudit = readHarnessCli(projectRoot, 'security-audit')
-    const repoStatus = readHarnessCli(projectRoot, 'repo-status')
-    const profile = readHarnessCli(projectRoot, 'profile')
 
     expect(audit).toContain('deterministic scorecard')
     expect(securityAudit).toContain('Security Audit')
-    expect(repoStatus).toContain('Repo Status')
-    expect(profile).toContain('harness-planner')
     expect(validateHarnessRun({ projectRoot }).ok).toBe(true)
   })
 })
@@ -1399,39 +1229,5 @@ describe('writeHarnessStatusSnapshot', () => {
 
     expect(result.path).toContain('.agents/harness/status.md')
     expect(readFileSync(result.path, 'utf8')).toContain('Orchestrator')
-  })
-})
-
-describe('recordHarnessGovernanceEvent', () => {
-  test('governance event を active run に追記する', () => {
-    const { projectRoot } = makeProject()
-
-    const result = recordHarnessGovernanceEvent({
-      projectRoot,
-      event: {
-        kind: 'config-protection',
-        message: '設定編集を検出した',
-        severity: 'warning',
-        source: 'hook',
-      },
-    })
-
-    expect(result.path).toContain('governance.jsonl')
-    expect(readFileSync(result.path, 'utf8')).toContain('config-protection')
-  })
-})
-
-describe('writeHarnessSchemaFiles', () => {
-  test('schema ファイルを .apm/harness/schemas に書き出す', () => {
-    const projectRoot = mkdtempSync(path.join(tmpdir(), 'tabbin-harness-'))
-
-    writeHarnessSchemaFiles(projectRoot)
-
-    const schemaPath = path.join(
-      projectRoot,
-      '.apm/harness/schemas/generator.schema.json',
-    )
-    expect(existsSync(schemaPath)).toBe(true)
-    expect(readFileSync(schemaPath, 'utf8')).toContain('"next_action"')
   })
 })

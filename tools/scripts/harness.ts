@@ -2,20 +2,15 @@
 
 import {
   buildHarnessAudit,
-  buildHarnessProfile,
-  buildHarnessRepoStatus,
   buildHarnessSecurityAudit,
   buildHarnessSurfaceAudit,
   buildHarnessStatusMarkdown,
   checkpointHarnessRun,
   evaluateHarnessRun,
   initializeHarnessRun,
-  learnFromHarnessRun,
   planHarnessRun,
-  recordHarnessGovernanceEvent,
   validateHarnessRun,
   writeHarnessStatusSnapshot,
-  writeHarnessSchemaFiles,
 } from '#harness-state'
 import { runWorktreeCli } from '#harness-worktrees'
 
@@ -35,12 +30,7 @@ const COMMAND_NAMES = [
   'audit',
   'checkpoint',
   'evaluate',
-  'governance',
-  'learn',
   'plan',
-  'profile',
-  'repo-status',
-  'schemas',
   'security-audit',
   'start',
   'status',
@@ -65,20 +55,6 @@ const runOptions = {
 if (!command) {
   printUsage()
   process.exit(1)
-}
-
-if (command === 'governance') {
-  const result = recordHarnessGovernanceEvent({
-    ...runOptions,
-    event: {
-      kind: readOption('--kind') ?? 'manual',
-      severity: readOption('--severity') ?? 'info',
-      source: readOption('--source') ?? 'harness-cli',
-      message: readOption('--message') ?? args.slice(1).join(' ').trim(),
-    },
-  })
-  console.log(`harness: governance event recorded (${result.path})`)
-  process.exit(0)
 }
 
 if (command === 'start') {
@@ -179,29 +155,7 @@ if (command === 'surface-audit') {
   process.exit(0)
 }
 
-if (command === 'security-audit') {
-  console.log(buildHarnessSecurityAudit(runOptions))
-  process.exit(0)
-}
-
-if (command === 'repo-status') {
-  console.log(buildHarnessRepoStatus(runOptions))
-  process.exit(0)
-}
-
-if (command === 'learn') {
-  const result = learnFromHarnessRun(runOptions)
-  console.log(`harness: learning candidates written (${result.path})`)
-  process.exit(0)
-}
-
-if (command === 'profile') {
-  console.log(buildHarnessProfile(runOptions))
-  process.exit(0)
-}
-
-writeHarnessSchemaFiles(projectRoot)
-console.log('harness: schemas written')
+console.log(buildHarnessSecurityAudit(runOptions))
 
 function readOption(name: string) {
   const index = args.indexOf(name)
@@ -238,11 +192,6 @@ function printUsage() {
       '  audit     変更ファイル、証跡、follow-up 候補を確認する',
       '  surface-audit deterministic scorecard と APM 同期を確認する',
       '  security-audit agent surface の危険な hook / prompt / skill を確認する',
-      '  repo-status ACTIVE run がなくても repo readiness を表示する',
-      '  learn     evaluator / governance から learning.json を更新する',
-      '  profile   agent / hook / command surface を表示する',
-      '  governance governance.jsonl に判断・警告・学習候補を記録する',
-      '  schemas   .apm/harness/schemas を再生成する',
       '',
       'examples:',
       '  bun tools/scripts/harness.ts start --task "X 投稿機能を作る"',

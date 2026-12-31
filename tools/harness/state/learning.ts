@@ -2,12 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { toProjectRelativePath } from './io'
-import type {
-  FindingRecord,
-  HarnessSnapshot,
-  LearningRecord,
-  SecurityFinding,
-} from './types'
+import type { HarnessSnapshot, SecurityFinding } from './types'
 
 function collectLearningCandidates(snapshot: HarnessSnapshot) {
   if (
@@ -21,66 +16,6 @@ function collectLearningCandidates(snapshot: HarnessSnapshot) {
     const summary = finding.summary ?? 'summary なし'
     return `${summary} - 再発する場合は follow-up issue または \`.apm/instructions\` への追記を検討する。`
   })
-}
-
-function readGovernanceLearningCandidates(
-  runDirectory: string,
-): LearningRecord[] {
-  const governancePath = path.join(runDirectory, 'governance.jsonl')
-  if (!existsSync(governancePath)) {
-    return []
-  }
-
-  const records: LearningRecord[] = []
-  for (const line of readFileSync(governancePath, 'utf8').split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (trimmed.length === 0) {
-      continue
-    }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch {
-      continue
-    }
-    if (typeof parsed !== 'object' || parsed === null) {
-      continue
-    }
-    const message = 'message' in parsed ? String(parsed.message) : ''
-    if (message.length === 0) {
-      continue
-    }
-    const kind =
-      'kind' in parsed && typeof parsed.kind === 'string'
-        ? parsed.kind
-        : undefined
-    records.push({
-      source: `governance:${kind ?? 'manual'}`,
-      summary: message,
-      status: 'candidate',
-      target: learningTargetForSummary(message),
-    })
-  }
-  return records
-}
-
-function learningTargetForFinding(finding: FindingRecord) {
-  return learningTargetForSummary(
-    `${finding.summary ?? ''} ${finding.evidence ?? ''}`,
-  )
-}
-
-function learningTargetForSummary(summary: string) {
-  if (/hook|PreToolUse|Stop|SessionStart|PreCompact/i.test(summary)) {
-    return '.apm/hooks または .apm/instructions/harness.instructions.md'
-  }
-  if (/skill|prompt|Evaluator|Generator|Planner/i.test(summary)) {
-    return '.apm/skills または .apm/prompts'
-  }
-  if (/issue|follow-up/i.test(summary)) {
-    return 'follow-up issue'
-  }
-  return 'follow-up issue または .apm/instructions'
 }
 
 function collectSecurityFindings(projectRoot: string): SecurityFinding[] {
@@ -176,10 +111,7 @@ function safeRead(filePath: string) {
 export {
   collectLearningCandidates,
   collectSecurityFindings,
-  learningTargetForFinding,
-  learningTargetForSummary,
   listFiles,
-  readGovernanceLearningCandidates,
   safeRead,
   securityRelevantContent,
 }

@@ -102,7 +102,7 @@ describe('Vitest discovery policy', () => {
       ].map(testOwner),
     ).toEqual([
       'node:test (ci:test)',
-      'profiling (harness:profile)',
+      'profiling (manual)',
       'Playwright',
       'unknown',
       'Playwright example (manual)',
