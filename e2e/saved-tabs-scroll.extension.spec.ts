@@ -205,13 +205,41 @@ const measureHeaderStack = (child: Element) => {
   if (!parent || !domain) {
     throw new Error('Missing sticky parent or domain header')
   }
-  const first = parent.getBoundingClientRect()
-  const second = domain.getBoundingClientRect()
-  const third = child.getBoundingClientRect()
+  // Boxes of the buttons and of every element that directly holds text.
+  const getContentBoxes = (header: Element) => {
+    const elements = new Set<Element>(header.querySelectorAll('button'))
+    const walker = document.createTreeWalker(header, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const { parentElement, textContent } = walker.currentNode
+      if (parentElement && textContent?.trim()) {
+        elements.add(parentElement)
+      }
+    }
+    // Screen-reader-only text is clipped to a single pixel.
+    return Array.from(elements, (element) =>
+      element.getBoundingClientRect(),
+    ).filter(({ width, height }) => width > 1 && height > 1)
+  }
+  const measureSeam = (upper: Element, lower: Element) => {
+    const seamTop = lower.getBoundingClientRect().top
+    const seamBottom = upper.getBoundingClientRect().bottom
+    const upperContent = getContentBoxes(upper)
+    const lowerContent = getContentBoxes(lower)
+    return {
+      // Headers that merely touch let rows show through at fractional zoom.
+      hasNoGap: seamBottom - seamTop >= 1,
+      // Only padding may overlap, so neither header hides the other's content.
+      showsAllContent:
+        upperContent.length > 0 &&
+        lowerContent.length > 0 &&
+        upperContent.every(({ bottom }) => bottom <= seamTop) &&
+        lowerContent.every(({ top }) => top >= seamBottom),
+    }
+  }
   return {
-    parentPinned: Math.abs(first.top) <= 1,
-    domainAligned: Math.abs(second.top - first.bottom) <= 1,
-    childAligned: Math.abs(third.top - second.bottom) <= 1,
+    parentPinned: Math.abs(parent.getBoundingClientRect().top) <= 1,
+    parentToDomain: measureSeam(parent, domain),
+    domainToChild: measureSeam(domain, child),
   }
 }
 
@@ -238,8 +266,8 @@ for (const group of ['grouped', 'uncategorized'] as const) {
         .poll(async () => target.evaluate(measureHeaderStack))
         .toEqual({
           parentPinned: true,
-          domainAligned: true,
-          childAligned: true,
+          parentToDomain: { hasNoGap: true, showsAllContent: true },
+          domainToChild: { hasNoGap: true, showsAllContent: true },
         })
       await target.getByRole('button').first().click({ trial: true })
     }
