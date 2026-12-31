@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  ALL_BACKUP_IMPORT_SECTIONS,
   inspectBackupV2,
   BackupEnvelopeV2Schema,
 } from '@/contexts/backup/public-api'
@@ -107,20 +106,25 @@ const createBackup = (): BackupEnvelopeV2 =>
     },
   })
 
-const allSelection = (backup: BackupEnvelopeV2): BackupExportSelection => ({
+const emptySelection = (backup: BackupEnvelopeV2): BackupExportSelection => ({
   ...createBackupExportSelection(backup),
-  sections: ALL_BACKUP_IMPORT_SECTIONS,
+  sections: {
+    savedTabs: false,
+    userSettings: false,
+    aiChat: false,
+    analyticsViews: false,
+  },
 })
 
 describe('Backup V2 export selection', () => {
-  it('requires an explicit choice for every section', () => {
+  it('selects every section by default', () => {
     const backup = createBackup()
     expect(createBackupExportSelection(backup)).toEqual({
       sections: {
-        savedTabs: false,
-        userSettings: false,
-        aiChat: false,
-        analyticsViews: false,
+        savedTabs: true,
+        userSettings: true,
+        aiChat: true,
+        analyticsViews: true,
       },
       collectionIds: ['public', 'secret'],
       includeUncollectedUrls: true,
@@ -131,7 +135,7 @@ describe('Backup V2 export selection', () => {
     const backup = createBackup()
     const { envelope, counts } = prepareBackupExport(
       backup,
-      createBackupExportSelection(backup),
+      emptySelection(backup),
     )
 
     expect(envelope.data.savedTabs).toEqual({
@@ -162,7 +166,7 @@ describe('Backup V2 export selection', () => {
   it('filters collection dependencies without leaking excluded URLs or notes', () => {
     const backup = createBackup()
     const { envelope, counts } = prepareBackupExport(backup, {
-      ...allSelection(backup),
+      ...createBackupExportSelection(backup),
       collectionIds: ['public', 'unknown'],
       includeUncollectedUrls: false,
     })
@@ -188,7 +192,7 @@ describe('Backup V2 export selection', () => {
 
   it('includes uncollected URLs only when chosen and keeps shared URLs once', () => {
     const backup = createBackup()
-    const selected = allSelection(backup)
+    const selected = createBackupExportSelection(backup)
     const publicOnly = prepareBackupExport(backup, {
       ...selected,
       collectionIds: ['public'],
@@ -236,7 +240,7 @@ describe('Backup V2 export selection', () => {
     const before = structuredClone(backup)
     const { envelope, counts } = prepareBackupExport(
       backup,
-      allSelection(backup),
+      createBackupExportSelection(backup),
     )
 
     expect(envelope).toEqual(before)
@@ -249,7 +253,7 @@ describe('Backup V2 export selection', () => {
     'selects %s independently from the other sections',
     (section) => {
       const backup = createBackup()
-      const selection = createBackupExportSelection(backup)
+      const selection = emptySelection(backup)
       const { envelope } = prepareBackupExport(backup, {
         ...selection,
         sections: { ...selection.sections, [section]: true },

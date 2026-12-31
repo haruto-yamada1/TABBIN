@@ -1,5 +1,6 @@
 import type { UserSettings } from '@/contexts/settings/public-api'
 
+import { ALL_BACKUP_IMPORT_SECTIONS } from './BackupV2ImportDiff'
 import type { BackupImportSelection } from './BackupV2ImportDiff'
 import { countBackupV2Entities } from './BackupV2Inspector'
 import type { BackupPreviewEntityCounts } from './BackupV2Inspector'
@@ -15,12 +16,7 @@ export type BackupExportSelection = {
 export const createBackupExportSelection = (
   backup: BackupEnvelopeV2,
 ): BackupExportSelection => ({
-  sections: {
-    savedTabs: false,
-    userSettings: false,
-    aiChat: false,
-    analyticsViews: false,
-  },
+  sections: { ...ALL_BACKUP_IMPORT_SECTIONS },
   collectionIds: backup.data.savedTabs.collections.map(({ id }) => id),
   includeUncollectedUrls: true,
 })
