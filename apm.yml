@@ -8,7 +8,6 @@ target:
   - codex
   - claude
   - cursor
-  - gemini
   - copilot
   - opencode
   - agent-skills

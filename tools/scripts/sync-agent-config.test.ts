@@ -555,21 +555,6 @@ describe('createAgentConfigSnapshot', () => {
     expect(createAgentConfigSnapshot(root)).not.toBe(first)
   })
 
-  it('changes when generated Gemini configuration changes', () => {
-    const root = createTemporaryDirectory('tabbin-agent-gemini-snapshot-')
-    const geminiDirectory = path.join(root, '.gemini')
-    mkdirSync(geminiDirectory)
-    writeFileSync(path.join(geminiDirectory, 'settings.json'), '{}\n')
-
-    const first = createAgentConfigSnapshot(root)
-
-    writeFileSync(
-      path.join(geminiDirectory, 'settings.json'),
-      '{"changed":true}\n',
-    )
-    expect(createAgentConfigSnapshot(root)).not.toBe(first)
-  })
-
   it('ignores repository source files that are not copied into scratch', () => {
     const root = createTemporaryDirectory('tabbin-agent-source-snapshot-')
     writeFileSync(path.join(root, '.gitignore'), '.gemini/\n')
@@ -729,7 +714,6 @@ describe('syncAgentConfig', () => {
       '.claude/hooks/TABBIN/scripts/stale.sh',
       '.codex/hooks/TABBIN/scripts/stale.sh',
       '.cursor/hooks/TABBIN/scripts/stale.sh',
-      '.gemini/hooks/TABBIN/scripts/stale.sh',
     ].map((relativePath) => path.join(projectRoot, relativePath))
     const preservedWorkflow = path.join(projectRoot, '.github/workflows/ci.yml')
     const preservedIssueTemplate = path.join(
