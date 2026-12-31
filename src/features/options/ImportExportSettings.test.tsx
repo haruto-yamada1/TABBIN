@@ -279,7 +279,7 @@ describe('ImportExportSettingsコンポーネント', () => {
     vi.unstubAllGlobals()
   })
 
-  it('プレビューで明示選択してから確認したバックアップをダウンロードする', async () => {
+  it('全項目が選択されたプレビューで対象を絞ってからバックアップをダウンロードする', async () => {
     const user = userEvent.setup()
     render(<ImportExportSettings />)
 
@@ -296,6 +296,18 @@ describe('ImportExportSettingsコンポーネント', () => {
     const confirm = within(dialog).getByRole('button', {
       name: 'options.importExport.confirmExport',
     })
+    expect(confirm).toBeEnabled()
+    const uncheckSection = async (section: string) => {
+      const checkbox = within(dialog).getByRole('checkbox', {
+        name: `options.importExport.section.${section}`,
+      })
+      expect(checkbox).toBeChecked()
+      await user.click(checkbox)
+    }
+    await uncheckSection('savedTabs')
+    await uncheckSection('userSettings')
+    await uncheckSection('aiChat')
+    await uncheckSection('analyticsViews')
     expect(confirm).toBeDisabled()
     await user.click(
       within(dialog).getByRole('checkbox', {

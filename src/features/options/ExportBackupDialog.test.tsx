@@ -125,12 +125,16 @@ describe('ExportBackupDialog', () => {
     expect(downloadAsJson).not.toHaveBeenCalled()
     expect(
       within(dialog).getByRole('button', { name: 'Download JSON backup' }),
-    ).toBeDisabled()
+    ).toBeEnabled()
     for (const checkbox of within(dialog).getAllByRole('checkbox')) {
-      expect(checkbox).not.toBeChecked()
+      expect(checkbox).toBeChecked()
     }
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Settings' }))
     await user.click(
-      within(dialog).getByRole('checkbox', { name: 'Saved tabs' }),
+      within(dialog).getByRole('checkbox', { name: 'AI chat history' }),
+    )
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: 'Analytics views' }),
     )
     await user.click(
       within(dialog).getByRole('checkbox', { name: 'private.example' }),
@@ -177,10 +181,10 @@ describe('ExportBackupDialog', () => {
     expect(exportBackupV2).toHaveBeenCalledTimes(2)
     expect(
       within(reopened).getByRole('checkbox', { name: 'Settings' }),
-    ).not.toBeChecked()
+    ).toBeChecked()
     expect(
       within(reopened).getByRole('button', { name: 'Download JSON backup' }),
-    ).toBeDisabled()
+    ).toBeEnabled()
   })
 
   it('ignores an old read that finishes after closing and opening a new preview', async () => {
@@ -211,9 +215,9 @@ describe('ExportBackupDialog', () => {
     await act(async () => {
       finishOld(old)
     })
-    await user.click(
+    expect(
       within(dialog).getByRole('checkbox', { name: 'Saved tabs' }),
-    )
+    ).toBeChecked()
     expect(within(dialog).queryByText('Obsolete collection')).toBeNull()
     expect(
       within(dialog).getByRole('checkbox', { name: 'example.com' }),
@@ -227,9 +231,9 @@ describe('ExportBackupDialog', () => {
     vi.mocked(downloadAsJson).mockRejectedValueOnce(new Error(secret))
     render(<ExportBackupDialog />)
     const dialog = await openPreview(user)
-    await user.click(
+    expect(
       within(dialog).getByRole('checkbox', { name: 'Saved tabs' }),
-    )
+    ).toBeChecked()
     await user.click(
       within(dialog).getByRole('button', { name: 'Download JSON backup' }),
     )
@@ -293,9 +297,9 @@ describe('ExportBackupDialog', () => {
     vi.mocked(exportBackupV2).mockResolvedValue(backup)
     render(<ExportBackupDialog />)
     const dialog = await openPreview(user)
-    await user.click(
+    expect(
       within(dialog).getByRole('checkbox', { name: 'Saved tabs' }),
-    )
+    ).toBeChecked()
     const collections = within(dialog).getByRole('group', {
       name: 'Domains and projects to include',
     })
