@@ -185,7 +185,6 @@ describe('waza eval contract (Layer 1) — adversarial coverage', () => {
   // 最低 3 件を要求する。check は trigger/guardrail 中心のため最低 1 件とする。
   const SIDE_EFFECT_SKILLS = new Set([
     'commit-push-pr',
-    'github-issue-implementation',
     'github-pr-review',
     'harness-orchestrate',
   ])

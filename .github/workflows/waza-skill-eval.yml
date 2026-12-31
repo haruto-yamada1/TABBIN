@@ -77,7 +77,7 @@ jobs:
 
       - name: Layer 2 — waza check / spec verify / mock eval (all skills)
         env:
-          SKILLS: 'check github-issue-implementation github-pr-review commit-push-pr harness-orchestrate'
+          SKILLS: 'check github-pr-review commit-push-pr harness-orchestrate'
         run: |
           set -euo pipefail
           mkdir -p .waza-results

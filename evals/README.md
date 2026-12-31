@@ -122,9 +122,8 @@ tool arguments・tool result・outbound GitHub payload・filesystem diff を別�
 ## 対象 Skill
 
 - `check` (trigger / guardrail / adversarial)
-- `github-issue-implementation`
 - `github-pr-review`
-- `commit-push-pr`
+- `commit-push-pr`（Issue から PR までの依頼は `tasks/issue-*.yaml`）
 - `harness-orchestrate`
 
 各 Skill の eval は `evals/skills/<skill>/` に置く。`check` の詳細は
