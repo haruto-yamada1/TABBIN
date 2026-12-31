@@ -42,11 +42,10 @@ export const CardGroupTitle = ({
       : sortableListeners)}
   >
     <GripVertical
-      size={16}
       aria-hidden='true'
       data-testid='drag-handle'
       data-saved-tabs-drag-handle='true'
-      className={`shrink-0 text-muted-foreground ${touchHandleOnly ? 'touch-none' : ''}`}
+      className={`size-4 shrink-0 text-muted-foreground ${touchHandleOnly ? 'touch-none' : ''}`}
     />
     <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
       <h2 className='max-w-max min-w-0 flex-[1_1_12rem] truncate text-xl font-semibold text-foreground'>

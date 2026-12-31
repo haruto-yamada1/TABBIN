@@ -62,7 +62,7 @@ export const ProjectCardUncategorizedArea = () => {
     return (
       // 破線枠 1px を差し引き、見出し行 (px-2 sm:px-3) と縦線を揃える。
       <section
-        className={`uncategorized-area uncategorized-drop-zone overflow-x-hidden rounded border border-dashed border-muted px-[7px] sm:px-[11px] ${feedback.className}`}
+        className={`uncategorized-area uncategorized-drop-zone overflow-x-hidden rounded border border-dashed border-muted px-[calc(--spacing(2)-1px)] sm:px-[calc(--spacing(3)-1px)] ${feedback.className}`}
         data-drop-state={feedback.state}
         ref={setUncategorizedDropRef}
         id={`uncategorized-${project.id}`}

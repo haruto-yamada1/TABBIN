@@ -53,7 +53,7 @@ export const ProjectCardCategoryList = () => {
     >
       {/* 枠線 1px は見出し行 (px-2 sm:px-3) の縦線の外側に置く。未分類の URL 行より
           左にある枠だけが、キーボードの左矢印の移動先になる。 */}
-      <div className='px-[7px] pt-2 sm:px-[11px]'>
+      <div className='px-[calc(--spacing(2)-1px)] pt-2 sm:px-[calc(--spacing(3)-1px)]'>
         {categoryOrder.map((categoryName) => (
           <div key={`${project.id}-${categoryName}`} className='mb-2'>
             <CustomProjectCategory

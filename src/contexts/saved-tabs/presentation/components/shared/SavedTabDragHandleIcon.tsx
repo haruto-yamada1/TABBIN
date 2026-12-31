@@ -18,13 +18,12 @@ export const SavedTabDragHandleIcon = ({
   const { t } = useI18n()
   const icon = (
     <GripVertical
-      size={16}
       aria-hidden='true'
       data-testid='saved-tab-drag-icon'
       className={
         isOpen
-          ? 'text-emerald-600 dark:text-emerald-400'
-          : 'text-muted-foreground'
+          ? 'size-4 text-emerald-600 dark:text-emerald-400'
+          : 'size-4 text-muted-foreground'
       }
     />
   )

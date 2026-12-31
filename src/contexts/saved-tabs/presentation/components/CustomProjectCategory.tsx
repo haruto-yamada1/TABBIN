@@ -112,7 +112,7 @@ const CategoryHeaderMain = ({
           })}
           className='shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing'
         >
-          <GripVertical size={16} aria-hidden='true' />
+          <GripVertical className='size-4' aria-hidden='true' />
         </button>
         <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
           <h3 className='m-0 max-w-max min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-base font-semibold break-words'>

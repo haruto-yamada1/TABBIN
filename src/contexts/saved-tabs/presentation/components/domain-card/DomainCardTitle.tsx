@@ -23,7 +23,7 @@ export const DomainCardTitle = () => {
       {...sortable.listeners}
     >
       <div className='shrink-0 text-muted-foreground' data-testid='drag-handle'>
-        <GripVertical size={16} aria-hidden='true' />
+        <GripVertical className='size-4' aria-hidden='true' />
       </div>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
         <h2 className='max-w-max min-w-0 flex-[1_1_12rem] truncate text-lg font-semibold text-foreground'>
