@@ -248,6 +248,8 @@ const verifySelectionContrast = async (
       ]
         .filter(({ id }) => id === 'color-contrast')
         .flatMap(({ nodes }) => nodes)
+      // axe reports the element that holds the text: the button itself, or the
+      // label span the toolbar button hides on narrow screens.
       const examinedDelete = await page
         .locator(selector)
         .getByRole('button', { name: 'Delete selected', exact: true })
@@ -257,7 +259,8 @@ const verifySelectionContrast = async (
               (target) =>
                 target.length === 1 &&
                 typeof target[0] === 'string' &&
-                element.matches(target[0]),
+                (element.matches(target[0]) ||
+                  element.querySelector(target[0]) !== null),
             ),
           checked.map(({ target }) => target),
         )

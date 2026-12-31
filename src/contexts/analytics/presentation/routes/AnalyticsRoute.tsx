@@ -166,7 +166,8 @@ const CanvasPane = ({
       className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain'
       data-testid='analytics-canvas-pane'
     >
-      <div className='min-w-0'>{content}</div>
+      {/* 右下に固定した AI チャットのボタンが、最後の行の操作を覆わない余白。 */}
+      <div className='min-w-0 pb-16'>{content}</div>
     </ScrollArea>
   )
 }

@@ -553,7 +553,7 @@ export const verifyCategoryTouchScrolling = async ({
   const target =
     targetPart === 'title'
       ? row.getByRole('heading', { name: 'Alpha', exact: true })
-      : row.getByText(String(extraUrls.length + 1), { exact: true }).first()
+      : row.getByText(`Tabs ${extraUrls.length + 1}`, { exact: true }).first()
   const box = await target.boundingBox()
   if (!box) {
     throw new Error('Category touch target is not visible')
