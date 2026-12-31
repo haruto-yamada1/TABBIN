@@ -30,13 +30,7 @@ test('domain cards retain their URLs when reopening management and collapsing', 
     'Manage subcategories for "rendering-benchmark-0.example"'
   const openManagement = async () => {
     await card
-      .getByRole('button', {
-        name: 'More actions for "rendering-benchmark-0.example"',
-        exact: true,
-      })
-      .click()
-    await page
-      .getByRole('menuitem', { name: managementLabel, exact: true })
+      .getByRole('button', { name: managementLabel, exact: true })
       .click()
   }
   const modal = page.getByRole('dialog', {

@@ -1,13 +1,8 @@
-import { ExternalLink, Settings, Trash2 } from 'lucide-react'
+import { ExternalLink, Settings, Trash } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
-import {
-  SavedTabsResponsiveLabel,
-  SavedTabsResponsiveTooltipContent,
-} from './shared/SavedTabsResponsive'
+import { CardActionBar, CardActionButton } from './shared/CardActionButton'
 
 type CategoryHeaderActionsProps = {
   showManageActions: boolean
@@ -25,74 +20,39 @@ export const CustomProjectCategoryHeaderActions = ({
   onDeleteAllClick,
 }: CategoryHeaderActionsProps) => {
   const { t } = useI18n()
+  const manageLabel = t('savedTabs.projectCategory.manage')
+  const openAllLabel = t('savedTabs.openAll')
+  const deleteAllLabel = t('savedTabs.deleteAll')
 
   return (
-    <div className='ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1'>
+    <CardActionBar>
       {showManageActions && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant='secondary'
-              size='sm'
-              className='flex cursor-pointer items-center gap-1 shadow-none'
-              onClick={onOpenManageDialog}
-              aria-label={t('savedTabs.projectCategory.manage')}
-            >
-              <Settings size={14} />
-              <SavedTabsResponsiveLabel>
-                {t('savedTabs.projectCategory.manage')}
-              </SavedTabsResponsiveLabel>
-            </Button>
-          </TooltipTrigger>
-          <SavedTabsResponsiveTooltipContent side='top'>
-            {t('savedTabs.projectCategory.manage')}
-          </SavedTabsResponsiveTooltipContent>
-        </Tooltip>
+        <CardActionButton
+          icon={Settings}
+          label={manageLabel}
+          accessibleLabel={manageLabel}
+          tooltip={manageLabel}
+          onClick={onOpenManageDialog}
+        />
       )}
-
       {showBulkActions && (
         <>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='secondary'
-                size='sm'
-                className='flex cursor-pointer items-center gap-1 shadow-none'
-                onClick={onOpenAllClick}
-                aria-label={t('savedTabs.openAll')}
-              >
-                <ExternalLink size={14} />
-                <SavedTabsResponsiveLabel>
-                  {t('savedTabs.openAll')}
-                </SavedTabsResponsiveLabel>
-              </Button>
-            </TooltipTrigger>
-            <SavedTabsResponsiveTooltipContent side='top'>
-              {t('savedTabs.openAll')}
-            </SavedTabsResponsiveTooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant='secondary'
-                size='sm'
-                className='flex cursor-pointer items-center gap-1 shadow-none'
-                onClick={onDeleteAllClick}
-                aria-label={t('savedTabs.deleteAll')}
-              >
-                <Trash2 size={14} />
-                <SavedTabsResponsiveLabel>
-                  {t('savedTabs.deleteAll')}
-                </SavedTabsResponsiveLabel>
-              </Button>
-            </TooltipTrigger>
-            <SavedTabsResponsiveTooltipContent side='top'>
-              {t('savedTabs.deleteAll')}
-            </SavedTabsResponsiveTooltipContent>
-          </Tooltip>
+          <CardActionButton
+            icon={ExternalLink}
+            label={openAllLabel}
+            accessibleLabel={openAllLabel}
+            tooltip={openAllLabel}
+            onClick={onOpenAllClick}
+          />
+          <CardActionButton
+            icon={Trash}
+            label={deleteAllLabel}
+            accessibleLabel={deleteAllLabel}
+            tooltip={deleteAllLabel}
+            onClick={onDeleteAllClick}
+          />
         </>
       )}
-    </div>
+    </CardActionBar>
   )
 }

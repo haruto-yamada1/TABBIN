@@ -356,12 +356,12 @@ const UncategorizedDomainSection = ({
     >
       {shouldShowSectionHeader && (
         <div
-          className={`sticky top-[max(0px,calc(var(--saved-selection-height,0px)-1px))] z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
+          className={`sticky top-[max(0px,calc(var(--saved-selection-height,0px)-1px))] z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-x border-transparent bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
           ref={parentHeaderRef}
           data-testid='uncategorized-section-header'
         >
           <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 max-sm:contents'>
-            <h2 className='min-w-0 flex-auto text-xl font-semibold text-balance wrap-anywhere text-foreground max-sm:basis-full'>
+            <h2 className='min-w-0 flex-auto text-xl font-semibold text-balance wrap-anywhere text-foreground max-sm:basis-full sm:max-w-max'>
               {t('savedTabs.uncategorizedDomainsTitle')}
             </h2>
             {displayedDomainCount > 0 && (

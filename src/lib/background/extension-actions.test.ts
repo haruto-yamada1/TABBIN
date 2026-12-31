@@ -37,6 +37,7 @@ vi.mock('./notification', () => ({
 }))
 
 import {
+  saveOpenTabs,
   handleCapturePreview,
   handleExtensionActionClick,
   handleSaveAllWindowsTabs,
@@ -176,6 +177,82 @@ describe('extension-actions モジュール', () => {
         savedUrls: tabs.map(({ url }) => url),
       }),
     )
+  })
+
+  describe('saveOpenTabs', () => {
+    const original = {
+      id: 1,
+      url: 'https://one.test/',
+      windowId: 3,
+      pinned: false,
+    }
+    const live = { ...tab(original), ...original, incognito: false }
+
+    it('saves only the requested tab, keeping a duplicate in another window open', async () => {
+      const harness = createChromeTabsHarness()
+      harness.setTabs([live, { ...live, id: 2, windowId: 4 }])
+      expect(await saveOpenTabs([original], false)).toEqual({
+        saved: 1,
+        skipped: 0,
+        failed: 0,
+        closed: 0,
+      })
+      expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledWith([
+        expect.objectContaining(original),
+      ])
+      expect(harness.remove).not.toHaveBeenCalled()
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+    })
+
+    it('rechecks the browser snapshot and never closes stale, excluded, private or unconfirmed tabs', async () => {
+      const harness = createChromeTabsHarness()
+      const tabs = [
+        live,
+        { ...live, id: 2, url: 'https://two.test/' },
+        { ...live, id: 3, incognito: true },
+        { ...live, id: 4, url: 'https://ignore.example/' },
+        { ...live, id: 5 },
+        { ...live, id: 6 },
+        { ...live, id: 7, pinned: true },
+      ]
+      harness.setTabs(tabs)
+      mocked.getUserSettings.mockResolvedValue(
+        buildSettings({ excludePinnedTabs: false }),
+      )
+      mocked.dataPlaneSaveTabs.mockResolvedValueOnce({
+        savedUrls: [original.url],
+      })
+      const result = await saveOpenTabs(
+        tabs.map((t) => ({
+          ...t,
+          windowId: t.id === 5 ? 77 : t.windowId,
+          url: t.id === 6 ? 'https://before.test/' : t.url,
+        })),
+        true,
+      )
+      expect(result).toEqual({ saved: 2, skipped: 4, failed: 1, closed: 1 })
+      expect(harness.remove).toHaveBeenCalledExactlyOnceWith(1)
+    })
+
+    it('never closes a navigated tab or any tab on failed persistence', async () => {
+      const harness = createChromeTabsHarness()
+      harness.setTabs([live])
+      mocked.dataPlaneSaveTabs.mockRejectedValueOnce(new Error('save failed'))
+      expect(await saveOpenTabs([original], true)).toMatchObject({
+        saved: 0,
+        failed: 1,
+        closed: 0,
+      })
+      mocked.dataPlaneSaveTabs.mockImplementationOnce(() => {
+        harness.setTabs([{ ...live, url: 'https://new.test/' }])
+        return { savedUrls: [original.url] }
+      })
+      expect(await saveOpenTabs([original], true)).toMatchObject({
+        saved: 1,
+        closed: 0,
+      })
+      expect(harness.remove).not.toHaveBeenCalled()
+    })
   })
 
   it('reviews a bulk toolbar capture before saving or closing any source tab', async () => {

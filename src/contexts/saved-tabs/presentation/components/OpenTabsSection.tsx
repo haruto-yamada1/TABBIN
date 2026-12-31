@@ -250,7 +250,7 @@ export const OpenTabsSection = ({
         className={cn(
           'w-full',
           mode === 'domain'
-            ? 'mb-6'
+            ? 'mb-6 border-x border-transparent'
             : 'mb-4 overflow-clip rounded-xl border bg-card text-card-foreground shadow',
         )}
         data-testid='open-tabs-section'
@@ -306,7 +306,7 @@ export const OpenTabsSection = ({
                 className={cn(
                   'space-y-0.5 px-2 sm:px-3',
                   mode === 'custom' &&
-                    'space-y-0.5 overflow-hidden rounded border border-dashed border-muted px-3 [&>li]:border-b [&>li]:border-border [&>li:last-child]:pb-1',
+                    'space-y-0.5 overflow-hidden rounded border border-dashed border-muted px-[calc(--spacing(2)-1px)] sm:px-[calc(--spacing(3)-1px)] [&>li]:border-b [&>li]:border-border [&>li:last-child]:pb-1',
                 )}
               >
                 {orderedRows.map((row) => (

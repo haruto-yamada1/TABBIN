@@ -62,7 +62,6 @@ const createContext = (
 const domainCardMessages: Record<string, string> = {
   'savedTabs.accessibility.nounAction': '「{{target}}」の{{action}}',
   'savedTabs.manageSubcategories': '子カテゴリ管理',
-  'savedTabs.moreActions': 'その他の操作',
   'savedTabs.openAll': 'すべて開く',
   'savedTabs.openAllTabs': 'すべてのタブを開く',
   'savedTabs.deleteAll': 'すべて削除',
@@ -70,7 +69,8 @@ const domainCardMessages: Record<string, string> = {
   'savedTabs.openAllConfirmTitle': '開く確認',
   'savedTabs.openAllConfirmDescriptionWithName':
     '「{{name}}」のタブ{{count}}件を開きます。続行しますか？',
-  'savedTabs.deleteAllConfirmTitle': '削除確認',
+  'savedTabs.deleteAllTitle': '{{itemName}}をすべて削除しますか？',
+  'savedTabs.domain.deleteAllItemName': 'このドメインのタブ',
   'savedTabs.deleteAllConfirmDescriptionWithCount':
     '「{{categoryName}}」のタブ{{count}}件をすべて削除します。この操作は元に戻せません。',
   'common.cancel': 'キャンセル',
@@ -167,25 +167,14 @@ vi.mock('./DomainCardContext', () => ({
 
 import { DomainCardActions } from './DomainCardActions'
 
-// Radix DropdownMenu が jsdom で必要とする API のスタブ
-window.HTMLElement.prototype.hasPointerCapture = () => false
-window.HTMLElement.prototype.setPointerCapture = () => undefined
-window.HTMLElement.prototype.releasePointerCapture = () => undefined
-window.HTMLElement.prototype.scrollIntoView = () => undefined
-
-const MORE_ACTIONS_LABEL = '「example.com」のその他の操作'
+const OPEN_ALL_LABEL = '「example.com」のすべてのタブを開く'
 const MANAGE_SUBCATEGORIES_LABEL = '「example.com」の子カテゴリ管理'
 const DELETE_ALL_LABEL = '「example.com」のすべてのタブを削除'
 
-const openActionsMenu = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('button', { name: MORE_ACTIONS_LABEL }))
-  return {
-    manageItem: await screen.findByRole('menuitem', {
-      name: MANAGE_SUBCATEGORIES_LABEL,
-    }),
-    deleteItem: screen.getByRole('menuitem', { name: DELETE_ALL_LABEL }),
-  }
-}
+const getManageButton = () =>
+  screen.getByRole('button', { name: MANAGE_SUBCATEGORIES_LABEL })
+const getDeleteAllButton = () =>
+  screen.getByRole('button', { name: DELETE_ALL_LABEL })
 
 describe('DomainCardActions', () => {
   afterEach(() => {
@@ -233,8 +222,7 @@ describe('DomainCardActions', () => {
 
     render(<DomainCardActions />)
 
-    const { deleteItem } = await openActionsMenu(user)
-    await user.click(deleteItem)
+    await user.click(getDeleteAllButton())
 
     await waitFor(() => {
       expect(handleDeleteUrls).toHaveBeenCalledWith('group-1', [
@@ -284,14 +272,13 @@ describe('DomainCardActions', () => {
 
     render(<DomainCardActions />)
 
-    const { deleteItem } = await openActionsMenu(user)
-    await user.click(deleteItem)
+    await user.click(getDeleteAllButton())
 
     expect(handleDeleteGroup).toHaveBeenCalledWith('group-1')
     expect(handleDeleteUrls).not.toHaveBeenCalled()
   })
 
-  it('常時表示は「すべて開く」とメニューボタンだけで、集約した操作はボタンとして露出しない', () => {
+  it('管理・すべて開く・すべて削除を、他の見出しと同じ順で直接表示する', () => {
     useDomainCardMock.mockReturnValue(
       createContext({
         urls: [{ title: 'Docs', url: 'https://example.com/docs' }],
@@ -300,42 +287,29 @@ describe('DomainCardActions', () => {
 
     render(<DomainCardActions />)
 
+    const buttons = screen.getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      MANAGE_SUBCATEGORIES_LABEL,
+      OPEN_ALL_LABEL,
+      DELETE_ALL_LABEL,
+    ])
     expect(
-      screen.getByRole('button', {
-        name: '「example.com」のすべてのタブを開く',
-      }),
-    ).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: MORE_ACTIONS_LABEL }),
-    ).toBeTruthy()
-    expect(
-      screen.queryByRole('button', { name: MANAGE_SUBCATEGORIES_LABEL }),
-    ).toBeNull()
-    expect(screen.queryByRole('button', { name: DELETE_ALL_LABEL })).toBeNull()
-    expect(
-      screen.queryByRole('menuitem', { name: MANAGE_SUBCATEGORIES_LABEL }),
-    ).toBeNull()
-    expect(
-      screen.queryByRole('menuitem', { name: DELETE_ALL_LABEL }),
-    ).toBeNull()
+      buttons.some((button) => button.getAttribute('aria-haspopup') === 'menu'),
+    ).toBe(false)
   })
 
-  it('メニュー内の各操作に対象名付きの aria-label を付与する', async () => {
-    const user = userEvent.setup()
-    useDomainCardMock.mockReturnValue(
-      createContext({
-        urls: [{ title: 'Docs', url: 'https://example.com/docs' }],
-      }),
-    )
+  it('画面案内が参照する data-tour を管理と開くボタンに付ける', () => {
+    useDomainCardMock.mockReturnValue(createContext({ urls: [] }))
 
     render(<DomainCardActions />)
-    const { manageItem, deleteItem } = await openActionsMenu(user)
 
-    expect(manageItem).toBeTruthy()
-    expect(deleteItem).toBeTruthy()
+    expect(getManageButton().dataset.tour).toBe('academy-child-categories')
+    expect(
+      screen.getByRole('button', { name: OPEN_ALL_LABEL }).dataset.tour,
+    ).toBe('academy-restore-tabs')
   })
 
-  it('キーボード操作のみでメニューを開き、子カテゴリ管理へ到達できる', async () => {
+  it('キーボード操作のみで子カテゴリ管理へ到達できる', async () => {
     const user = userEvent.setup()
     const setShowKeywordModal = vi.fn()
     useDomainCardMock.mockReturnValue(
@@ -346,19 +320,14 @@ describe('DomainCardActions', () => {
     )
 
     render(<DomainCardActions />)
-    screen.getByRole('button', { name: MORE_ACTIONS_LABEL }).focus()
-    await user.keyboard('{Enter}')
-    expect(
-      await screen.findByRole('menuitem', {
-        name: MANAGE_SUBCATEGORIES_LABEL,
-      }),
-    ).toBeTruthy()
+    await user.tab()
+    expect(getManageButton()).toHaveFocus()
     await user.keyboard('{Enter}')
 
     expect(setShowKeywordModal).toHaveBeenCalledWith(true)
   })
 
-  it('キーボード操作のみでメニューからすべて削除へ到達できる', async () => {
+  it('キーボード操作のみですべて削除へ到達できる', async () => {
     const user = userEvent.setup()
     const handleDeleteGroup = vi.fn()
     useDomainCardMock.mockReturnValue(
@@ -369,12 +338,11 @@ describe('DomainCardActions', () => {
     )
 
     render(<DomainCardActions />)
-    screen.getByRole('button', { name: MORE_ACTIONS_LABEL }).focus()
+    await user.tab()
+    await user.tab()
+    await user.tab()
+    expect(getDeleteAllButton()).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(
-      await screen.findByRole('menuitem', { name: DELETE_ALL_LABEL }),
-    ).toBeTruthy()
-    await user.keyboard('{ArrowDown}{Enter}')
 
     expect(handleDeleteGroup).toHaveBeenCalledWith('group-1')
   })
@@ -390,8 +358,7 @@ describe('DomainCardActions', () => {
     )
 
     render(<DomainCardActions />)
-    const { manageItem } = await openActionsMenu(user)
-    await user.click(manageItem)
+    await user.click(getManageButton())
 
     expect(setShowKeywordModal).toHaveBeenCalledWith(true)
   })
@@ -453,8 +420,11 @@ describe('DomainCardActions', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
 
     render(<DomainCardActions />)
-    const { deleteItem } = await openActionsMenu(user)
-    await user.click(deleteItem)
+    await user.click(getDeleteAllButton())
+    expect(
+      screen.getByText('このドメインのタブをすべて削除しますか？'),
+    ).toBeTruthy()
+    expect(handleDeleteGroup).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: '削除' }))
 
     expect(handleDeleteGroup).toHaveBeenCalledWith('group-1')
@@ -470,8 +440,7 @@ describe('DomainCardActions', () => {
       favoriteFilter: { only: true, hasFavorites: false, setOnly: vi.fn() },
     })
     render(<DomainCardActions />)
-    const { deleteItem } = await openActionsMenu(user)
-    await user.click(deleteItem)
+    await user.click(getDeleteAllButton())
     expect(handleDeleteGroup).not.toHaveBeenCalled()
     expect(handleDeleteUrls).not.toHaveBeenCalled()
   })
@@ -484,8 +453,7 @@ describe('DomainCardActions', () => {
     )
 
     render(<DomainCardActions />)
-    const { deleteItem } = await openActionsMenu(user)
-    await user.click(deleteItem)
+    await user.click(getDeleteAllButton())
 
     expect(handleDeleteGroup).toHaveBeenCalledWith('group-1')
   })

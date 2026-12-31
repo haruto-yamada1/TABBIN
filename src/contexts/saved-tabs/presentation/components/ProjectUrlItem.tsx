@@ -37,18 +37,8 @@ import { SavedUrlFavoriteButton } from './shared/SavedUrlFavoriteButton'
 
 const MAX_URL_PREVIEW_LENGTH = 30
 
-const resolveUrlRowIndentClass = (
-  isInUncategorizedArea: boolean,
-  isInSubcategory: boolean,
-): string => {
-  if (isInUncategorizedArea && !isInSubcategory) {
-    return ''
-  }
-  if (isInSubcategory) {
-    return 'pl-2'
-  }
-  return 'pl-1'
-}
+const resolveUrlRowIndentClass = (isInSubcategory: boolean): string =>
+  isInSubcategory ? 'pl-2' : ''
 
 // グローバルのドロップ状態を追跡（ウィンドウ内でのドロップか外部へのドロップかを判定するため）
 let isGlobalInternalDrop = false
@@ -198,7 +188,7 @@ const ProjectUrlActivation = ({
   const safeHref = toSafeSavedUrlHref(item.url)
   if (!safeHref) {
     return (
-      <span className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground sm:px-2'>
+      <span className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground sm:ml-6 sm:px-2'>
         <ProjectUrlContent item={item} />
       </span>
     )
@@ -210,7 +200,7 @@ const ProjectUrlActivation = ({
         variant='ghost'
         size='sm'
         onClick={onClick}
-        className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:px-2'
+        className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:ml-6 sm:px-2'
       >
         <ProjectUrlContent item={item} />
       </Button>
@@ -224,7 +214,7 @@ const ProjectUrlActivation = ({
       draggable={!isSelectionMode}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:px-2'
+      className='flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-left text-foreground hover:text-foreground hover:underline sm:ml-6 sm:px-2'
     >
       <a
         href={safeHref}
@@ -418,10 +408,7 @@ const ProjectUrlItemComponent = ({
     handleDeleteUrl(projectId, item.url)
   }, [handleDeleteUrl, projectId, item.url])
 
-  const liIndentClass = resolveUrlRowIndentClass(
-    isInUncategorizedArea,
-    isInSubcategory,
-  )
+  const liIndentClass = resolveUrlRowIndentClass(isInSubcategory)
 
   return (
     <>

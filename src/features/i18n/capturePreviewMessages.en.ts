@@ -6,7 +6,7 @@ export const capturePreviewMessagesEn = {
     'Review tabs across all windows. Save only keeps all tabs open.',
   'capturePreview.included': 'To save',
   'capturePreview.excluded': 'Excluded',
-  'capturePreview.close': 'To close with Save & close',
+  'capturePreview.close': 'Tabs to close with “Save and close tabs”',
   'capturePreview.tabList': 'Tabs in this capture',
   'capturePreview.window': 'Window {{number}}',
   'capturePreview.unknownWindow': 'Unknown window',
@@ -20,7 +20,7 @@ export const capturePreviewMessagesEn = {
   'capturePreview.state.changing': 'Excluded · Tab changing or unavailable',
   'capturePreview.empty': 'There are no tabs eligible to save.',
   'capturePreview.saveOnly': 'Save only',
-  'capturePreview.saveAndClose': 'Save & close',
+  'capturePreview.saveAndClose': 'Save and close tabs',
   'capturePreview.saving': 'Saving tabs…',
   'capturePreview.complete': 'Capture results',
   'capturePreview.result':

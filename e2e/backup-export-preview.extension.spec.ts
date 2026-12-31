@@ -207,6 +207,16 @@ test('previews selected JSON backup counts, excludes private data and restores t
   await page.getByRole('button', { name: /export/i }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Preview' })
   const confirm = dialog.getByRole('button', { name: 'Download JSON backup' })
+  await expect(confirm).toBeEnabled()
+  const uncheckSection = async (name: string) => {
+    const checkbox = dialog.getByRole('checkbox', { name, exact: true })
+    await expect(checkbox).toBeChecked()
+    await checkbox.uncheck()
+  }
+  await uncheckSection('Saved tabs')
+  await uncheckSection('Settings')
+  await uncheckSection('AI chat history')
+  await uncheckSection('Analytics views')
   await expect(confirm).toBeDisabled()
   await dialog
     .getByRole('checkbox', { name: 'Saved tabs', exact: true })
@@ -380,10 +390,10 @@ test('paginates large collection lists and resets cancelled selections', async (
   await page.getByRole('button', { name: /export/i }).click()
   await expect(
     dialog.getByRole('button', { name: 'Download JSON backup' }),
-  ).toBeDisabled()
-  await dialog
-    .getByRole('checkbox', { name: 'Saved tabs', exact: true })
-    .check()
+  ).toBeEnabled()
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Saved tabs', exact: true }),
+  ).toBeChecked()
   await expect(collections.getByRole('checkbox')).toHaveCount(20)
   await collections.getByRole('button', { name: 'Next', exact: true }).click()
   await expect(

@@ -173,7 +173,13 @@
     "servers": {
       "playwright": {
         "type": "local",
-        "command": ["npx", "-y", "@playwright/mcp"],
+        "command": [
+          "bun",
+          "x",
+          "--package",
+          "@playwright/mcp",
+          "playwright-mcp"
+        ],
         "disabled": false
       },
       "context7": {

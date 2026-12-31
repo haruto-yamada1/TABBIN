@@ -68,6 +68,12 @@ const AnalyticsRoutePage = lazy(async () =>
   })),
 )
 
+const OpenTabsRoutePage = lazy(async () =>
+  import('@/features/open-tabs/OpenTabsPage').then(({ OpenTabsPage }) => ({
+    default: OpenTabsPage,
+  })),
+)
+
 const OptionsRoutePage = lazy(async () =>
   import('@/features/options/routes/OptionsRoute').then(({ OptionsRoute }) => ({
     default: OptionsRoute,
@@ -178,6 +184,14 @@ const AppRoutes = () => (
         }
       />
       <Route path='/saved-tabs' element={<SavedTabsRoutePage />} />
+      <Route
+        path='/open-tabs'
+        element={
+          <Suspense fallback={null}>
+            <OpenTabsRoutePage />
+          </Suspense>
+        }
+      />
       <Route
         path='/ai-chat'
         element={

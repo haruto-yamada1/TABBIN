@@ -459,45 +459,6 @@ const coreMessagesEn = {
   'options.startupPage.pinLabel': 'Pin tabs opened at startup',
   'options.startupPage.pinDescription':
     'Applies only when TABBIN opens a new tab at startup.',
-  'options.deletePolicy.title': 'Deletion policy',
-  'options.deletePolicy.description':
-    'How each operation deletes data: whether it asks for confirmation first, and whether it can be undone and for how long.',
-  'options.deletePolicy.columnOperation': 'Operation',
-  'options.deletePolicy.columnConfirmation': 'Confirmation',
-  'options.deletePolicy.columnUndo': 'Undo',
-  'options.deletePolicy.columnUndoWindow': 'Undo window',
-  'options.deletePolicy.confirmAlways': 'Always shown',
-  'options.deletePolicy.confirmBySettingOn': 'Shown (setting is on)',
-  'options.deletePolicy.confirmBySettingOff': 'Not shown (setting is off)',
-  'options.deletePolicy.confirmNone': 'Not shown',
-  'options.deletePolicy.undoAvailable': 'Available',
-  'options.deletePolicy.undoUnavailable': 'Not available',
-  'options.deletePolicy.undoInScheduledTasks': 'Restore from Scheduled tasks',
-  'options.deletePolicy.windowAutoDeleteRecovery':
-    '{{days}} days from automatic deletion',
-  'options.deletePolicy.windowWhileNotification':
-    'While the notification is shown',
-  'options.deletePolicy.windowPageOpen30Minutes':
-    'Up to 30 minutes while the page stays open',
-  'options.deletePolicy.windowNone': '-',
-  'options.deletePolicy.rowDeleteOneUrl': 'Delete one saved URL',
-  'options.deletePolicy.rowDeleteGroupUrls':
-    'Delete a domain group or multiple saved URLs',
-  'options.deletePolicy.rowRemoveFromProject':
-    'Remove a URL from a custom project (the saved URL itself is kept)',
-  'options.deletePolicy.rowRemoveAfterOpen':
-    'Remove a saved URL after opening it',
-  'options.deletePolicy.rowRemoveAfterExternalDrop':
-    'Remove a saved URL after dragging it to another browser',
-  'options.deletePolicy.rowDeleteProject': 'Delete a custom project',
-  'options.deletePolicy.rowDeleteCategory':
-    'Delete a category (parent, child, or subcategory)',
-  'options.deletePolicy.rowAutoDelete': 'Automatic deletion of expired URLs',
-  'options.deletePolicy.rowReviewReminderDelete':
-    'Delete from the review reminder',
-  'options.deletePolicy.rowAiActionDelete': 'Delete via an AI proposal',
-  'options.deletePolicy.autoDeleteNote':
-    'Automatic deletion runs only when a period is set in Scheduled tasks; it is off by default.',
   'options.excludePatterns.add': 'Add',
   'options.excludePatterns.empty': 'No exclude patterns',
   'options.excludePatterns.help':
@@ -748,6 +709,7 @@ const coreMessagesEn = {
   'savedTabs.deleteAllTabs': 'Delete all tabs',
   'savedTabs.deleteAllTitle': 'Delete all {{itemName}}?',
   'savedTabs.deletingAll': 'Deleting...',
+  'savedTabs.domain.deleteAllItemName': 'tabs in this domain',
   'savedTabs.domain.deleteAllWarning':
     'Delete all tabs in this domain. This action cannot be undone.',
   'savedTabs.domain.emptyManageCategoriesHint':
@@ -780,7 +742,6 @@ const coreMessagesEn = {
   'savedTabs.keywords.placeholder': 'e.g. Tech, New features, Tutorial',
   'savedTabs.manageParentCategories': 'Manage parent categories',
   'savedTabs.manageSubcategories': 'Manage subcategories',
-  'savedTabs.moreActions': 'More actions',
   'savedTabs.newProjectPlaceholder': 'e.g. Work, Research, Read later',
   'savedTabs.newProjectTitle': 'Add a new project',
   'savedTabs.openAllConfirmDescription':

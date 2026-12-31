@@ -164,22 +164,20 @@ const assertSavedTabsNarrowLayout = async (
       name: `Open all tabs for "${longDomain}"`,
       exact: true,
     })
-    const more = page.getByRole('button', {
-      name: `More actions for "${longDomain}"`,
+    const manage = page.getByRole('button', {
+      name: `Manage subcategories for "${longDomain}"`,
+      exact: true,
+    })
+    const deleteAll = page.getByRole('button', {
+      name: `Delete all tabs for "${longDomain}"`,
       exact: true,
     })
     await expect(openAll).toBeVisible()
     await openAll.click({ trial: true })
-    await expect(more).toBeVisible()
-    await more.click({ trial: true })
-    await more.click()
-    const manage = page.getByRole('menuitem', {
-      name: `Manage subcategories for "${longDomain}"`,
-      exact: true,
-    })
     await expect(manage).toBeVisible()
     await manage.click({ trial: true })
-    await page.keyboard.press('Escape')
+    await expect(deleteAll).toBeVisible()
+    await deleteAll.click({ trial: true })
   } else {
     const openAll = page.getByRole('button', {
       name: 'Open all tabs',
@@ -196,6 +194,94 @@ const assertSavedTabsNarrowLayout = async (
   }
 
   await expectNoHorizontalOverflow(page, label)
+}
+
+const alignedParent = 'Team documents'
+const alignedDomain = 'docs.example.com'
+const alignedProject = 'Research project'
+const alignedCategory = 'Guides'
+const longTitle = 'Reference documentation for every design system. '.repeat(12)
+
+// 見出しの全階層と、分類済み・未分類の URL 行を 1 画面に並べる。
+const createAlignmentSeed = (fontSizePercent: number) => {
+  const now = Date.now()
+  const categorized = createUrlFixture(
+    'aligned-categorized',
+    `https://${alignedDomain}/guide`,
+    longTitle.trim(),
+    now,
+  )
+  const uncategorized = createUrlFixture(
+    'aligned-uncategorized',
+    `https://${alignedDomain}/note`,
+    'Uncategorized note',
+    now,
+  )
+  const collections = [
+    {
+      ...createDomainCollectionFixture('aligned-domain', alignedDomain, now),
+      groupId: 'aligned-parent',
+    },
+    createCustomCollectionFixture('aligned-project', alignedProject, now, 1),
+  ]
+  return {
+    persistence: {
+      categories: collections.map(({ id }) => ({
+        collectionId: id,
+        createdAt: now,
+        id: `${id}:guides`,
+        keywords: [],
+        name: alignedCategory,
+        sortOrder: 0,
+        updatedAt: now,
+      })),
+      collections,
+      groups: [
+        {
+          createdAt: now,
+          domainNames: [alignedDomain],
+          id: 'aligned-parent',
+          name: alignedParent,
+          sortOrder: 0,
+          updatedAt: now,
+        },
+      ],
+      memberships: collections.flatMap(({ id }) => [
+        {
+          ...createMembershipFixture(id, categorized.id, now, 0),
+          categoryId: `${id}:guides`,
+        },
+        createMembershipFixture(id, uncategorized.id, now, 1),
+      ]),
+      urls: [categorized, uncategorized],
+    },
+    storage: createBaseSeed({
+      userSettings: {
+        ...defaultUserSettings,
+        fontSizePercent,
+        showOpenTabs: true,
+      },
+    }),
+  }
+}
+
+const expectSameLeftEdge = async (
+  targets: readonly Locator[],
+  label: string,
+) => {
+  await expect
+    .poll(
+      async () => {
+        const edges = await Promise.all(
+          targets.map(async (target) =>
+            target.evaluate((node) => node.getBoundingClientRect().left),
+          ),
+        )
+        return Math.max(...edges) - Math.min(...edges)
+      },
+      { message: `${label}: left edge difference` },
+    )
+    .toBeLessThanOrEqual(1)
 }
 
 const isSearchFocused = () => {
@@ -544,6 +630,110 @@ test.describe('a11y regression accessibility', () => {
       await assertSavedTabsNarrowLayout(page, mode, 'shrink @390px')
       await page.setViewportSize({ width: 320, height: 900 })
       await assertSavedTabsNarrowLayout(page, mode, 'shrink @320px')
+    })
+  }
+
+  for (const fontSizePercent of [100, 150]) {
+    test(`文字サイズ ${fontSizePercent}% で見出しと URL の文字の開始位置が揃い、題名が削除ボタンに重ならない`, async ({
+      extensionContext,
+      extensionId,
+      page,
+      serviceWorker,
+    }) => {
+      await seedSavedTabsFixture(
+        serviceWorker,
+        createAlignmentSeed(fontSizePercent),
+      )
+      // 「今開いているタブ」の行も並べるため、保存済み URL を実際に開いておく。
+      await extensionContext.route(
+        `https://${alignedDomain}/**`,
+        async (route) =>
+          route.fulfill({
+            body: '<!doctype html><title>Open fixture</title>',
+            contentType: 'text/html',
+          }),
+      )
+      const opened = await extensionContext.newPage()
+      await opened.goto(`https://${alignedDomain}/note`)
+      await page.bringToFront()
+      await page.setViewportSize({ width: 1600, height: 900 })
+      const heading = (level: number, name: string) =>
+        page.getByRole('heading', { exact: true, level, name })
+
+      await page.goto(
+        getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=domain'),
+      )
+      const openTitle = page
+        .getByTestId('open-tabs-section')
+        .getByTestId('url-title-label')
+      const domainRows = page.locator(
+        '[data-testid="sortable-url-item"]:not([data-category-context="open-tabs"])',
+      )
+      const domainTitles = domainRows.getByTestId('url-title-label')
+      await expect(domainTitles).toHaveCount(2)
+      await expect(openTitle).toHaveCount(1)
+      await expect(page.locator('html')).toHaveCSS(
+        'font-size',
+        `${(16 * fontSizePercent) / 100}px`,
+      )
+      await expectSameLeftEdge(
+        [
+          heading(2, alignedParent),
+          heading(2, alignedDomain),
+          heading(3, alignedCategory),
+          domainTitles.first(),
+          domainTitles.last(),
+          openTitle,
+        ],
+        'domain',
+      )
+      const domainRow = domainRows.filter({ hasText: longTitle.trim() })
+      await domainRow.hover()
+      const domainDelete = domainRow.getByRole('button', {
+        name: /^Delete tab: /,
+      })
+      await expect(domainDelete).toBeVisible()
+      await expectNoOverlap(
+        domainRow.getByTestId('url-title-label'),
+        domainDelete,
+        'domain title and delete',
+      )
+
+      await page.goto(
+        getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=custom'),
+      )
+      const category = page.locator(
+        `[aria-label="Category: ${alignedCategory}"]`,
+      )
+      const categoryTitle = category.getByTestId('project-url-title')
+      const uncategorizedRow = page
+        .getByTestId('project-url-item')
+        .filter({ hasText: 'Uncategorized note' })
+      await expect(categoryTitle).toBeVisible()
+      await expect(openTitle).toHaveCount(1)
+      await expectSameLeftEdge(
+        [
+          heading(2, alignedProject),
+          uncategorizedRow.getByTestId('project-url-title'),
+          openTitle,
+        ],
+        'custom project',
+      )
+      await expectSameLeftEdge(
+        [category, uncategorizedRow],
+        'custom category frame',
+      )
+      await expectSameLeftEdge(
+        [heading(3, alignedCategory), categoryTitle],
+        'custom category',
+      )
+      const projectRow = category.getByTestId('project-url-item')
+      await projectRow.hover()
+      await expectNoOverlap(
+        categoryTitle,
+        projectRow.getByRole('button', { name: /^Delete tab: / }),
+        'custom title and delete',
+      )
     })
   }
 })

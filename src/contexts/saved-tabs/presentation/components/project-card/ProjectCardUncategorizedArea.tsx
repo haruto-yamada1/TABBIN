@@ -60,8 +60,9 @@ export const ProjectCardUncategorizedArea = () => {
   // 未分類URLがある場合
   if (urls.projectUrls.length > 0 && urls.uncategorizedUrls.length > 0) {
     return (
+      // 破線枠 1px を差し引き、見出し行 (px-2 sm:px-3) と縦線を揃える。
       <section
-        className={`uncategorized-area uncategorized-drop-zone overflow-x-hidden rounded border border-dashed border-muted px-3 ${feedback.className}`}
+        className={`uncategorized-area uncategorized-drop-zone overflow-x-hidden rounded border border-dashed border-muted px-[calc(--spacing(2)-1px)] sm:px-[calc(--spacing(3)-1px)] ${feedback.className}`}
         data-drop-state={feedback.state}
         ref={setUncategorizedDropRef}
         id={`uncategorized-${project.id}`}
@@ -74,7 +75,7 @@ export const ProjectCardUncategorizedArea = () => {
       >
         {project.categories.length > 0 && (
           <h3
-            className='uncategorized-heading px-2 pt-2 pb-1 text-base font-semibold'
+            className='uncategorized-heading pt-2 pb-1 text-base font-semibold'
             data-type='uncategorized'
             data-uncategorized-area='true'
           >

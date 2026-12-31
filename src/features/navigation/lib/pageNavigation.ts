@@ -4,6 +4,7 @@ type SidebarItemId =
   | 'academy'
   | 'ai-chat'
   | 'analytics'
+  | 'open-tabs'
   | 'options'
   | 'periodic-execution'
   | 'saved-tabs-domain'
@@ -33,6 +34,10 @@ const getSidebarStateFromLocation = (
   search: string,
 ): SidebarState => {
   const normalizedPathname = getNormalizedPathname(pathname)
+
+  if (normalizedPathname === 'open-tabs') {
+    return { expandedGroup: 'tab-list', item: 'open-tabs' }
+  }
 
   if (pathname === '/academy' || pathname.startsWith('/academy/')) {
     return { expandedGroup: 'tab-list', item: 'academy' }
@@ -89,6 +94,9 @@ const getSidebarStateFromLocation = (
 
 const getAppRoute = (item: SidebarItemId): string => {
   switch (item) {
+    case 'open-tabs': {
+      return '/open-tabs'
+    }
     case 'academy': {
       return '/academy'
     }
@@ -120,8 +128,9 @@ const getAppEntryHref = (route: string): string => `${APP_ENTRY_PATH}#${route}`
 
 const getPageHref = (item: SidebarItemId): string => {
   switch (item) {
+    case 'open-tabs':
     case 'academy': {
-      return getAppEntryHref('/academy')
+      return getAppEntryHref(getAppRoute(item))
     }
     case 'ai-chat': {
       return 'ai-chat.html'

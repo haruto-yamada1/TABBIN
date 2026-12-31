@@ -12,6 +12,14 @@ import {
 } from './pageNavigation'
 
 describe('pageNavigation', () => {
+  it('開いているタブは保存済みタブのモードとは独立したページ', () => {
+    expect(getSidebarStateFromLocation('/open-tabs', '?mode=custom').item).toBe(
+      'open-tabs',
+    )
+    expect(getAppRoute('open-tabs')).toBe('/open-tabs')
+    expect(getPageHref('open-tabs')).toBe('app.html#/open-tabs')
+  })
+
   it('Academy のトップと詳細を同じナビゲーション項目へ解決する', () => {
     expect(getSidebarStateFromLocation('/academy', '').item).toBe('academy')
     expect(getSidebarStateFromLocation('/academy/domain-mode', '').item).toBe(

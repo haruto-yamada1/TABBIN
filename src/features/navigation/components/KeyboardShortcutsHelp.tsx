@@ -27,6 +27,7 @@ export type ShortcutPage = SidebarItemId | 'review'
 const pageLabels: Record<ShortcutPage, string> = {
   'saved-tabs-domain': 'savedTabs.viewMode.domain',
   'saved-tabs-custom': 'savedTabs.viewMode.custom',
+  'open-tabs': 'sidebar.openTabs',
   'ai-chat': 'sidebar.chat',
   academy: 'sidebar.academy',
   analytics: 'sidebar.analytics',

@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import { ActionConfirmDialog } from './ActionConfirmDialog'
-import { CardActionButton } from './CardActionButton'
+import { CardActionBar, CardActionButton } from './CardActionButton'
 
 type CardGroupActionsProps = {
   onOpenAll?: () => void
@@ -27,12 +27,13 @@ type CardGroupActionsProps = {
   deleteAllConfirmDescription?: string
 }
 
-const ManageAction = ({
+export const ManageAction = ({
   onManage,
   manageLabel,
   manageAriaLabel,
   manageTooltip,
-}: CardGroupActionsProps & { onManage: () => void }) => {
+  dataTour,
+}: CardGroupActionsProps & { onManage: () => void; dataTour?: string }) => {
   const { t } = useI18n()
   const label = manageLabel ?? t('common.manage')
 
@@ -42,12 +43,13 @@ const ManageAction = ({
       label={label}
       accessibleLabel={manageAriaLabel ?? label}
       tooltip={manageTooltip ?? label}
+      dataTour={dataTour}
       onClick={onManage}
     />
   )
 }
 
-const OpenAllAction = ({
+export const OpenAllAction = ({
   onOpenAll,
   onConfirmOpenAll = false,
   openAllThreshold = 10,
@@ -55,7 +57,8 @@ const OpenAllAction = ({
   openAllAriaLabel,
   openAllTooltip,
   openAllConfirmDescription,
-}: CardGroupActionsProps & { onOpenAll: () => void }) => {
+  dataTour,
+}: CardGroupActionsProps & { onOpenAll: () => void; dataTour?: string }) => {
   const { t } = useI18n()
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const handleClick = useCallback(() => {
@@ -73,6 +76,7 @@ const OpenAllAction = ({
         label={t('savedTabs.openAll')}
         accessibleLabel={openAllAriaLabel ?? t('savedTabs.openAllTabs')}
         tooltip={openAllTooltip ?? t('savedTabs.openAllTabs')}
+        dataTour={dataTour}
         onClick={handleClick}
       />
       <ActionConfirmDialog
@@ -93,7 +97,7 @@ const OpenAllAction = ({
   )
 }
 
-const DeleteAllAction = ({
+export const DeleteAllAction = ({
   onDeleteAll,
   onConfirmDeleteAll = false,
   itemName,
@@ -148,7 +152,7 @@ const DeleteAllAction = ({
 
 /** カード操作ごとに表示と確認状態を管理する。 */
 export const CardGroupActions = (props: CardGroupActionsProps) => (
-  <div className='pointer-events-auto ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2'>
+  <CardActionBar>
     {props.onManage && <ManageAction {...props} onManage={props.onManage} />}
     {props.onOpenAll && (
       <OpenAllAction {...props} onOpenAll={props.onOpenAll} />
@@ -156,5 +160,5 @@ export const CardGroupActions = (props: CardGroupActionsProps) => (
     {props.onDeleteAll && (
       <DeleteAllAction {...props} onDeleteAll={props.onDeleteAll} />
     )}
-  </div>
+  </CardActionBar>
 )

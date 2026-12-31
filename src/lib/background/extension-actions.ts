@@ -554,6 +554,90 @@ const runTabCapture = async (
   }
 }
 
+type ReviewedTab = Pick<CaptureSavedTab, 'id' | 'windowId' | 'url' | 'pinned'>
+
+// Both surfaces commit only unchanged tab snapshots, then check the receipt
+// and live browser state again before removing any tab.
+const executeReviewedCapture = async ({
+  tabs,
+  scope,
+  excluded,
+  closeTargetIds,
+  closeAfterSave,
+  tabId,
+}: {
+  tabs: readonly ReviewedTab[]
+  scope: 'selectedTabs' | 'saveWindowTabs' | 'saveAllWindowsTabs'
+  excluded: number
+  closeTargetIds: readonly number[]
+  closeAfterSave: boolean
+  tabId?: number | undefined
+}): Promise<CapturePreviewResult> => {
+  const result: CapturePreviewResult = {
+    saved: 0,
+    failed: 0,
+    skipped: excluded,
+    closed: 0,
+  }
+  let attempted = tabs.length
+  try {
+    if (attempted > 0) {
+      const settings = await requireOperationalUserSettings()
+      const snapshot = new Map(
+        (await browser.tabs.query({})).map((tab) => [tab.id, tab]),
+      )
+      const unchanged = tabs.flatMap((original) => {
+        const current = snapshot.get(original.id)
+        return current &&
+          (scope !== 'selectedTabs' || Object.is(current.incognito, false)) &&
+          current.url === original.url &&
+          current.windowId === original.windowId &&
+          current.pinned === original.pinned
+          ? [current]
+          : []
+      })
+      const plan = createCapturePlan(scope, unchanged, settings, {
+        closeAfterSave,
+        review: true,
+      })
+      attempted = plan.includedTabs.length
+      result.skipped += tabs.length - attempted
+      if (attempted > 0) {
+        const outcome = await saveCaptureTabs(plan)
+        result.saved = outcome.savedTabs.length
+        result.failed = outcome.unsavedCount
+        const targetIds = new Set(closeTargetIds)
+        const savedCloseTargets = plan.closeTargetIds.filter((id) =>
+          targetIds.has(id),
+        )
+        const savedTargetIds = new Set(savedCloseTargets)
+        const requestedClosures = outcome.savedTabs.filter(
+          ({ id }) => id !== undefined && savedTargetIds.has(id),
+        ).length
+        result.closed =
+          requestedClosures -
+          (await closeCaptureTabs(savedCloseTargets, outcome.savedTabs, tabId))
+      }
+    }
+  } catch {
+    logger.warn('background_capture_preview_execution_failed')
+    result.failed = attempted - result.saved
+  }
+  return result
+}
+
+export const saveOpenTabs = async (
+  tabs: readonly (ReviewedTab & { id: number })[],
+  closeAfterSave: boolean,
+) =>
+  executeReviewedCapture({
+    tabs,
+    scope: 'selectedTabs',
+    excluded: 0,
+    closeTargetIds: tabs.filter((tab) => !tab.pinned).map((tab) => tab.id),
+    closeAfterSave,
+  })
+
 export const handleCapturePreview = async (
   command: CapturePreviewMessage['command'],
   tabId: number | undefined,
@@ -572,60 +656,14 @@ export const handleCapturePreview = async (
     return { status: 'cancelled' }
   }
 
-  const result: CapturePreviewResult = {
-    saved: 0,
-    failed: 0,
-    skipped: pending.preview.excluded,
-    closed: 0,
-  }
-  let attempted = pending.tabs.length
-  try {
-    if (attempted > 0) {
-      const settings = await requireOperationalUserSettings()
-      const snapshot = new Map(
-        (await browser.tabs.query({})).map((tab) => [tab.id, tab]),
-      )
-      const unchanged = pending.tabs.flatMap((original) => {
-        const current = snapshot.get(original.id)
-        return current &&
-          current.url === original.url &&
-          current.windowId === original.windowId &&
-          current.pinned === original.pinned
-          ? [current]
-          : []
-      })
-      const plan = createCapturePlan(
-        pending.preview.scope,
-        unchanged,
-        settings,
-        {
-          closeAfterSave: command === 'saveAndClose',
-          review: true,
-        },
-      )
-      attempted = plan.includedTabs.length
-      result.skipped += pending.tabs.length - attempted
-      if (attempted > 0) {
-        const outcome = await saveCaptureTabs(plan)
-        result.saved = outcome.savedTabs.length
-        result.failed = outcome.unsavedCount
-        const targetIds = new Set(pending.closeTargetIds)
-        const savedCloseTargets = plan.closeTargetIds.filter((id) =>
-          targetIds.has(id),
-        )
-        const savedTargetIds = new Set(savedCloseTargets)
-        const requestedClosures = outcome.savedTabs.filter(
-          ({ id }) => id !== undefined && savedTargetIds.has(id),
-        ).length
-        result.closed =
-          requestedClosures -
-          (await closeCaptureTabs(savedCloseTargets, outcome.savedTabs, tabId))
-      }
-    }
-  } catch {
-    logger.warn('background_capture_preview_execution_failed')
-    result.failed = attempted - result.saved
-  }
+  const result = await executeReviewedCapture({
+    tabs: pending.tabs,
+    scope: pending.preview.scope,
+    excluded: pending.preview.excluded,
+    closeTargetIds: pending.closeTargetIds,
+    closeAfterSave: command === 'saveAndClose',
+    tabId,
+  })
   await showNotification(
     getMessage(pending.language, 'background.saveTabs.notificationTitle'),
     getMessage(pending.language, 'capturePreview.result', undefined, {

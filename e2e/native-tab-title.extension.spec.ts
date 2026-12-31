@@ -156,17 +156,11 @@ test.describe('pregranted optional native title access', () => {
       .getByRole('button', { name: 'Delete tab: Article', exact: true })
       .click()
     await expect(customRow).toBeHidden()
-    await expectNativeTitle(article, serviceWorker, '✓ Article')
-    await page.goto(`${appUrl}#/saved-tabs?mode=domain`)
-    const domainRow = page
-      .getByTestId('sortable-url-item')
-      .filter({ has: page.getByRole('link', { name: 'Article', exact: true }) })
-    await domainRow.hover()
-    await domainRow
-      .getByRole('button', { name: 'Delete tab: Article', exact: true })
-      .click()
-    await expect(domainRow).toBeHidden()
+    // Deleting from Custom mode also removes the URL from Domain mode.
     await expectNativeTitle(article, serviceWorker, 'Article')
+    await page.goto(`${appUrl}#/saved-tabs?mode=domain`)
+    const domainRows = page.getByTestId('sortable-url-item')
+    await expect(domainRows.getByRole('link')).toHaveText(['✓ Site title'])
     await expect
       .poll(async () =>
         (
@@ -267,20 +261,16 @@ test.describe('native title persistence lifecycle', () => {
     await custom
       .getByRole('button', { name: 'Delete tab: Article', exact: true })
       .click()
-    await page.goto(`${appUrl}#/saved-tabs?mode=domain`)
-    const domain = page
-      .getByTestId('sortable-url-item')
-      .filter({ has: page.getByRole('link', { name: 'Article', exact: true }) })
-    await domain.hover()
-    await domain
-      .getByRole('button', { name: 'Delete tab: Article', exact: true })
-      .click()
+    // Deleting from Custom mode also removes the URL from Domain mode.
     await expectNativeTitle(article, serviceWorker, 'Article')
     await page
       .locator('[data-sonner-toast][data-front="true"]')
       .getByRole('button', { name: 'Undo', exact: true })
       .click()
     await expectNativeTitle(article, serviceWorker, '✓ Article')
+    const domain = page
+      .getByTestId('sortable-url-item')
+      .filter({ has: page.getByRole('link', { name: 'Article', exact: true }) })
 
     await page.goto(`${appUrl}#/options`)
     const downloading = page.waitForEvent('download')

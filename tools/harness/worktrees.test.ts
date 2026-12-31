@@ -923,7 +923,7 @@ describe('Harness worktree lifecycle', () => {
     expect(registryRecord(root).phase).toBe('failed')
   })
 
-  it.each(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'apm.lock.yaml'])(
+  it.each(['AGENTS.md', 'CLAUDE.md', 'apm.lock.yaml'])(
     'refuses tracked generated output %s linked to another checkout',
     (file) => {
       const root = project({ failApmCheckOnce: true })
