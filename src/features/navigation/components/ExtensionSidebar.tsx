@@ -6,6 +6,7 @@ import {
   GraduationCap,
   Globe,
   MessageCircleMore,
+  PanelsTopLeft,
   PanelLeft,
   Wrench,
 } from 'lucide-react'
@@ -103,6 +104,7 @@ const topLevelItems: {
   id: SidebarItemId
   labelKey: string
 }[] = [
+  { icon: PanelsTopLeft, id: 'open-tabs', labelKey: 'sidebar.openTabs' },
   {
     icon: MessageCircleMore,
     id: 'ai-chat',

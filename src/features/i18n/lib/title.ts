@@ -7,6 +7,7 @@ export type TitlePageKey =
   | 'app'
   | 'analytics'
   | 'changelog'
+  | 'openTabs'
   | 'options'
   | 'periodicExecution'
   | 'savedTabs'
@@ -50,6 +51,9 @@ export const resolveTitlePageKeyFromPathname = (
     }
     case '/changelog': {
       return 'changelog'
+    }
+    case '/open-tabs': {
+      return 'openTabs'
     }
     case '/options': {
       return 'options'
