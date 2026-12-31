@@ -36,7 +36,11 @@ export const useDndAccessibility = (mode: SaveMode = 'confirm') => {
       ) {
         return resolveCustomProjectDisplayName({ id: projectId, name }, t)
       }
-      return resolveDomainDisplayName(name, t)
+      // Tabs and categories may be named anything, so only domain groups are
+      // translated (#1269).
+      return data?.type === 'domain-group'
+        ? resolveDomainDisplayName(name, t)
+        : name
     }
     const position = (item: Item): string => {
       const sortable: unknown = item.data.current?.sortable

@@ -61,7 +61,10 @@ export const DomainCardRoot = ({
     setActivatorNodeRef,
     transform,
     transition,
-  } = useSortable({ id: group.id, data: { name: group.domain } })
+  } = useSortable({
+    id: group.id,
+    data: { name: group.domain, type: 'domain-group' },
+  })
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const displayGroup = useMemo(
     () =>

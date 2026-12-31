@@ -18,8 +18,8 @@ import type {
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 
 import {
+  createHostlessDomainCollectionRestorer,
   projectHostlessDomainCollection,
-  restoreHostlessDomainCollection,
 } from './hostlessDomainCollection'
 
 type SavedTabsWritePlan = Parameters<SavedTabsUnitOfWork['commit']>[0]
@@ -54,6 +54,8 @@ type SessionResult<Result> = {
 }
 
 type SessionOptions<Result> = {
+  /** 投影前の保存値。書き込み時に代替名を元へ戻すために使う。 */
+  readonly storedCollections: readonly PersistenceV2Collection[]
   readonly assertCanCommit?: () => void
   readonly onCommitFailure?:
     | ((error: unknown, result: Result) => never)
@@ -169,13 +171,18 @@ const materializeListedState = (
   collections: savedTabs.collections.map(projectHostlessDomainCollection),
 })
 
-const toStoredPlan = (plan: SavedTabsWritePlan): SavedTabsWritePlan =>
+const toStoredPlan = (
+  plan: SavedTabsWritePlan,
+  storedCollections: readonly PersistenceV2Collection[],
+): SavedTabsWritePlan =>
   plan.collections?.put
     ? {
         ...plan,
         collections: {
           ...plan.collections,
-          put: plan.collections.put.map(restoreHostlessDomainCollection),
+          put: plan.collections.put.map(
+            createHostlessDomainCollectionRestorer(storedCollections),
+          ),
         },
       }
     : plan
@@ -238,7 +245,9 @@ export class IndexedDbSavedTabsSessionService {
     ) => Promise<Result> | Result,
   ): Promise<Result> {
     const { revision, state } = await this.readExpiredState()
-    const { result } = await this.runState(revision, state, operation, {})
+    const { result } = await this.runState(revision, state, operation, {
+      storedCollections: state.collections,
+    })
     return result
   }
 
@@ -256,6 +265,7 @@ export class IndexedDbSavedTabsSessionService {
       state,
       async (next) => operation(next, cutoff),
       {
+        storedCollections: state.collections,
         undo: { clock, cutoff },
       },
     )
@@ -265,7 +275,7 @@ export class IndexedDbSavedTabsSessionService {
     operation: (
       state: IndexedDbSavedTabsMutableState,
     ) => Promise<Result> | Result,
-    options: SessionOptions<Result>,
+    options: Omit<SessionOptions<Result>, 'storedCollections'>,
   ): Promise<SessionResult<Result>> {
     const { revision, savedTabs } =
       await this.deps.snapshotReaderPort.readVerifiedSavedTabsSnapshot()
@@ -273,7 +283,7 @@ export class IndexedDbSavedTabsSessionService {
       revision,
       materializeListedState(savedTabs),
       operation,
-      options,
+      { ...options, storedCollections: savedTabs.collections },
     )
   }
 
@@ -316,12 +326,15 @@ export class IndexedDbSavedTabsSessionService {
               ) ?? [],
           }
     const inverse = options.undo && toWritePlan(state, undoSource)
-    const commit = this.commit(plan, revision, options.assertCanCommit).catch(
-      (error: unknown) => {
-        options.onCommitFailure?.(error, result)
-        throw error
-      },
-    )
+    const { storedCollections } = options
+    const commit = this.commit(
+      toStoredPlan(plan, storedCollections),
+      revision,
+      options.assertCanCommit,
+    ).catch((error: unknown) => {
+      options.onCommitFailure?.(error, result)
+      throw error
+    })
     if (!inverse || !hasWritePlanChanges(inverse)) {
       await commit
       return { result }
@@ -343,7 +356,11 @@ export class IndexedDbSavedTabsSessionService {
     return {
       result,
       undo: async () => {
-        await this.commit(inverse, committedRevision, assertCanCommit)
+        await this.commit(
+          toStoredPlan(inverse, storedCollections),
+          committedRevision,
+          assertCanCommit,
+        )
       },
     }
   }
@@ -353,7 +370,7 @@ export class IndexedDbSavedTabsSessionService {
     revision: number,
     assertCanCommit?: () => void,
   ) {
-    return this.deps.unitOfWorkPort.commit(toStoredPlan(plan), {
+    return this.deps.unitOfWorkPort.commit(plan, {
       ...(assertCanCommit ? { assertCanCommit } : {}),
       ...(plan.expiredUrls ? { durability: 'strict' } : {}),
       expectedRevision: revision,

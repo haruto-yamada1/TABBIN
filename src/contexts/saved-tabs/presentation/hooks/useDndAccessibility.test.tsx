@@ -62,11 +62,33 @@ describe('DnD accessibility', () => {
         ...event,
         active: {
           ...active,
-          data: { current: { name: savedTabsHostlessDomainName } },
+          data: {
+            current: {
+              name: savedTabsHostlessDomainName,
+              type: 'domain-group',
+            },
+          },
         },
       }),
     ).toContain('No domain (such as file://)')
   })
+
+  it.each([undefined, 'parent-category', 'category-section', 'url'])(
+    'keeps the actual name of a non-domain item (type: %s)',
+    (type) => {
+      language.current = 'en'
+      const { result } = renderHook(() => useDndAccessibility())
+      const announcement = result.current.announcements?.onDragStart?.({
+        ...event,
+        active: {
+          ...active,
+          data: { current: { name: savedTabsHostlessDomainName, type } },
+        },
+      })
+      expect(announcement).toContain(savedTabsHostlessDomainName)
+      expect(announcement).not.toContain('No domain')
+    },
+  )
 
   it.each(['en', 'ja'] as const)(
     'announces the name, one item and position in %s',

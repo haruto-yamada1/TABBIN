@@ -168,12 +168,11 @@ const captureMessages: Record<CaptureScope, string> = {
 
 const noneSavedMessageKeys = {
   'extension-page': 'background.saveTabs.noneSavedExtensionPage',
-  'not-reopenable': 'background.saveTabs.noneSavedNotReopenable',
   pinned: 'background.saveTabs.noneSavedPinned',
   'url-policy': 'background.saveTabs.noneSavedUrlPolicy',
 } as const
 
-type SkippedReason = keyof typeof noneSavedMessageKeys
+type SkippedReason = keyof typeof noneSavedMessageKeys | 'not-reopenable'
 
 const skippedReasonPriority: readonly SkippedReason[] = [
   'not-reopenable',
@@ -227,10 +226,11 @@ const notReopenableSummary = (language: AppLanguage, count: number): string =>
 
 const notifyNoneSaved = async (
   language: AppLanguage,
-  messageKey: string,
+  messageKey: string | undefined,
   notReopenableCount = 0,
 ): Promise<void> => {
-  const lines = [getMessage(language, messageKey)]
+  const lines =
+    messageKey === undefined ? [] : [getMessage(language, messageKey)]
   if (notReopenableCount > 0) {
     lines.push(notReopenableSummary(language, notReopenableCount))
   }
@@ -248,10 +248,11 @@ const notifyEmptyCapture = async (
   if (skipped) {
     await notifyNoneSaved(
       language,
-      noneSavedMessageKeys[skipped.primaryReason],
+      // 開き直せないタブの理由は、件数付きの行だけで伝わる。
       skipped.primaryReason === 'not-reopenable'
-        ? 0
-        : skipped.notReopenableCount,
+        ? undefined
+        : noneSavedMessageKeys[skipped.primaryReason],
+      skipped.notReopenableCount,
     )
   } else if (scope === 'selectedTabs') {
     await notifyNoneSaved(language, 'background.saveTabs.noneSelected')

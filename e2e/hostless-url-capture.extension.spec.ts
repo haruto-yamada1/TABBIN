@@ -175,6 +175,13 @@ test('a list that already contains a group without a domain is readable and that
   ).toBeVisible()
   await expect(card.getByText('notes.txt')).toBeVisible()
 
+  const search = saved.getByRole('textbox', { name: 'Search', exact: true })
+  await search.fill('no domain')
+  await expect(saved.getByText('Previously saved page')).toHaveCount(0)
+  await expect(card.getByText('notes.txt')).toBeVisible()
+  await search.fill('')
+  await expect(saved.getByText('Previously saved page')).toBeVisible()
+
   await card.getByText('notes.txt').hover()
   await card
     .getByTestId('sortable-url-item')

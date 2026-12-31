@@ -114,6 +114,7 @@ const filterGroupByQuery = (
   group: TabGroupDto,
   matcher: NonNullable<ReturnType<typeof createSavedTabsSearchMatcher>>,
   categoryLookup: PresentationCategoryLookup | undefined,
+  resolveDomainLabel: (domain: string) => string,
 ): TabGroupDto => {
   const currentUrls = group.resolvedUrls ?? []
   const parentCategory = categoryLookup
@@ -121,7 +122,7 @@ const filterGroupByQuery = (
     : undefined
   if (
     currentUrls.length === 0 ||
-    matcher.matchesLabel(tabGroupDomainName(group)) ||
+    matcher.matchesLabel(resolveDomainLabel(tabGroupDomainName(group))) ||
     (parentCategory && matcher.matchesLabel(parentCategory.name))
   ) {
     return group
@@ -198,6 +199,8 @@ const addGroupToCategory = (
  * - `enableCategories=false` のときは全グループを `uncategorized` に置く
  * - `searchQuery` が指定された場合は URL / title / subCategory / カテゴリ名で
  *   フィルタしたうえで分類する
+ * - ドメインは `resolveDomainLabel` が返す表示名で照合する。画面に出ない
+ *   内部値ではなく、利用者に見えている名前で検索できるようにするため
  * - 戻り値の `categorized` は `Record<categoryId, TabGroupDto[]>` で、
  *   各カテゴリ配列は `ParentCategoryDto.domains` 順でソートされる
  *   (順序に存在しない TabGroup は末尾、相対順序維持)
@@ -225,11 +228,13 @@ export const organizeTabGroupsWithCategories = ({
   tabGroupsWithUrls,
   categoryLookup,
   searchQuery,
+  resolveDomainLabel = (domain) => domain,
 }: {
   readonly enableCategories: boolean
   readonly tabGroupsWithUrls: readonly TabGroupDto[]
   readonly categoryLookup: PresentationCategoryLookup
   readonly searchQuery?: string
+  readonly resolveDomainLabel?: (domain: string) => string
 }): {
   readonly categorized: Record<string, TabGroupDto[]>
   readonly uncategorized: TabGroupDto[]
@@ -238,7 +243,12 @@ export const organizeTabGroupsWithCategories = ({
   const searchCategoryLookup = enableCategories ? categoryLookup : undefined
   const matchingGroups = matcher
     ? tabGroupsWithUrls.map((group) =>
-        filterGroupByQuery(group, matcher, searchCategoryLookup),
+        filterGroupByQuery(
+          group,
+          matcher,
+          searchCategoryLookup,
+          resolveDomainLabel,
+        ),
       )
     : tabGroupsWithUrls
   if (!enableCategories) {

@@ -36,7 +36,9 @@ const domainCollection = (
 const managers: IndexedDbConnectionManager[] = []
 
 /** #1269 の修正前に file:// を保存した利用者と同じ保存内容を作る。 */
-const createFixture = async () => {
+const createFixture = async (
+  hostless: PersistenceV2Collection = domainCollection('hostless', '', 1),
+) => {
   const manager = new IndexedDbConnectionManager({
     databaseName: 'hostless-domain-collection',
     indexedDb: new IDBFactory(),
@@ -49,10 +51,7 @@ const createFixture = async () => {
   })
   await new IndexedDbPersistenceUnitOfWork(manager, gate).commit({
     collections: {
-      put: [
-        domainCollection('web', 'example.com', 0),
-        domainCollection('hostless', '', 1),
-      ],
+      put: [domainCollection('web', 'example.com', 0), hostless],
     },
     groups: {
       put: [
@@ -152,6 +151,25 @@ describe('空ドメインで保存済みのコレクション (#1269)', () => {
     expect(
       (await read()).collections.find(({ id }) => id === 'hostless'),
     ).toMatchObject({ definition: { domain: '', type: 'domain' }, name: '' })
+  })
+
+  it.each([
+    ['名前が代替名と同じ', { domain: '', name: HOSTLESS_DOMAIN_NAME }],
+    ['ドメインと名前が空白の', { domain: ' ', name: ' ' }],
+    [
+      'ドメインが代替名と同じ',
+      { domain: HOSTLESS_DOMAIN_NAME, name: HOSTLESS_DOMAIN_NAME },
+    ],
+  ])('%s保存値も、並び替えで書き換えない', async (_label, { domain, name }) => {
+    const stored = { ...domainCollection('hostless', domain, 1), name }
+    const { read, useCases } = await createFixture(stored)
+
+    const { tabGroups } = await useCases.getSavedTabsPageData()
+    await useCases.reorderTabGroups({ tabGroups: tabGroups.toReversed() })
+
+    const saved = (await read()).collections.find(({ id }) => id === 'hostless')
+    expect(saved?.sortOrder).not.toBe(stored.sortOrder)
+    expect(saved).toMatchObject({ definition: stored.definition, name })
   })
 
   it('項目ごとにもグループごとにも削除でき、削除を元に戻せる', async () => {

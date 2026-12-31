@@ -50,6 +50,7 @@ import {
   countTabGroupUrls,
   createCategorizedDisplayState,
   organizeTabGroupsWithCategories,
+  resolveDomainDisplayName,
   shouldWaitForInitialViewMode,
   syncSavedTabsViewModeLocation,
   syncStorageChanges,
@@ -269,6 +270,7 @@ const useSavedTabsAppView = ({
     const organized = organizeTabGroupsWithCategories({
       categoryLookup,
       enableCategories: settings.enableCategories,
+      resolveDomainLabel: (domain) => resolveDomainDisplayName(domain, t),
       searchQuery,
       tabGroupsWithUrls: tabGroupsWithUrls.map(toTabGroupFromViewModel),
     })
@@ -286,6 +288,7 @@ const useSavedTabsAppView = ({
     categoryLookup,
     settings.enableCategories,
     searchQuery,
+    t,
   ])
 
   // TabGroupsWithUrls と categories が変わったとき、カテゴリ割り当ての不一致を

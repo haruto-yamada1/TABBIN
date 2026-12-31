@@ -914,7 +914,7 @@ describe('extension-actions モジュール', () => {
       )
     })
 
-    it('開き直せない URL のタブだけの場合は保存せず理由を通知する', async () => {
+    it('開き直せない URL のタブだけの場合は保存せず件数と理由を通知する', async () => {
       const chromeTabs = createChromeTabsHarness()
       chromeTabs.setTabs([tab({ id: 11, url: 'file:///tmp/notes.txt' })])
 
@@ -924,7 +924,24 @@ describe('extension-actions モジュール', () => {
       expect(chromeTabs.remove).not.toHaveBeenCalled()
       expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
         'タブは保存されませんでした',
-        'file:// など、TABBINから開き直せないURLのタブは保存できません。タブは開いたままです。',
+        '1個のタブは、TABBINから開き直せないURL（file:// など）のため保存せず、開いたままにしました。',
+      )
+    })
+
+    it('開き直せないタブが主な理由で1件も保存できない場合も、その件数を通知する', async () => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([
+        tab({ id: 10, url: 'file:///tmp/a.txt' }),
+        tab({ id: 11, url: 'file:///tmp/b.txt' }),
+        tab({ id: 12, pinned: true, url: 'https://example.test/a' }),
+      ])
+
+      await expect(handleSaveWindowTabs()).resolves.toEqual([])
+
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブは保存されませんでした',
+        '2個のタブは、TABBINから開き直せないURL（file:// など）のため保存せず、開いたままにしました。',
       )
     })
 
