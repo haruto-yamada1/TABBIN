@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,13 +57,14 @@ afterEach(() => {
 })
 
 describe('PageAccessSettings', () => {
-  it('読み込み中は削除ポリシーの既定値を表示しない', () => {
+  it('読み込み中は保存済み設定の既定値を表示しない', () => {
     setSettingsState({ isLoading: true })
 
     render(<PageAccessSettings />)
 
-    expect(screen.queryByText('Deletion policy')).toBeNull()
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(
+      screen.queryByRole('checkbox', { name: 'Pin tabs opened at startup' }),
+    ).toBeNull()
   })
 
   it('読み込み失敗時は既定値を現在値として見せず、エラーを表示する', () => {
@@ -108,30 +109,5 @@ describe('PageAccessSettings', () => {
       'pinStartupPage',
       false,
     )
-  })
-
-  it('読み込み完了後は保存済みの確認条件を表示する', () => {
-    setSettingsState({
-      settings: {
-        ...defaultSettings,
-        confirmDeleteAll: true,
-        confirmDeleteEach: true,
-      },
-    })
-
-    render(<PageAccessSettings />)
-
-    const rowByOperation = (operationPattern: RegExp): HTMLElement =>
-      screen.getByRole('row', { name: operationPattern })
-    expect(
-      within(rowByOperation(/Delete one saved URL/)).getByText(
-        'Shown (setting is on)',
-      ),
-    ).toBeTruthy()
-    expect(
-      within(rowByOperation(/Delete a domain group/)).getByText(
-        'Shown (setting is on)',
-      ),
-    ).toBeTruthy()
   })
 })

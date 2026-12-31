@@ -301,7 +301,7 @@ const collectSkillScriptReferenceFindings = (projectRoot: string): string[] => {
 
 const collectGeneratedArtifactFindings = (projectRoot: string): string[] => {
   const findings: string[] = []
-  for (const fileName of ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']) {
+  for (const fileName of ['AGENTS.md', 'CLAUDE.md']) {
     const filePath = path.join(projectRoot, fileName)
     if (!existsSync(filePath)) {
       continue
@@ -426,7 +426,7 @@ function readPackageScriptNames(projectRoot: string) {
 
 function collectSourceOfTruthFindings(projectRoot: string) {
   const findings: string[] = []
-  const generatedFiles = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']
+  const generatedFiles = ['AGENTS.md', 'CLAUDE.md']
 
   for (const fileName of generatedFiles) {
     const filePath = path.join(projectRoot, fileName)

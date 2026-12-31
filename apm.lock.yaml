@@ -89,20 +89,6 @@ local_deployed_files:
   - .cursor/rules/03-github-pr-review.mdc
   - .cursor/rules/harness.mdc
   - .cursor/rules/repository-guidelines.mdc
-  - .gemini/commands/agent-automation-recommendations.toml
-  - .gemini/commands/code-style.toml
-  - .gemini/commands/comment-rule.toml
-  - .gemini/commands/harness-evaluator.toml
-  - .gemini/commands/harness-orchestrate.toml
-  - .gemini/hooks/TABBIN/scripts/format-check-on-edit.sh
-  - .gemini/hooks/TABBIN/scripts/harness-config-protection.sh
-  - .gemini/hooks/TABBIN/scripts/harness-first-edit-gate.sh
-  - .gemini/hooks/TABBIN/scripts/harness-precompact.sh
-  - .gemini/hooks/TABBIN/scripts/harness-safety-warn.sh
-  - .gemini/hooks/TABBIN/scripts/publish-verify.sh
-  - .gemini/hooks/TABBIN/scripts/rtk-usage-replace.sh
-  - .gemini/hooks/TABBIN/scripts/stop-verify.sh
-  - .gemini/hooks/TABBIN/scripts/track-edit.sh
   - .github/hooks/TABBIN-claude-quality-hooks.json
   - .github/hooks/scripts/TABBIN/scripts/format-check-on-edit.sh
   - .github/hooks/scripts/TABBIN/scripts/harness-config-protection.sh
@@ -173,20 +159,6 @@ local_deployed_file_hashes:
   .cursor/rules/03-github-pr-review.mdc: sha256:67290be36d26e56aae0e41ea6cac58473157ecb64fc1a12bec2d753f46c53a66
   .cursor/rules/harness.mdc: sha256:1dbc61591c6a45fd95885504c09383ba2b0c81b7164846fb2b24e4901472d6f2
   .cursor/rules/repository-guidelines.mdc: sha256:7a283c297ba5d06dd7f100ae852fd06d6613cbb6222600b45973b8a4651338f3
-  .gemini/commands/agent-automation-recommendations.toml: sha256:58d1a2e07a52cd4e58dff660596521d6d78145b61915e285b3c425963308baf6
-  .gemini/commands/code-style.toml: sha256:997fa8f57d7d440eff082e262255697e8d7cf9613e4b4a23852f3665877dbb16
-  .gemini/commands/comment-rule.toml: sha256:4a448d0c0d7234702958fd7a5dca43882a81a256a70b69021ae5306648480dcc
-  .gemini/commands/harness-evaluator.toml: sha256:2920351779aaaf4cb8752751599cfd07f743270f9dc043182a7558698b40e601
-  .gemini/commands/harness-orchestrate.toml: sha256:a1d517dc879dc8fc942fd4467d9deddaffed365b859959f17b638ece602c919a
-  .gemini/hooks/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
-  .gemini/hooks/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87
-  .gemini/hooks/TABBIN/scripts/harness-first-edit-gate.sh: sha256:4803d8c6916a662eb5480519dbe1af0366db191ec3f61e89cabc7f52bf55f24a
-  .gemini/hooks/TABBIN/scripts/harness-precompact.sh: sha256:666d0695a62e44ce6d438b67ebd9be6298bd517b246acffc010369d7dd86de8e
-  .gemini/hooks/TABBIN/scripts/harness-safety-warn.sh: sha256:44e384a9b11debe65afe8f022b0f401f32f7bd4d3049d867128a74409ac43b99
-  .gemini/hooks/TABBIN/scripts/publish-verify.sh: sha256:bfd06035431c12bd76a85a44756fbb535380f791c90d1813a33a19466ce59f8d
-  .gemini/hooks/TABBIN/scripts/rtk-usage-replace.sh: sha256:34bdb524f350984291ad01d76562a1366e85dd52353a86f61c94b29fc1df30fd
-  .gemini/hooks/TABBIN/scripts/stop-verify.sh: sha256:efab965b5b1ee76eeedab8b647cf65721909903db4607db2f4b3f56cd2901522
-  .gemini/hooks/TABBIN/scripts/track-edit.sh: sha256:28434ed9f80d0ab53032cac5d98644dd5c624db4420a8d8d71454665ed4008b0
   .github/hooks/TABBIN-claude-quality-hooks.json: sha256:2297574890884f05c1d7fa1281ef186c621cf89605fee155ba79d569c46f6d90
   .github/hooks/scripts/TABBIN/scripts/format-check-on-edit.sh: sha256:5fefea49a434b1ccc8135a0d77acb2ac8103062af377dfffe2aef851382e172e
   .github/hooks/scripts/TABBIN/scripts/harness-config-protection.sh: sha256:778777f95a8dc1ca748575dbee60c05b1fcec82f814965f4b6c1410fd04e3d87

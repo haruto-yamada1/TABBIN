@@ -18,7 +18,6 @@ import path from 'node:path'
 export const REQUIRED_AGENT_ARTIFACTS = [
   'AGENTS.md',
   'CLAUDE.md',
-  'GEMINI.md',
   '.agents/skills/github-pr-review/SKILL.md',
 ] as const
 
@@ -26,7 +25,6 @@ export const REQUIRED_AGENT_ARTIFACT_CONTENT = {
   '.agents/skills/github-pr-review/SKILL.md': 'name: github-pr-review',
   'AGENTS.md': '# GitHub Pull Request review の routing',
   'CLAUDE.md': '# GitHub Pull Request review の routing',
-  'GEMINI.md': '@./AGENTS.md',
 } as const satisfies Record<(typeof REQUIRED_AGENT_ARTIFACTS)[number], string>
 
 const SNAPSHOT_PATHS = [
@@ -35,7 +33,6 @@ const SNAPSHOT_PATHS = [
   '.claude',
   '.codex',
   '.cursor',
-  '.gemini',
   '.github',
   '.opencode',
   'apm.lock.yaml',
@@ -44,7 +41,6 @@ const SNAPSHOT_PATHS = [
 export const TRACKED_SYNC_ARTIFACTS = [
   'AGENTS.md',
   'CLAUDE.md',
-  'GEMINI.md',
   'apm.lock.yaml',
 ] as const
 
@@ -62,9 +58,6 @@ export const GENERATED_AGENT_ARTIFACT_PATHS = [
   '.cursor/hooks.json',
   '.cursor/hooks/TABBIN',
   '.cursor/rules',
-  '.gemini/commands',
-  '.gemini/hooks/TABBIN',
-  '.gemini/settings.json',
   '.github/copilot-instructions.md',
   '.github/hooks',
   '.github/instructions',
@@ -120,7 +113,6 @@ const CONTAMINATION_EXCLUDED_SEGMENTS = new Set(['node_modules', '.git'])
 const GENERATED_SURFACE_ROOTS = [
   'AGENTS.md',
   'CLAUDE.md',
-  'GEMINI.md',
   ...GENERATED_AGENT_ARTIFACT_PATHS,
 ] as const
 
@@ -588,7 +580,6 @@ const copyApmProject = (projectRoot: string, scratchRoot: string): void => {
     '.claude',
     '.codex',
     '.cursor',
-    '.gemini',
     '.github',
     '.opencode',
   ]) {
