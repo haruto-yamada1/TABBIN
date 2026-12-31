@@ -20,14 +20,13 @@ on:
 permissions:
   contents: read
 
-# PR の更新と publish を直列にし、途中で取り消さない。
-concurrency:
-  group: release-please
-  cancel-in-progress: false
-
 jobs:
   release-pr:
     name: Update Release PR
+    # publish とは別の group にし、待機中の publish が push で取り消されないようにする。
+    concurrency:
+      group: release-please-pr
+      cancel-in-progress: false
     if: ${{ github.ref == 'refs/heads/develop' && (github.event_name == 'push' || inputs.operation == 'release-pr') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -44,6 +43,9 @@ jobs:
 
   publish:
     name: Publish GitHub Release
+    concurrency:
+      group: release-please-publish
+      cancel-in-progress: false
     if: ${{ github.ref == 'refs/heads/develop' && github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

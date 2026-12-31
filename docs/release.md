@@ -39,8 +39,11 @@ Release PR を作成・更新するだけで、タグも GitHub Release も作�
 - 文書だけの変更は `docs:` にする。文書だけでは Release PR は作られない。
 - スクワッシュマージでは、確定する件名を上の形式にする。commit が1つの PR では PR の題名ではなく
   commit の件名が入るため、マージ画面で確認する。
-- マージコミットでは PR 内の各 commit が集計される。PR の題名も同じ形式だと、同じ変更が2行載る。
-  1行にまとめたい PR はスクワッシュマージを選ぶ。
+- `feat:` と `fix:` の PR はスクワッシュマージを勧める。マージコミットでは PR 内の各 commit と
+  PR の題名が両方集計され、同じ変更が2行載ることがある。
+- 集計は `develop` の履歴を新しい順に読み、前回のタグの commit で止まる。前回のリリースより前に作った
+  commit をマージコミットで取り込むと、その commit は読まれない。PR の題名を上の形式にしておけば、
+  マージコミットの本文から集計される。
 - 版を指定したいときは、commit 本文の最後に `Release-As: 2.0.21` のように書く。
 
 ### 初回導入
@@ -77,6 +80,10 @@ Release PR を作成・更新するだけで、タグも GitHub Release も作�
   `bun run release:zip` の成功後、本人が `v` なしのタグと GitHub Release を作る。
   続けて `main` と `develop` の両方へ**マージコミット**で反映する。
   `develop` にタグの commit が含まれないと、Release Please は次の集計の起点を見つけられない。
+- 反映後は、緊急修正より前から `develop` にある未公開の変更が集計から漏れる。
+  `git log <緊急修正のタグ>..develop` と次の Release PR を照合し、版が違えば `Release-As` で指定する。
+  漏れた項目は、Release PR をマージする直前にそのブランチの `CHANGELOG.md` へ補う。
+  先に補うと、次の `develop` への push で上書きされる。
 
 ### 失敗時の復旧
 

@@ -14,13 +14,13 @@ type WorkflowStep = {
   with?: Record<string, unknown>
 }
 type WorkflowJob = {
+  concurrency?: Record<string, unknown>
   if?: string
   outputs?: Record<string, string>
   permissions?: Record<string, string>
   steps: WorkflowStep[]
 }
 type ReleaseWorkflow = {
-  concurrency: Record<string, unknown>
   jobs: Record<'publish' | 'release-pr', WorkflowJob>
   on: {
     push: { branches: string[] }
@@ -34,6 +34,7 @@ type ReleaseWorkflow = {
 const workflowText = read('.github/workflows/release-please.yml')
 const workflow = parse(workflowText) as ReleaseWorkflow
 const config = JSON.parse(read('release-please-config.json')) as {
+  'always-update': boolean
   'bootstrap-sha': string
   'commit-search-depth': number
   'include-component-in-tag': boolean
@@ -108,12 +109,17 @@ describe('Release Please contract', () => {
     ])
   })
 
-  it('serializes runs and confines write access to the two jobs', () => {
+  it('keeps a queued publish and confines write access to the two jobs', () => {
     expect(Object.keys(workflow.on)).toEqual(['push', 'workflow_dispatch'])
     expect(workflow.permissions).toEqual({ contents: 'read' })
-    expect(workflow.concurrency).toEqual({
+    // 同じ group だと、待機中の publish が後の push に置き換えられて取り消される。
+    expect(workflow.jobs['release-pr'].concurrency).toEqual({
       'cancel-in-progress': false,
-      group: 'release-please',
+      group: 'release-please-pr',
+    })
+    expect(workflow.jobs.publish.concurrency).toEqual({
+      'cancel-in-progress': false,
+      group: 'release-please-publish',
     })
     for (const job of Object.values(workflow.jobs)) {
       expect(job.permissions).toEqual({
@@ -129,6 +135,8 @@ describe('Release Please contract', () => {
   })
 
   it('leaves the generated branch and changelog to Release Please', () => {
+    // CHANGELOG に載らない変更だけの push でも、Release PR を最新の develop に合わせる。
+    expect(config['always-update']).toBe(true)
     expect(read('.github/workflows/update-pr-branches.yml')).toContain(
       "pull.head.ref.startsWith('release-please--')",
     )
