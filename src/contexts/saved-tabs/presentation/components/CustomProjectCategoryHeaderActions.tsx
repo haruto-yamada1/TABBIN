@@ -27,7 +27,7 @@ export const CustomProjectCategoryHeaderActions = ({
   const { t } = useI18n()
 
   return (
-    <div className='flex items-center gap-1'>
+    <div className='ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1'>
       {showManageActions && (
         <Tooltip>
           <TooltipTrigger asChild>

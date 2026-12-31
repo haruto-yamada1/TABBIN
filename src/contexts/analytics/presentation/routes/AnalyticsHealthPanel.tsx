@@ -44,6 +44,24 @@ const ReviewHealthButton = ({
   )
 }
 
+const HealthMetric = ({
+  countLabel,
+  label,
+  value,
+}: {
+  countLabel: string
+  label: string
+  value: string
+}) => (
+  <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-2'>
+    <dt className='min-w-0 text-sm text-muted-foreground'>{label}</dt>
+    <dd className='flex shrink-0 items-baseline gap-2'>
+      <span className='text-xl font-semibold tabular-nums'>{value}</span>
+      <span className='text-xs text-muted-foreground'>{countLabel}</span>
+    </dd>
+  </div>
+)
+
 export const AnalyticsHealthPanel = ({
   health,
   onReview,
@@ -79,10 +97,10 @@ export const AnalyticsHealthPanel = ({
   ]
   return (
     <section aria-label={t('analytics.health.title')}>
-      <Card className='mb-4 gap-4 rounded-3xl p-4 shadow-none'>
+      <Card className='mb-4 gap-3 rounded-xl p-4 shadow-none'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h2 className='text-lg font-semibold'>
+            <h2 className='text-base font-semibold'>
               {t('analytics.health.title')}
             </h2>
             <p className='text-sm text-muted-foreground'>
@@ -102,21 +120,16 @@ export const AnalyticsHealthPanel = ({
           <p>{t('analytics.health.empty')}</p>
         ) : (
           <>
-            <dl className='grid gap-3 sm:grid-cols-2'>
+            <dl className='grid gap-x-4 gap-y-2 sm:grid-cols-2'>
               {metrics.map((metric) => (
-                <div key={metric.key} className='rounded-2xl bg-muted/50 p-3'>
-                  <dt className='text-sm text-muted-foreground'>
-                    {t(`analytics.health.${metric.key}`)}
-                  </dt>
-                  <dd className='text-xl font-semibold tabular-nums'>
-                    {metric.value}
-                  </dd>
-                  <dd className='text-xs text-muted-foreground'>
-                    {t('analytics.health.count', undefined, {
-                      count: String(metric.count),
-                    })}
-                  </dd>
-                </div>
+                <HealthMetric
+                  key={metric.key}
+                  countLabel={t('analytics.health.count', undefined, {
+                    count: String(metric.count),
+                  })}
+                  label={t(`analytics.health.${metric.key}`)}
+                  value={metric.value}
+                />
               ))}
             </dl>
             <div className='flex flex-wrap gap-2'>

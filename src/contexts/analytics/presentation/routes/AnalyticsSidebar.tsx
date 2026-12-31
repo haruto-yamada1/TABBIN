@@ -359,7 +359,7 @@ const SavedViewCard = ({
   }, [onDeleteView, view.id])
 
   return (
-    <Card className='rounded-2xl border-border p-3 shadow-none'>
+    <div className='border-b border-border pb-2 last:border-b-0 last:pb-0'>
       <div className='flex items-center justify-between gap-2'>
         <Button
           className='min-w-0 flex-1 justify-start px-0 text-left hover:bg-transparent'
@@ -382,7 +382,7 @@ const SavedViewCard = ({
           {t('common.delete')}
         </Button>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -397,14 +397,14 @@ const SavedViewsCard = ({
   savedViews: SavedAnalyticsView[]
   t: (key: string, fallback?: string, values?: Record<string, string>) => string
 }) => (
-  <Card className='rounded-3xl border-border p-5 shadow-none'>
+  <Card className='rounded-xl border-border p-4 shadow-none'>
     <CardHeader className='gap-1 p-0'>
-      <CardTitle className='text-lg'>
+      <CardTitle className='text-base'>
         {t('analytics.savedViewsTitle')}
       </CardTitle>
       <CardDescription>{t('analytics.savedViewsDescription')}</CardDescription>
     </CardHeader>
-    <CardContent className='mt-4 p-0'>
+    <CardContent className='mt-3 p-0'>
       {savedViews.length === 0 ? (
         <p className='text-sm text-muted-foreground'>
           {t('analytics.savedViewsEmpty')}
@@ -450,14 +450,14 @@ export const AnalyticsSidebar = ({
         className='h-full overflow-y-auto overscroll-contain'
         data-testid='analytics-sidebar-pane'
       >
-        <div className='space-y-4 pr-3'>
-          <Card className='rounded-3xl border-border p-5 shadow-none'>
+        <div className='space-y-3 pr-3'>
+          <Card className='rounded-xl border-border p-4 shadow-none'>
             <CardHeader className='gap-1 p-0'>
-              <CardTitle className='text-lg'>
+              <CardTitle className='text-base'>
                 {t('analytics.conditionsTitle')}
               </CardTitle>
             </CardHeader>
-            <CardContent className='mt-4 grid gap-3 p-0'>
+            <CardContent className='mt-3 grid gap-2.5 p-0'>
               <ViewNameField
                 onViewNameChange={onViewNameChange}
                 t={t}
@@ -485,7 +485,7 @@ export const AnalyticsSidebar = ({
               <LimitInput onApplyQuery={onApplyQuery} query={query} t={t} />
             </CardContent>
             <div
-              className='mt-4 grid grid-cols-2 gap-2'
+              className='mt-3 grid grid-cols-2 gap-2'
               data-testid='analytics-action-button-row'
             >
               <Button

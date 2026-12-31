@@ -48,7 +48,7 @@ export const PageAccessSettings = () => {
     settingsSections = (
       <div
         role='alert'
-        className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'
+        className='mb-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
       >
         <h2 className='mb-2 text-xl font-semibold text-foreground'>
           {t('options.deletePolicy.title')}
@@ -70,7 +70,7 @@ export const PageAccessSettings = () => {
       <>
         <section
           aria-labelledby='startup-page-heading'
-          className='mb-8 rounded-lg border border-border bg-card p-6 shadow-md'
+          className='mb-6 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
         >
           <h2
             id='startup-page-heading'

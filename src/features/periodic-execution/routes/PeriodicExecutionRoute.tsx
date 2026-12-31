@@ -27,13 +27,13 @@ export const PeriodicExecutionRoute = () => {
   return (
     <>
       <Toaster position='top-right' />
-      <div className='h-full min-h-0 overflow-y-auto overscroll-contain px-4 py-8 sm:px-6'>
+      <div className='h-full min-h-0 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6'>
         <ExtensionPageHeader
           title={t('periodicExecution.title')}
           description={t('periodicExecution.description')}
         />
 
-        <div className='space-y-6'>
+        <div className='space-y-5'>
           <ReviewReminderSettings />
           <AutoDeleteSettingsCard
             confirmationState={confirmationState}
@@ -47,18 +47,18 @@ export const PeriodicExecutionRoute = () => {
 
           <section
             aria-labelledby='periodic-execution-related-title'
-            className='rounded-2xl border border-border bg-card p-6 shadow-sm'
+            className='flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-4'
           >
             <h2
               id='periodic-execution-related-title'
-              className='text-xl font-semibold'
+              className='text-lg font-semibold'
             >
               {t('periodicExecution.related.title')}
             </h2>
-            <p className='mt-2 text-sm leading-6 text-muted-foreground'>
+            <p className='min-w-0 flex-[1_1_28rem] text-sm leading-6 text-muted-foreground'>
               {t('periodicExecution.related.optionsDescription')}
             </p>
-            <p className='mt-3'>
+            <p>
               <SettingsCrossLink item='options' label={t('options.title')} />
             </p>
           </section>

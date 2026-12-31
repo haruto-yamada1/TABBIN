@@ -161,7 +161,7 @@ const SelectionToolbar = ({
   return (
     <>
       <fieldset
-        className='mb-3 flex flex-wrap items-center gap-2'
+        className='mb-2 flex min-w-0 flex-wrap items-center gap-1.5 max-sm:gap-1 max-sm:[&>button]:px-2'
         aria-label={t('savedTabs.selection.toolbar')}
         aria-describedby={state.active ? instructionsId : undefined}
         aria-busy={state.busy !== null}
@@ -172,7 +172,7 @@ const SelectionToolbar = ({
             <output
               aria-live='polite'
               aria-atomic='true'
-              className='mr-2 text-sm font-medium'
+              className='mr-1 text-sm font-medium'
             >
               {t(
                 state.selected.size === 1
@@ -242,7 +242,10 @@ const SelectionToolbar = ({
         )}
       </fieldset>
       {state.active && (
-        <p id={instructionsId} className='mb-3 text-sm text-muted-foreground'>
+        <p
+          id={instructionsId}
+          className='mb-2 text-sm leading-snug text-muted-foreground'
+        >
           {t('savedTabs.selection.instructions')}
         </p>
       )}

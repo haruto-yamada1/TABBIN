@@ -100,6 +100,12 @@ test('favorites synchronize modes, retain manual order, roundtrip Backup V2 and 
   await expect(domainTitles).toHaveCount(0)
   await page
     .getByRole('button', {
+      name: 'More actions for "example.com"',
+      exact: true,
+    })
+    .click()
+  await page
+    .getByRole('menuitem', {
       name: 'Delete all tabs for "example.com"',
       exact: true,
     })
@@ -156,14 +162,29 @@ test('favorites synchronize modes, retain manual order, roundtrip Backup V2 and 
   await page.evaluate(async () =>
     chrome.runtime.sendMessage({ action: 'checkExpiredTabs' }),
   )
+  // ADR 0001: expiry archives both memberships. Only the favorite stays active.
   await expect(domainTitles).toHaveText(['Important reference'])
-  await expect(projectTitles).toHaveCount(3)
+  await expect(projectTitles).toHaveText(['Important reference'])
   await star(custom).click()
   await expect(star(page)).toHaveAttribute('aria-pressed', 'false')
   await page.evaluate(async () =>
     chrome.runtime.sendMessage({ action: 'checkExpiredTabs' }),
   )
   await expect(domainTitles).toHaveCount(0)
+  await expect(projectTitles).toHaveCount(0)
+
+  await options.goto(`${appUrl}#/periodic-execution`)
+  const recovery = options.getByRole('region', { name: 'Recover expired tabs' })
+  await expect(recovery.getByRole('listitem')).toHaveCount(3)
+  await expect(
+    recovery.getByText('Reading queue', { exact: true }),
+  ).toHaveCount(3)
+  await recovery
+    .getByRole('button', { name: 'Restore all', exact: true })
+    .click()
+  await expect(projectTitles).toHaveCount(3)
+  await expect(projectTitles).toHaveText(titles)
+  await expect(domainTitles).toHaveText(titles)
 })
 
 for (const { mode, collectionId, rowTestId, filterName } of [

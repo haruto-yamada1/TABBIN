@@ -309,7 +309,7 @@ const useSortableCategorySectionView = ({
         data-testid='sortable-category-section'
       >
         <div
-          className={`category-header sticky ${stickyTop} z-30 mb-0.5 flex items-center justify-between gap-2 bg-background pb-0.5`}
+          className={`category-header sticky ${stickyTop} z-30 mb-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-background pb-0.5`}
           data-testid='sortable-category-header'
         >
           {/* 折りたたみ切り替えボタン */}
@@ -331,7 +331,7 @@ const useSortableCategorySectionView = ({
           />
           {/* ドラッグハンドル部分 */}
           <div
-            className={`flex grow items-center gap-2 ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
+            className={`flex min-w-0 flex-[1_1_10rem] flex-wrap items-center gap-x-2 gap-y-1 ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
             ref={setActivatorNodeRef}
             data-tour='academy-child-drag'
             {...attributes}
@@ -348,7 +348,7 @@ const useSortableCategorySectionView = ({
                 className='touch-none'
               />
             </div>
-            <h3 className='font-medium text-foreground'>
+            <h3 className='min-w-0 flex-[1_1_6rem] font-medium break-words text-foreground'>
               {displayedCategoryName}
             </h3>
             <LabeledCountBadge

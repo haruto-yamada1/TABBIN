@@ -16,7 +16,7 @@ export const DomainCardTitle = () => {
 
   return (
     <div
-      className='flex grow cursor-grab items-center gap-2 overflow-hidden hover:cursor-grab active:cursor-grabbing'
+      className='flex min-w-0 flex-[1_1_12rem] cursor-grab items-center gap-2 overflow-hidden hover:cursor-grab active:cursor-grabbing @max-[26rem]:order-first @max-[26rem]:basis-full'
       ref={sortable.setActivatorNodeRef}
       data-tour='academy-domain-drag'
       {...sortable.attributes}
@@ -25,19 +25,21 @@ export const DomainCardTitle = () => {
       <div className='shrink-0 text-muted-foreground' data-testid='drag-handle'>
         <GripVertical size={16} aria-hidden='true' />
       </div>
-      <h2 className='truncate text-lg font-semibold text-foreground'>
-        {group.domain}
-      </h2>
-      <LabeledCountBadge
-        count={group.urls?.length ?? 0}
-        label={t('savedTabs.sortableCategory.tabCountLabel')}
-      />
-      {categoryId ? (
+      <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
+        <h2 className='min-w-0 flex-[1_1_8rem] truncate text-lg font-semibold text-foreground'>
+          {group.domain}
+        </h2>
         <LabeledCountBadge
-          count={visibleSubCategoryCount}
-          label={t('savedTabs.subCategoryCountLabel')}
+          count={group.urls?.length ?? 0}
+          label={t('savedTabs.sortableCategory.tabCountLabel')}
         />
-      ) : null}
+        {categoryId ? (
+          <LabeledCountBadge
+            count={visibleSubCategoryCount}
+            label={t('savedTabs.subCategoryCountLabel')}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -116,7 +116,7 @@ export const OptionsColorSettings = ({
   return (
     <div
       id={sectionId}
-      className='mb-8 min-w-0 scroll-mt-4 rounded-lg border border-border bg-card p-6 shadow-md'
+      className='mb-6 min-w-0 scroll-mt-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
     >
       <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
         <h2 className='min-w-0 text-xl font-semibold break-words text-foreground'>
@@ -134,7 +134,7 @@ export const OptionsColorSettings = ({
         </Button>
       </div>
 
-      <fieldset className='mb-6 min-w-0'>
+      <fieldset className='mb-4 min-w-0'>
         <legend className='mb-3 text-sm font-medium text-foreground'>
           {t('options.color.presetTitle')}
         </legend>

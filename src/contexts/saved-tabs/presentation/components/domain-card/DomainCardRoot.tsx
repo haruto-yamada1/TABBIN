@@ -187,7 +187,7 @@ export const DomainCardRoot = ({
       <div
         ref={setNodeRef}
         style={style}
-        className='shadow-md'
+        className='rounded-lg border border-border bg-card shadow-sm'
         data-category-id={categoryId}
         data-tour='academy-domain'
         data-domain-id={group.id}

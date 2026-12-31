@@ -140,13 +140,15 @@ const tabListItems: {
 
 const expandedPrimaryButtonClass = 'rounded-xl p-0'
 const expandedNavLinkClass =
-  'flex min-h-11 w-full min-w-0 items-center justify-start gap-3 rounded-xl px-4 text-base font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+  'flex min-h-11 w-full min-w-0 items-center justify-start gap-2 rounded-lg px-3 text-base font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
 const expandedNavLinkActiveClass =
-  'bg-sidebar-accent text-sidebar-accent-foreground'
+  'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[inset_3px_0_0_0_var(--primary)]'
 const expandedSubmenuClass =
   'mx-0 mt-1 ml-4 gap-1.5 border-sidebar-border/70 px-0 py-0 pl-4'
 const iconRailLinkClass =
   'flex size-11 items-center justify-center rounded-2xl text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer'
+const iconRailLinkActiveClass =
+  'bg-sidebar-accent font-semibold text-sidebar-accent-foreground ring-1 ring-primary ring-inset'
 const ICON_RAIL_WIDTH_PX = 48
 const EXPANDED_SIDEBAR_WIDTH_PX = 256
 const SIDEBAR_WIDTH_STORAGE_KEY = 'tabbin-extension-sidebar-width'
@@ -173,9 +175,7 @@ const IconRailLink = ({
   const isInRouterContext = useInRouterContext()
   const className = cn(
     iconRailLinkClass,
-    isActive
-      ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-      : 'bg-transparent',
+    isActive ? iconRailLinkActiveClass : 'bg-transparent',
   )
 
   return (
@@ -269,7 +269,7 @@ const TopLevelNavItem = ({
           <item.icon className='size-5 shrink-0' />
           <span className='group-data-[collapsible=icon]:hidden'>{label}</span>
           {item.id === 'academy' ? (
-            <span className='rounded-full border border-sidebar-border bg-sidebar-accent px-2 py-0.5 text-xs font-medium text-sidebar-foreground group-data-[collapsible=icon]:hidden'>
+            <span className='shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground group-data-[collapsible=icon]:hidden'>
               {t('sidebar.academyPreview')}
             </span>
           ) : null}

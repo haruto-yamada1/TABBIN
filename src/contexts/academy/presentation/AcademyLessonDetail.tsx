@@ -37,10 +37,10 @@ const AcademyChapters = ({
   return (
     <nav
       aria-label={text('chapters')}
-      className='rounded-xl border border-border p-4'
+      className='rounded-lg border border-border p-3'
     >
-      <h2 className='mb-3 font-semibold'>{text('chapters')}</h2>
-      <ol className='space-y-2'>
+      <h2 className='mb-2 text-sm font-semibold'>{text('chapters')}</h2>
+      <ol className='space-y-1'>
         {guide.map((paragraph, itemIndex) => (
           <li key={paragraph}>
             <button
@@ -106,7 +106,7 @@ export const AcademyLessonDetail = ({
   }
 
   return (
-    <div className='space-y-6'>
+    <div className='space-y-5'>
       <Link
         to='/academy'
         className='inline-flex items-center gap-2 text-sm underline underline-offset-4'
@@ -114,7 +114,7 @@ export const AcademyLessonDetail = ({
         <ArrowLeft aria-hidden='true' className='size-4' />
         {text('back')}
       </Link>
-      <header className='space-y-3'>
+      <header className='space-y-2'>
         <div className='flex flex-wrap items-center gap-3'>
           <p className='text-sm text-muted-foreground'>
             {text(lesson.difficulty)} · {lesson.estimatedMinutes}{' '}
@@ -131,7 +131,7 @@ export const AcademyLessonDetail = ({
         <AcademyEvidenceStatus progress={progress} />
       </header>
       <AcademyLessonFacts lessonId={lesson.lessonId} part='before' />
-      <Tabs defaultValue='text' className='space-y-4'>
+      <Tabs defaultValue='text' className='space-y-3'>
         <TabsList
           className='h-auto max-w-full flex-wrap justify-start gap-1 text-foreground'
           aria-label={content(lesson.titleKey)}
@@ -157,7 +157,7 @@ export const AcademyLessonDetail = ({
             {text('practice')}
           </TabsTrigger>
         </TabsList>
-        <div className='space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground'>
+        <div className='space-y-1 pl-1 text-sm text-muted-foreground'>
           {!hasVideo ? (
             <p id='academy-video-unavailable'>{text('videoUnavailable')}</p>
           ) : null}
@@ -166,7 +166,7 @@ export const AcademyLessonDetail = ({
           </p>
         </div>
         {hasAcademyScreenGuide(lesson.lessonId) ? (
-          <TabsContent value='guide' className='space-y-4'>
+          <TabsContent value='guide' className='space-y-3'>
             <p>{tourText.safe}</p>
             <Button asChild>
               <Link to={`/saved-tabs?mode=domain&guide=${lesson.lessonId}`}>
@@ -184,7 +184,7 @@ export const AcademyLessonDetail = ({
           />
         </TabsContent>
         {hasPractice ? (
-          <TabsContent value='practice' className='space-y-4'>
+          <TabsContent value='practice' className='space-y-3'>
             <p>{text('practiceSafe')}</p>
             <Button asChild>
               <a
@@ -195,15 +195,15 @@ export const AcademyLessonDetail = ({
             </Button>
           </TabsContent>
         ) : null}
-        <TabsContent value='text' className='space-y-5'>
-          <div className='grid min-w-0 gap-5 md:grid-cols-[180px_minmax(0,1fr)]'>
+        <TabsContent value='text' className='space-y-4'>
+          <div className='grid min-w-0 gap-4 md:grid-cols-[180px_minmax(0,1fr)]'>
             <AcademyChapters
               guide={guide}
               chapter={chapter}
               onChapterClick={handleChapter}
             />
             <article
-              className='min-w-0 rounded-xl border border-border bg-card p-5 sm:p-7'
+              className='min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6'
               aria-live='polite'
             >
               <BookOpen

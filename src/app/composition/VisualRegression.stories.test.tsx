@@ -82,45 +82,51 @@ describe('Import visual story readiness', () => {
 
 describe('Options visual story readiness', () => {
   afterEach(() => {
+    vi.restoreAllMocks()
     document.body.replaceChildren()
   })
 
-  it('waits for the optional link capture control before marking the screen ready', async () => {
-    const messages = getMessages('en')
-    const canvasElement = document.createElement('div')
-    const heading = document.createElement('h1')
-    heading.textContent = messages['options.title']
-    const importButton = document.createElement('button')
-    importButton.textContent = messages['options.importExport.import']
-    const titleIndicator = document.createElement('input')
-    titleIndicator.type = 'checkbox'
-    titleIndicator.setAttribute(
-      'aria-label',
-      messages['options.savedTabTitle.enable'] ?? '',
-    )
-    const linkCapture = document.createElement('input')
-    linkCapture.type = 'checkbox'
-    linkCapture.setAttribute(
-      'aria-label',
-      messages['options.linkCapture.enable'] ?? '',
-    )
-    const firstCheck = Promise.withResolvers<undefined>()
-    linkCapture.disabled = true
-    const hasAttribute = linkCapture.hasAttribute.bind(linkCapture)
-    vi.spyOn(linkCapture, 'hasAttribute').mockImplementation((name) => {
-      if (name === 'disabled') {
-        firstCheck.resolve(undefined)
-      }
-      return hasAttribute(name)
-    })
-    canvasElement.append(heading, importButton, titleIndicator, linkCapture)
-    document.body.append(canvasElement)
-    assert(Options.play)
-    const result = Options.play({ canvasElement, globals: { locale: 'en' } })
-    await Promise.race([firstCheck.promise, result])
-    expect(canvasElement).not.toHaveAttribute('data-visual-ready')
-    linkCapture.disabled = false
-    await result
-    expect(canvasElement).toHaveAttribute('data-visual-ready', 'options')
-  })
+  it.each(['title indicator', 'link capture'] as const)(
+    'waits for the optional %s control before marking the screen ready',
+    async (control) => {
+      const messages = getMessages('en')
+      const canvasElement = document.createElement('div')
+      const heading = document.createElement('h1')
+      heading.textContent = messages['options.title']
+      const importButton = document.createElement('button')
+      importButton.textContent = messages['options.importExport.import']
+      const titleIndicator = document.createElement('input')
+      titleIndicator.type = 'checkbox'
+      titleIndicator.setAttribute(
+        'aria-label',
+        messages['options.savedTabTitle.enable'] ?? '',
+      )
+      const linkCapture = document.createElement('input')
+      linkCapture.type = 'checkbox'
+      linkCapture.setAttribute(
+        'aria-label',
+        messages['options.linkCapture.enable'] ?? '',
+      )
+      const firstCheck = Promise.withResolvers<undefined>()
+      const pending =
+        control === 'title indicator' ? titleIndicator : linkCapture
+      pending.disabled = true
+      const hasAttribute = pending.hasAttribute.bind(pending)
+      vi.spyOn(pending, 'hasAttribute').mockImplementation((name) => {
+        if (name === 'disabled') {
+          firstCheck.resolve(undefined)
+        }
+        return hasAttribute(name)
+      })
+      canvasElement.append(heading, importButton, titleIndicator, linkCapture)
+      document.body.append(canvasElement)
+      assert(Options.play)
+      const result = Options.play({ canvasElement, globals: { locale: 'en' } })
+      await Promise.race([firstCheck.promise, result])
+      expect(canvasElement).not.toHaveAttribute('data-visual-ready')
+      pending.disabled = false
+      await result
+      expect(canvasElement).toHaveAttribute('data-visual-ready', 'options')
+    },
+  )
 })

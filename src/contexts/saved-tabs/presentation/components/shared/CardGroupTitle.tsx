@@ -35,7 +35,7 @@ export const CardGroupTitle = ({
     ref={activatorRef}
     data-testid='card-group-title'
     data-tour={dataTour}
-    className={`flex w-full min-w-0 cursor-grab items-center gap-2 text-foreground hover:cursor-grab active:cursor-grabbing ${className}`}
+    className={`flex min-w-0 flex-1 cursor-grab items-center gap-2 text-foreground hover:cursor-grab active:cursor-grabbing ${className}`}
     {...sortableAttributes}
     {...(touchHandleOnly
       ? getTouchHandleListeners(sortableListeners)
@@ -48,12 +48,12 @@ export const CardGroupTitle = ({
       data-saved-tabs-drag-handle='true'
       className={`shrink-0 text-muted-foreground ${touchHandleOnly ? 'touch-none' : ''}`}
     />
-    <div className='flex min-w-0 items-center gap-2'>
-      <h2 className='truncate text-xl font-semibold text-foreground'>
+    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
+      <h2 className='min-w-0 flex-[1_1_8rem] truncate text-xl font-semibold text-foreground'>
         {title}
       </h2>
       {badges && (
-        <span className='flex shrink-0 gap-2 text-muted-foreground'>
+        <span className='flex max-w-full min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground'>
           {badges}
         </span>
       )}

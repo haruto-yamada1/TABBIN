@@ -209,7 +209,7 @@ const ChatHistoryDropdown = ({
     }
 
     return (
-      <div className='rounded-xl px-3 py-4 text-sm text-muted-foreground'>
+      <div className='rounded-md px-2.5 py-3 text-sm text-muted-foreground'>
         {t('aiChat.history.empty')}
       </div>
     )
@@ -290,10 +290,10 @@ const SavedTabsChatHeader = ({
   ])
 
   return (
-    <CardHeader className='items-center border-b border-border p-4 text-center'>
+    <CardHeader className='@container items-center border-b border-border p-4 text-center'>
       <div
         className={cn(
-          'relative flex w-full items-center justify-between gap-2',
+          'relative flex w-full flex-wrap items-center justify-between gap-2 @max-[36rem]:pt-7',
           isCompactLayout && 'min-h-10',
         )}
       >
@@ -338,13 +338,13 @@ const SavedTabsChatHeader = ({
         </div>
 
         <CardTitle
-          className='pointer-events-none absolute inset-x-0 flex items-center justify-center px-20 text-base'
+          className='pointer-events-none absolute inset-x-0 flex items-center justify-center px-56 text-base @max-[36rem]:top-0 @max-[36rem]:px-0'
           data-testid='chat-header-title'
         >
           <span className='truncate'>{title}</span>
         </CardTitle>
 
-        <div className='z-10 flex items-center justify-end gap-1'>
+        <div className='z-10 ml-auto flex items-center justify-end gap-1'>
           <SavedTabsChatHeaderTooltipButton
             ariaLabel={t('aiChat.copyConversation')}
             dataState={isConversationCopied ? 'copied' : 'idle'}

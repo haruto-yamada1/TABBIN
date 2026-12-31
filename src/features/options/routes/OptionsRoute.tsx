@@ -347,16 +347,16 @@ const useOptionsRouteView = () => {
   )
 
   return (
-    <div className='flex h-screen items-stretch overflow-hidden p-4'>
+    <div className='flex h-screen items-stretch overflow-hidden p-3 sm:p-4'>
       <div className='min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain'>
         <Toaster position='top-right' />
 
-        <header className='mb-8 flex items-center justify-between gap-4'>
-          <h1 className='text-3xl font-semibold text-foreground'>
+        <header className='mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3'>
+          <h1 className='min-w-0 text-2xl font-semibold break-words text-foreground sm:text-3xl'>
             {t('options.title')}
           </h1>
-          <div className='flex items-end gap-3'>
-            <LanguageSelect className='w-44' />
+          <div className='flex max-w-full flex-wrap items-end gap-2'>
+            <LanguageSelect className='w-40 max-w-full sm:w-44' />
             <ModeToggle />
           </div>
         </header>
@@ -365,7 +365,7 @@ const useOptionsRouteView = () => {
 
         <div
           id={OPTIONS_SECTION_IDS.backup}
-          className='mb-8 scroll-mt-4 rounded-lg border border-border bg-card p-6 shadow-md'
+          className='mb-6 scroll-mt-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
         >
           <h2 className='mb-4 text-xl font-semibold text-foreground'>
             {t('options.backupRestore')}
@@ -386,7 +386,7 @@ const useOptionsRouteView = () => {
 
         <div
           id={OPTIONS_SECTION_IDS.behavior}
-          className='mb-8 scroll-mt-4 rounded-lg border border-border bg-card p-6 shadow-md'
+          className='mb-6 scroll-mt-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
         >
           <h2 className='mb-4 text-xl font-semibold text-foreground'>
             {t('options.behaviorSettings')}
@@ -637,7 +637,7 @@ const useOptionsRouteView = () => {
 
         <div
           id={OPTIONS_SECTION_IDS.excludePatterns}
-          className='mb-8 scroll-mt-4 rounded-lg border border-border bg-card p-6 shadow-md'
+          className='mb-6 scroll-mt-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
         >
           <h2 className='mb-4 text-xl font-semibold text-foreground'>
             {t('options.excludePatterns.title')}
@@ -681,10 +681,10 @@ const useOptionsRouteView = () => {
 
         <div
           id={OPTIONS_SECTION_IDS.fontSize}
-          className='mb-8 scroll-mt-4 rounded-lg border border-border bg-card p-6 shadow-md'
+          className='mb-6 scroll-mt-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
         >
-          <div className='mb-4 flex items-center justify-between gap-4'>
-            <div>
+          <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
+            <div className='min-w-0'>
               <h2 className='text-xl font-semibold text-foreground'>
                 {t('options.previewFontSizeCustomization')}
               </h2>

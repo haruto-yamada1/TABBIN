@@ -98,13 +98,15 @@ export const KeyboardShortcutsHelp = ({
               className={
                 compact
                   ? 'size-11'
-                  : 'h-11 w-full justify-start gap-3 rounded-xl px-4 text-base'
+                  : 'h-auto min-h-11 w-full justify-start gap-2 rounded-lg px-3 text-left text-base whitespace-normal'
               }
               aria-label={title}
               aria-keyshortcuts={getAriaShortcut('help')}
             >
               <Keyboard aria-hidden='true' className='size-5 shrink-0' />
-              {compact ? null : <span className='truncate'>{title}</span>}
+              {compact ? null : (
+                <span className='min-w-0 text-balance'>{title}</span>
+              )}
             </Button>
           </DialogTrigger>
         </TooltipTrigger>

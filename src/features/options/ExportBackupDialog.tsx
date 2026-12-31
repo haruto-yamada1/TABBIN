@@ -113,8 +113,8 @@ export const ExportBackupDialog = () => {
           {t('options.importExport.export')}
         </Button>
       </DialogTrigger>
-      <DialogContent className='flex max-h-[90vh] flex-col sm:max-w-xl'>
-        <DialogHeader>
+      <DialogContent className='flex max-h-[90vh] flex-col gap-3 p-4 sm:max-w-xl'>
+        <DialogHeader className='shrink-0'>
           <DialogTitle>
             {t('options.importExport.exportPreviewTitle')}
           </DialogTitle>

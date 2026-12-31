@@ -36,7 +36,6 @@ type CategorySectionItemProps = {
     urls: { url: string }[],
   ) => Promise<void>
   settings: UserSettingsDto
-  stickyTop: string
   isCategoryReorderMode: boolean
   reorderTabGroupUrlsUseCase: ReorderTabGroupUrlsUseCase
 }
@@ -52,7 +51,6 @@ const CategorySectionItem = ({
   handleOpenAllTabs,
   handleDeleteAllTabsInCategory,
   settings,
-  stickyTop,
   isCategoryReorderMode,
   reorderTabGroupUrlsUseCase,
 }: CategorySectionItemProps) => {
@@ -76,7 +74,7 @@ const CategorySectionItem = ({
       handleOpenAllTabs={handleOpenAllTabs}
       handleDeleteAllTabs={handleDeleteAllTabs}
       settings={settings}
-      stickyTop={stickyTop}
+      stickyTop='top-[calc(var(--saved-parent-height,0px)+var(--saved-domain-height,0px))]'
       isReorderMode={isCategoryReorderMode}
       reorderTabGroupUrlsUseCase={reorderTabGroupUrlsUseCase}
     />
@@ -96,7 +94,6 @@ export const DomainCardContent = () => {
     group,
     manualUrls,
     settings,
-    categoryId,
     handlers,
     reorderTabGroupUrlsUseCase,
   } = useDomainCard()
@@ -104,9 +101,6 @@ export const DomainCardContent = () => {
 
   // DnDのセンサー設定
   const sensors = useSavedTabsSensors()
-
-  // 親カテゴリの有無に応じてsticky位置を動的に設定
-  const categorySectionStickyTop = categoryId ? 'top-20' : 'top-18'
 
   if (collapse.isCollapsed) {
     return null
@@ -183,7 +177,6 @@ export const DomainCardContent = () => {
                   categoryActions.handleDeleteAllTabsInCategory
                 }
                 settings={settings}
-                stickyTop={categorySectionStickyTop}
                 isCategoryReorderMode={categoryReorder.isCategoryReorderMode}
                 reorderTabGroupUrlsUseCase={reorderTabGroupUrlsUseCase}
               />

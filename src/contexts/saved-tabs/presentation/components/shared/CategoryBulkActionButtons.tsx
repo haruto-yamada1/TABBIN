@@ -38,7 +38,7 @@ export const CategoryBulkActionButtons = ({
   onOpenAll,
   onDeleteAll,
 }: CategoryBulkActionButtonsProps) => (
-  <div className='flex items-center gap-2'>
+  <div className='ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
     <Tooltip>
       <TooltipTrigger asChild>
         <Button

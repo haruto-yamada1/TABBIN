@@ -28,21 +28,21 @@ export const AcademyRoute = ({
   return (
     <main className='min-h-0 flex-1 overflow-y-auto text-foreground'>
       <div
-        className='mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-8 sm:py-10'
+        className='mx-auto w-full max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-8'
         aria-label={text('title')}
       >
         {!lessonId ? (
-          <header className='space-y-2'>
-            <h1 className='flex flex-wrap items-center gap-3 text-3xl font-semibold tracking-tight'>
+          <header className='space-y-1.5'>
+            <h1 className='flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl'>
               {text('title')}
-              <span className='rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground'>
+              <span className='rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground'>
                 {text('preview')}
               </span>
             </h1>
             <p className='text-muted-foreground'>{text('intro')}</p>
           </header>
         ) : null}
-        <p className='rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground'>
+        <p className='border-l-2 border-border pl-3 text-sm text-muted-foreground'>
           {text('safe')}
         </p>
         {state.loadState === 'loading' ? (

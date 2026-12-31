@@ -76,7 +76,7 @@ const HintTooltip = ({
       open
       aria-label={messages[language].hint}
       data-academy-tour-ui=''
-      className='static m-0 max-h-[70vh] w-[min(320px,calc(100vw-32px))] overflow-auto rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg'
+      className='static m-0 max-h-[70vh] w-[min(320px,calc(100vw-32px))] overflow-auto rounded-lg border bg-popover p-4 text-popover-foreground shadow-sm'
     >
       <p className='text-sm'>{step.content}</p>
       <Button {...closeProps} className='mt-3'>
@@ -227,17 +227,19 @@ export const PracticeLessonGuide = ({
     <section
       data-tour='academy-practice-lesson'
       aria-label={text.title}
-      className='space-y-3 border-b bg-background px-4 py-4 text-foreground'
+      className='space-y-2.5 border-b bg-background px-4 py-3 text-foreground'
     >
-      <h2 className='font-semibold'>{text.title}</h2>
-      <output
-        data-tour='academy-practice-status'
-        data-step={step?.stepId ?? 'complete'}
-        className='block'
-        aria-live='polite'
-      >
-        {state.index} / {state.steps.length}
-      </output>
+      <div className='flex flex-wrap items-baseline justify-between gap-2'>
+        <h2 className='font-semibold'>{text.title}</h2>
+        <output
+          data-tour='academy-practice-status'
+          data-step={step?.stepId ?? 'complete'}
+          className='text-sm font-medium tabular-nums'
+          aria-live='polite'
+        >
+          {state.index} / {state.steps.length}
+        </output>
+      </div>
       <p className='max-w-4xl text-sm leading-6'>{instruction}</p>
       {step && !state.stopped ? (
         <p className='text-sm text-muted-foreground'>{text.pending}</p>

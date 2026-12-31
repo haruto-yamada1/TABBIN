@@ -199,7 +199,7 @@ const RecoveryRow = ({
   }, [entry.id, onAction])
 
   return (
-    <div className='space-y-3 p-3 sm:p-4'>
+    <div className='space-y-2.5 py-3'>
       <div className='min-w-0 [overflow-wrap:anywhere]'>
         <h3 className='font-medium'>{name}</h3>
         {name !== entry.url && (
@@ -413,14 +413,14 @@ export const ExpiredUrlRecoveryCard = () => {
   return (
     <section
       aria-labelledby={titleId}
-      className='space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6'
+      className='space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5'
     >
       <div>
         <h2
           id={titleId}
           ref={heading}
           tabIndex={-1}
-          className='text-xl font-semibold'
+          className='text-lg font-semibold'
         >
           {t('periodicExecution.recovery.title')}
         </h2>

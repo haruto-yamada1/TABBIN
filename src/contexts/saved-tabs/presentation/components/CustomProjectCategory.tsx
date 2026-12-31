@@ -87,7 +87,7 @@ const CategoryHeaderMain = ({
   }, [])
 
   return (
-    <div className='flex grow items-center gap-2 overflow-hidden'>
+    <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1'>
       <CardCollapseControl
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
@@ -113,7 +113,7 @@ const CategoryHeaderMain = ({
       >
         <GripVertical size={16} aria-hidden='true' />
       </button>
-      <h3 className='m-0 border-none bg-transparent p-0 text-lg font-medium'>
+      <h3 className='m-0 min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-lg font-medium break-words'>
         {category}
       </h3>
       <LabeledCountBadge
@@ -285,7 +285,7 @@ const useCustomProjectCategoryView = ({
     }),
     [transform, transition],
   )
-  const cardClassName = `mb-2 overflow-x-hidden ${feedback.className} ${isSelfDragging ? 'opacity-50' : ''}`
+  const cardClassName = `mb-2 overflow-x-hidden rounded-lg shadow-sm ${feedback.className} ${isSelfDragging ? 'opacity-50' : ''}`
   const categoryDisplayName =
     category === '__uncategorized' ? t('savedTabs.uncategorized') : category
   const showManageActions = Boolean(
@@ -404,7 +404,7 @@ const useCustomProjectCategoryView = ({
           name: category,
         })}
       >
-        <CardHeader className='flex-row items-center justify-between px-3 py-2'>
+        <CardHeader className='flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 py-2 sm:px-3'>
           <CategoryHeaderMain
             attributes={attributes}
             listeners={listeners}

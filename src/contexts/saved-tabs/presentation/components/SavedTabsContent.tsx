@@ -130,10 +130,10 @@ export const SortableCategorySection = ({
             : 'category-section mb-1'
         }
       >
-        <div className='category-header mb-0.5 flex items-center justify-between border-b border-border pb-0.5'>
+        <div className='category-header mb-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border pb-0.5'>
           {/* ドラッグハンドル部分 */}
           <div
-            className={`flex grow items-center ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
+            className={`flex min-w-0 flex-[1_1_10rem] items-center ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:cursor-grab active:cursor-grabbing'}`}
             data-testid='draggable-category-handle'
             ref={setActivatorNodeRef}
             {...attributes}
@@ -145,9 +145,9 @@ export const SortableCategorySection = ({
             <div className='mr-2 text-muted-foreground'>
               <GripVertical size={16} aria-hidden='true' />
             </div>
-            <h3 className='font-medium text-foreground'>
+            <h3 className='min-w-0 font-medium break-words text-foreground'>
               {categoryDisplayName}{' '}
-              <span className='text-sm text-muted-foreground'>
+              <span className='text-sm whitespace-nowrap text-muted-foreground tabular-nums'>
                 ({urlCount})
               </span>
             </h3>

@@ -95,7 +95,10 @@ export const Options: Story = {
     const titleIndicator = canvas.getByRole('checkbox', {
       name: messages['options.savedTabTitle.enable'],
     })
-    await expect(titleIndicator).toBeEnabled()
+    // The heading can render before the title preference and permission resolve.
+    await waitFor(async () => {
+      await expect(titleIndicator).toBeEnabled()
+    })
     await expect(titleIndicator).not.toBeChecked()
     await expect(
       canvas.queryByText(messages['options.savedTabTitle.loadError']),

@@ -12,7 +12,6 @@ import { useForm } from 'react-hook-form'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import {
@@ -42,6 +41,7 @@ import type { ProjectDragHandlers } from './DragHandlersContext'
 import { CardCollapseControl } from './shared/CardCollapseControl'
 import { CardGroupTitle } from './shared/CardGroupTitle'
 import { CardSortControl } from './shared/CardSortControl'
+import { LabeledCountBadge } from './shared/LabeledCountBadge'
 
 type CreateProjectFormValues = {
   name: string
@@ -71,14 +71,19 @@ const DRAG_OVERLAY_STYLE = { pointerEvents: 'none' as const }
 const ProjectDragPreview = ({ project }: { project: CustomProject }) => {
   const { t } = useI18n()
   const badges = useMemo(
-    () => <Badge variant='secondary'>{project.urls?.length ?? 0}</Badge>,
-    [project.urls?.length],
+    () => (
+      <LabeledCountBadge
+        count={project.urls?.length ?? 0}
+        label={t('savedTabs.sortableCategory.tabCountLabel')}
+      />
+    ),
+    [project.urls?.length, t],
   )
 
   return (
-    <Card className='mb-4 w-full max-w-[600px] overflow-x-hidden shadow-md'>
-      <CardHeader className='sticky top-0 z-50 my-2 flex-row items-baseline justify-between bg-card pl-1 text-foreground'>
-        <div className='flex grow items-center gap-2'>
+    <Card className='mb-4 w-full max-w-[600px] overflow-x-hidden rounded-lg shadow-sm'>
+      <CardHeader className='@container sticky top-0 z-50 my-2 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-card px-2 text-foreground sm:px-3'>
+        <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 @max-[26rem]:contents'>
           <CardCollapseControl
             isCollapsed={false}
             setIsCollapsed={noop}
@@ -89,7 +94,7 @@ const ProjectDragPreview = ({ project }: { project: CustomProject }) => {
           <CardGroupTitle
             title={resolveCustomProjectDisplayName(project, t)}
             badges={badges}
-            className='py-2'
+            className='py-2 @max-[26rem]:order-first @max-[26rem]:basis-full @max-[26rem]:py-0'
           />
         </div>
       </CardHeader>

@@ -290,7 +290,7 @@ export const SortableUrlItem = ({
   )
 
   let urlActivation = (
-    <span className='ml-2 flex w-full min-w-0 items-center justify-start gap-1 overflow-hidden px-1 py-2 pr-8 text-foreground'>
+    <span className='ml-1 flex w-full min-w-0 items-center justify-start gap-1 overflow-hidden px-1 py-2 pr-8 text-foreground sm:ml-2'>
       {buttonContent}
     </span>
   )
@@ -301,7 +301,7 @@ export const SortableUrlItem = ({
         variant='ghost'
         size='sm'
         onClick={handleOpenTabClick}
-        className='ml-2 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground'
+        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground sm:ml-2'
       >
         {buttonContent}
       </Button>
@@ -313,7 +313,7 @@ export const SortableUrlItem = ({
         draggable={!selection.isSelectionMode}
         onDragStart={handleItemDragStart}
         onDragEnd={handleDragEnd}
-        className='ml-2 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground'
+        className='ml-1 flex w-full min-w-0 cursor-pointer items-center justify-start gap-1 overflow-hidden bg-transparent px-1 py-2 pr-8 text-foreground hover:text-foreground sm:ml-2'
       >
         <a
           href={safeHref}
@@ -338,12 +338,12 @@ export const SortableUrlItem = ({
         data-testid='sortable-url-item'
       >
         {selection.checkbox ? (
-          <div className='z-10 flex w-10 shrink-0 items-center justify-center'>
+          <div className='z-10 flex w-8 shrink-0 items-center justify-center sm:w-10'>
             {selection.checkbox}
           </div>
         ) : (
           <div
-            className='z-10 flex w-10 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:cursor-grab active:cursor-grabbing'
+            className='z-10 flex w-8 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:cursor-grab active:cursor-grabbing sm:w-10'
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
@@ -368,7 +368,7 @@ export const SortableUrlItem = ({
           title={title}
           isFavorite={isFavorite}
           disabled={selection.isSelectionMode}
-          className='ml-2 w-10'
+          className='ml-1 w-8 sm:ml-2 sm:w-10'
         />
         <div className='relative min-w-0 flex-1 overflow-hidden'>
           {urlActivation}

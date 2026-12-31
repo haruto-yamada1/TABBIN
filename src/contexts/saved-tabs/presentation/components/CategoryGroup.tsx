@@ -107,7 +107,7 @@ const CategoryGroupComponent = ({
       categoryManagementModalUseCases={categoryManagementModalUseCases}
     >
       <CategoryGroupHeader>
-        <div className='flex min-w-0 grow items-center gap-2'>
+        <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1'>
           <CategoryGroupCollapseControl />
           <CategoryGroupSortControl />
           <CategoryGroupTitle />

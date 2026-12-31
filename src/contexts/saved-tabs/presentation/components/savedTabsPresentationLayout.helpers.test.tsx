@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   getLeftPaneWidthStoreSnapshot,
+  parentHeaderRef,
   useSavedTabsLeftPaneWidth,
 } from './savedTabsPresentationLayout.helpers'
 
@@ -12,12 +13,14 @@ const resizeObserverState = vi.hoisted(() => {
     callback: ResizeObserverCallback
     disconnect: ReturnType<typeof vi.fn>
     observe: ReturnType<typeof vi.fn>
+    unobserve: ReturnType<typeof vi.fn>
   }[] = []
 
   class MockResizeObserver {
     callback: ResizeObserverCallback
     disconnect = vi.fn()
     observe = vi.fn()
+    unobserve = vi.fn()
 
     constructor(callback: ResizeObserverCallback) {
       this.callback = callback
@@ -164,5 +167,61 @@ describe('useSavedTabsLeftPaneWidth', () => {
   it('getLeftPaneWidthStoreSnapshot は width があればそれを返し、null なら window.innerWidth を返す', () => {
     expect(getLeftPaneWidthStoreSnapshot(640)).toBe(640)
     expect(getLeftPaneWidthStoreSnapshot(null)).toBe(window.innerWidth)
+  })
+})
+
+describe('固定見出しの高さ', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    resizeObserverState.reset()
+  })
+
+  it('隣接するセクションの高さを別々に更新し、見出しを外したら値を消す', () => {
+    vi.stubGlobal('ResizeObserver', resizeObserverState.MockResizeObserver)
+    const { rerender } = render(
+      <>
+        <section aria-label='first'>
+          <div ref={parentHeaderRef}>One</div>
+        </section>
+        <section aria-label='second'>
+          <div ref={parentHeaderRef}>Two</div>
+        </section>
+      </>,
+    )
+    const first = screen.getByRole('region', { name: 'first' })
+    const second = screen.getByRole('region', { name: 'second' })
+    const header = screen.getByText('One')
+    const observer = resizeObserverState.instances.at(-1)
+    expect(observer?.observe).toHaveBeenCalledWith(header, {
+      box: 'border-box',
+    })
+    const update = (target: Element, blockSize: number) => {
+      observer?.callback(
+        [
+          {
+            target,
+            borderBoxSize: [{ blockSize }],
+          } as unknown as ResizeObserverEntry,
+        ],
+        observer as unknown as ResizeObserver,
+      )
+    }
+    update(header, 48)
+    update(screen.getByText('Two'), 72)
+    update(header, 106)
+    expect(first.style.getPropertyValue('--saved-parent-height')).toBe('106px')
+    expect(second.style.getPropertyValue('--saved-parent-height')).toBe('72px')
+    rerender(
+      <>
+        <section aria-label='first' />
+        <section aria-label='second'>
+          <div ref={parentHeaderRef}>Two</div>
+        </section>
+      </>,
+    )
+    expect(observer?.unobserve).toHaveBeenCalledWith(header)
+    expect(first.style.getPropertyValue('--saved-parent-height')).toBe('')
+    expect(second.style.getPropertyValue('--saved-parent-height')).toBe('72px')
   })
 })

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
-import type { RefObject } from 'react'
+import type { RefCallback, RefObject } from 'react'
 
 const LEFT_PANE_COMPACT_BREAKPOINT = 1024
 
@@ -102,3 +102,41 @@ export const useSavedTabsLeftPaneWidth = (): {
 export const LEFT_PANE_COMPACT_BREAKPOINT_PX = LEFT_PANE_COMPACT_BREAKPOINT
 
 export { getLeftPaneWidthStoreSnapshot }
+
+// 見出し直下の内容は、同じセクション内でだけ高さを継承する。
+// 階層ごとに Observer を共有し、画面外の全カードを同期計測しない。
+const createHeaderRef = (
+  property: '--saved-parent-height' | '--saved-domain-height',
+): RefCallback<HTMLDivElement> => {
+  let observer: ResizeObserver | undefined
+  return (header) => {
+    const section = header?.parentElement
+    if (!header || !section) {
+      return undefined
+    }
+    if (typeof ResizeObserver === 'undefined') {
+      section.style.setProperty(property, `${header.offsetHeight}px`)
+    } else {
+      observer ??= new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const height = entry.borderBoxSize[0]?.blockSize
+          if (height !== undefined) {
+            entry.target.parentElement?.style.setProperty(
+              property,
+              `${height}px`,
+            )
+          }
+        }
+      })
+      observer.observe(header, { box: 'border-box' })
+    }
+
+    return () => {
+      observer?.unobserve(header)
+      section.style.removeProperty(property)
+    }
+  }
+}
+
+export const parentHeaderRef = createHeaderRef('--saved-parent-height')
+export const domainHeaderRef = createHeaderRef('--saved-domain-height')

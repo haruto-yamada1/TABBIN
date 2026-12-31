@@ -18,6 +18,7 @@ import type {
 } from '@/contexts/saved-tabs/presentation/components/CategoryManagementModal'
 import { EmptyCategoriesCleanup } from '@/contexts/saved-tabs/presentation/components/EmptyCategoriesCleanup'
 import { OpenTabsSection } from '@/contexts/saved-tabs/presentation/components/OpenTabsSection'
+import { parentHeaderRef } from '@/contexts/saved-tabs/presentation/components/savedTabsPresentationLayout.helpers'
 import {
   SavedTabsEmptyState,
   SearchNoResultsNotice,
@@ -36,7 +37,6 @@ import {
 import { SortableDomainCard } from '@/contexts/saved-tabs/presentation/components/SortableDomainCard'
 import { useDndAccessibility } from '@/contexts/saved-tabs/presentation/hooks/useDndAccessibility'
 import { getScopedNounActionLabel } from '@/contexts/saved-tabs/presentation/lib/accessibility'
-import type { OpenTabsRow } from '@/contexts/saved-tabs/presentation/lib/open-tabs-display'
 import type {
   SavedTabsParentCategoryDto as ParentCategory,
   SavedTabsTabGroupDto as TabGroup,
@@ -61,7 +61,7 @@ const UncategorizedReorderActions = ({
   }, [handleConfirmReorder])
 
   return (
-    <div className='pointer-events-auto ml-2 flex shrink-0 gap-2'>
+    <div className='pointer-events-auto ml-auto flex shrink-0 flex-wrap justify-end gap-1.5 sm:gap-2'>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -168,7 +168,7 @@ type DomainModeContainerProps = {
    * 「今開いているタブ」行。コンテンツ最上部に表示する。空または未指定の
    * ときはセクションを出さない (issue: currently open tabs)。
    */
-  openTabsRows?: readonly OpenTabsRow[]
+  openTabsRows?: ComponentProps<typeof OpenTabsSection>['rows']
   /**
    * 親カテゴリリネーム use-case（issue #502）。
    */
@@ -207,7 +207,7 @@ const resolveSearchNoResults = ({
 }: {
   hasContentTabGroupsCount: number
   onClearSearch: (() => void) | undefined
-  openTabsRows: readonly OpenTabsRow[] | undefined
+  openTabsRows: ComponentProps<typeof OpenTabsSection>['rows'] | undefined
   searchQuery: string
   tabGroupsCount: number
 }): SearchNoResults | undefined => {
@@ -356,15 +356,16 @@ const UncategorizedDomainSection = ({
     >
       {shouldShowSectionHeader && (
         <div
-          className={`sticky top-0 z-50 flex items-center justify-between bg-card ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
+          className={`sticky top-0 z-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 bg-card px-2 py-1 sm:px-3 sm:py-2 ${hasVisibleCategoryGroups ? 'mt-6' : 'mt-2'}`}
+          ref={parentHeaderRef}
           data-testid='uncategorized-section-header'
         >
-          <div className='flex min-w-0 items-center gap-3'>
-            <h2 className='text-xl font-semibold text-foreground'>
+          <div className='flex min-w-0 flex-[1_1_14rem] flex-wrap items-center gap-x-2 gap-y-1 max-sm:contents'>
+            <h2 className='min-w-0 flex-auto text-xl font-semibold text-balance wrap-anywhere text-foreground max-sm:basis-full'>
               {t('savedTabs.uncategorizedDomainsTitle')}
             </h2>
             {displayedDomainCount > 0 && (
-              <div className='flex items-center gap-3 text-sm text-muted-foreground'>
+              <div className='flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground max-sm:min-w-0 max-sm:flex-1'>
                 <LabeledCountBadge
                   count={displayedTabCount}
                   label={t('savedTabs.sortableCategory.tabCountLabel')}
@@ -377,7 +378,7 @@ const UncategorizedDomainSection = ({
             )}
           </div>
 
-          <div className='flex items-center'>
+          <div className='ml-auto flex flex-wrap items-center justify-end'>
             {displayedDomainCount > 0 && (
               <CardGroupActions
                 onOpenAll={handleOpenAll}

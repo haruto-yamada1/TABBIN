@@ -53,7 +53,7 @@ const ReviewCandidateRow = ({
     onDelete([candidate.id])
   }, [candidate.id, onDelete])
   return (
-    <div className='flex items-start gap-3 rounded-xl border border-border bg-card p-4'>
+    <div className='flex items-start gap-3 py-3'>
       <input
         type='checkbox'
         className='mt-1 h-4 w-4 shrink-0 accent-primary'
@@ -210,9 +210,9 @@ export const ReviewCandidateList = ({
     [selected, updateSelection],
   )
   return (
-    <div className='space-y-4' aria-busy={disabled}>
-      <div className='space-y-4 rounded-xl border border-border bg-card p-4'>
-        <div className='flex flex-col gap-4 sm:flex-row'>
+    <div className='space-y-3' aria-busy={disabled}>
+      <div className='space-y-3 rounded-xl border border-border bg-card p-4'>
+        <div className='flex flex-col gap-3 sm:flex-row'>
           <div className='min-w-0 flex-1 space-y-2'>
             <label htmlFor='review-search' className='text-sm font-medium'>
               {t('reviewReminder.search')}
@@ -311,7 +311,10 @@ export const ReviewCandidateList = ({
       {candidates.length > 0 && visible.length === 0 && (
         <p>{t('reviewReminder.searchEmpty')}</p>
       )}
-      <ul className='space-y-3' aria-label={t('reviewReminder.results')}>
+      <ul
+        className='divide-y divide-border border-y border-border'
+        aria-label={t('reviewReminder.results')}
+      >
         {visible.map((candidate) => (
           <li key={candidate.id}>
             <ReviewCandidateRow

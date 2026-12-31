@@ -50,7 +50,7 @@ const HistoryItemCard = ({
     <div
       className={`w-full rounded-2xl border px-3.5 py-3 text-left transition ${
         historyItem.isActive
-          ? 'border-border bg-background shadow-sm'
+          ? 'border-border bg-background'
           : 'border-transparent bg-transparent hover:bg-background/80'
       }`}
     >
@@ -196,7 +196,7 @@ export const AiChatRoute = () => {
                   {t('aiChat.historyHint')}
                 </p>
               </div>
-              <div className='rounded-full border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground'>
+              <div className='text-xs text-muted-foreground tabular-nums'>
                 {isSearchingHistory
                   ? searchResults.length
                   : historyItems.length}
