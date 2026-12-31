@@ -1,5 +1,5 @@
 lockfile_version: '1'
-generated_at: '2026-07-19T05:01:48.956837+00:00'
+generated_at: '2026-12-31T14:13:56.803853+00:00'
 apm_version: 0.18.0
 dependencies: []
 mcp_servers:
@@ -15,10 +15,12 @@ mcp_configs:
     name: playwright
     transport: stdio
     args:
-      - -y
+      - x
+      - --package
       - '@playwright/mcp'
+      - playwright-mcp
     registry: false
-    command: npx
+    command: bun
 local_deployed_files:
   - .agents/skills/check
   - .agents/skills/commit-push-pr
