@@ -92,6 +92,7 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
           'sidebar.academy': 'TABBIN Academy',
           'sidebar.academyPreview': 'プレビュー',
           'sidebar.analytics': '分析',
+          'sidebar.openTabs': '開いているタブ',
           'sidebar.chat': 'チャット',
           'sidebar.collapse': 'サイドバーを小さくする',
           'sidebar.open': 'サイドバーを開く',
@@ -147,6 +148,28 @@ describe('ExtensionSidebar', () => {
       screen.getByRole('link', { name: 'オプション' }).getAttribute('href'),
     ).toBe('app.html#/options')
   })
+
+  it.each([48, 256])(
+    '幅 %i で開いているタブをタブ一覧とチャットの間に表示する',
+    (width) => {
+      sidebarContextValue.sidebarWidth = width
+      render(
+        <ExtensionSidebar
+          state={{ expandedGroup: 'tab-list', item: 'open-tabs' }}
+        />,
+      )
+      const links = within(screen.getByTestId('sidebar-content')).getAllByRole(
+        'link',
+      )
+      const current = screen.getByRole('link', { name: '開いているタブ' })
+      expect(current).toHaveAttribute('href', 'app.html#/open-tabs')
+      expect(current).toHaveAttribute('aria-current', 'page')
+      expect(links.indexOf(current)).toBeGreaterThan(
+        links.indexOf(screen.getByRole('link', { name: 'タブ一覧' })),
+      )
+      expect(links[links.indexOf(current) + 1]).toHaveAccessibleName('チャット')
+    },
+  )
 
   it('Academy のアクセシブル名にはプレビュー状態を含める', () => {
     render(

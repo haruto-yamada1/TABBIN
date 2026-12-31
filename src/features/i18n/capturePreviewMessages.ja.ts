@@ -6,7 +6,7 @@ export const capturePreviewMessagesJa = {
     'すべてのウィンドウのタブを確認できます。「保存のみ」を選ぶと、タブは開いたままになります。',
   'capturePreview.included': '保存対象',
   'capturePreview.excluded': '除外',
-  'capturePreview.close': '「保存して閉じる」で閉鎖予定',
+  'capturePreview.close': '「保存してタブを閉じる」の対象',
   'capturePreview.tabList': '今回の操作の対象タブ',
   'capturePreview.window': 'ウィンドウ {{number}}',
   'capturePreview.unknownWindow': 'ウィンドウ不明',
@@ -20,7 +20,7 @@ export const capturePreviewMessagesJa = {
   'capturePreview.state.changing': '除外 · 変更中または取得できないタブ',
   'capturePreview.empty': '保存できるタブがありません。',
   'capturePreview.saveOnly': '保存のみ',
-  'capturePreview.saveAndClose': '保存して閉じる',
+  'capturePreview.saveAndClose': '保存してタブを閉じる',
   'capturePreview.saving': 'タブを保存しています…',
   'capturePreview.complete': '保存結果',
   'capturePreview.result':
