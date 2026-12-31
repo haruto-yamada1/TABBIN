@@ -1,0 +1,135 @@
+name: Chrome Web Store
+
+# 手動実行だけを受け付ける。upload と審査提出は別の環境で承認する。
+# 設定と復旧手順: docs/runbooks/chrome-web-store.md
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '実行する操作（審査提出にも別の承認が必要）'
+        required: true
+        type: choice
+        default: status
+        options:
+          - status
+          - upload
+          - upload-and-submit
+      tag:
+        description: 'GitHub Release の tag（例: 2.1.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# 提出中の実行を止めず、同時に2件以上のストア操作をしない。
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify GitHub Release
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # 環境の承認者設定を確認する
+      contents: read # Release と tag を読む
+    outputs:
+      sha256: ${{ steps.release.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+      - name: Verify release assets and approval settings
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          STORE_MODE: ${{ inputs.mode }}
+        run: bun tools/release/chromeWebStore.ts verify
+
+  store:
+    name: Read status or upload draft
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: chrome-web-store-upload
+    permissions:
+      contents: read # Release を再取得して照合する
+      id-token: write # Google Cloud の短命 token を得る
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+      - name: Issue short-lived store token
+        id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          access_token_scopes: ${{ inputs.mode == 'status' && 'https://www.googleapis.com/auth/chromewebstore.readonly' || 'https://www.googleapis.com/auth/chromewebstore' }}
+          create_credentials_file: false
+      - name: Read store status
+        if: inputs.mode == 'status'
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bun tools/release/chromeWebStore.ts status
+      - name: Upload verified ZIP as draft
+        if: inputs.mode != 'status'
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bun tools/release/chromeWebStore.ts upload
+
+  submit:
+    name: Submit for review
+    needs: [verify, store]
+    if: inputs.mode == 'upload-and-submit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: chrome-web-store-publish
+    permissions:
+      contents: read # Release を再取得して照合する
+      id-token: write # Google Cloud の短命 token を得る
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+      - name: Issue short-lived store token
+        id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - name: Submit uploaded draft
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: bun tools/release/chromeWebStore.ts submit
