@@ -115,7 +115,7 @@ const CategoryHeaderMain = ({
           <GripVertical size={16} aria-hidden='true' />
         </button>
         <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
-          <h3 className='m-0 min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-base font-semibold break-words'>
+          <h3 className='m-0 max-w-max min-w-0 flex-[1_1_8rem] border-none bg-transparent p-0 text-base font-semibold break-words'>
             {category}
           </h3>
           <LabeledCountBadge
@@ -159,7 +159,7 @@ const CategoryContent = (props: CategoryContentProps) => {
   return (
     <CardContent
       ref={props.setDroppableRef}
-      className='p-2'
+      className='px-2 py-2 sm:px-3'
       data-is-drop-area='true'
       data-category-name={props.category}
       data-project-id={props.projectId}

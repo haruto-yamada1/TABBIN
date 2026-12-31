@@ -347,7 +347,7 @@ const useSortableCategorySectionView = ({
                 data-saved-tabs-drag-handle='true'
                 className='shrink-0 touch-none text-muted-foreground'
               />
-              <h3 className='min-w-0 flex-[1_1_6rem] text-base font-semibold break-words text-foreground'>
+              <h3 className='max-w-max min-w-0 flex-[1_1_6rem] text-base font-semibold break-words text-foreground'>
                 {displayedCategoryName}
               </h3>
               <LabeledCountBadge

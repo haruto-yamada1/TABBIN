@@ -164,22 +164,20 @@ const assertSavedTabsNarrowLayout = async (
       name: `Open all tabs for "${longDomain}"`,
       exact: true,
     })
-    const more = page.getByRole('button', {
-      name: `More actions for "${longDomain}"`,
+    const manage = page.getByRole('button', {
+      name: `Manage subcategories for "${longDomain}"`,
+      exact: true,
+    })
+    const deleteAll = page.getByRole('button', {
+      name: `Delete all tabs for "${longDomain}"`,
       exact: true,
     })
     await expect(openAll).toBeVisible()
     await openAll.click({ trial: true })
-    await expect(more).toBeVisible()
-    await more.click({ trial: true })
-    await more.click()
-    const manage = page.getByRole('menuitem', {
-      name: `Manage subcategories for "${longDomain}"`,
-      exact: true,
-    })
     await expect(manage).toBeVisible()
     await manage.click({ trial: true })
-    await page.keyboard.press('Escape')
+    await expect(deleteAll).toBeVisible()
+    await deleteAll.click({ trial: true })
   } else {
     const openAll = page.getByRole('button', {
       name: 'Open all tabs',

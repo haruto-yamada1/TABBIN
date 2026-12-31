@@ -16,7 +16,7 @@ export const DomainCardTitle = () => {
 
   return (
     <div
-      className='flex min-w-0 flex-[1_1_12rem] cursor-grab items-center gap-2 overflow-hidden hover:cursor-grab active:cursor-grabbing @max-[26rem]:order-first @max-[26rem]:basis-full'
+      className='flex min-w-0 flex-[1_1_9rem] cursor-grab items-center gap-2 overflow-hidden hover:cursor-grab active:cursor-grabbing @max-[26rem]:order-first @max-[26rem]:basis-full'
       ref={sortable.setActivatorNodeRef}
       data-tour='academy-domain-drag'
       {...sortable.attributes}
@@ -26,7 +26,7 @@ export const DomainCardTitle = () => {
         <GripVertical size={16} aria-hidden='true' />
       </div>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
-        <h2 className='min-w-0 flex-[1_1_8rem] truncate text-lg font-semibold text-foreground'>
+        <h2 className='max-w-max min-w-0 flex-[1_1_12rem] truncate text-lg font-semibold text-foreground'>
           {group.domain}
         </h2>
         <div

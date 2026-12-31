@@ -49,7 +49,7 @@ export const CardGroupTitle = ({
       className={`shrink-0 text-muted-foreground ${touchHandleOnly ? 'touch-none' : ''}`}
     />
     <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
-      <h2 className='min-w-0 flex-[1_1_8rem] truncate text-xl font-semibold text-foreground'>
+      <h2 className='max-w-max min-w-0 flex-[1_1_12rem] truncate text-xl font-semibold text-foreground'>
         {title}
       </h2>
       {badges && (

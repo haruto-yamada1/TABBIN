@@ -748,6 +748,7 @@ const coreMessagesEn = {
   'savedTabs.deleteAllTabs': 'Delete all tabs',
   'savedTabs.deleteAllTitle': 'Delete all {{itemName}}?',
   'savedTabs.deletingAll': 'Deleting...',
+  'savedTabs.domain.deleteAllItemName': 'tabs in this domain',
   'savedTabs.domain.deleteAllWarning':
     'Delete all tabs in this domain. This action cannot be undone.',
   'savedTabs.domain.emptyManageCategoriesHint':
@@ -780,7 +781,6 @@ const coreMessagesEn = {
   'savedTabs.keywords.placeholder': 'e.g. Tech, New features, Tutorial',
   'savedTabs.manageParentCategories': 'Manage parent categories',
   'savedTabs.manageSubcategories': 'Manage subcategories',
-  'savedTabs.moreActions': 'More actions',
   'savedTabs.newProjectPlaceholder': 'e.g. Work, Research, Read later',
   'savedTabs.newProjectTitle': 'Add a new project',
   'savedTabs.openAllConfirmDescription':

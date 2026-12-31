@@ -63,6 +63,7 @@ export const createVisualSavedTabsComposition = (locale: AppLanguage) => {
     },
   ]
   const category = ja ? 'ガイド' : 'Guides'
+  const parentCategoryId = 'visual-parent-work'
   const groups = [
     createSavedTabsTabGroupDto({
       domain: 'docs.example.test',
@@ -71,6 +72,7 @@ export const createVisualSavedTabsComposition = (locale: AppLanguage) => {
         category,
         urlId: id,
       })),
+      parentCategoryId,
       savedAt: SAVED_AT,
       subCategories: [category],
       urls: urls.slice(0, 2).map((url) => ({ ...url, subCategory: category })),
@@ -88,7 +90,15 @@ export const createVisualSavedTabsComposition = (locale: AppLanguage) => {
     customProjects: [],
     domainCategoryMappings: [],
     domainCategorySettings: [],
-    parentCategories: [],
+    // 親・ドメイン・子・未分類の見出し行をすべて画像比較に含める。
+    parentCategories: [
+      {
+        domainNames: ['docs.example.test'],
+        domains: ['visual-group-docs'],
+        id: parentCategoryId,
+        name: ja ? '仕事' : 'Work',
+      },
+    ],
     savedTabs: groups,
     urls,
     userSettings: { ...defaultSettings, language: locale },

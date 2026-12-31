@@ -313,8 +313,7 @@ export const runFirefoxDomainPracticeSmoke = async (
 
   const notes = '[data-domain-id="practice-domain-0"]'
   await navigate('child-categories')
-  await click(`${notes} [data-tour="academy-domain-more-actions"]`)
-  await click('[data-tour="academy-child-categories"]')
+  await click(`${notes} [data-tour="academy-child-categories"]`)
   await fill('[data-tour="academy-child-create"]', 'Firefox child')
   await press(enter)
   await step('child-categories-rename')

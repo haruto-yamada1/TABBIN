@@ -1,15 +1,6 @@
 import { ExternalLink, Trash } from 'lucide-react'
-import type { CSSProperties } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
-
-import {
-  SavedTabsResponsiveLabel,
-  SavedTabsResponsiveTooltipContent,
-} from './SavedTabsResponsive'
-
-const RELATIVE_POSITION_STYLE: CSSProperties = { position: 'relative' }
+import { CardActionBar, CardActionButton } from './CardActionButton'
 
 type CategoryBulkActionButtonsProps = {
   isDeleting: boolean
@@ -38,48 +29,23 @@ export const CategoryBulkActionButtons = ({
   onOpenAll,
   onDeleteAll,
 }: CategoryBulkActionButtonsProps) => (
-  <div className='ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant='secondary'
-          size='sm'
-          onClick={onOpenAll}
-          className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1 shadow-none'
-          style={RELATIVE_POSITION_STYLE}
-          aria-label={openAriaLabel}
-        >
-          <ExternalLink size={14} />
-          <SavedTabsResponsiveLabel>{openLabel}</SavedTabsResponsiveLabel>
-        </Button>
-      </TooltipTrigger>
-      <SavedTabsResponsiveTooltipContent side='top'>
-        {openTooltip}
-      </SavedTabsResponsiveTooltipContent>
-    </Tooltip>
-
+  <CardActionBar>
+    <CardActionButton
+      icon={ExternalLink}
+      label={openLabel}
+      accessibleLabel={openAriaLabel}
+      tooltip={openTooltip}
+      onClick={onOpenAll}
+    />
     {showDeleteAction && (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant='secondary'
-            size='sm'
-            onClick={onDeleteAll}
-            className='pointer-events-auto z-20 flex cursor-pointer items-center gap-1 shadow-none'
-            style={RELATIVE_POSITION_STYLE}
-            aria-label={deleteAriaLabel}
-            disabled={isDeleting}
-          >
-            <Trash size={14} />
-            <SavedTabsResponsiveLabel>
-              {isDeleting ? deletingLabel : deleteLabel}
-            </SavedTabsResponsiveLabel>
-          </Button>
-        </TooltipTrigger>
-        <SavedTabsResponsiveTooltipContent side='top'>
-          {deleteTooltip}
-        </SavedTabsResponsiveTooltipContent>
-      </Tooltip>
+      <CardActionButton
+        icon={Trash}
+        label={isDeleting ? deletingLabel : deleteLabel}
+        accessibleLabel={deleteAriaLabel}
+        tooltip={deleteTooltip}
+        onClick={onDeleteAll}
+        disabled={isDeleting}
+      />
     )}
-  </div>
+  </CardActionBar>
 )
