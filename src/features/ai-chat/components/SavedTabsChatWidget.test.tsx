@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -1498,6 +1499,49 @@ describe('SavedTabsChatWidget', () => {
     expect(screen.queryByText('First response')).toBeNull()
     expect(screen.getByTestId('ai-chat-intro')).toBeTruthy()
     expect((screen.getByLabelText('Ask AI') as HTMLInputElement).value).toBe('')
+  })
+
+  it('ignores keepalive messages and explains a timeout when the stream disconnects', async () => {
+    const user = userEvent.setup()
+    restoreClipboardMock()
+    mocked.getUserSettings.mockResolvedValue(buildConfiguredSettings())
+    const port = {
+      disconnect: vi.fn(),
+      onDisconnect: {
+        removeListener: vi.fn(),
+        addListener: vi.fn<(listener: () => void) => void>(),
+      },
+      onMessage: {
+        removeListener: vi.fn(),
+        addListener: vi.fn<(listener: (message: unknown) => void) => void>(),
+      },
+      postMessage: vi.fn(),
+    }
+    mocked.connectRuntimePort.mockResolvedValue(port)
+
+    render(<SavedTabsChatWidget defaultOpen />)
+
+    await user.type(await screen.findByLabelText('Ask AI'), 'Hello')
+    await user.click(screen.getByRole('button', { name: 'Submit' }))
+    await waitFor(() => {
+      expect(port.postMessage).toHaveBeenCalled()
+    })
+
+    act(() => {
+      port.onMessage.addListener.mock.calls[0]?.[0]({ type: 'keepalive' })
+    })
+    expect(port.disconnect).not.toHaveBeenCalled()
+    expect(screen.queryByText(/timed out/u)).toBeNull()
+
+    act(() => {
+      port.onDisconnect.addListener.mock.calls[0]?.[0]()
+    })
+    // 吹き出し・エラー表示・読み上げ領域の3か所に同じ文言が出る
+    await expect(
+      screen.findAllByText(
+        /The connection timed out while waiting for the AI response\./u,
+      ),
+    ).resolves.toHaveLength(3)
   })
 
   it('disconnects the active stream when new conversation is clicked', async () => {

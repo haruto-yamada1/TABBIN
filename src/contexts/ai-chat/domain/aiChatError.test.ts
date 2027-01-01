@@ -18,6 +18,13 @@ describe('aiChatError', () => {
     expect(classifyAiChatError(new Error('connect ECONNREFUSED'))).toBe(
       'connection',
     )
+    // 応答の受信中に切れた場合の Chrome / Firefox の文言
+    expect(classifyAiChatError(new TypeError('network error'))).toBe(
+      'connection',
+    )
+    expect(classifyAiChatError(new TypeError('Error in input stream'))).toBe(
+      'connection',
+    )
     const abort = new Error('stop')
     abort.name = 'AbortError'
     expect(classifyAiChatError(abort)).toBe('aborted')

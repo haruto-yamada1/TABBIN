@@ -14,6 +14,8 @@ const coreMessagesJa = {
     '{{filename}} は現在の AI チャットで扱えません ({{mediaType}})。',
   'aiChat.chatTitle': 'チャット',
   'aiChat.close': 'AIチャットを閉じる',
+  'aiChat.connectionTimedOut':
+    'AI の応答を待つ間に時間切れになり、接続が切れました。もう一度送信してください。続く場合は、より小さいモデルをお試しください。',
   'aiChat.copy.assistant': 'AI:',
   'aiChat.copy.attachments': '添付:',
   'aiChat.copy.user': 'ユーザー:',
