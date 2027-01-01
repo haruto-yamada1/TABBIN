@@ -2,10 +2,16 @@ import { useCallback } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { toast } from 'sonner'
 
+import type { CategoryRenameRejection } from '@/contexts/saved-tabs/application/use-cases/RenameCustomProjectCategoryUseCase'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
 import { toRawStorageCustomProject } from './projectManagementDefaults'
 import type { ProjectManagementRefs } from './useProjectManagementRefs'
+
+const categoryRenameRejectionKeys = {
+  duplicate: 'savedTabs.subCategory.duplicateName',
+  tooLong: 'savedTabs.projectCategory.maxLength',
+} as const satisfies Record<CategoryRenameRejection, string>
 
 type ProjectCategoryHandlerDeps = {
   refs: ProjectManagementRefs
@@ -297,13 +303,20 @@ const useProjectCategoryHandlers = ({
       projectId: string,
       oldCategoryName: string,
       newCategoryName: string,
-    ): Promise<void> => {
+    ): Promise<string | undefined> => {
       try {
-        await refs.renameCustomProjectCategoryUseCaseRef.current({
-          newCategoryName,
-          oldCategoryName,
-          projectId,
-        })
+        const rejection =
+          await refs.renameCustomProjectCategoryUseCaseRef.current({
+            newCategoryName,
+            oldCategoryName,
+            projectId,
+          })
+        if (rejection) {
+          // 入力欄の外を押すとダイアログも閉じるため、閉じた後も理由を残す。
+          const reason = t(categoryRenameRejectionKeys[rejection])
+          toast.error(reason)
+          return reason
+        }
         setCustomProjects((projects) =>
           renameProjectCategoryState(
             projects,
@@ -317,6 +330,7 @@ const useProjectCategoryHandlers = ({
         console.error('カテゴリ名の変更エラー:', error)
         toast.error(t('savedTabs.subCategory.renameError'))
       }
+      return undefined
     },
     [refs.renameCustomProjectCategoryUseCaseRef, setCustomProjects, t],
   )

@@ -25,6 +25,7 @@ import type { SetCustomProjectUrlCategoryUseCase } from '@/contexts/saved-tabs/a
 import type { UpdateCustomProjectCategoryOrderUseCase } from '@/contexts/saved-tabs/application/use-cases/UpdateCustomProjectCategoryOrderUseCase'
 import type { UpdateCustomProjectKeywordsUseCase } from '@/contexts/saved-tabs/application/use-cases/UpdateCustomProjectKeywordsUseCase'
 import type { UpdateCustomProjectNameUseCase } from '@/contexts/saved-tabs/application/use-cases/UpdateCustomProjectNameUseCase'
+import type { RenameCategoryHandler } from '@/contexts/saved-tabs/presentation/types/CustomProjectCategory.types'
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
@@ -174,16 +175,12 @@ type UseProjectManagementReturn = {
    */
   handleReorderProjects: (newOrder: string[]) => Promise<void>
   /**
-   * プロジェクト内のカテゴリ名を変更する。
+   * プロジェクト内のカテゴリ名を変更する。使えない名前なら保存せず理由を返す。
    * @param projectId - 対象プロジェクトの ID
    * @param oldCategoryName - 変更前のカテゴリ名
    * @param newCategoryName - 変更後のカテゴリ名
    */
-  handleRenameCategory: (
-    projectId: string,
-    oldCategoryName: string,
-    newCategoryName: string,
-  ) => Promise<void>
+  handleRenameCategory: RenameCategoryHandler
 }
 
 export type {

@@ -1,4 +1,5 @@
 import type { GetProjectUrlsUseCase } from '@/contexts/saved-tabs/application/use-cases/GetProjectUrlsUseCase'
+import type { RenameCategoryHandler } from '@/contexts/saved-tabs/presentation/types/CustomProjectCategory.types'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsProjectKeywordSettingsDto as ProjectKeywordSettings,
@@ -48,9 +49,5 @@ export type CustomProjectCardProps = {
   isProjectReorderMode?: boolean
   isCrossProjectUrlDragActive?: boolean
   getProjectUrlsUseCase?: GetProjectUrlsUseCase
-  handleRenameCategory?: (
-    projectId: string,
-    oldCategoryName: string,
-    newCategoryName: string,
-  ) => void
+  handleRenameCategory?: RenameCategoryHandler
 }

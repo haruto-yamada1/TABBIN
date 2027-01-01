@@ -19,15 +19,16 @@ export type CategoryName = string & {
   readonly [categoryNameBrand]: 'CategoryName'
 }
 
-const MAX_CATEGORY_NAME_LENGTH = 200
+export const MAX_CATEGORY_NAME_LENGTH = 200
 
 /**
- * `CategoryName` 値オブジェクトを生成する。
+ * 保存済みの名前から `CategoryName` を組み立てる。長さは検査しない。
  *
- * 入力に対して trim だけ行い、200 文字を超える長さは不正値とする。
- * 保存済みデータと衝突しないよう、絵文字や非 ASCII 文字は許容する。
+ * 以前の版では上限を超えるカテゴリ名を保存できた。読み込みで拒否すると
+ * 一覧全体を読めなくなり、利用者が名前を直すこともできない (#1275)。
+ * 新しく受け取る名前には `createCategoryName` を使う。
  */
-export const createCategoryName = (value: string): CategoryName => {
+export const restoreCategoryName = (value: string): CategoryName => {
   if (typeof value !== 'string') {
     throw new SavedTabsDomainError(
       'カテゴリ名は文字列で指定してください',
@@ -41,15 +42,26 @@ export const createCategoryName = (value: string): CategoryName => {
       'INVALID_CATEGORY_NAME',
     )
   }
-  if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
+  // OK: restoreCategoryName は正規化後のブランド型タグ付けに限定
+  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- branded primitive constructor boundary after runtime validation
+  return trimmed as CategoryName
+}
+
+/**
+ * `CategoryName` 値オブジェクトを生成する。
+ *
+ * 入力に対して trim だけ行い、200 文字を超える長さは不正値とする。
+ * 保存済みデータと衝突しないよう、絵文字や非 ASCII 文字は許容する。
+ */
+export const createCategoryName = (value: string): CategoryName => {
+  const name = restoreCategoryName(value)
+  if (name.length > MAX_CATEGORY_NAME_LENGTH) {
     throw new SavedTabsDomainError(
       `カテゴリ名は ${MAX_CATEGORY_NAME_LENGTH} 文字以内で指定してください`,
       'INVALID_CATEGORY_NAME',
     )
   }
-  // OK: createCategoryName は正規化後のブランド型タグ付けに限定
-  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- branded primitive constructor boundary after runtime validation
-  return trimmed as CategoryName
+  return name
 }
 
 /**

@@ -795,6 +795,8 @@ const coreMessagesEn = {
   'savedTabs.projectCategory.deleted': 'Deleted category "{{name}}"',
   'savedTabs.projectCategory.emptyDropHint': 'Drag tabs here to add them',
   'savedTabs.projectCategory.manage': 'Manage category',
+  'savedTabs.projectCategory.maxLength':
+    'Category names must be 200 characters or fewer',
   'savedTabs.projectCategory.orderUpdateError':
     'Failed to update the category order',
   'savedTabs.projectCategory.orderUpdated': 'Updated the category order',

@@ -352,17 +352,18 @@ const useCustomProjectCategoryView = ({
     handleDeleteAllUrlsConfirmed()
   }, [settings.confirmDeleteAll, handleDeleteAllUrlsConfirmed])
 
-  const handleRename = useCallback(() => {
-    if (!newCategoryName.trim()) {
+  const handleRename = useCallback(async () => {
+    const nextName = newCategoryName.trim()
+    if (!nextName) {
       setRenameError(t('savedTabs.projectCategory.required'))
       return
     }
-    if (newCategoryName === category) {
+    if (nextName === category) {
+      setRenameError(null)
       return
     }
-    if (handleRenameCategory) {
-      handleRenameCategory(projectId, category, newCategoryName)
-    }
+    const reason = await handleRenameCategory?.(projectId, category, nextName)
+    setRenameError(reason ?? null)
   }, [
     newCategoryName,
     category,
@@ -461,6 +462,7 @@ const useCustomProjectCategoryView = ({
           renameError={renameError}
           showDeleteConfirm={showDeleteConfirm}
           setShowDeleteConfirm={setShowDeleteConfirm}
+          // eslint-disable-next-line typescript/no-misused-promises
           onRename={handleRename}
           onConfirmDelete={handleConfirmDelete}
         />

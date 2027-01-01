@@ -403,8 +403,11 @@ const createCustomProjectsCommandService = (
       ({ id }) => !candidateUrlIds.has(id) || referenced.has(id),
     )
   }
+  // 画面には前後の空白を除いた名前が渡る。保存値に空白が残っていても見つける。
   const findCategory = (projectId: string, name: string) =>
-    categoriesFor(state, projectId).find((category) => category.name === name)
+    categoriesFor(state, projectId).find(
+      (category) => category.name.trim() === name.trim(),
+    )
   const addCategory = (projectId: string, name: string) => {
     const existing = findCategory(projectId, name)
     if (existing) {

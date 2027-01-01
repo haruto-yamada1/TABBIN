@@ -9,6 +9,7 @@ import {
 } from '@/contexts/saved-tabs/presentation/components/selection/SavedTabsSelectionProvider'
 import type { SavedTabSelectionItem } from '@/contexts/saved-tabs/presentation/components/selection/SavedTabsSelectionProvider'
 import { useCustomOpenTabsRows } from '@/contexts/saved-tabs/presentation/controllers/useCustomOpenTabsRows'
+import type { RenameCategoryHandler } from '@/contexts/saved-tabs/presentation/types/CustomProjectCategory.types'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsProjectKeywordSettingsDto as ProjectKeywordSettings,
@@ -65,11 +66,7 @@ type CustomModeContainerProps = {
     targetCategoryName: string,
   ) => Promise<void>
   handleReorderProjects: (newOrder: string[]) => Promise<void>
-  handleRenameCategory: (
-    projectId: string,
-    oldCategoryName: string,
-    newCategoryName: string,
-  ) => Promise<void>
+  handleRenameCategory: RenameCategoryHandler
   getProjectUrlsUseCase: GetProjectUrlsUseCase
   /** 検索入力中は行の部分的なすり抜けを避けるためセクションを出さない。 */
   searchQuery: string
@@ -204,7 +201,6 @@ export const CustomModeContainer = ({
         handleMoveUrlsBetweenCategories={handleMoveUrlsBetweenCategories}
         // eslint-disable-next-line typescript/no-misused-promises
         handleReorderProjects={handleReorderProjects}
-        // eslint-disable-next-line typescript/no-misused-promises
         handleRenameCategory={handleRenameCategory}
         getProjectUrlsUseCase={getProjectUrlsUseCase}
         settings={settings}
