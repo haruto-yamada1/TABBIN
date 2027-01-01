@@ -165,7 +165,7 @@ const setCategory = (
         ...(proposal.categoryId !== null
           ? { categoryId: proposal.categoryId }
           : {}),
-        updatedAt: timestamp,
+        updatedAt: Math.max(timestamp, membership.updatedAt),
       }
     }),
   }

@@ -147,12 +147,16 @@ const ensureUrl = (
   if (existing) {
     const updated: PersistenceV2Url = {
       ...existing,
-      lastSavedAt: timestamp,
-      lastSavedAtProvenance: 'exact',
+      // 時計が戻っても、保存日時と更新時刻を前の値より過去にしない (#1310)。
+      lastSavedAt: Math.max(timestamp, existing.lastSavedAt),
+      lastSavedAtProvenance:
+        timestamp >= existing.lastSavedAt
+          ? 'exact'
+          : (existing.lastSavedAtProvenance ?? 'legacy-fallback'),
       title: preserveExistingTitle
         ? existing.title
         : input.title || existing.title,
-      updatedAt: timestamp,
+      updatedAt: Math.max(timestamp, existing.updatedAt),
       url: normalizedUrl,
     }
     Object.assign(state, {
@@ -226,7 +230,7 @@ const upsertMembership = (
                 ...membership,
                 addedAt: timestamp,
                 addedAtProvenance: 'exact',
-                updatedAt: timestamp,
+                updatedAt: Math.max(timestamp, membership.updatedAt),
               }
             : membership,
         ),
@@ -241,7 +245,11 @@ const upsertMembership = (
       Object.assign(state, {
         memberships: state.memberships.map((membership) =>
           membership === current
-            ? { ...membership, categoryId, updatedAt: timestamp }
+            ? {
+                ...membership,
+                categoryId,
+                updatedAt: Math.max(timestamp, membership.updatedAt),
+              }
             : membership,
         ),
       })
@@ -355,7 +363,10 @@ export const saveTabs = (
     Object.assign(state, {
       collections: state.collections.map((collection) =>
         collection.id === project.id
-          ? { ...collection, updatedAt: timestamp }
+          ? {
+              ...collection,
+              updatedAt: Math.max(timestamp, collection.updatedAt),
+            }
           : collection,
       ),
     })

@@ -143,6 +143,49 @@ const mergeDuplicateUrls = (
   }
 }
 
+const raiseUpdatedAt = <
+  Value extends { readonly createdAt: number; readonly updatedAt: number },
+>(
+  record: Value,
+): Value =>
+  record.createdAt > record.updatedAt
+    ? { ...record, updatedAt: record.createdAt }
+    : record
+
+const raiseLastSavedAt = (url: PersistenceV2Url): PersistenceV2Url => {
+  if (url.firstSavedAt <= url.lastSavedAt) {
+    return url
+  }
+  const { lastSavedAtProvenance: _replaced, ...rest } = url
+  return {
+    ...rest,
+    lastSavedAt: url.firstSavedAt,
+    ...(url.firstSavedAtProvenance
+      ? { lastSavedAtProvenance: url.firstSavedAtProvenance }
+      : {}),
+  }
+}
+
+/**
+ * 前後が逆転した日時を、遅い方の時刻へそろえる (#1310)。
+ *
+ * どちらの時刻が誤りかは記録から判別できない。早い方へそろえると、保存した
+ * URL が古いものとみなされ、自動削除の対象になりうるため、遅い方を採る。
+ */
+const alignTimestamps = (
+  snapshot: PersistenceV2Snapshot,
+): PersistenceV2Snapshot => ({
+  categories: snapshot.categories.map(raiseUpdatedAt),
+  collections: snapshot.collections.map(raiseUpdatedAt),
+  groups: snapshot.groups.map(raiseUpdatedAt),
+  memberships: snapshot.memberships.map((membership) =>
+    membership.addedAt > membership.updatedAt
+      ? { ...membership, updatedAt: membership.addedAt }
+      : membership,
+  ),
+  urls: snapshot.urls.map(raiseLastSavedAt),
+})
+
 /**
  * 利用者の操作で修復できる不整合と、その直し方。上から順に適用する。
  *
@@ -152,7 +195,11 @@ const mergeDuplicateUrls = (
 const REPAIR_STEPS: readonly {
   readonly code: PersistenceV2InvariantCode
   readonly repair: (snapshot: PersistenceV2Snapshot) => PersistenceV2Snapshot
-}[] = [{ code: 'DUPLICATE_NORMALIZED_URL', repair: mergeDuplicateUrls }]
+}[] = [
+  // 重複の統合は日時を比べて残す値を選ぶため、先に日時を直す。
+  { code: 'INVALID_TIMESTAMP_RELATION', repair: alignTimestamps },
+  { code: 'DUPLICATE_NORMALIZED_URL', repair: mergeDuplicateUrls },
+]
 
 const repairableCodes: ReadonlySet<PersistenceV2InvariantCode> = new Set(
   REPAIR_STEPS.map(({ code }) => code),

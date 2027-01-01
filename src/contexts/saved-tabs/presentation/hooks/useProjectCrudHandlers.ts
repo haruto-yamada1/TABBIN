@@ -169,7 +169,7 @@ const useProjectCrudHandlers = ({
               ? {
                   ...p,
                   name: newName,
-                  updatedAt: Date.now(),
+                  updatedAt: Math.max(Date.now(), p.updatedAt),
                 }
               : p,
           ),
@@ -210,7 +210,7 @@ const useProjectCrudHandlers = ({
               ? {
                   ...project,
                   projectKeywords,
-                  updatedAt: Date.now(),
+                  updatedAt: Math.max(Date.now(), project.updatedAt),
                 }
               : project,
           ),

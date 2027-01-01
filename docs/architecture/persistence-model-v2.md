@@ -342,6 +342,12 @@ Required relations:
 - `Membership.addedAt <= Membership.updatedAt`.
 - Collection membership activity does not update `Collection.updatedAt`.
 
+The system clock can move backwards, so writers must not store the current time
+as is when they update an existing record. They keep the later of the current
+time and the record's previous `updatedAt` (`lastSavedAt` for a re-saved URL),
+which also keeps the relations above (Issue #1310). Undo is the exception: it
+restores the previous record unchanged.
+
 The retired #728 mapper reported `MISSING_TIMESTAMP_PROVENANCE` for absent
 legacy timestamps and used the reviewed sentinel `0`. These historical values
 remain valid in existing IndexedDB records. Historically migrated AI messages
@@ -763,6 +769,11 @@ action in the recovery notice (Issue #1268). `REPAIR_STEPS` in
 code. A step must keep every saved URL. Supporting another code means adding one
 entry; the notice, export, commit, and re-audit are shared.
 
+- `INVALID_TIMESTAMP_RELATION`: the later-field value is raised to the
+  earlier-field value (Issue #1310). The record does not show which clock reading
+  was wrong. Raising never makes a URL look older, so repair cannot make it
+  eligible for automatic removal. This step runs first because the URL merge
+  compares timestamps.
 - `DUPLICATE_NORMALIZED_URL`: records of one URL merge into the earliest-saved
   record. The merge keeps the earliest `firstSavedAt`, the latest `lastSavedAt`,
   the newest non-empty title, and a favorite set on any record. Memberships move

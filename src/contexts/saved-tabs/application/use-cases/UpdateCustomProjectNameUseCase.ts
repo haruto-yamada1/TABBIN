@@ -62,7 +62,7 @@ export const createUpdateCustomProjectNameUseCase = (
           collection: {
             ...project.collection,
             name: validatedName,
-            updatedAt: now,
+            updatedAt: Math.max(now, project.updatedAt),
           },
           collectionCategories: project.collectionCategories,
           memberships: project.memberships,

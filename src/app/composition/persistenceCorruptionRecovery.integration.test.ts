@@ -156,6 +156,49 @@ describe('corrupt persistence recovery', () => {
     manager.close()
   })
 
+  it('日時の前後が逆転して読めなくなったデータを、URL を失わずに修復する (#1310)', async () => {
+    const { manager, reader, repair, runtime } =
+      createRepairFixture('repair-timestamps')
+    const saved = createExamplePersistenceFixture(3)
+    // 時計が戻った状態での更新を再現し、どの記録も作成より前に更新する。
+    await writeUncheckedPersistenceRecords(manager, {
+      collections: saved.collections.map((collection) => ({
+        ...collection,
+        createdAt: collection.updatedAt + 5000,
+      })),
+      memberships: saved.memberships.map((membership) => ({
+        ...membership,
+        addedAt: membership.updatedAt + 5000,
+      })),
+      urls: saved.urls.map((url) => ({
+        ...url,
+        firstSavedAt: url.lastSavedAt + 5000,
+      })),
+    })
+    await expect(reader.readVerifiedSavedTabsSnapshot()).rejects.toThrow(
+      /failed integrity validation/,
+    )
+    expect(runtime.recovery.getSnapshot()).toEqual({
+      canRepair: true,
+      errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
+      status: 'unavailable',
+    })
+
+    await repair()
+    await runtime.recovery.retry()
+
+    expect(runtime.recovery.getSnapshot().status).toBe('available')
+    const { savedTabs } = await reader.readVerifiedSavedTabsSnapshot()
+    expect(savedTabs.urls.map(({ url }) => url)).toEqual(
+      saved.urls.map(({ url }) => url),
+    )
+    expect(savedTabs.urls.map(({ lastSavedAt }) => lastSavedAt)).toEqual(
+      saved.urls.map(({ lastSavedAt }) => lastSavedAt + 5000),
+    )
+    expect(savedTabs.memberships).toHaveLength(saved.memberships.length)
+    manager.close()
+  })
+
   it('自動で直せない問題には修復を案内せず、データも変えない', async () => {
     const { manager, publish, reader, repair, runtime } =
       createRepairFixture('repair-unsupported')

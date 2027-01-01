@@ -496,6 +496,29 @@ describe('SavedTabsOrganizationService', () => {
     manager.close()
   })
 
+  it('時計が保存前まで戻っていても分類を変更でき、元に戻せる (#1310)', async () => {
+    const { service, reader, manager, setTime, snapshot } =
+      await createFixture()
+    setTime(0)
+
+    const preview = await service.preview({
+      categoryId: 'category-a',
+      kind: 'set_category',
+      projectId: 'project-a',
+      urlIds: ['url-a'],
+    })
+    const { undoId } = await service.execute(preview.id)
+
+    expect(
+      (await reader.readVerifiedSavedTabsSnapshot()).savedTabs.memberships[0],
+    ).toEqual({ ...snapshot.memberships[0], categoryId: 'category-a' })
+    await service.undo(undoId)
+    expect((await reader.readVerifiedSavedTabsSnapshot()).savedTabs).toEqual(
+      snapshot,
+    )
+    manager.close()
+  })
+
   it('moves only source membership, preserves canonical URLs and supports undo alongside unrelated writes', async () => {
     const { service, reader, unitOfWork, snapshot, manager } =
       await createFixture()

@@ -580,6 +580,51 @@ describe('useProjectManagement', () => {
     )
   })
 
+  it('時計が作成前まで戻っていても、名称とキーワードの変更を画面に反映できる (#1310)', async () => {
+    const createdAt = Date.now() + 60_000
+    projectManagementMocks.getCustomProjects.mockResolvedValue([
+      {
+        categories: [],
+        createdAt,
+        id: 'project-1',
+        name: 'Ahead',
+        updatedAt: createdAt,
+      },
+    ])
+    const { result } = renderHook(() =>
+      useProjectManagement({
+        initialViewMode: 'custom',
+        useCases: createProjectCapability(),
+      }),
+    )
+    await waitFor(() => {
+      expect(result.current.customProjects[0]?.name).toBe('Ahead')
+    })
+
+    await act(async () => {
+      await result.current.handleRenameProject('project-1', 'Renamed')
+    })
+    expect(result.current.customProjects[0]).toMatchObject({
+      name: 'Renamed',
+      updatedAt: createdAt,
+    })
+    const projectKeywords = {
+      domainKeywords: ['example.com'],
+      titleKeywords: [],
+      urlKeywords: [],
+    }
+    await act(async () => {
+      await result.current.handleUpdateProjectKeywords(
+        'project-1',
+        projectKeywords,
+      )
+    })
+    expect(result.current.customProjects[0]).toMatchObject({
+      projectKeywords,
+      updatedAt: createdAt,
+    })
+  })
+
   it('プロジェクトの削除、名称変更、キーワード更新を state に反映する', async () => {
     const projectKeywords = {
       titleKeywords: ['docs'],
