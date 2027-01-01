@@ -41,8 +41,9 @@ const deleteWithProjectUrls = async (
   deleteGroups: () => Promise<unknown>,
 ): Promise<DeletedSitesSnapshot> => {
   const snapshot = await buildSavedTabsSnapshot({})
+  const targetIds = new Set(tabGroupIds)
   const tabGroups = (snapshot.savedTabs ?? []).filter(({ id }) =>
-    tabGroupIds.includes(id),
+    targetIds.has(id),
   )
   if (tabGroups.length === 0) {
     return null
