@@ -5,14 +5,14 @@ Issue #1004。既存の章別 unit / E2E を使い、教材と実装の参照、
 
 ## 通常 PR とリリース
 
-| 検査                                                                                                      | 通常 PR                                                                       | リリース / 手動 / 毎週                                        |
-| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `bun run academy:check`                                                                                   | catalog・scenario・日英タイトル/手順・step・実 JSX target・素材hash/VTTを検査 | 同じ検査                                                      |
-| `bun run academy:e2e`                                                                                     | Chromiumで全章の日英・動画・操作練習・axe・キーボード・中断/再開/復習         | `release:e2e` でも必須                                        |
-| `bun run academy:check .output/chrome-mv3 .output/firefox-mv2 .output/*-chrome.zip .output/*-firefox.zip` | 既存 Verify Build job の配布物に対して欠損/改変・撮影fixture漏出を検査        | `release:check` は両ディレクトリ、`release:zip` はZIPも必須   |
-| Firefox native Academy smoke                                                                              | `Firefox Native Release Smoke` の実 UI 検証を `Verify Build` が必須化         | Academy Quality workflowの手動/毎週、および既存 `release:e2e` |
-| `size:loads` / `size:report`                                                                              | 既存Verify Build jobで初回feature別JSとZIPを計測                              | base branchとの比較をPRへ記録                                 |
-| `perf:budget`                                                                                             | 既存 Saved Tabs budget を維持                                                 | 同じ指標としきい値を使用                                      |
+| 検査                                                                                                      | 通常 PR                                                                       | リリース / 手動 / 毎週                                      |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `bun run academy:check`                                                                                   | catalog・scenario・日英タイトル/手順・step・実 JSX target・素材hash/VTTを検査 | 同じ検査                                                    |
+| `bun run academy:e2e`                                                                                     | Chromiumで全章の日英・動画・操作練習・axe・キーボード・中断/再開/復習         | `release:e2e` でも必須                                      |
+| `bun run academy:check .output/chrome-mv3 .output/firefox-mv2 .output/*-chrome.zip .output/*-firefox.zip` | 既存 Verify Build job の配布物に対して欠損/改変・撮影fixture漏出を検査        | `release:check` は両ディレクトリ、`release:zip` はZIPも必須 |
+| Firefox native Academy smoke                                                                              | `Firefox Native Release Smoke` の実 UI 検証を `Verify Build` が必須化         | 既存 `release:e2e`（native実UI検証）                        |
+| `size:loads` / `size:report`                                                                              | 既存Verify Build jobで初回feature別JSとZIPを計測                              | base branchとの比較をPRへ記録                               |
+| `perf:budget`                                                                                             | 既存 Saved Tabs budget を維持                                                 | 同じ指標としきい値を使用                                    |
 
 `academy:check` はTypeScript native parserのNode実行要件に合わせて一時的な
 Node bundleを `.output/` に作ります。FFmpeg/撮影/再レンダリングは起動しません。
@@ -35,8 +35,15 @@ bun run release:zip
 ```
 
 不足binary・起動失敗・未完了gateは不合格として扱います。Firefoxの通常skipは
-リリース成功の証拠になりません。手動/毎週workflowは `FIREFOX_EXTENSION_SMOKE=1`
-を設定してnative proofを必須assertします。
+リリース成功の証拠になりません。上の `test:firefox:smoke` は
+`FIREFOX_EXTENSION_SMOKE=1` を設定してnative proofを必須assertします。
+
+Firefox native の Academy 実UI検証は、全PRと develop / main への push で
+`CI` workflow の `Firefox Native Release Smoke` が実行します。Academy Quality
+workflow は同じ検証を繰り返さず、手動/毎週の実行は Chromium 統合だけです。
+Playwright の Academy Firefox spec（8レッスン・16動画の件数固定と
+`academy-native-proof.json` の添付）は、上の手元コマンドか、`CI` workflow を
+手動実行したときの `Firefox Extension Smoke` で確認します。
 
 ## 検証する契約
 
@@ -76,7 +83,7 @@ bun run release:zip
 5. 自動チェック・人の内容承認・配布判断を分け、未確認項目は未確認と記録。
 
 重い再制作やストアGUI収録は通常PRで行いません。素材変更時に制作workflowを実行し、
-失敗takeを保持、目視確認を経てlast-goodを更新します。毎週のFirefox失敗では
+失敗takeを保持、目視確認を経てlast-goodを更新します。Firefox native smoke の失敗では
 browser/runtime更新・codec・対象DOM・字幕を切り分け、テストをskipして解決しません。
 
 ## Issue #1004 の測定記録
