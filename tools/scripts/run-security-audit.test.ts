@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -22,7 +23,12 @@ const advisory = {
   severity: 'high',
   vulnerable_versions: '<=4.0.7',
 }
-const run = (report: string, status: number, stderr = '') => {
+const run = (
+  report: string,
+  status: number,
+  stderr = '',
+  options: { flags?: string[]; baseLock?: string } = {},
+) => {
   const directory = mkdtempSync(path.join(tmpdir(), 'tabbin-audit-cli-'))
   try {
     writeFileSync(
@@ -40,9 +46,16 @@ const run = (report: string, status: number, stderr = '') => {
     )
     chmodSync(fakeBun, 0o700)
     const args = path.join(directory, 'args')
+    const baseLock = path.join(directory, 'base-bun.lock')
+    if (options.baseLock !== undefined) {
+      writeFileSync(baseLock, options.baseLock)
+    }
     const result = spawnSync(
       bun,
-      [path.join(root, 'tools/scripts/run-security-audit.ts')],
+      [
+        path.join(root, 'tools/scripts/run-security-audit.ts'),
+        ...(options.flags ?? []),
+      ],
       {
         cwd: directory,
         env: {
@@ -52,11 +65,15 @@ const run = (report: string, status: number, stderr = '') => {
           AUDIT_STATUS: String(status),
           AUDIT_STDERR: stderr,
           AUDIT_ARGS: args,
+          BASE_LOCK: options.baseLock === undefined ? '' : baseLock,
         },
         encoding: 'utf8',
       },
     )
-    return { ...result, args: readFileSync(args, 'utf8').trim() }
+    return {
+      ...result,
+      args: existsSync(args) ? readFileSync(args, 'utf8').trim() : '',
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -110,5 +127,51 @@ describe('security audit CLI', () => {
     expect(JSON.parse(result.stdout).advisories[0].title).toContain(
       '\n::error::',
     )
+  })
+})
+
+describe('security audit CLI for pull requests', () => {
+  const report = JSON.stringify({
+    picomatch: [{ ...advisory, vulnerable_versions: '>=0.0.0' }],
+  })
+  const headLock = readFileSync(path.join(root, 'bun.lock'), 'utf8')
+  const flags = ['--introduced-only']
+
+  it('passes but reports vulnerabilities that already exist on the base', () => {
+    const result = run(report, 1, '', { flags, baseLock: headLock })
+    expect(result.status).toBe(0)
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      introduced: [],
+      preexisting: [{ url: advisory.url }],
+    })
+    expect(result.stderr).toContain(
+      '::warning title=Existing vulnerabilities::',
+    )
+  })
+
+  it('blocks vulnerabilities absent from the base', () => {
+    const result = run(report, 1, '', { flags, baseLock: '{"packages":{}}' })
+    expect(result.status).toBe(1)
+    expect(JSON.parse(result.stdout).introduced).toHaveLength(1)
+    expect(result.stderr).toContain('introduced by this PR')
+  })
+
+  it.each([
+    ['a missing base lockfile', report, 1, undefined],
+    ['an unreadable base lockfile', report, 1, ''],
+    ['an unavailable registry', '{}', 1, headLock],
+  ])('fails closed for %s', (_name, output, status, baseLock) => {
+    const result = run(output, status, '', {
+      flags,
+      ...(baseLock === undefined ? {} : { baseLock }),
+    })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('Audit unavailable or invalid')
+  })
+
+  it('never relaxes the full audit through the environment alone', () => {
+    const result = run(report, 1, '', { baseLock: headLock })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('High/Critical advisories block this gate')
   })
 })

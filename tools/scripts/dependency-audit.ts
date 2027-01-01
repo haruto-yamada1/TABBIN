@@ -1,4 +1,8 @@
+import JSON5 from 'json5'
+import { satisfies, valid } from 'semver'
 import { z } from 'zod'
+
+import { extractNameAndVersion } from './generate-release-provenance'
 
 const advisorySchema = z.object({
   id: z.number().int().positive(),
@@ -36,4 +40,57 @@ export function evaluateDependencyAudit(input: {
     ({ severity }) => severity === 'high' || severity === 'critical',
   )
   return { advisories, accepted: [], blocking }
+}
+
+type BlockingAdvisory = ReturnType<
+  typeof evaluateDependencyAudit
+>['blocking'][number]
+
+const lockSchema = z.object({
+  packages: z.record(z.string(), z.tuple([z.string()]).rest(z.unknown())),
+})
+
+/** lockfile の全解決から、実パッケージ名ごとの版を集める。 */
+const lockedVersions = (content: string): Map<string, Set<string>> => {
+  const result = new Map<string, Set<string>>()
+  const lock = lockSchema.parse(JSON5.parse<unknown>(content))
+  for (const [reference] of Object.values(lock.packages)) {
+    const { name, version } = extractNameAndVersion(reference)
+    result.set(name, (result.get(name) ?? new Set()).add(version))
+  }
+  return result
+}
+
+/**
+ * High / Critical を、base の lockfile に無い版が持ち込んだものと、
+ * base から残っているものに分ける。判定できないものは持ち込みとして扱う。
+ */
+export function splitIntroducedAdvisories(
+  blocking: readonly BlockingAdvisory[],
+  baseLock: string,
+  headLock: string,
+): { introduced: BlockingAdvisory[]; preexisting: BlockingAdvisory[] } {
+  const base = lockedVersions(baseLock)
+  const head = lockedVersions(headLock)
+  const isPreexisting = (advisory: BlockingAdvisory): boolean => {
+    const versions = [...(head.get(advisory.package) ?? [])]
+    // git 参照など semver でない版は範囲と比べられないため、常に対象へ含める。
+    const matched = versions.filter(
+      (version) =>
+        valid(version) === null ||
+        satisfies(version, advisory.vulnerable_versions, {
+          includePrerelease: true,
+        }),
+    )
+    // 範囲を解釈できない場合は、そのパッケージの全ての版を対象にする。
+    const affected = matched.length ? matched : versions
+    return (
+      affected.length > 0 &&
+      affected.every((version) => base.get(advisory.package)?.has(version))
+    )
+  }
+  return {
+    introduced: blocking.filter((advisory) => !isPreexisting(advisory)),
+    preexisting: blocking.filter(isPreexisting),
+  }
 }

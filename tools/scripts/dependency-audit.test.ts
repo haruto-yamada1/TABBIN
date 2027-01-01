@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { evaluateDependencyAudit } from './dependency-audit'
+import {
+  evaluateDependencyAudit,
+  splitIntroducedAdvisories,
+} from './dependency-audit'
 
 const advisory = {
   id: 1247710,
@@ -82,4 +85,84 @@ describe('dependency audit gate', () => {
       }),
     ).toThrow(/Invalid|invalid|Expected|expected|JSON|Unexpected/)
   })
+})
+
+describe('PR audit: vulnerabilities introduced since the base lockfile', () => {
+  const blocking = run({ picomatch: [advisory] }).blocking
+  const lock = (...references: string[]) =>
+    JSON.stringify({
+      packages: Object.fromEntries(
+        references.map((reference, index) => [`entry-${index}`, [reference]]),
+      ),
+    })
+
+  it.each([
+    ['unchanged version', ['picomatch@4.0.7'], ['picomatch@4.0.7']],
+    [
+      'another path to the same version',
+      ['picomatch@4.0.7'],
+      ['picomatch@4.0.7', 'picomatch@4.0.7'],
+    ],
+    [
+      'an added safe version',
+      ['picomatch@4.0.7'],
+      ['picomatch@4.0.7', 'picomatch@4.0.8'],
+    ],
+    [
+      'one of two vulnerable versions removed',
+      ['picomatch@2.3.0', 'picomatch@4.0.7'],
+      ['picomatch@2.3.0'],
+    ],
+  ])('keeps %s as pre-existing', (_name, base, head) => {
+    expect(
+      splitIntroducedAdvisories(blocking, lock(...base), lock(...head)),
+    ).toEqual({ introduced: [], preexisting: blocking })
+  })
+
+  it.each([
+    ['a new package', ['other@1.0.0'], ['picomatch@4.0.7']],
+    ['a downgrade', ['picomatch@4.0.8'], ['picomatch@4.0.7']],
+    [
+      'a second vulnerable version',
+      ['picomatch@4.0.7'],
+      ['picomatch@4.0.7', 'picomatch@2.3.0'],
+    ],
+    [
+      'a vulnerable prerelease',
+      ['picomatch@4.0.8'],
+      ['picomatch@4.0.7-beta.1'],
+    ],
+    [
+      'a new git snapshot beside an existing vulnerable version',
+      ['picomatch@4.0.7'],
+      ['picomatch@4.0.7', 'picomatch@github:owner/picomatch#abc1234'],
+    ],
+    ['a package missing from the head lock', ['other@1.0.0'], ['other@1.0.0']],
+  ])('blocks %s', (_name, base, head) => {
+    expect(
+      splitIntroducedAdvisories(blocking, lock(...base), lock(...head)),
+    ).toEqual({ introduced: blocking, preexisting: [] })
+  })
+
+  it('treats every changed version as affected when the range is unreadable', () => {
+    const unreadable = run({
+      picomatch: [{ ...advisory, vulnerable_versions: 'not a range' }],
+    }).blocking
+    expect(
+      splitIntroducedAdvisories(
+        unreadable,
+        lock('picomatch@4.0.7'),
+        lock('picomatch@4.0.8'),
+      ).introduced,
+    ).toEqual(unreadable)
+  })
+
+  it.each(['', '{}', '{"packages":{"picomatch":[]}}'])(
+    'fails closed for an unreadable base lockfile: %s',
+    (base) => {
+      expect(() =>
+        splitIntroducedAdvisories(blocking, base, lock('picomatch@4.0.7')),
+      ).toThrow(/JSON5|Invalid|invalid|expected/)
+    },
+  )
 })

@@ -421,7 +421,7 @@ patch 削除は、Git base の承認済み patch bytes と binding を検証し�
 
 Issue #908 の `.github/workflows/security-audit.yml` は毎日 **03:23 UTC
 （12:23 JST）** に default branch の現在の lockfile を監査する。`workflow_dispatch`
-からも実行でき、workflow / 契約テストの変更 PR では同じ job を検証する。
+からも実行でき、依存・workflow・契約テストの変更 PR では同じ job を下記の PR 用の基準で検証する。
 Node / Bun は repository pin、install は `--frozen-lockfile` を使い、
 `security:audit` の policy 検証 → backport probe → `run-security-audit.ts` を実行する。
 すべての High / Critical、policy 検証や probe の失敗、
@@ -429,7 +429,19 @@ registry / network 等による監査不能はすべて失敗とし、ログ保�
 握りつぶさない。setup failure も「監査未実行」として表示し、安全とは扱わない。
 ブラウザ設定・権限・データモデル、既存 CI / release gate の必須性は変更しない。
 
-通知は GitHub Actions の **failed workflow run notification** を使う。
+失敗は `track-failure` job が **追跡 Issue 1件** に記録する（Issue #1289）。
+
+- 対象は `develop` の定期実行と手動実行。監査の不合格、準備段階の失敗、時間切れを失敗として扱う。
+- 追跡 Issue が無ければ `security` label 付きで作成し、あれば本文の最新の実行を更新する。
+  `github-actions[bot]` が作成し、本文の先頭に目印のある Issue だけを対象にする。
+- 失敗が続く間は本文だけを更新する。失敗から復旧したとき、再び失敗したときはコメントも残す。
+- 復旧しても Issue は閉じない。担当者が確認して閉じる。閉じた後に失敗した場合は、
+  新しい Issue を作らず同じ Issue を開き直す。
+- 権限はこの job の `issues: write` だけ。checkout や repository code の実行は行わない。
+  PR（fork を含む）では job 自体を実行しないため、read-only token でも PR の結果に影響しない。
+- Issue への書き込みに失敗した場合は job を失敗にし、通知漏れを隠さない。
+
+あわせて GitHub Actions の **failed workflow run notification** も使える。
 dependency maintenance 担当者は GitHub 個人設定の Notifications → Actions で
 email / web 通知を有効にし、必要なら failed runs のみを選ぶ。定期実行の通知先は
 workflow 作成者で、cron 変更者または無効化後の再有効化者へ変わることがある。
@@ -443,12 +455,26 @@ GitHub 側で schedule が遅延・無効化されることもあるため、Act
 `security-audit-log` artifact に14日保存する。setup failure には audit artifact が
 ないため setup step のログを確認する。advisory は既存の Renovate vulnerability PR /
 Dependency Dashboard と照合して一つの修正へ集約し、監査障害は復旧後に再実行する。
-この workflow は検知専用で Issue / PR / コメントを自動作成せず、write token や
-通知サービスの secret を要求しない。例外の根拠・担当・追跡 Issue・期限は前節の
+この workflow は追跡 Issue 以外の Issue / PR を作成・変更せず、通知サービスの secret を
+要求しない。例外の根拠・担当・追跡 Issue・期限は前節の
 policy verifier で継続検証し、期限の自動延長や新しい ignore は行わない。
 
 参考: [GitHub Actions の通知先と設定](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)、
 [schedule の実行条件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
+
+### PR での扱い
+
+PR では **その PR が新しく持ち込んだ High / Critical だけ** を止める（Issue #1289 で決定）。
+CI の `Lint & Type Check` と、依存変更 PR で動く定期監査 workflow の両方が
+`security:audit:pr` を使う。
+
+- PR の test merge の第1親（base の先端）の `bun.lock` と比べ、脆弱な版が base に無ければ
+  持ち込みとして失敗にする。同じパッケージの別の脆弱な版を追加した場合も止める。
+- base に同じ版がある脆弱性は warning とログの `preexisting` に残し、PR は止めない。
+  定期監査の追跡 Issue で対応する。
+- 監査サービスの障害、base の lockfile を読めない場合、policy / probe の失敗は従来どおり失敗にする。
+- `develop` / `main` への push、手動実行、定期監査、`release:check` は `security:audit` を使い、
+  既存分も含めてすべての High / Critical を止める。
 
 ### Release audit と Renovate の役割
 

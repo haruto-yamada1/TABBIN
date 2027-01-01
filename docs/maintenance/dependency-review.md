@@ -72,6 +72,8 @@ npm registry には渡さない。HTTP redirect も許可しない。
 ## 既存ゲートと例外
 
 `security:audit` は全依存の現在の audit と node-forge の実 RSA probe を担当する。
+PR の CI では `security:audit:pr` を使い、base に無い脆弱な版だけを止める
+（[PR での扱い](dependency-updates.md#pr-での扱い)）。
 この PR 差分検査は導入した依存に焦点を当て、license を追加で検査する。
 変更のない依存に後から発見された advisory は既存 audit / alerts / Renovate で扱う。
 SBOM は release artifact の在庫と provenance で、advisory の合否を代替しない。

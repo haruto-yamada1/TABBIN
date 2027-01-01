@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/security-audit.yml'
+      - 'tools/scripts/security-audit-tracker.test.ts'
       - 'tools/scripts/security-audit-workflow.test.ts'
       - 'package.json'
       - 'bun.lock'
@@ -36,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          fetch-depth: 2 # Read the base lockfile from the merge parent.
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -49,10 +51,21 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Audit dependencies and reviewed exception deadlines
         id: audit
+        env:
+          BASE_LOCK: ${{ runner.temp }}/base-bun.lock
+          EVENT_NAME: ${{ github.event_name }}
         shell: bash
         run: |
           set -o pipefail
-          bun run security:audit 2>&1 | tee "$RUNNER_TEMP/security-audit.log"
+          audit_command=(bun run security:audit)
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            # Only vulnerabilities introduced by the PR block it. HEAD is GitHub's
+            # test merge, so its first parent is the base tip.
+            git rev-parse --verify --quiet 'HEAD^2' > /dev/null
+            git show 'HEAD^1:bun.lock' > "$BASE_LOCK"
+            audit_command=(bun run security:audit:pr)
+          fi
+          "${audit_command[@]}" 2>&1 | tee "$RUNNER_TEMP/security-audit.log"
       - name: Report audit outcome
         id: report
         if: ${{ !cancelled() }}
@@ -84,3 +97,83 @@ jobs:
           path: ${{ runner.temp }}/security-audit.log
           if-no-files-found: error
           retention-days: 14
+
+  track-failure:
+    name: Track audit failures in an issue
+    needs: audit
+    # PRs, including forks, never reach this writable job. A timed-out audit is
+    # reported as cancelled, so only a cancelled workflow skips tracking.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # 追跡 Issue 1件の作成・更新・コメント・再オープンに使う
+    steps:
+      # No checkout or execution of repository code in this writable job.
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          AUDIT_RESULT: ${{ needs.audit.result }}
+        with:
+          script: |
+            const marker = '<!-- tabbin:security-audit-tracking -->';
+            const bot = 'github-actions[bot]';
+            const repo = { owner: context.repo.owner, repo: context.repo.repo };
+            const result = process.env.AUDIT_RESULT;
+            const failing = result !== 'success';
+            const now = new Date().toISOString();
+            const runUrl = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
+
+            // Anyone can copy the marker into an issue; only trust the bot's own.
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...repo, state: 'all', creator: bot, sort: 'created', direction: 'asc', per_page: 100,
+            });
+            const tracked = issues.find(item =>
+              !item.pull_request && item.user?.login === bot && item.body?.startsWith(marker));
+            const previous = /<!-- state=(failing|recovered) since=(\S+) -->/.exec(tracked?.body ?? '');
+            const wasFailing = previous?.[1] === 'failing';
+
+            if (!failing && (!tracked || previous?.[1] === 'recovered')) {
+              core.info('The audit passed and no failure is being tracked.');
+              return;
+            }
+
+            const since = failing && wasFailing ? previous[2] : now;
+            const title = failing
+              ? 'ci(security): 定期の脆弱性検査が失敗しています'
+              : 'ci(security): 定期の脆弱性検査は復旧しました';
+            const body = [
+              marker,
+              `<!-- state=${failing ? 'failing' : 'recovered'} since=${since} -->`,
+              failing
+                ? '定期の脆弱性検査（Dependency Security Audit）が失敗しています。'
+                : '定期の脆弱性検査（Dependency Security Audit）は復旧しました。',
+              '',
+              `- ${failing ? '失敗を最初に記録した日時' : '復旧を確認した日時'}: ${since}`,
+              `- 最新の実行: ${runUrl}（結果: ${result}、${now}）`,
+              '',
+              'High / Critical の脆弱性、policy / probe の失敗、監査サービスの障害、準備段階の失敗のどれかは、実行の summary と `security-audit-log` artifact で確認してください。',
+              '対応手順: `docs/maintenance/dependency-updates.md` の「定期監査と通知」',
+              '',
+              'この Issue は workflow が自動で更新します。次に失敗したときも同じ Issue を使います。',
+            ].join('\n');
+
+            if (!tracked) {
+              const created = await github.rest.issues.create({ ...repo, title, body, labels: ['security'] });
+              core.notice(`Created tracking issue #${created.data.number}.`);
+              return;
+            }
+            // Editing a body notifies nobody, so comment whenever the state changes.
+            const reopening = failing && tracked.state === 'closed';
+            if (failing !== wasFailing || reopening) {
+              await github.rest.issues.createComment({
+                ...repo,
+                issue_number: tracked.number,
+                body: failing
+                  ? `定期の脆弱性検査が失敗しています（結果: ${result}）。\n\n${runUrl}`
+                  : `定期の脆弱性検査が復旧しました。\n\n${runUrl}`,
+              });
+            }
+            await github.rest.issues.update({
+              ...repo, issue_number: tracked.number, title, body, ...(reopening ? { state: 'open' } : {}),
+            });
+            core.notice(`Updated tracking issue #${tracked.number}.`);

@@ -10,7 +10,7 @@ Dependency Review を追加した構成では、両ブランチで GitHub Action
 
 | チェック                 | 成功条件                                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `Lint & Type Check`      | ローカルの `quality:check` に含まれる静的検査と依存監査を通過                                                     |
+| `Lint & Type Check`      | ローカルの `quality:check` に含まれる静的検査と依存監査を通過。PR の依存監査は新しく持ち込んだ脆弱性だけを止める  |
 | `Verify Build`           | `Build Extension Artifacts` と `Firefox Native Release Smoke` がともに `success`                                  |
 | `Run Vitest Tests`       | 上流の `Coverage Thresholds` が `success`。上流が失敗した場合は集約ジョブも失敗                                   |
 | `React Doctor Score 100` | 全体のスキャンが完了し、100/100 を取得。PR へのレビュー投稿は別ジョブ                                             |

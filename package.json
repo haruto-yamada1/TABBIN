@@ -40,6 +40,7 @@
     "compile": "node node_modules/typescript/bin/tsc --noEmit",
     "secretlint": "secretlint \"**/*\"",
     "security:audit": "bun run verify:security-audit-policy && bun run verify:node-forge-backport && bun tools/scripts/run-security-audit.ts",
+    "security:audit:pr": "bun run verify:security-audit-policy && bun run verify:node-forge-backport && bun tools/scripts/run-security-audit.ts --introduced-only",
     "deps:check": "bun tools/scripts/local-dependency-update.ts check",
     "deps:update": "bun tools/scripts/local-dependency-update.ts update",
     "deps:verify": "bun tools/scripts/local-dependency-update.ts verify",
