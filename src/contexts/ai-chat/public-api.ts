@@ -18,8 +18,12 @@ export type {
   ConversationRecord,
 } from './domain/conversation'
 export { createConversationHistoryService } from './application/services/ConversationHistoryService'
-export type { ConversationHistoryState } from './application/services/ConversationHistoryService'
 export type {
+  ConversationHistoryChange,
+  ConversationHistoryState,
+} from './application/services/ConversationHistoryService'
+export type {
+  AiConversationHistoryChangeResult,
   AiConversationHistoryData,
   AiConversationHistoryDataPlane,
 } from './application/ports/ConversationHistoryRepositoryPort'

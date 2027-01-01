@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocked = vi.hoisted(() => ({ read: vi.fn(), replace: vi.fn() }))
+const mocked = vi.hoisted(() => ({ change: vi.fn(), read: vi.fn() }))
 
 vi.mock('@/app/composition/aiConversationHistoryDataPlane', () => ({
   getAiConversationHistoryDataPlane: () => ({
+    change: mocked.change,
     read: mocked.read,
-    replace: mocked.replace,
   }),
 }))
 
@@ -24,7 +24,14 @@ describe('conversation-history', () => {
       activeConversationId: undefined,
       conversations: [],
     })
-    mocked.replace.mockResolvedValue(undefined)
+    // 保存した会話は、次の読み取りで返る。
+    mocked.change.mockImplementation(async ({ activeConversationId, put }) => {
+      const conversations = (put ?? []).map(
+        ({ conversation }: { conversation: unknown }) => conversation,
+      )
+      mocked.read.mockResolvedValue({ activeConversationId, conversations })
+      return { deletedElsewhereIds: [] }
+    })
   })
 
   it('最初の user メッセージから会話タイトルを生成する', () => {
@@ -131,9 +138,21 @@ describe('conversation-history', () => {
       ],
     })
 
-    expect(mocked.replace).toHaveBeenCalledWith({
+    expect(mocked.change).toHaveBeenCalledWith({
       activeConversationId: 'conversation-1',
-      conversations: history.conversations,
+      put: [
+        {
+          conflictWinner: 'stored',
+          conversation: history.conversations[0],
+          lastKnown: expect.objectContaining({
+            id: 'conversation-1',
+            messages: [
+              expect.objectContaining({ id: 'message-1' }),
+              expect.objectContaining({ id: 'message-2', isStreaming: true }),
+            ],
+          }),
+        },
+      ],
     })
   })
 
@@ -167,7 +186,7 @@ describe('conversation-history', () => {
       isStreaming: false,
       role: 'assistant',
     })
-    expect(mocked.replace).toHaveBeenCalledTimes(1)
+    expect(mocked.change).toHaveBeenCalledTimes(1)
   })
 
   it('中断文言が既に含まれる assistant メッセージは追記しない', async () => {
@@ -226,7 +245,7 @@ describe('conversation-history', () => {
 
     await loadConversationHistory()
 
-    expect(mocked.replace).not.toHaveBeenCalled()
+    expect(mocked.change).not.toHaveBeenCalled()
   })
 
   it('active id が存在しない場合は先頭会話を active にする', async () => {
@@ -262,12 +281,12 @@ describe('conversation-history', () => {
 
     await saveConversationHistory({
       activeConversationId: conversation.id,
-      conversations: [conversation],
+      put: [{ conversation }],
     })
 
-    expect(mocked.replace).toHaveBeenCalledWith({
+    expect(mocked.change).toHaveBeenCalledWith({
       activeConversationId: 'conversation-1',
-      conversations: [conversation],
+      put: [{ conversation }],
     })
   })
 
@@ -275,11 +294,11 @@ describe('conversation-history', () => {
     const error = new Error('database unavailable')
     mocked.read.mockRejectedValueOnce(error)
     await expect(loadConversationHistory()).rejects.toBe(error)
-    mocked.replace.mockRejectedValueOnce(error)
+    mocked.change.mockRejectedValueOnce(error)
     await expect(
       saveConversationHistory({
         activeConversationId: 'conversation-1',
-        conversations: [],
+        delete: ['conversation-2'],
       }),
     ).rejects.toBe(error)
   })

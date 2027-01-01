@@ -1,4 +1,8 @@
-import type { AiConversationHistoryDataPlane } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
+import type {
+  AiConversationHistoryChange,
+  AiConversationHistoryChangeResult,
+  AiConversationHistoryDataPlane,
+} from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
 import {
   createConversationRecord,
   normalizeConversationHistory,
@@ -11,7 +15,12 @@ import type {
 export type ConversationHistoryState<Message extends ConversationMessage> = {
   activeConversationId: string
   conversations: ConversationRecord<Message>[]
+  /** 表示用に作っただけで、まだ保存していない会話。 */
+  unsavedConversationId?: string
 }
+
+export type ConversationHistoryChange<Message extends ConversationMessage> =
+  AiConversationHistoryChange<ConversationRecord<Message>>
 
 type ConversationHistoryDeps<Message extends ConversationMessage> = {
   readonly repository: AiConversationHistoryDataPlane
@@ -28,13 +37,15 @@ export const createConversationHistoryService = <
 >(
   deps: ConversationHistoryDeps<Message>,
 ) => {
-  const load = async (
+  const readConversations = async (): Promise<ConversationRecord<Message>[]> =>
+    (await deps.repository.read()).conversations.filter(deps.parseConversation)
+  const toState = (
+    conversations: ConversationRecord<Message>[],
+    requestedActiveId: unknown,
     defaultTitle: string,
-    interruptedMessage: string,
-  ): Promise<ConversationHistoryState<Message>> => {
-    const stored = await deps.repository.read()
-    const conversations = stored.conversations.filter(deps.parseConversation)
-    if (conversations.length === 0) {
+  ): ConversationHistoryState<Message> => {
+    const [firstConversation] = conversations
+    if (!firstConversation) {
       const conversation = createConversationRecord<Message>({
         defaultTitle,
         id: deps.newId(),
@@ -44,37 +55,59 @@ export const createConversationHistoryService = <
       return {
         activeConversationId: conversation.id,
         conversations: [conversation],
+        unsavedConversationId: conversation.id,
       }
     }
+    // 空文字列も ID として扱い、未設定値とはみなさない
+    // （移行前の先頭選択と一致させる）。
+    const activeConversation =
+      conversations.find(({ id }) => id === requestedActiveId) ??
+      firstConversation
+    return { activeConversationId: activeConversation.id, conversations }
+  }
+  const load = async (
+    defaultTitle: string,
+    interruptedMessage: string,
+  ): Promise<ConversationHistoryState<Message>> => {
+    const stored = await deps.repository.read()
+    const conversations = stored.conversations.filter(deps.parseConversation)
     const normalized = normalizeConversationHistory({
       conversations,
       interruptedMessage,
     })
-    // conversations は上の分岐で 1 件以上が保証され、正規化は件数・順序・ID を
-    // 変えないため、先頭要素の ID が必ず fallback になる。空文字列も ID
-    // として扱い、未設定値とはみなさない（移行前の先頭選択と一致させる）。
-    const firstConversation = normalized.conversations[0]
-    if (!firstConversation) {
-      throw new Error('Normalized conversations must not be empty')
+    const state = toState(
+      normalized.conversations,
+      stored.activeConversationId,
+      defaultTitle,
+    )
+    if (!normalized.hasChanges) {
+      return state
     }
-    const firstId = firstConversation.id
-    const activeConversationId =
-      typeof stored.activeConversationId === 'string' &&
-      normalized.conversations.some(
-        (conversation) => conversation.id === stored.activeConversationId,
-      )
-        ? stored.activeConversationId
-        : firstId
-    if (normalized.hasChanges) {
-      await deps.repository.replace({
-        activeConversationId,
-        conversations: normalized.conversations,
-      })
-    }
-    return { activeConversationId, conversations: normalized.conversations }
+    // 他の画面で回答が続いている場合があるため、読み込み後に保存された内容を優先する。
+    await deps.repository.change({
+      activeConversationId: state.activeConversationId,
+      put: normalized.conversations.flatMap((conversation, index) =>
+        conversation === conversations[index]
+          ? []
+          : [
+              {
+                conflictWinner: 'stored' as const,
+                conversation,
+                lastKnown: conversations[index],
+              },
+            ],
+      ),
+    })
+    // 保存側に残った回答や削除と表示を一致させるため、実際の内容を読み直す。
+    return toState(
+      await readConversations(),
+      state.activeConversationId,
+      defaultTitle,
+    )
   }
   const save = async (
-    state: ConversationHistoryState<Message>,
-  ): Promise<void> => deps.repository.replace(state)
-  return { load, save }
+    change: ConversationHistoryChange<Message>,
+  ): Promise<AiConversationHistoryChangeResult> =>
+    deps.repository.change(change)
+  return { load, readConversations, save }
 }

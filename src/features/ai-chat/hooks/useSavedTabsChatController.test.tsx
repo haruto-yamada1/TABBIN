@@ -244,6 +244,31 @@ describe('useSavedTabsChatController', () => {
     expect(onMessagesChange).not.toHaveBeenCalled()
   })
 
+  it('keeps the draft when the open conversation advances on another screen', () => {
+    const firstMessages: ChatMessage[] = [
+      { content: 'First', id: 'message-1', role: 'user' as const },
+    ]
+    const nextMessages: ChatMessage[] = [
+      ...firstMessages,
+      { content: 'Answer', id: 'message-2', role: 'assistant' as const },
+    ]
+    const { result, rerender } = renderHook(
+      ({ initialMessages }) =>
+        useSavedTabsChatController({
+          conversationId: 'conversation-1',
+          initialMessages,
+          mode: 'page',
+        }),
+      { initialProps: { initialMessages: firstMessages } },
+    )
+    act(() => result.current.actions.handleInputChange('Draft'))
+
+    rerender({ initialMessages: nextMessages })
+
+    expect(result.current.messages.items).toEqual(nextMessages)
+    expect(result.current.messages.input).toBe('Draft')
+  })
+
   it('reflects local user settings changes in the controller settings group', async () => {
     const { result } = renderHook(() => useSavedTabsChatController())
     await waitFor(() => {

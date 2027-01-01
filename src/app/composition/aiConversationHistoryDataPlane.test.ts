@@ -40,6 +40,7 @@ const createSnapshot = (): PersistenceLogicalSnapshot => ({
 describe('aiConversationHistoryDataPlane', () => {
   it('IndexedDB recordsとChrome selectionから会話を復元する', async () => {
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage: {
         get: async () => ({ activeAiChatConversationId: 'conversation-1' }),
@@ -92,6 +93,7 @@ describe('aiConversationHistoryDataPlane', () => {
       ],
     }
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => snapshot },
       selectionStorage: {
         get: async () => ({ activeAiChatConversationId: 'conversation-1' }),
@@ -128,6 +130,7 @@ describe('aiConversationHistoryDataPlane', () => {
       ],
     }
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => snapshot },
       selectionStorage: {
         get: async () => ({ activeAiChatConversationId: 'conversation-1' }),
@@ -167,6 +170,7 @@ describe('aiConversationHistoryDataPlane', () => {
       ],
     }
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => snapshot },
       selectionStorage: {
         get: async () => ({ activeAiChatConversationId: 'conversation-1' }),
@@ -187,7 +191,7 @@ describe('aiConversationHistoryDataPlane', () => {
     ])
   })
 
-  it('IndexedDB会話とmessageを一つのrevision guarded commitで置換する', async () => {
+  it('IndexedDB会話とmessageの追加・削除を一つのrevision guarded commitで保存する', async () => {
     const commit = vi.fn(async () => ({
       changedScopes: ['conversations'] as const,
       revision: 8,
@@ -197,23 +201,27 @@ describe('aiConversationHistoryDataPlane', () => {
       set: vi.fn(async () => {}),
     }
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage,
       unitOfWork: { commit },
     })
 
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: 'conversation-2',
-      conversations: [
+      delete: ['conversation-1'],
+      put: [
         {
-          createdAt: 30,
-          id: 'conversation-2',
-          messages: [
-            { content: 'First', id: 'message-2', role: 'user' },
-            { content: 'Second', id: 'message-3', role: 'assistant' },
-          ],
-          title: 'Next',
-          updatedAt: 40,
+          conversation: {
+            createdAt: 30,
+            id: 'conversation-2',
+            messages: [
+              { content: 'First', id: 'message-2', role: 'user' },
+              { content: 'Second', id: 'message-3', role: 'assistant' },
+            ],
+            title: 'Next',
+            updatedAt: 40,
+          },
         },
       ],
     })
@@ -263,27 +271,30 @@ describe('aiConversationHistoryDataPlane', () => {
     })
   })
 
-  it('同一snapshotの置換ではselectionだけを保存する', async () => {
+  it('保存済みと同じ内容ではselectionだけを保存する', async () => {
     const commit = vi.fn()
     const selectionStorage = {
       get: vi.fn(async () => ({})),
       set: vi.fn(async () => {}),
     }
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage,
       unitOfWork: { commit },
     })
 
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: 'conversation-1',
-      conversations: [
+      put: [
         {
-          createdAt: 10,
-          id: 'conversation-1',
-          messages: [{ content: 'Hello', id: 'message-1', role: 'user' }],
-          title: 'Existing',
-          updatedAt: 20,
+          conversation: {
+            createdAt: 10,
+            id: 'conversation-1',
+            messages: [{ content: 'Hello', id: 'message-1', role: 'user' }],
+            title: 'Existing',
+            updatedAt: 20,
+          },
         },
       ],
     })
@@ -300,6 +311,7 @@ describe('aiConversationHistoryDataPlane', () => {
       revision: 8,
     }))
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage: {
         get: vi.fn(async () => ({})),
@@ -308,15 +320,17 @@ describe('aiConversationHistoryDataPlane', () => {
       unitOfWork: { commit },
     })
 
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: 'conversation-1',
-      conversations: [
+      put: [
         {
-          createdAt: 30,
-          id: 'conversation-1',
-          messages: [{ content: 'Hello', id: 'message-1', role: 'user' }],
-          title: 'Existing',
-          updatedAt: 40,
+          conversation: {
+            createdAt: 30,
+            id: 'conversation-1',
+            messages: [{ content: 'Hello', id: 'message-1', role: 'user' }],
+            title: 'Existing',
+            updatedAt: 40,
+          },
         },
       ],
     })
@@ -348,6 +362,7 @@ describe('aiConversationHistoryDataPlane', () => {
       revision: 8,
     }))
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage: {
         get: vi.fn(async () => ({})),
@@ -356,22 +371,24 @@ describe('aiConversationHistoryDataPlane', () => {
       unitOfWork: { commit },
     })
 
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: 'conversation-2',
-      conversations: [
+      put: [
         {
-          createdAt: 30,
-          id: 'conversation-2',
-          messages: [
-            {
-              content: 'Answer',
-              id: 'message-2',
-              reasoning: undefined,
-              role: 'assistant',
-            },
-          ],
-          title: 'Next',
-          updatedAt: 40,
+          conversation: {
+            createdAt: 30,
+            id: 'conversation-2',
+            messages: [
+              {
+                content: 'Answer',
+                id: 'message-2',
+                reasoning: undefined,
+                role: 'assistant',
+              },
+            ],
+            title: 'Next',
+            updatedAt: 40,
+          },
         },
       ],
     })
@@ -397,6 +414,7 @@ describe('aiConversationHistoryDataPlane', () => {
   it('不正または重複した会話をcommit前に拒否する', async () => {
     const commit = vi.fn()
     const dataPlane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: () => false,
       reader: { readConsistentSnapshot: async () => createSnapshot() },
       selectionStorage: {
         get: async () => ({}),
@@ -406,28 +424,32 @@ describe('aiConversationHistoryDataPlane', () => {
     })
 
     await expect(
-      dataPlane.replace({
+      dataPlane.change({
         activeConversationId: '',
-        conversations: [{ id: 'invalid' }],
+        put: [{ conversation: { id: 'invalid' } }],
       }),
     ).rejects.toThrow('not JSON-safe or valid')
     await expect(
-      dataPlane.replace({
+      dataPlane.change({
         activeConversationId: 'duplicate',
-        conversations: [
+        put: [
           {
-            createdAt: 1,
-            id: 'duplicate',
-            messages: [],
-            title: 'A',
-            updatedAt: 1,
+            conversation: {
+              createdAt: 1,
+              id: 'duplicate',
+              messages: [],
+              title: 'A',
+              updatedAt: 1,
+            },
           },
           {
-            createdAt: 2,
-            id: 'duplicate',
-            messages: [],
-            title: 'B',
-            updatedAt: 2,
+            conversation: {
+              createdAt: 2,
+              id: 'duplicate',
+              messages: [],
+              title: 'B',
+              updatedAt: 2,
+            },
           },
         ],
       }),

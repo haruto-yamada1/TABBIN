@@ -4,9 +4,12 @@ import {
   buildConversationTitle,
   createConversationRecord,
   loadConversationHistory,
+  readStoredConversations,
   saveConversationHistory,
+  subscribeConversationHistory,
   toPlainTextPreview,
 } from '@/features/ai-chat/lib/conversation-history'
+import { reconcileConversations } from '@/features/ai-chat/lib/conversation-sync'
 import type {
   AiChatConversation,
   AiChatConversationMessage,
@@ -100,6 +103,16 @@ const resolveNextActiveConversationId = ({
   return currentActiveConversationId
 }
 
+const findStreamingMessageId = (
+  messages: readonly AiChatConversationMessage[],
+  knownMessages: readonly AiChatConversationMessage[],
+): string | undefined => {
+  const knownIds = new Set(knownMessages.map(({ id }) => id))
+  return messages.find(
+    ({ id, isStreaming }) => isStreaming && !knownIds.has(id),
+  )?.id
+}
+
 const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
   const { t } = useI18n()
   const newConversationTitle = t('aiChat.newConversation')
@@ -118,7 +131,65 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
   const [isLoading, setIsLoading] = useState(true)
   const historyStateRef = useRef<ConversationHistoryState | null>(null)
   const isMountedRef = useRef(false)
-  const saveQueueRef = useRef<Promise<void> | null>(null)
+  const activeConversationIdRef = useRef<string | null>(null)
+  const pendingConversationIdRef = useRef<string | null>(null)
+  // 画面が最後に保存データとして確認した会話。削除後も残し、他の画面で
+  // 削除された会話を新規作成と取り違えて復活させない。
+  const lastKnownRef = useRef(new Map<string, AiChatConversation>())
+  // 保存が済むまで残し、失敗した削除を次の保存でやり直す。
+  const pendingDeletionsRef = useRef(new Set<string>())
+  const generatingRef = useRef<{
+    conversationId: string
+    messageId: string
+  } | null>(null)
+  const taskQueueRef = useRef<Promise<unknown> | null>(null)
+  const latestSaveRef = useRef<Promise<void> | null>(null)
+  const isSyncQueuedRef = useRef(false)
+
+  const activateConversation = useCallback((id: string) => {
+    activeConversationIdRef.current = id
+    if (generatingRef.current?.conversationId !== id) {
+      generatingRef.current = null
+    }
+    setActiveConversationId(id)
+  }, [])
+  const updatePendingConversation = useCallback((id: string | null) => {
+    pendingConversationIdRef.current = id
+    setPendingConversationId(id)
+  }, [])
+
+  /** 表示する会話が一覧にないときは、先頭の会話か新しい会話へ移る。 */
+  const resolveDisplayedConversationId = useCallback(
+    (displayedId: string, conversations: AiChatConversation[]): string => {
+      if (
+        displayedId === pendingConversationIdRef.current ||
+        conversations.some(({ id }) => id === displayedId)
+      ) {
+        return displayedId
+      }
+      const [firstConversation] = conversations
+      if (firstConversation) {
+        return firstConversation.id
+      }
+      const { id } = createConversationRecord()
+      updatePendingConversation(id)
+      return id
+    },
+    [updatePendingConversation],
+  )
+
+  /** 読み込み・保存・再同期を順番に実行し、保存前の古い内容を取り込まない。 */
+  const enqueueTask = useCallback(
+    async <Result>(task: () => Promise<Result>): Promise<Result> => {
+      const previous = taskQueueRef.current
+      const queued = previous
+        ? previous.catch(() => undefined).then(task)
+        : task()
+      taskQueueRef.current = queued
+      return queued
+    },
+    [],
+  )
 
   useEffect(() => {
     isMountedRef.current = true
@@ -130,9 +201,8 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
   useEffect(() => {
     let isCurrentLoad = true
 
-    const loadHistory = loadConversationHistory(
-      newConversationTitle,
-      interruptedResponseMessage,
+    const loadHistory = enqueueTask(async () =>
+      loadConversationHistory(newConversationTitle, interruptedResponseMessage),
     )
     void handlePromiseSettlement(
       loadHistory,
@@ -141,13 +211,29 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
           return
         }
 
+        const pendingDeletions = pendingDeletionsRef.current
+        const conversations = sortConversationsByRecent(
+          nextState.conversations.filter(({ id }) => !pendingDeletions.has(id)),
+        )
         const loadedState = {
-          ...nextState,
-          conversations: sortConversationsByRecent(nextState.conversations),
+          activeConversationId: pendingDeletions.has(
+            nextState.activeConversationId,
+          )
+            ? resolveDisplayedConversationId(
+                nextState.activeConversationId,
+                conversations,
+              )
+            : nextState.activeConversationId,
+          conversations,
+        }
+        for (const conversation of loadedState.conversations) {
+          if (conversation.id !== nextState.unsavedConversationId) {
+            lastKnownRef.current.set(conversation.id, conversation)
+          }
         }
         historyStateRef.current = loadedState
         setHistoryState(loadedState)
-        setActiveConversationId(nextState.activeConversationId)
+        activateConversation(loadedState.activeConversationId)
         setHistoryError(null)
         setIsLoading(false)
       },
@@ -163,29 +249,176 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
     return () => {
       isCurrentLoad = false
     }
-  }, [interruptedResponseMessage, newConversationTitle])
+  }, [
+    enqueueTask,
+    interruptedResponseMessage,
+    newConversationTitle,
+    activateConversation,
+    resolveDisplayedConversationId,
+  ])
 
-  const enqueueSave = useCallback((state: ConversationHistoryState) => {
-    const previousSave = saveQueueRef.current
-    const queuedSave = (
-      previousSave ? previousSave.catch(() => undefined) : Promise.resolve()
-    ).then(async () => saveConversationHistory(state))
-    saveQueueRef.current = queuedSave
-    setHistoryError((current) => (current === 'save' ? null : current))
-    void handlePromiseSettlement(
-      queuedSave,
-      () => {
-        if (isMountedRef.current && saveQueueRef.current === queuedSave) {
-          setHistoryError((current) => (current === 'save' ? null : current))
+  const applyStoredConversations = useCallback(
+    (storedConversations: AiChatConversation[]) => {
+      const current = historyStateRef.current
+      if (!current) {
+        return
+      }
+      const stored = storedConversations.filter(
+        ({ id }) => !pendingDeletionsRef.current.has(id),
+      )
+      const lastKnown = lastKnownRef.current
+      const generating = generatingRef.current
+      const isGenerating = current.conversations.some(
+        ({ id, messages }) =>
+          id === generating?.conversationId &&
+          messages.some(
+            (message) =>
+              message.id === generating.messageId && message.isStreaming,
+          ),
+      )
+      const reconciled = reconcileConversations({
+        generatingConversationId: isGenerating
+          ? (generating?.conversationId ?? null)
+          : null,
+        lastKnown,
+        local: current.conversations,
+        stored,
+      })
+      const adoptable = new Set(stored)
+      for (const conversation of reconciled) {
+        if (adoptable.has(conversation)) {
+          lastKnown.set(conversation.id, conversation)
         }
-      },
-      () => {
-        if (isMountedRef.current) {
-          setHistoryError('save')
+      }
+
+      const conversations = sortConversationsByRecent(reconciled)
+      if (
+        conversations.length === current.conversations.length &&
+        conversations.every(
+          (conversation, index) =>
+            conversation === current.conversations[index],
+        )
+      ) {
+        return
+      }
+
+      // 表示中の会話が他の画面で削除されたら、この画面で削除したときと同じ会話へ移る。
+      const nextActiveConversationId = resolveDisplayedConversationId(
+        resolveCurrentConversationId(
+          activeConversationIdRef.current,
+          current.activeConversationId,
+        ),
+        conversations,
+      )
+      const nextState = {
+        activeConversationId: nextActiveConversationId,
+        conversations,
+      }
+      historyStateRef.current = nextState
+      setHistoryState(nextState)
+      activateConversation(nextActiveConversationId)
+    },
+    [activateConversation, resolveDisplayedConversationId],
+  )
+
+  const enqueueSync = useCallback(() => {
+    const queueSync = () => {
+      if (isSyncQueuedRef.current) {
+        return
+      }
+      isSyncQueuedRef.current = true
+      const queuedSync = enqueueTask(async () => {
+        isSyncQueuedRef.current = false
+        return isMountedRef.current ? readStoredConversations() : null
+      })
+      const queuedTask = taskQueueRef.current
+      void handlePromiseSettlement(
+        queuedSync,
+        (stored) => {
+          if (!stored || !isMountedRef.current) {
+            return
+          }
+          if (taskQueueRef.current !== queuedTask) {
+            // 読み取り中に始まった保存の結果まで含めて読み直す。
+            queueSync()
+            return
+          }
+          applyStoredConversations(stored)
+        },
+        () => {
+          // 表示中の履歴は保ち、次の変更通知か再フォーカスで読み直す。
+        },
+      )
+    }
+    queueSync()
+  }, [applyStoredConversations, enqueueTask])
+
+  useEffect(() => subscribeConversationHistory(enqueueSync), [enqueueSync])
+
+  const saveChange = useCallback(
+    async (state: ConversationHistoryState): Promise<void> => {
+      const lastKnown = lastKnownRef.current
+      const pendingDeletions = pendingDeletionsRef.current
+      const deletedIds = [...pendingDeletions]
+      // 前回の保存に失敗した会話も含める。未送信の空の会話は保存しない。
+      const unsaved = state.conversations.filter((conversation) => {
+        const known = lastKnown.get(conversation.id)
+        return (
+          !pendingDeletions.has(conversation.id) &&
+          known !== conversation &&
+          (known !== undefined || conversation.messages.length > 0)
+        )
+      })
+      const { deletedElsewhereIds } = await saveConversationHistory({
+        activeConversationId: state.activeConversationId,
+        ...(deletedIds.length > 0 ? { delete: deletedIds } : {}),
+        ...(unsaved.length > 0
+          ? {
+              put: unsaved.map((conversation) => {
+                const known = lastKnown.get(conversation.id)
+                return { conversation, ...(known ? { lastKnown: known } : {}) }
+              }),
+            }
+          : {}),
+      })
+      for (const id of deletedIds) {
+        pendingDeletions.delete(id)
+      }
+      const deletedElsewhere = new Set(deletedElsewhereIds)
+      for (const conversation of unsaved) {
+        if (!deletedElsewhere.has(conversation.id)) {
+          lastKnown.set(conversation.id, conversation)
         }
-      },
-    )
-  }, [])
+      }
+      if (deletedElsewhere.size > 0) {
+        enqueueSync()
+        throw new Error('The conversation was deleted on another screen.')
+      }
+    },
+    [enqueueSync],
+  )
+
+  const enqueueSave = useCallback(
+    (state: ConversationHistoryState) => {
+      const queuedSave = enqueueTask(async () => saveChange(state))
+      latestSaveRef.current = queuedSave
+      setHistoryError((current) => (current === 'save' ? null : current))
+      void handlePromiseSettlement(
+        queuedSave,
+        () => {
+          if (isMountedRef.current && latestSaveRef.current === queuedSave) {
+            setHistoryError((current) => (current === 'save' ? null : current))
+          }
+        },
+        () => {
+          if (isMountedRef.current) {
+            setHistoryError('save')
+          }
+        },
+      )
+    },
+    [enqueueTask, saveChange],
+  )
 
   const persistHistory = useCallback(
     (
@@ -203,19 +436,19 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
       }
       historyStateRef.current = normalizedState
       setHistoryState(normalizedState)
-      setActiveConversationId(normalizedState.activeConversationId)
+      activateConversation(normalizedState.activeConversationId)
       enqueueSave(normalizedState)
     },
-    [enqueueSave],
+    [enqueueSave, activateConversation],
   )
 
   const createConversation = useCallback(() => {
     const conversation = createConversationRecord({
       defaultTitle: newConversationTitle,
     })
-    setPendingConversationId(conversation.id)
-    setActiveConversationId(conversation.id)
-  }, [newConversationTitle])
+    updatePendingConversation(conversation.id)
+    activateConversation(conversation.id)
+  }, [newConversationTitle, activateConversation, updatePendingConversation])
 
   const deleteConversation = useCallback(
     (conversationId: string) => {
@@ -243,7 +476,7 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
       })
 
       if (nextConversations.length === 0) {
-        setPendingConversationId(nextActiveConversationId)
+        updatePendingConversation(nextActiveConversationId)
       }
 
       const nextState = {
@@ -253,15 +486,22 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
 
       historyStateRef.current = nextState
       setHistoryState(nextState)
-      setActiveConversationId(nextActiveConversationId)
+      activateConversation(nextActiveConversationId)
+      pendingDeletionsRef.current.add(conversationId)
       enqueueSave(nextState)
     },
-    [activeConversationId, enqueueSave, pendingConversationId],
+    [
+      activeConversationId,
+      enqueueSave,
+      pendingConversationId,
+      activateConversation,
+      updatePendingConversation,
+    ],
   )
 
   const selectConversation = useCallback(
     (conversationId: string) => {
-      setPendingConversationId(null)
+      updatePendingConversation(null)
       persistHistory((current) => {
         if (current.activeConversationId === conversationId) {
           return current
@@ -273,7 +513,7 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
         }
       })
     },
-    [persistHistory],
+    [persistHistory, updatePendingConversation],
   )
 
   const updateMessages = useCallback(
@@ -285,6 +525,18 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
       const hasStartedConversation = messages.some(
         (message) => message.content.trim().length > 0,
       )
+      const streamingMessageId = findStreamingMessageId(
+        messages,
+        historyStateRef.current?.conversations.find(
+          ({ id }) => id === activeConversationId,
+        )?.messages ?? [],
+      )
+      if (streamingMessageId !== undefined) {
+        generatingRef.current = {
+          conversationId: activeConversationId,
+          messageId: streamingMessageId,
+        }
+      }
 
       if (
         pendingConversationId &&
@@ -300,7 +552,7 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
           messages,
         })
 
-        setPendingConversationId(null)
+        updatePendingConversation(null)
         persistHistory((current) => {
           const existingConversation = current.conversations.find(
             (currentConversation) =>
@@ -348,6 +600,7 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
       newConversationTitle,
       pendingConversationId,
       persistHistory,
+      updatePendingConversation,
     ],
   )
 

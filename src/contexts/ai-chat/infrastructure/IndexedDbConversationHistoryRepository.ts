@@ -1,7 +1,10 @@
 import type {
+  AiConversationHistoryChange,
   AiConversationHistoryDataPlane,
   AiConversationHistoryStorage,
+  AiConversationWrite,
 } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
+import { mergeConversation } from '@/contexts/ai-chat/domain/conversationMerge'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 import type { JsonValue } from '@/lib/persistence/jsonValue'
 
@@ -17,29 +20,42 @@ export type PersistenceMessageRecord = {
   readonly value: JsonValue
 }
 
+type ConversationSnapshot = {
+  readonly conversations: readonly PersistenceJsonRecord[]
+  readonly messages: readonly PersistenceMessageRecord[]
+  readonly revision: number
+}
 type ConversationSnapshotReader = {
-  readonly readConsistentSnapshot: () => Promise<{
-    readonly conversations: readonly PersistenceJsonRecord[]
-    readonly messages: readonly PersistenceMessageRecord[]
-    readonly revision: number
-  }>
+  readonly readConsistentSnapshot: () => Promise<ConversationSnapshot>
 }
 type RecordMutation<Value> = {
   readonly delete?: readonly string[]
   readonly put?: readonly Value[]
 }
+type ConversationWritePlan = {
+  readonly conversations: RecordMutation<PersistenceJsonRecord>
+  readonly messages: RecordMutation<PersistenceMessageRecord>
+}
 type ConversationWriter = {
   readonly commit: (
-    plan: {
-      readonly conversations: RecordMutation<PersistenceJsonRecord>
-      readonly messages: RecordMutation<PersistenceMessageRecord>
-    },
+    plan: ConversationWritePlan,
     options: { readonly expectedRevision: number },
   ) => Promise<unknown>
 }
 const ACTIVE_CONVERSATION_ID_KEY = 'activeAiChatConversationId'
+// revision は全データで共有するため、他の画面の無関係な保存とも競合する。
+const MAX_COMMIT_ATTEMPTS = 5
 
 type RecordLike = Record<string, unknown>
+
+type MessageValue = RecordLike & { readonly id: string }
+type ConversationValue = {
+  readonly createdAt: number
+  readonly id: string
+  readonly messages: readonly MessageValue[]
+  readonly title: string
+  readonly updatedAt: number
+}
 
 const isRecord = (value: unknown): value is RecordLike =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -91,7 +107,7 @@ const readConversationValue = (
   }
 }
 
-const readMessageValue = (record: PersistenceMessageRecord): RecordLike => {
+const readMessageValue = (record: PersistenceMessageRecord): MessageValue => {
   if (
     !isRecord(record.value) ||
     record.value.id !== record.id ||
@@ -100,55 +116,57 @@ const readMessageValue = (record: PersistenceMessageRecord): RecordLike => {
   ) {
     throw new TypeError('AI conversation message record is invalid.')
   }
-  return record.value
+  return { ...record.value, id: record.id }
 }
 
-const materializeConversations = (
-  conversations: readonly PersistenceJsonRecord[],
+const groupMessagesByConversation = (
   messages: readonly PersistenceMessageRecord[],
-): readonly unknown[] => {
+): ReadonlyMap<string, readonly PersistenceMessageRecord[]> => {
   const messagesByConversation = new Map<string, PersistenceMessageRecord[]>()
   for (const message of messages) {
     const current = messagesByConversation.get(message.conversationId) ?? []
     current.push(message)
     messagesByConversation.set(message.conversationId, current)
   }
-  return conversations.map((record) => {
-    const value = readConversationValue(record)
-    const storedMessages = messagesByConversation.get(record.id) ?? []
-    let orderedMessages: readonly PersistenceMessageRecord[]
-    if (value.messageIds) {
-      const messagesById = new Map(
-        storedMessages.map((message) => [message.id, message]),
-      )
-      if (
-        messagesById.size !== storedMessages.length ||
-        value.messageIds.length !== storedMessages.length
-      ) {
+  return messagesByConversation
+}
+
+const materializeConversation = (
+  record: PersistenceJsonRecord,
+  storedMessages: readonly PersistenceMessageRecord[],
+): ConversationValue => {
+  const value = readConversationValue(record)
+  let orderedMessages: readonly PersistenceMessageRecord[]
+  if (value.messageIds) {
+    const messagesById = new Map(
+      storedMessages.map((message) => [message.id, message]),
+    )
+    if (
+      messagesById.size !== storedMessages.length ||
+      value.messageIds.length !== storedMessages.length
+    ) {
+      throw new TypeError('AI conversation message order is invalid.')
+    }
+    orderedMessages = value.messageIds.map((id) => {
+      const message = messagesById.get(id)
+      if (!message) {
         throw new TypeError('AI conversation message order is invalid.')
       }
-      orderedMessages = value.messageIds.map((id) => {
-        const message = messagesById.get(id)
-        if (!message) {
-          throw new TypeError('AI conversation message order is invalid.')
-        }
-        return message
-      })
-    } else {
-      orderedMessages = storedMessages.toSorted(
-        (left, right) =>
-          left.createdAt - right.createdAt || left.id.localeCompare(right.id),
-      )
-    }
-    const conversationMessages = orderedMessages.map(readMessageValue)
-    return {
-      createdAt: value.createdAt,
-      id: record.id,
-      messages: conversationMessages,
-      title: value.title,
-      updatedAt: record.updatedAt,
-    }
-  })
+      return message
+    })
+  } else {
+    orderedMessages = storedMessages.toSorted(
+      (left, right) =>
+        left.createdAt - right.createdAt || left.id.localeCompare(right.id),
+    )
+  }
+  return {
+    createdAt: value.createdAt,
+    id: record.id,
+    messages: orderedMessages.map(readMessageValue),
+    title: value.title,
+    updatedAt: record.updatedAt,
+  }
 }
 
 const normalizeJsonValue = (
@@ -166,27 +184,7 @@ const normalizeJsonValue = (
   throw new TypeError('AI conversation message is not JSON-safe.')
 }
 
-const readConversationInput = (value: unknown) => {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== 'string' ||
-    typeof value.title !== 'string' ||
-    !isTimestamp(value.createdAt) ||
-    !isTimestamp(value.updatedAt) ||
-    !Array.isArray(value.messages)
-  ) {
-    throw new TypeError('AI conversation is not JSON-safe or valid.')
-  }
-  return {
-    createdAt: value.createdAt,
-    id: value.id,
-    messages: value.messages,
-    title: value.title,
-    updatedAt: value.updatedAt,
-  }
-}
-
-const readConversationMessageInput = (message: unknown) => {
+const readConversationMessageInput = (message: unknown): MessageValue => {
   if (
     !isRecord(message) ||
     typeof message.id !== 'string' ||
@@ -205,142 +203,260 @@ const readConversationMessageInput = (message: unknown) => {
   ) {
     throw new TypeError('AI conversation message is invalid.')
   }
-  return { id: normalizedMessage.id, value: normalizedMessage }
+  return { ...normalizedMessage, id: normalizedMessage.id }
 }
 
-const toPersistenceRecords = (
-  values: readonly unknown[],
-  currentMessages: ReadonlyMap<string, PersistenceMessageRecord>,
-) => {
-  const conversations: PersistenceJsonRecord[] = []
-  const messages: PersistenceMessageRecord[] = []
-  const conversationIds = new Set<string>()
-  const messageIds = new Set<string>()
-  for (const value of values) {
-    const conversation = readConversationInput(value)
-    if (conversationIds.has(conversation.id)) {
-      throw new TypeError('AI conversation IDs must be unique.')
-    }
-    const conversationId = conversation.id
-    const conversationCreatedAt = conversation.createdAt
-    conversationIds.add(conversationId)
-    const conversationMessageIds: string[] = []
-    for (const message of conversation.messages) {
-      const normalizedMessage = readConversationMessageInput(message)
-      if (messageIds.has(normalizedMessage.id)) {
-        throw new TypeError('AI conversation message IDs must be unique.')
-      }
-      messageIds.add(normalizedMessage.id)
-      conversationMessageIds.push(normalizedMessage.id)
-      messages.push({
-        conversationId,
-        createdAt:
-          currentMessages.get(normalizedMessage.id)?.createdAt ??
-          conversationCreatedAt,
-        id: normalizedMessage.id,
-        value: normalizedMessage.value,
-      })
-    }
-    conversations.push({
-      id: conversationId,
-      updatedAt: conversation.updatedAt,
-      value: {
-        createdAt: conversation.createdAt,
-        messageIds: conversationMessageIds,
-        title: conversation.title,
-      },
-    })
+const readConversationInput = (value: unknown): ConversationValue => {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.title !== 'string' ||
+    !isTimestamp(value.createdAt) ||
+    !isTimestamp(value.updatedAt) ||
+    !Array.isArray(value.messages)
+  ) {
+    throw new TypeError('AI conversation is not JSON-safe or valid.')
   }
-  return { conversations, messages }
-}
-
-const collectMissingRecordIds = (
-  records: readonly { readonly id: string }[],
-  nextIds: ReadonlySet<string>,
-): string[] => {
-  const missingIds: string[] = []
-  for (const { id } of records) {
-    if (!nextIds.has(id)) {
-      missingIds.push(id)
-    }
+  const messages = value.messages.map(readConversationMessageInput)
+  if (new Set(messages.map(({ id }) => id)).size !== messages.length) {
+    throw new TypeError('AI conversation message IDs must be unique.')
   }
-  return missingIds
+  return {
+    createdAt: value.createdAt,
+    id: value.id,
+    messages,
+    title: value.title,
+    updatedAt: value.updatedAt,
+  }
 }
 
 const recordsEqual = (left: unknown, right: unknown): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
+const assertUniqueConversationIds = ({
+  delete: deletedIds = [],
+  put = [],
+}: {
+  readonly delete?: readonly string[]
+  readonly put?: readonly { readonly next: ConversationValue }[]
+}): void => {
+  const ids = [...deletedIds, ...put.map(({ next }) => next.id)]
+  if (new Set(ids).size !== ids.length) {
+    throw new TypeError('AI conversation IDs must be unique.')
+  }
+}
+
+const readWrite = (write: AiConversationWrite) => ({
+  conflictWinner: write.conflictWinner,
+  lastKnown:
+    write.lastKnown === undefined
+      ? undefined
+      : readConversationInput(write.lastKnown),
+  next: readConversationInput(write.conversation),
+})
+
+const mergeWithStored = (
+  { conflictWinner, lastKnown, next }: ReturnType<typeof readWrite>,
+  storedRecord: PersistenceJsonRecord | undefined,
+  storedMessages: readonly PersistenceMessageRecord[],
+): ConversationValue =>
+  storedRecord
+    ? mergeConversation({
+        ...(conflictWinner ? { conflictWinner } : {}),
+        lastKnown,
+        next,
+        stored: materializeConversation(storedRecord, storedMessages),
+      })
+    : next
+
+const toConversationRecord = (
+  conversation: ConversationValue,
+): PersistenceJsonRecord => ({
+  id: conversation.id,
+  updatedAt: conversation.updatedAt,
+  value: {
+    createdAt: conversation.createdAt,
+    messageIds: conversation.messages.map(({ id }) => id),
+    title: conversation.title,
+  },
+})
+
+const toMessageRecords = (
+  conversation: ConversationValue,
+  storedMessages: ReadonlyMap<string, PersistenceMessageRecord>,
+): PersistenceMessageRecord[] =>
+  conversation.messages.map((message) => ({
+    conversationId: conversation.id,
+    createdAt:
+      storedMessages.get(message.id)?.createdAt ?? conversation.createdAt,
+    id: message.id,
+    value: normalizeJsonValue(message),
+  }))
+
+/** message store の key は ID だけなので、別の会話のメッセージを奪わせない。 */
+const assertMessageOwners = (
+  messages: readonly PersistenceMessageRecord[],
+  remainingMessages: readonly PersistenceMessageRecord[],
+): void => {
+  const owners = new Map(
+    remainingMessages.map(({ conversationId, id }) => [id, conversationId]),
+  )
+  for (const { conversationId, id } of messages) {
+    if ((owners.get(id) ?? conversationId) !== conversationId) {
+      throw new TypeError('AI conversation message IDs must be unique.')
+    }
+    owners.set(id, conversationId)
+  }
+}
+
+const toMutation = <Value>(
+  deletedIds: readonly string[],
+  put: readonly Value[],
+): RecordMutation<Value> => ({
+  ...(deletedIds.length > 0 ? { delete: deletedIds } : {}),
+  ...(put.length > 0 ? { put } : {}),
+})
+
+const planChange = (
+  snapshot: ConversationSnapshot,
+  { delete: requestedIds = [], put = [] }: AiConversationHistoryChange,
+): {
+  readonly deletedElsewhereIds: readonly string[]
+  readonly plan: ConversationWritePlan
+} => {
+  const writes = put.map(readWrite)
+  assertUniqueConversationIds({ delete: requestedIds, put: writes })
+
+  const storedConversations = new Map(
+    snapshot.conversations.map((record) => [record.id, record]),
+  )
+  const storedMessages = new Map(
+    snapshot.messages.map((record) => [record.id, record]),
+  )
+  const messagesByConversation = groupMessagesByConversation(snapshot.messages)
+  const isDeletedElsewhere = ({
+    lastKnown,
+    next,
+  }: ReturnType<typeof readWrite>): boolean =>
+    lastKnown !== undefined && !storedConversations.has(next.id)
+
+  const merged = writes
+    .filter((write) => !isDeletedElsewhere(write))
+    .map((write) =>
+      mergeWithStored(
+        write,
+        storedConversations.get(write.next.id),
+        messagesByConversation.get(write.next.id) ?? [],
+      ),
+    )
+  const messages = merged.flatMap((conversation) =>
+    toMessageRecords(conversation, storedMessages),
+  )
+  const deletedIds = new Set(requestedIds)
+  assertMessageOwners(
+    messages,
+    snapshot.messages.filter(
+      ({ conversationId }) => !deletedIds.has(conversationId),
+    ),
+  )
+
+  const putIds = new Set(merged.map(({ id }) => id))
+  const nextMessageIds = new Set(messages.map(({ id }) => id))
+  const deletedMessageIds = snapshot.messages
+    .filter(
+      ({ conversationId, id }) =>
+        !nextMessageIds.has(id) &&
+        (deletedIds.has(conversationId) || putIds.has(conversationId)),
+    )
+    .map(({ id }) => id)
+  return {
+    deletedElsewhereIds: writes
+      .filter(isDeletedElsewhere)
+      .map(({ next }) => next.id),
+    plan: {
+      conversations: toMutation(
+        requestedIds.filter((id) => storedConversations.has(id)),
+        merged
+          .map(toConversationRecord)
+          .filter(
+            (record) =>
+              !recordsEqual(storedConversations.get(record.id), record),
+          ),
+      ),
+      messages: toMutation(
+        deletedMessageIds,
+        messages.filter(
+          (record) => !recordsEqual(storedMessages.get(record.id), record),
+        ),
+      ),
+    },
+  }
+}
+
+const hasMutation = ({ conversations, messages }: ConversationWritePlan) =>
+  [conversations, messages].some(
+    (mutation) => mutation.delete !== undefined || mutation.put !== undefined,
+  )
+
 export const createIndexedDbAiConversationHistoryDataPlane = ({
+  isRevisionConflict,
   reader,
   selectionStorage,
   unitOfWork,
 }: {
+  readonly isRevisionConflict: (error: unknown) => boolean
   readonly reader: ConversationSnapshotReader
   readonly selectionStorage: AiConversationHistoryStorage
   readonly unitOfWork: ConversationWriter
-}): AiConversationHistoryDataPlane => ({
-  read: async () => {
-    const [snapshot, selection] = await Promise.all([
-      reader.readConsistentSnapshot(),
-      selectionStorage.get(ACTIVE_CONVERSATION_ID_KEY),
-    ])
-    return {
-      activeConversationId: selection[ACTIVE_CONVERSATION_ID_KEY],
-      conversations: materializeConversations(
-        snapshot.conversations,
-        snapshot.messages,
-      ),
-    }
-  },
-  replace: async ({ activeConversationId, conversations }) => {
+}): AiConversationHistoryDataPlane => {
+  /** 読み取りと保存の間に他の画面が保存したら、最新の内容で計画し直す。 */
+  const commitChange = async (
+    change: AiConversationHistoryChange,
+    remainingAttempts = MAX_COMMIT_ATTEMPTS,
+  ): Promise<readonly string[]> => {
     const snapshot = await reader.readConsistentSnapshot()
-    const currentConversations = new Map(
-      snapshot.conversations.map((record) => [record.id, record]),
-    )
-    const currentMessages = new Map(
-      snapshot.messages.map((record) => [record.id, record]),
-    )
-    const next = toPersistenceRecords(conversations, currentMessages)
-    const nextConversationIds = new Set(next.conversations.map(({ id }) => id))
-    const nextMessageIds = new Set(next.messages.map(({ id }) => id))
-    const deleteConversations = collectMissingRecordIds(
-      snapshot.conversations,
-      nextConversationIds,
-    )
-    const deleteMessages = collectMissingRecordIds(
-      snapshot.messages,
-      nextMessageIds,
-    )
-    const putConversations = next.conversations.filter(
-      (record) => !recordsEqual(currentConversations.get(record.id), record),
-    )
-    const putMessages = next.messages.filter(
-      (record) => !recordsEqual(currentMessages.get(record.id), record),
-    )
-    if (
-      deleteConversations.length > 0 ||
-      deleteMessages.length > 0 ||
-      putConversations.length > 0 ||
-      putMessages.length > 0
-    ) {
-      await unitOfWork.commit(
-        {
-          conversations: {
-            ...(deleteConversations.length > 0
-              ? { delete: deleteConversations }
-              : {}),
-            ...(putConversations.length > 0 ? { put: putConversations } : {}),
-          },
-          messages: {
-            ...(deleteMessages.length > 0 ? { delete: deleteMessages } : {}),
-            ...(putMessages.length > 0 ? { put: putMessages } : {}),
-          },
-        },
-        { expectedRevision: snapshot.revision },
-      )
+    const { deletedElsewhereIds, plan } = planChange(snapshot, change)
+    if (!hasMutation(plan)) {
+      return deletedElsewhereIds
     }
-    await selectionStorage.set({
-      [ACTIVE_CONVERSATION_ID_KEY]: activeConversationId,
-    })
-  },
-})
+    try {
+      await unitOfWork.commit(plan, { expectedRevision: snapshot.revision })
+    } catch (error) {
+      if (remainingAttempts <= 1 || !isRevisionConflict(error)) {
+        throw error
+      }
+      return commitChange(change, remainingAttempts - 1)
+    }
+    return deletedElsewhereIds
+  }
+
+  return {
+    change: async (change) => {
+      const deletedElsewhereIds = await commitChange(change)
+      if (!deletedElsewhereIds.includes(change.activeConversationId)) {
+        await selectionStorage.set({
+          [ACTIVE_CONVERSATION_ID_KEY]: change.activeConversationId,
+        })
+      }
+      return { deletedElsewhereIds }
+    },
+    read: async () => {
+      const [snapshot, selection] = await Promise.all([
+        reader.readConsistentSnapshot(),
+        selectionStorage.get(ACTIVE_CONVERSATION_ID_KEY),
+      ])
+      const messagesByConversation = groupMessagesByConversation(
+        snapshot.messages,
+      )
+      return {
+        activeConversationId: selection[ACTIVE_CONVERSATION_ID_KEY],
+        conversations: snapshot.conversations.map((record) =>
+          materializeConversation(
+            record,
+            messagesByConversation.get(record.id) ?? [],
+          ),
+        ),
+      }
+    },
+  }
+}

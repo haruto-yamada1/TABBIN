@@ -80,13 +80,18 @@ const syncExternalConversationState = ({
   setMessages: (messages: ChatMessage[]) => void
   syncedConversationIdRef: { current: string | undefined }
 }) => {
+  const isSameConversation = syncedConversationIdRef.current === conversationId
   syncedConversationIdRef.current = conversationId
   messagesRef.current = initialMessages
   setMessages(initialMessages)
+  setIsSubmitting(false)
+  if (isSameConversation) {
+    // 他の画面で会話が進んだだけなので、入力中の文章とエラー表示は残す。
+    return
+  }
   setInput('')
   setErrorMessage('')
   setChatOllamaError(undefined)
-  setIsSubmitting(false)
 }
 
 const loadWidgetSettings = async (): Promise<UserSettings | null> => {

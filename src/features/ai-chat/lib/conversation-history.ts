@@ -1,10 +1,17 @@
-import { getAiConversationHistoryDataPlane } from '@/app/composition/aiConversationHistoryDataPlane'
+import {
+  getAiConversationHistoryDataPlane,
+  subscribeAiConversationHistory,
+} from '@/app/composition/aiConversationHistoryDataPlane'
 import {
   buildConversationTitle as buildTitle,
   createConversationRecord as createRecord,
   createConversationHistoryService,
 } from '@/contexts/ai-chat/public-api'
-import type { ConversationHistoryState as HistoryState } from '@/contexts/ai-chat/public-api'
+import type {
+  AiConversationHistoryChangeResult,
+  ConversationHistoryChange as HistoryChange,
+  ConversationHistoryState as HistoryState,
+} from '@/contexts/ai-chat/public-api'
 import type {
   AiChatConversation,
   AiChatConversationMessage,
@@ -12,6 +19,7 @@ import type {
 import { getMessage } from '@/features/i18n/lib/language'
 
 export type ConversationHistoryState = HistoryState<AiChatConversationMessage>
+type ConversationHistoryChange = HistoryChange<AiChatConversationMessage>
 const DEFAULT_CONVERSATION_TITLE = getMessage('ja', 'aiChat.newConversation')
 const DEFAULT_INTERRUPTED_RESPONSE_MESSAGE = getMessage(
   'en',
@@ -91,6 +99,13 @@ export const loadConversationHistory = async (
   interruptedMessage = DEFAULT_INTERRUPTED_RESPONSE_MESSAGE,
 ): Promise<ConversationHistoryState> =>
   createService().load(defaultTitle, interruptedMessage)
+/** 中断された回答の書き換えや会話の新規作成をせず、保存済みの会話だけを読む。 */
+export const readStoredConversations = async (): Promise<
+  AiChatConversation[]
+> => createService().readConversations()
 export const saveConversationHistory = async (
-  state: ConversationHistoryState,
-): Promise<void> => createService().save(state)
+  change: ConversationHistoryChange,
+): Promise<AiConversationHistoryChangeResult> => createService().save(change)
+export const subscribeConversationHistory = (
+  listener: () => void,
+): (() => void) => subscribeAiConversationHistory(listener)
