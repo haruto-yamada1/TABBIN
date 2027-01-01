@@ -8,33 +8,6 @@ import { useCategoryGroup } from './CategoryGroupContext'
 
 const BULK_OPEN_THRESHOLD = 10
 
-const getVisibleUrls = (group: {
-  urls?: {
-    url: string
-  }[]
-}): string[] => (group.urls ?? []).map((item) => item.url)
-
-const deleteVisibleUrlsByGroup = async (
-  groups: {
-    id: string
-    // eslint-disable-next-line typescript/array-type
-    urls?: Array<{
-      url: string
-    }>
-  }[],
-  handleDeleteUrls: (groupId: string, urls: string[]) => Promise<void>,
-): Promise<void> => {
-  await Promise.all(
-    groups.map(async (group) => {
-      const visibleUrls = getVisibleUrls(group)
-      if (visibleUrls.length === 0) {
-        return
-      }
-      await handleDeleteUrls(group.id, visibleUrls)
-    }),
-  )
-}
-
 /**
  * CategoryGroup の操作ボタン群
  * 親カテゴリ管理、すべて開く、すべて削除を含む
@@ -52,8 +25,10 @@ export const CategoryGroupActions = () => {
 
   /** カテゴリ内の全ドメインを削除する処理（確認済みの場合） */
   const executeDeleteAll = async () => {
-    if (hasSearchQuery && handlers.handleDeleteUrls) {
-      await deleteVisibleUrlsByGroup(domainsToUse, handlers.handleDeleteUrls)
+    if (hasSearchQuery) {
+      if (urlsToOpen.length > 0) {
+        await handlers.handleDeleteVisibleUrls(domainsToUse)
+      }
       return
     }
 

@@ -35,6 +35,7 @@ export type CategoryGroupContextType = {
     handleDeleteGroups?: CategoryGroupProps['handleDeleteGroups']
     handleDeleteUrl: CategoryGroupProps['handleDeleteUrl']
     handleDeleteUrls?: CategoryGroupProps['handleDeleteUrls']
+    handleDeleteVisibleUrls: CategoryGroupProps['handleDeleteVisibleUrls']
     handleOpenTab: CategoryGroupProps['handleOpenTab']
     handleUpdateUrls: CategoryGroupProps['handleUpdateUrls']
     handleUpdateDomainsOrder: CategoryGroupProps['handleUpdateDomainsOrder']

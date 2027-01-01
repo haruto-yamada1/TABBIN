@@ -241,6 +241,7 @@ const useSavedTabsAppView = ({
     handleDeleteGroups,
     handleDeleteUrl,
     handleDeleteUrls,
+    handleDeleteVisibleUrls,
     handleUpdateUrls,
   } = useTabGroupDeletionHandlers({
     isUncategorizedReorderMode,
@@ -511,6 +512,7 @@ const useSavedTabsAppView = ({
         handleDeleteUrl={handleDeleteUrl}
         handleDeleteUrls={handleDeleteUrls}
         handleDeleteSelectedUrls={handleDeleteSelectedUrls}
+        handleDeleteVisibleUrls={handleDeleteVisibleUrls}
         handleOpenTab={handleOpenTab}
         handleUpdateUrls={handleUpdateUrls}
         handleUpdateDomainsOrder={handleUpdateDomainsOrder}

@@ -32,6 +32,7 @@ const CategoryGroupComponent = ({
   handleDeleteGroups,
   handleDeleteUrl,
   handleDeleteUrls,
+  handleDeleteVisibleUrls,
   handleOpenTab,
   handleUpdateUrls,
   handleUpdateDomainsOrder,
@@ -70,6 +71,7 @@ const CategoryGroupComponent = ({
     () => ({
       handleDeleteGroup,
       handleDeleteUrl,
+      handleDeleteVisibleUrls,
       handleOpenAllTabs,
       handleOpenTab,
       handleDeleteCategory,
@@ -85,6 +87,7 @@ const CategoryGroupComponent = ({
       handleDeleteGroups,
       handleDeleteUrl,
       handleDeleteUrls,
+      handleDeleteVisibleUrls,
       handleOpenTab,
       handleUpdateUrls,
       handleUpdateDomainsOrder,

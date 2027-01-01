@@ -87,15 +87,17 @@ vi.mock('./CategoryGroupContext', () => ({
 
 import { CategoryGroupActions } from './CategoryGroupActions'
 
+const handleDeleteVisibleUrls = vi.fn()
+
 describe('CategoryGroupActions', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
   })
 
-  it('検索中のすべて削除は表示中URLだけを group ごとに削除する', async () => {
+  it('検索中のすべて削除は表示中URLだけを1回でまとめて削除する (#1277)', async () => {
     const user = userEvent.setup()
-    const handleDeleteUrls = vi.fn().mockResolvedValue(undefined)
+    const handleDeleteUrls = vi.fn()
     const handleDeleteGroup = vi.fn()
     const handleDeleteGroups = vi.fn()
 
@@ -125,6 +127,7 @@ describe('CategoryGroupActions', () => {
         handleDeleteGroups,
         handleDeleteUrl: vi.fn(),
         handleDeleteUrls,
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -137,15 +140,19 @@ describe('CategoryGroupActions', () => {
 
     await user.click(screen.getByRole('button', { name: 'すべて削除' }))
 
-    await waitFor(() => {
-      expect(handleDeleteUrls).toHaveBeenNthCalledWith(1, 'group-1', [
-        'https://example.com/docs',
-      ])
-      expect(handleDeleteUrls).toHaveBeenNthCalledWith(2, 'group-2', [
-        'https://sample.com/guide',
-      ])
-    })
-
+    expect(handleDeleteVisibleUrls).toHaveBeenCalledExactlyOnceWith([
+      {
+        id: 'group-1',
+        domain: 'example.com',
+        urls: [{ url: 'https://example.com/docs', title: 'Docs' }],
+      },
+      {
+        id: 'group-2',
+        domain: 'sample.com',
+        urls: [{ url: 'https://sample.com/guide', title: 'Guide' }],
+      },
+    ])
+    expect(handleDeleteUrls).not.toHaveBeenCalled()
     expect(handleDeleteGroup).not.toHaveBeenCalled()
     expect(handleDeleteGroups).not.toHaveBeenCalled()
   })
@@ -173,6 +180,7 @@ describe('CategoryGroupActions', () => {
         handleDeleteGroups,
         handleDeleteUrl: vi.fn(),
         handleDeleteUrls,
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -190,6 +198,7 @@ describe('CategoryGroupActions', () => {
     })
 
     expect(handleDeleteUrls).not.toHaveBeenCalled()
+    expect(handleDeleteVisibleUrls).not.toHaveBeenCalled()
   })
 
   it('対象名付きの操作ラベルと確認文言を CardGroupActions に渡す', () => {
@@ -214,6 +223,7 @@ describe('CategoryGroupActions', () => {
         handleDeleteGroups: vi.fn(),
         handleDeleteUrl: vi.fn(),
         handleDeleteUrls: vi.fn(),
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -262,6 +272,7 @@ describe('CategoryGroupActions', () => {
         handleOpenAllTabs,
         handleDeleteGroup: vi.fn(),
         handleDeleteUrl: vi.fn(),
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -300,6 +311,7 @@ describe('CategoryGroupActions', () => {
         handleOpenAllTabs: vi.fn(),
         handleDeleteGroup,
         handleDeleteUrl: vi.fn(),
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -335,6 +347,7 @@ describe('CategoryGroupActions', () => {
         handleDeleteGroup: vi.fn(),
         handleDeleteUrls,
         handleDeleteUrl: vi.fn(),
+        handleDeleteVisibleUrls,
         handleOpenTab: vi.fn(),
         handleUpdateUrls: vi.fn(),
         handleUpdateDomainsOrder: vi.fn(),
@@ -353,5 +366,6 @@ describe('CategoryGroupActions', () => {
     )
     await user.click(screen.getByRole('button', { name: 'すべて削除' }))
     await waitFor(() => expect(handleDeleteUrls).not.toHaveBeenCalled())
+    expect(handleDeleteVisibleUrls).not.toHaveBeenCalled()
   })
 })
