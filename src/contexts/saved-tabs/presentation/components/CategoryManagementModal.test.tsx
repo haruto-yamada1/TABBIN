@@ -684,7 +684,12 @@ describe('CategoryManagementModal', () => {
   it('変換を確定する Enter では名前を変えず、確定後の Enter で変更する', async () => {
     const user = userEvent.setup()
     const renameParentCategory = vi.fn(
-      async () => mockStateRef.current.parentCategories,
+      async (command: { categoryId: string; newName: string }) =>
+        mockStateRef.current.parentCategories.map((category) =>
+          category.id === command.categoryId
+            ? { ...category, name: command.newName }
+            : category,
+        ),
     )
     const { deps, useCases } = setupMocks({
       useCases: {
@@ -717,6 +722,9 @@ describe('CategoryManagementModal', () => {
       expect(renameParentCategory).toHaveBeenCalledWith(
         expect.objectContaining({ newName: '業務' }),
       )
+      expect(
+        screen.queryByPlaceholderText('例: ビジネスツール、技術情報'),
+      ).toBeNull()
     })
   })
 
