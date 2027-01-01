@@ -1,5 +1,6 @@
 import type { UserSettings } from '@/contexts/settings/public-api'
 
+import type { BackupExportOmission } from './backupExportOmission'
 import { ALL_BACKUP_IMPORT_SECTIONS } from './BackupV2ImportDiff'
 import type { BackupImportSelection } from './BackupV2ImportDiff'
 import { countBackupV2Entities } from './BackupV2Inspector'
@@ -70,6 +71,25 @@ const selectSavedTabs = (
         (selection.includeUncollectedUrls && !collectedUrlIds.has(id)),
     ),
   }
+}
+
+/** 選択したデータに属する、除かれた項目だけを返す。 */
+export const selectBackupExportOmissions = (
+  omissions: readonly BackupExportOmission[],
+  selection: BackupExportSelection,
+): readonly BackupExportOmission[] => {
+  const selectedIds = new Set(selection.collectionIds)
+  return omissions.filter(({ collectionIds, section }) => {
+    if (!selection.sections[section]) {
+      return false
+    }
+    if (section === 'aiChat') {
+      return true
+    }
+    return collectionIds.length === 0
+      ? selection.includeUncollectedUrls
+      : collectionIds.some((id) => selectedIds.has(id))
+  })
 }
 
 export const prepareBackupExport = (

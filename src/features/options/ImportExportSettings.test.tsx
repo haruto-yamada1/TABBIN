@@ -244,37 +244,40 @@ describe('ImportExportSettingsコンポーネント', () => {
       MockFileReader as unknown as typeof FileReader
 
     vi.mocked(exportBackupV2).mockResolvedValue({
-      appVersion: '2.0.20',
-      data: {
-        analyticsViews: [],
-        conversations: [],
-        messages: [],
-        savedTabs: {
-          categories: [],
-          collections: [],
-          groups: [],
-          memberships: [],
-          urls: [],
+      envelope: {
+        appVersion: '2.0.20',
+        data: {
+          analyticsViews: [],
+          conversations: [],
+          messages: [],
+          savedTabs: {
+            categories: [],
+            collections: [],
+            groups: [],
+            memberships: [],
+            urls: [],
+          },
+          userSettings: {
+            clickBehavior: 'saveWindowTabs',
+            confirmDeleteAll: false,
+            confirmDeleteEach: false,
+            enableCategories: true,
+            excludePatterns: [],
+            excludePinnedTabs: true,
+            openAllInNewWindow: false,
+            openUrlInBackground: true,
+            removeTabAfterExternalDrop: true,
+            focusExistingOpenTab: false,
+            protectFavoriteFromAutoRemoval: true,
+            removeTabAfterOpen: true,
+            showRelativeSavedTime: false,
+            showSavedTime: false,
+          },
         },
-        userSettings: {
-          clickBehavior: 'saveWindowTabs',
-          confirmDeleteAll: false,
-          confirmDeleteEach: false,
-          enableCategories: true,
-          excludePatterns: [],
-          excludePinnedTabs: true,
-          openAllInNewWindow: false,
-          openUrlInBackground: true,
-          removeTabAfterExternalDrop: true,
-          focusExistingOpenTab: false,
-          protectFavoriteFromAutoRemoval: true,
-          removeTabAfterOpen: true,
-          showRelativeSavedTime: false,
-          showSavedTime: false,
-        },
+        exportedAt: '2026-02-16T00:00:00.000Z',
+        schemaVersion: 2,
       },
-      exportedAt: '2026-02-16T00:00:00.000Z',
-      schemaVersion: 2,
+      omissions: [],
     })
   })
 

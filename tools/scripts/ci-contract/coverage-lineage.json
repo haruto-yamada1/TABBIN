@@ -117,6 +117,7 @@
       "src/contexts/backup/application/BackupV2ResourceUsage.ts",
       "src/contexts/backup/application/BackupV2Schema.ts",
       "src/contexts/backup/application/ExportBackupV2UseCase.ts",
+      "src/contexts/backup/application/backupExportOmission.ts",
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
       "src/contexts/backup/application/BackupImportError.ts",
       "src/contexts/backup/application/backupImportAutoDelete.ts",
@@ -748,7 +749,8 @@
       "src/contexts/backup/application/BackupV2Schema.ts"
     ],
     "src/features/options/lib/import-export/v2/ExportBackupV2UseCase.ts": [
-      "src/contexts/backup/application/ExportBackupV2UseCase.ts"
+      "src/contexts/backup/application/ExportBackupV2UseCase.ts",
+      "src/contexts/backup/application/backupExportOmission.ts"
     ],
     "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",

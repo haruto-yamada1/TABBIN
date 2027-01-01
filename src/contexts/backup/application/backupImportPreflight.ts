@@ -2,6 +2,7 @@ import {
   checkPersistenceIntegrity,
   hasBlockingPersistenceIntegrityIssues,
 } from '@/contexts/saved-tabs/public-api'
+import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
 
 import { BackupV2ImportError } from './BackupImportError'
 import { BackupMapper } from './BackupMapper'
@@ -50,13 +51,23 @@ export const reconstructEnvelope = (
   }
 }
 
-export const assertPreflight = (envelope: BackupEnvelopeV2): BackupSnapshot => {
-  const serialized = JSON.stringify(envelope)
+/**
+ * `merged` は、ファイルの検査後に手元のデータを合わせた envelope。手元の項目は
+ * ファイルの上限を超えることがあるため、合計サイズだけを検査する。
+ */
+export const assertPreflight = (
+  envelope: BackupEnvelopeV2,
+  source: 'file' | 'merged' = 'file',
+): BackupSnapshot => {
+  const serializedBytes = textEncoder.encode(
+    JSON.stringify(envelope),
+  ).byteLength
   try {
-    collectBackupV2ResourceUsage(
-      envelope.data,
-      textEncoder.encode(serialized).byteLength,
-    )
+    if (source === 'file') {
+      collectBackupV2ResourceUsage(envelope.data, serializedBytes)
+    } else {
+      assertBackupSerializedBytes(serializedBytes)
+    }
   } catch {
     throw new BackupV2ImportError('BACKUP_RESOURCE_REJECTED')
   }

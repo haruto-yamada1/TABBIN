@@ -277,6 +277,12 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/backup/application/backupExportOmission.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/backup/application/backupImportAutoDelete.ts': {
           statements: 95,
           branches: 90,

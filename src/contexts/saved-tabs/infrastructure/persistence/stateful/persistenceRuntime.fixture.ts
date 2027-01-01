@@ -164,7 +164,10 @@ export const createPersistenceRuntime = async () => {
       },
     },
   })
-  return Object.assign(real, { exportBackup, importBackup })
+  return Object.assign(real, {
+    exportBackup: async () => (await exportBackup()).envelope,
+    importBackup,
+  })
 }
 export type PersistenceRuntime = Awaited<
   ReturnType<typeof createPersistenceRuntime>

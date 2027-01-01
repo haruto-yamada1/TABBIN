@@ -4,24 +4,31 @@ import type { ChangeEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { BACKUP_IMPORT_SECTIONS } from '@/contexts/backup/public-api'
-import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
+import type {
+  BackupEnvelopeV2,
+  BackupExportOmission,
+} from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { BACKUP_MAX_SERIALIZED_SIZE_LABEL } from '@/lib/persistence/backupResourcePolicy'
 
 import { BackupExportCollections } from './BackupExportCollections'
+import { BackupExportOmissionNotice } from './BackupExportOmissionNotice'
 import {
   createBackupExportSelection,
   prepareBackupExport,
+  selectBackupExportOmissions,
 } from './lib/import-export/v2/BackupV2ExportSelection'
 
 export const BackupExportPreview = ({
   backup,
   disabled,
+  omissions,
   onCancel,
   onConfirm,
 }: {
   readonly backup: BackupEnvelopeV2
   readonly disabled: boolean
+  readonly omissions: readonly BackupExportOmission[]
   readonly onCancel: () => void
   readonly onConfirm: (backup: BackupEnvelopeV2) => void
 }) => {
@@ -32,6 +39,10 @@ export const BackupExportPreview = ({
   const { envelope, counts } = useMemo(
     () => prepareBackupExport(backup, selection),
     [backup, selection],
+  )
+  const selectedOmissions = useMemo(
+    () => selectBackupExportOmissions(omissions, selection),
+    [omissions, selection],
   )
   const handleSectionChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -55,6 +66,9 @@ export const BackupExportPreview = ({
   return (
     <>
       <div className='min-h-0 space-y-4 overflow-y-auto pr-2'>
+        {selectedOmissions.length > 0 && (
+          <BackupExportOmissionNotice omissions={selectedOmissions} />
+        )}
         <fieldset disabled={disabled} className='space-y-2'>
           <legend className='mb-2 font-medium'>
             {t('options.importExport.exportSections')}

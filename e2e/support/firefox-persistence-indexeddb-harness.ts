@@ -133,7 +133,8 @@ const exportBackup = async (
       operationGate,
     ),
   })
-  return BackupEnvelopeV2Schema.parse(await exportBackupV2())
+  const { envelope } = await exportBackupV2()
+  return BackupEnvelopeV2Schema.parse(envelope)
 }
 
 const seedDomain = async (

@@ -32,7 +32,7 @@ describe('exportRenderRecoveryBackup', () => {
     downloadAsJson.mockReset()
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-01T00:00:00.000Z'))
-    exportBackupV2.mockResolvedValue(backup)
+    exportBackupV2.mockResolvedValue({ envelope: backup, omissions: [] })
     downloadAsJson.mockResolvedValue(undefined)
   })
 
@@ -50,12 +50,32 @@ describe('exportRenderRecoveryBackup', () => {
     )
   })
 
+  it('reports how many items over the limit were left out', async () => {
+    const omission = {
+      collectionIds: [],
+      detail: '',
+      id: 'url',
+      label: '',
+      reason: 'url',
+      section: 'savedTabs',
+    }
+    exportBackupV2.mockResolvedValue({
+      envelope: backup,
+      omissions: [omission, omission],
+    })
+
+    await expect(exportRenderRecoveryBackup()).resolves.toEqual({
+      omittedCount: 2,
+    })
+    expect(downloadAsJson).toHaveBeenCalledOnce()
+  })
+
   it('waits for the exporter before starting the download', async () => {
     let resolveExport: (() => void) | undefined
     exportBackupV2.mockImplementationOnce(
       async () =>
         new Promise((resolve) => {
-          resolveExport = () => resolve(backup)
+          resolveExport = () => resolve({ envelope: backup, omissions: [] })
         }),
     )
 

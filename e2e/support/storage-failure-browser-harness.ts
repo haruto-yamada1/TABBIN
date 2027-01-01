@@ -172,7 +172,9 @@ export const initializeStorageFailureHarness = (databaseName: string) => {
         notes: 'Private saved note',
       })
       recoveryId = (await recovery.captureBeforeOverwrite()).id
-      inspection = inspectBackupV2(JSON.stringify(await exportBackup()))
+      inspection = inspectBackupV2(
+        JSON.stringify((await exportBackup()).envelope),
+      )
       await useCases.addUrlToCustomProject({
         projectId,
         url: 'https://private.example.test/later',

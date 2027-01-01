@@ -100,7 +100,7 @@ describe('Child category Backup V2 recovery', () => {
           ),
         },
       })
-      const envelope = await createExportBackupV2UseCase({
+      const { envelope } = await createExportBackupV2UseCase({
         ...settingsDeps,
         getAppVersion: () => '2026.10.3',
         now: () => new Date('2026-10-03T00:00:00.000Z'),

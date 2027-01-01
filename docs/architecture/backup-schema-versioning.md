@@ -92,6 +92,7 @@ Export validation order is:
 one IndexedDB logical snapshot
   -> #712 saved-tabs integrity check
   -> strict public mapping and canonical ordering
+  -> omit items over a per-item or payload-size limit, and report them
   -> logical resource limits
   -> JSON serialization
   -> serialized-byte limit
@@ -101,6 +102,23 @@ The shared resource limits live in
 `src/lib/persistence/backupResourcePolicy.ts`. A healthy backup is not rejected
 by the former fixed 10 MiB file limit; both export and import use the shared
 128 MiB serialized limit plus entity, nested-array, and UTF-8 byte limits.
+
+Local data has no matching limits at save time, so one item can exceed them.
+`backupExportOmission.ts` keeps such an item from blocking the export:
+
+- A tab is left out, with its placements, when its URL or title is too long.
+- Only the value is left out for a site icon or a note.
+- An attachment or AI tool record is left out of its message when it exceeds the
+  per-item or the total limit. Newer chats are kept first under the total limit.
+
+The export use case returns these omissions next to the envelope, and every
+export surface must show them. The file format does not change. Any other
+exceeded limit still rejects the export, and the error names the limit.
+
+Import enforces all limits on the file itself. Data already on the device is
+checked only against the serialized limit, both when it is merged for an
+unselected section and when the recovery snapshot is captured. The snapshot
+therefore keeps oversized items, and restoring it brings them back.
 
 ## Format detection boundary
 

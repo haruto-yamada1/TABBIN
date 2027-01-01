@@ -96,7 +96,7 @@ export const createCorruptPersistenceBrowserHarness = (
     close: () => {
       manager.close()
     },
-    exportBackup,
+    exportBackup: async () => (await exportBackup()).envelope,
     inspectBackup: async (input: unknown) =>
       observe(async () => {
         await Promise.resolve()
