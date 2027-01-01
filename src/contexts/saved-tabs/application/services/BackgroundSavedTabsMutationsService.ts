@@ -7,6 +7,7 @@ import type {
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { PERSISTENCE_V2_ORDERING_POLICY } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { retainDomainCollections } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 import {
   includesKeyword,
   projectMatches,
@@ -30,36 +31,6 @@ const collectionMemberships = (
     (membership) => membership.collectionId === collectionId,
   )
 
-const removeEmptyDomainCollections = (
-  state: SavedTabsMutableState,
-  affectedCollectionIds: ReadonlySet<string>,
-): void => {
-  const referencedCollectionIds = new Set(
-    state.memberships.map(({ collectionId }) => collectionId),
-  )
-  const removedCollectionIds = new Set(
-    state.collections
-      .filter(
-        (collection) =>
-          collection.definition.type === 'domain' &&
-          affectedCollectionIds.has(collection.id) &&
-          !referencedCollectionIds.has(collection.id),
-      )
-      .map(({ id }) => id),
-  )
-  if (removedCollectionIds.size === 0) {
-    return
-  }
-  Object.assign(state, {
-    categories: state.categories.filter(
-      ({ collectionId }) => !removedCollectionIds.has(collectionId),
-    ),
-    collections: state.collections.filter(
-      ({ id }) => !removedCollectionIds.has(id),
-    ),
-  })
-}
-
 export const removeSelectedUrls = (
   state: SavedTabsMutableState,
   selectedIds: ReadonlySet<string>,
@@ -82,7 +53,9 @@ export const removeSelectedUrls = (
     memberships,
     urls: state.urls.filter(({ id }) => !removedIds.has(id)),
   })
-  removeEmptyDomainCollections(state, affectedCollectionIds)
+  Object.assign(state, {
+    collections: retainDomainCollections(state, affectedCollectionIds),
+  })
   return removedIds.size
 }
 

@@ -13,6 +13,7 @@ import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedT
 import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repositories/CustomProjectRepository'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
+import { replaceTabGroupMemberships } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 import { isUrlRecordReferencedElsewhere } from '@/contexts/saved-tabs/domain/services/UrlReferenceService'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
@@ -40,7 +41,8 @@ export type DeleteSavedUrlUseCase = (
  * 2. URL 文字列から `UrlRecord` を逆引きする。見つからなければ
  *    `SavedTabsDomainError` を投げる。
  * 3. 該当 `UrlRecordId` を `TabGroup` の `urlIds` から取り除く。
- *    `urlIds` が空になった場合は `TabGroup` 自体を削除する。
+ *    `urlIds` が空になった場合は、子カテゴリや親カテゴリへの所属などの設定が
+ *    なければ `TabGroup` 自体を削除し、あれば URL 0件のまま残す (#1347)。
  * 4. 同じ `UrlRecordId` を参照している `CustomProject` の `urlIds` からも
  *    取り除き、storage を書き戻す（旧 `removeUrlFromTabGroup` の
  *    `removeUrlFromAllCustomProjects` 相当）。
@@ -106,13 +108,12 @@ export const createDeleteSavedUrlUseCase = (
       ({ urlId }) => urlId !== targetUrlId,
     )
     const isGroupEmpty = remainingMemberships.length === 0
-    const updatedGroups = isGroupEmpty
-      ? allTabGroups.filter((group) => group.id !== targetGroup.id)
-      : allTabGroups.map((group) =>
-          group.id === targetGroup.id
-            ? { ...group, memberships: remainingMemberships }
-            : group,
-        )
+    const updatedGroups = allTabGroups.flatMap((group) =>
+      group.id === targetGroup.id
+        ? replaceTabGroupMemberships(group, remainingMemberships)
+        : [group],
+    )
+    const isGroupRemoved = updatedGroups.length !== allTabGroups.length
 
     // 同じ URL を保持している CustomProject からも取り除く。
     // 旧 `removeUrlFromTabGroup` の `removeUrlFromAllCustomProjects` 相当で、
@@ -130,7 +131,7 @@ export const createDeleteSavedUrlUseCase = (
 
     // UrlRecord が他で参照されていなければ削除する。
     // 参照判定は更新後の TabGroup / CustomProject 全体で行う。
-    // target group が urlIds 空で削除された場合 (`isGroupEmpty = true`) も
+    // target group が urlIds 空で削除された場合 (`isGroupRemoved = true`) も
     // 他 TabGroup からの参照は残るので `updatedGroups` をそのまま渡し、
     // `origin` パラメータで当該 group を除外判定させる。
     const stillReferenced = isUrlRecordReferencedElsewhere({
@@ -141,7 +142,7 @@ export const createDeleteSavedUrlUseCase = (
     })
 
     if (
-      updatedGroups.length !== allTabGroups.length ||
+      isGroupRemoved ||
       updatedGroups.some((group, index) => group !== allTabGroups[index])
     ) {
       await deps.tabGroupRepository.saveAll(updatedGroups)
@@ -186,7 +187,7 @@ export const createDeleteSavedUrlUseCase = (
     }
 
     return {
-      removedTabGroupId: isGroupEmpty ? previousGroup.id : null,
+      removedTabGroupId: isGroupRemoved ? previousGroup.id : null,
       removedUrlRecord: removedUrlRecord
         ? toSavedTabsUrlRecordDto(removedUrlRecord)
         : null,

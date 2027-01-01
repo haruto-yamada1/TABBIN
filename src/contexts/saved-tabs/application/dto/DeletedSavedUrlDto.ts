@@ -10,9 +10,9 @@ import type { SavedTabsUrlRecordDto } from './SavedTabsPresentationDto'
  * 他で参照されているために `UrlRecord` が残った場合は `null` を返す。
  *
  * `removedTabGroupId` は対象 `TabGroup` の ID。`memberships` から
- * 該当 `UrlRecordId` を取り除いた結果 `TabGroup` が空になった場合は
- * その `TabGroup` 自体が削除される。`null` の場合は `TabGroup` が
- * 残ったことを示す。
+ * 該当 `UrlRecordId` を取り除いた結果 `TabGroup` が空になり、子カテゴリ
+ * などの設定もない場合は、その `TabGroup` 自体が削除される。`null` の
+ * 場合は `TabGroup` が残ったことを示す。
  *
  * `snapshot` は Undo 用。`savedTabs` には対象 `TabGroup` の
  * 削除前スナップショットを、`urlRecords` には実際に削除された

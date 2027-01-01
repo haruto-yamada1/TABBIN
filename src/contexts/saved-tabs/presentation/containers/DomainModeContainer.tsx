@@ -188,6 +188,11 @@ type DomainModeContainerProps = {
 const getVisibleGroupUrls = (group: TabGroup): string[] =>
   (group.urls ?? []).map((item) => item.url)
 
+/** 設定だけが残る URL 0件のサイトは、保存タブとして数えない (#1347)。 */
+const countGroupsWithUrls = (groups: readonly TabGroup[]): number =>
+  groups.filter((group) => (group.urls ?? group.memberships ?? []).length > 0)
+    .length
+
 type SearchNoResults = {
   query: string
   handleClearSearch: () => void
@@ -618,12 +623,13 @@ export const DomainModeContainer = ({
     [handleMoveDomainToCategory, tabGroups],
   )
   const displayedUncategorizedDomainCount = uncategorizedForDisplay.length
+  const savedTabGroupsCount = countGroupsWithUrls(tabGroups)
   const searchNoResults = resolveSearchNoResults({
     hasContentTabGroupsCount,
     onClearSearch,
     openTabsRows,
     searchQuery,
-    tabGroupsCount: tabGroups.length,
+    tabGroupsCount: savedTabGroupsCount,
   })
 
   const uncategorizedTargetName = t('savedTabs.uncategorizedDomainsTitle')
@@ -792,7 +798,7 @@ export const DomainModeContainer = ({
         handleDeleteCategory={handleDeleteCategory}
         searchQuery={searchQuery}
         hasContentCount={hasContentTabGroupsCount}
-        savedTabGroupsCount={tabGroups.length}
+        savedTabGroupsCount={savedTabGroupsCount}
         searchNoResults={searchNoResults}
         reorderTabGroupUrlsUseCase={reorderTabGroupUrlsUseCase}
         onSaveAllOpenTabs={onSaveAllOpenTabs}

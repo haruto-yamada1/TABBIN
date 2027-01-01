@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { getDisplayUrlCount } from '@/contexts/saved-tabs/presentation/lib/display-tab-group'
 import type { ViewMode } from '@/contexts/saved-tabs/presentation/types/mode'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
@@ -51,6 +52,10 @@ export const HeaderCounts = ({
   // 結果件数に使い、全体件数も memberships 基準で揃えて比較できるようにする。
   const tabCount = countTabs(groups, isCustom && searchQuery.trim() === '')
   const totalTabCount = countTabs(allGroups, isCustom)
+  // 設定だけが残る URL 0件のサイトは一覧に出ないため、総数に含めない (#1347)。
+  const totalGroupCount = isCustom
+    ? customProjects.length
+    : tabGroups.filter((group) => getDisplayUrlCount(group) > 0).length
   const groupCountKey = isCustom
     ? 'savedTabs.projectsCount'
     : 'savedTabs.domainsCount'
@@ -67,7 +72,7 @@ export const HeaderCounts = ({
   const groupText = isFiltering
     ? t(groupCountFilteredKey, undefined, {
         count: String(groups.length),
-        total: String(allGroups.length),
+        total: String(totalGroupCount),
       })
     : t(groupCountKey, undefined, { count: String(groups.length) })
 

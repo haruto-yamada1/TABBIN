@@ -333,6 +333,42 @@ describe('DomainModeContainer', () => {
     expect(onSaveAllOpenTabs).toHaveBeenCalledTimes(1)
   })
 
+  // 設定だけが残るサイトは保存タブではないため、空状態として扱う (#1347)。
+  it.each([
+    { searchQuery: '', state: '検索していない' },
+    { searchQuery: 'nomatch', state: '検索中' },
+  ])(
+    '$state: URL 0件のサイトしかなければ保存タブなしとして CTA を表示する',
+    ({ searchQuery }) => {
+      render(
+        <DomainModeContainer
+          {...createProps()}
+          tabGroups={[
+            {
+              domain: 'emptied.example',
+              id: 'emptied',
+              memberships: [],
+              parentCategoryId: 'category-1',
+              subCategories: ['Docs'],
+            },
+          ]}
+          searchQuery={searchQuery}
+          onClearSearch={vi.fn()}
+          onSaveAllOpenTabs={vi.fn(async () => {})}
+        />,
+      )
+
+      expect(screen.queryByText('emptied.example')).toBeNull()
+      expect(screen.queryByTestId('search-no-results')).toBeNull()
+      expect(screen.getByTestId('saved-tabs-empty-state')).toBeTruthy()
+      expect(
+        screen.getByRole('button', {
+          name: /このウィンドウのタブをすべて保存/,
+        }),
+      ).toBeTruthy()
+    },
+  )
+
   it('空状態ではセクションは広がらず、空表示が画面全体の中央配置になる', () => {
     const { unmount } = render(<DomainModeContainer {...createProps()} />)
 
