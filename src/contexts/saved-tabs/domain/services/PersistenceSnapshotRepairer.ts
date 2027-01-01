@@ -7,6 +7,7 @@ import type {
 
 import {
   checkPersistenceIntegrity,
+  groupBy,
   hasBlockingPersistenceIntegrityIssues,
 } from './PersistenceIntegrityChecker'
 import type { StorageIntegrityReport } from './PersistenceIntegrityChecker'
@@ -22,24 +23,47 @@ const compareIds = (
 }
 
 /**
+ * 更新の古い順に重ね、項目ごとに最も新しい値を残す。
+ *
+ * 2件ずつまとめると、途中の結果の `updatedAt` と各項目の由来がずれ、3件以上で
+ * 古い値が残る。必ずまとめる前の記録を一度に渡すこと。
+ */
+const overlayByUpdatedAt = <
+  Record extends PersistenceV2Url | PersistenceV2CollectionMembership,
+>(
+  first: Record,
+  rest: readonly Record[],
+) => {
+  const byUpdatedAt = [first, ...rest].toSorted(
+    (left, right) => left.updatedAt - right.updatedAt,
+  )
+  return {
+    byUpdatedAt,
+    newest: byUpdatedAt.reduce(
+      (merged, record) => Object.assign(merged, record),
+      { ...first },
+    ),
+  }
+}
+
+/**
  * 同じ URL の記録を1件にまとめる。日時は両端を、お気に入りは有効な方を残す。
- * `first` は先に保存された記録で、その ID と最初の保存日時を引き継ぐ。
+ * `first` は最初に保存された記録で、その ID と最初の保存日時を引き継ぐ。
  */
 const mergeUrls = (
   first: PersistenceV2Url,
-  second: PersistenceV2Url,
+  rest: readonly PersistenceV2Url[],
 ): PersistenceV2Url => {
-  const [older, newer] =
-    first.updatedAt <= second.updatedAt ? [first, second] : [second, first]
-  const latest = first.lastSavedAt >= second.lastSavedAt ? first : second
-  const { firstSavedAtProvenance: _first, ...withoutFirst } = {
-    ...older,
-    ...newer,
-  }
+  const { byUpdatedAt, newest } = overlayByUpdatedAt(first, rest)
+  const latest = rest.reduce(
+    (current, url) => (url.lastSavedAt > current.lastSavedAt ? url : current),
+    first,
+  )
+  const { firstSavedAtProvenance: _first, ...withoutFirst } = newest
   const { lastSavedAtProvenance: _last, ...merged } = withoutFirst
   return {
     ...merged,
-    ...(first.isFavorite === true || second.isFavorite === true
+    ...(byUpdatedAt.some(({ isFavorite }) => isFavorite === true)
       ? { isFavorite: true }
       : {}),
     firstSavedAt: first.firstSavedAt,
@@ -51,66 +75,71 @@ const mergeUrls = (
     ...(latest.lastSavedAtProvenance
       ? { lastSavedAtProvenance: latest.lastSavedAtProvenance }
       : {}),
-    title: newer.title || older.title,
+    title: byUpdatedAt.findLast(({ title }) => title !== '')?.title ?? '',
   }
 }
 
-/** 同じコレクションへの所属をまとめる。メモは内容が違えば両方残す。 */
+/** 同じコレクションへの所属をまとめる。メモは内容が違えばすべて残す。 */
 const mergeMemberships = (
   first: PersistenceV2CollectionMembership,
-  second: PersistenceV2CollectionMembership,
+  rest: readonly PersistenceV2CollectionMembership[],
 ): PersistenceV2CollectionMembership => {
-  const [older, newer] =
-    first.updatedAt <= second.updatedAt ? [first, second] : [second, first]
-  const earliest = first.addedAt <= second.addedAt ? first : second
-  const { addedAtProvenance: _provenance, ...merged } = { ...older, ...newer }
-  const notes = [...new Set([older.notes ?? '', newer.notes ?? ''])]
+  const { byUpdatedAt, newest } = overlayByUpdatedAt(first, rest)
+  const earliest = rest.reduce(
+    (current, membership) =>
+      membership.addedAt < current.addedAt ? membership : current,
+    first,
+  )
+  const { addedAtProvenance: _provenance, ...merged } = newest
+  const notes = [...new Set(byUpdatedAt.map((membership) => membership.notes))]
     .filter(Boolean)
     .join('\n\n')
-  const categoryId = [newer.categoryId, older.categoryId].find(Boolean)
   return {
     ...merged,
     addedAt: earliest.addedAt,
     ...(earliest.addedAtProvenance
       ? { addedAtProvenance: earliest.addedAtProvenance }
       : {}),
-    ...(categoryId === undefined ? {} : { categoryId }),
     ...(notes === '' ? {} : { notes }),
   }
 }
 
+/** 重複していない記録は、そのまま残す。 */
+const mergeGroups = <Record>(
+  groups: ReadonlyMap<string, readonly [Record, ...Record[]]>,
+  merge: (first: Record, rest: readonly Record[]) => Record,
+): Record[] =>
+  [...groups.values()].map(([first, ...rest]) =>
+    rest.length > 0 ? merge(first, rest) : first,
+  )
+
 const mergeDuplicateUrls = (
   snapshot: PersistenceV2Snapshot,
 ): PersistenceV2Snapshot => {
-  const survivorByIdentity = new Map<string, PersistenceV2Url>()
-  const survivorIdById = new Map<string, string>()
   // 残す ID が読み出し順に左右されないよう、最初に保存した記録、ID の順で選ぶ。
-  for (const url of snapshot.urls.toSorted(
-    (left, right) =>
-      left.firstSavedAt - right.firstSavedAt || compareIds(left, right),
-  )) {
-    const survivor = survivorByIdentity.get(url.normalizedUrl)
-    survivorByIdentity.set(
-      url.normalizedUrl,
-      survivor ? mergeUrls(survivor, url) : url,
-    )
-    survivorIdById.set(url.id, survivor?.id ?? url.id)
-  }
-  const membershipByKey = new Map<string, PersistenceV2CollectionMembership>()
-  for (const membership of snapshot.memberships) {
-    const urlId = survivorIdById.get(membership.urlId) ?? membership.urlId
-    const key = JSON.stringify([membership.collectionId, urlId])
-    const remapped = { ...membership, urlId }
-    const existing = membershipByKey.get(key)
-    membershipByKey.set(
-      key,
-      existing ? mergeMemberships(existing, remapped) : remapped,
-    )
-  }
+  const urlsByIdentity = groupBy(
+    snapshot.urls.toSorted(
+      (left, right) =>
+        left.firstSavedAt - right.firstSavedAt || compareIds(left, right),
+    ),
+    ({ normalizedUrl }) => normalizedUrl,
+  )
+  const survivorIdById = new Map(
+    [...urlsByIdentity.values()].flatMap((urls) =>
+      urls.map(({ id }) => [id, urls[0].id] as const),
+    ),
+  )
+  const membershipsByKey = groupBy(
+    snapshot.memberships.map((membership) => ({
+      ...membership,
+      urlId: survivorIdById.get(membership.urlId) ?? membership.urlId,
+    })),
+    ({ collectionId, urlId }) => JSON.stringify([collectionId, urlId]),
+  )
   return {
     ...snapshot,
-    memberships: [...membershipByKey.values()],
-    urls: [...survivorByIdentity.values()],
+    memberships: mergeGroups(membershipsByKey, mergeMemberships),
+    urls: mergeGroups(urlsByIdentity, mergeUrls),
   }
 }
 

@@ -217,6 +217,70 @@ describe('repairPersistenceSnapshot', () => {
     ])
   })
 
+  it('最後に更新された記録の項目が空なら、残りのうち新しく更新された値を残す', () => {
+    const category = (id: string, sortOrder: number) => ({
+      collectionId: 'first',
+      createdAt: 1,
+      id,
+      keywords: [],
+      name: id,
+      sortOrder,
+      updatedAt: 1,
+    })
+    const broken = snapshot({
+      categories: [category('old', 0), category('new', 1)],
+      memberships: [
+        {
+          ...membership('first', 'a'),
+          categoryId: 'old',
+          notes: 'note 10',
+          updatedAt: 10,
+        },
+        { ...membership('first', 'b'), notes: 'note 100', updatedAt: 100 },
+        {
+          ...membership('first', 'c'),
+          categoryId: 'new',
+          notes: 'note 50',
+          updatedAt: 50,
+        },
+      ],
+      urls: [
+        url('a', {
+          favIconUrl: 'https://example.com/old.png',
+          firstSavedAt: 1,
+          title: 'Old',
+          updatedAt: 10,
+        }),
+        url('b', { firstSavedAt: 2, title: '', updatedAt: 100 }),
+        url('c', {
+          favIconUrl: 'https://example.com/new.png',
+          firstSavedAt: 3,
+          title: 'New',
+          updatedAt: 50,
+        }),
+      ],
+    })
+
+    const repaired = repairPersistenceSnapshot(broken)
+
+    expect(repaired?.urls).toEqual([
+      url('a', {
+        favIconUrl: 'https://example.com/new.png',
+        firstSavedAt: 1,
+        title: 'New',
+        updatedAt: 100,
+      }),
+    ])
+    expect(repaired?.memberships).toEqual([
+      {
+        ...membership('first', 'a'),
+        categoryId: 'new',
+        notes: 'note 10\n\nnote 50\n\nnote 100',
+        updatedAt: 100,
+      },
+    ])
+  })
+
   it('同時刻に保存された重複は、ID の順で残す記録を決める', () => {
     const urls = [url('b'), url('a')]
 
