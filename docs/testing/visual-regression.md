@@ -43,7 +43,7 @@ OS やフォント描画が異なる macOS の画像を Linux 基準として co
 docker run --rm --platform linux/amd64 --ipc=host \
   -v "$PWD:/work" -v /work/node_modules -w /work \
   mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199 \
-  bash -lc 'npm install --global bun@1.3.14 && bun install --frozen-lockfile && bun run test:visual:update && bun run test:visual --repeat-each=3'
+  bash -lc 'npm install --global "bun@$(cat .bun-version)" && bun install --frozen-lockfile && bun run test:visual:update && bun run test:visual --repeat-each=3'
 ```
 
 更新対象が Options の通常幅だけなら、`bun run test:visual:update --grep 'options / (light-en|dark-en|light-ja)'` のようにケースを絞ります。

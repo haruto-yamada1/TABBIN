@@ -168,6 +168,27 @@ describe('Renovate dependency update policy', () => {
     })
   })
 
+  it('relaxes the wait only for security updates, without a persistent exception', () => {
+    const config = JSON.parse(
+      readRepositoryFile('.github/renovate.json'),
+    ) as RenovateConfig
+    const packageJson = JSON.parse(readRepositoryFile('package.json')) as {
+      scripts: Record<string, string>
+    }
+    const bunConfig = readRepositoryFile('bunfig.toml')
+
+    // Renovate proposes security updates at once unless this key is set.
+    expect(config.vulnerabilityAlerts).not.toHaveProperty('minimumReleaseAge')
+    expect(bunConfig).toMatch(/^minimumReleaseAge = 604800$/m)
+    expect(bunConfig).toMatch(/^minimumReleaseAgeExcludes = \[\]$/m)
+    expect(packageJson.scripts['deps:security-lock']).toBe(
+      'bun tools/scripts/security-lock-update.ts',
+    )
+    expect(
+      readRepositoryFile('docs/maintenance/dependency-updates.md'),
+    ).toContain('bun run deps:security-lock -- --advisory')
+  })
+
   it('runs a blocking high-severity Bun audit in CI', () => {
     const packageJson = JSON.parse(readRepositoryFile('package.json')) as {
       scripts: Record<string, string>

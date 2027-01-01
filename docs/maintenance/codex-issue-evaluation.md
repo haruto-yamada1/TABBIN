@@ -47,7 +47,7 @@ baseline では修正前 hidden tests の実 assertion failure と、正解差�
 
 ## 実行
 
-Node 24.x、Bun 1.3.14 を使う。`check`・`mock`・`real` の skip は shallow clone
+Node 24.x と `.bun-version` の Bun を使う。`check`・`mock`・`real` の skip は shallow clone
 でも実行できる。baseline と実評価には全開始 commit が必要なため、shallow clone
 では履歴を取得してから実行する。実評価と baseline の OS sandbox は macOS の
 Codex CLI 0.160 以降を使用し、利用できない環境では失敗として記録する。

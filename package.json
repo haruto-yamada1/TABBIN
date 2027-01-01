@@ -44,6 +44,7 @@
     "deps:update": "bun tools/scripts/local-dependency-update.ts update",
     "deps:verify": "bun tools/scripts/local-dependency-update.ts verify",
     "deps:install": "bun tools/scripts/local-dependency-update.ts install",
+    "deps:security-lock": "bun tools/scripts/security-lock-update.ts",
     "postinstall": "wxt prepare",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

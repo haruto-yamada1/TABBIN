@@ -63,7 +63,8 @@ ncu は `.ncurc.json` の cooldown で候補を絞る。Bun は `bunfig.toml` �
 Bun が公開直後の版を解決できない場合は、該当版の npm 公開日時から7日が過ぎるまで作業を止める。
 例えば node-forge 1.6.0 の公開は 2026-12-29 00:21:49.292 UTC で、再開できるのは
 2027-01-05 00:21:49.292 UTC 以降。待機が明けるまで再実行せず、cooldown、Bun の設定、
-除外リストを変更しない。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
+除外リストを変更しない。セキュリティ更新だけは
+[待機の例外手順](#セキュリティ更新の待機の例外手順) を使える。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
 
 install が失敗すると、対象 manifest と lockfile を更新開始前の状態へ復元する。
 実行中に HEAD、対象ファイルの index、manifest のいずれかが変わった場合は、差分を残して停止する。
@@ -92,6 +93,46 @@ Dashboard 承認は [Renovate の責務](#renovate-の責務) に従う。
 
 参照 [Bun minimum release age](https://bun.com/docs/pm/cli/install#minimum-release-age)、
 [npm-check-updates cooldown](https://github.com/raineorshine/npm-check-updates/blob/v23.1.1/README.md#cooldown)。
+
+### セキュリティ更新の待機の例外手順
+
+通常更新の7日待機は変えず、公開済みの勧告を直す更新だけ待機を緩める（2027-01-01 決定、Issue #1290）。
+
+Renovate はセキュリティ更新を待機なしで提案する（`vulnerabilityAlerts` に
+`minimumReleaseAge` を設定しない）。一方、lockfile は Bun が `bunfig.toml` の7日待機で解決する。
+このため、次のどちらかに当たると Renovate は `bun.lock` を更新できず、
+PR に `Artifact update problem` を表示し、CI は `bun install --frozen-lockfile` で失敗する。
+
+- 修正版の公開から7日たっていない。
+- lockfile にある採用済みの別の依存が、まだ公開から7日以内にある。Bun 1.3.14 は
+  `overrides` が変わると、採用済みの版にも待機を適用する（#1254、#1255 の原因）。
+
+Renovate には Bun の待機をセキュリティ更新だけ外す設定がないため、lockfile は次の手順で更新する。
+
+1. 専用 worktree で、manifest に修正版が入ったブランチを用意する。`bun.lock` は更新前のままにする。
+2. `.bun-version` の Bun で、対象を1件だけ指定して実行する。
+
+   ```sh
+   bun run deps:security-lock -- --advisory GHSA-xxxx-xxxx-xxxx --package <name> --version <version>
+   ```
+
+3. `git diff -- bun.lock` を確認し、通常設定のまま `bun install --frozen-lockfile`、
+   `bun run verify:dependency-licenses`、`bun run security:audit`、品質ゲートを実行する。
+4. コマンドが出力した JSON を PR 本文に載せる。例外にした版、公開日時、待機が明ける日時が残る。
+
+例外の範囲と期限はコマンドが強制する。
+
+| 項目 | 内容                                                                                                                                                 |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 対象 | GitHub の審査済みで取り下げられていない勧告が、lockfile の版に該当し、指定した版で直る場合だけ。                                                     |
+| 範囲 | 待機で実際に止まった依存のうち、指定した版と、lockfile にある採用済みの版だけ。待機中の新しい依存や別の版が必要なら、`bun.lock` を変えずに失敗する。 |
+| 期限 | その1回の解決だけ。除外は一時ディレクトリの設定に書いて破棄し、`bunfig.toml` と除外リストは変えない。後の版や次の更新には引き継がない。              |
+
+失敗した場合は待機設定を手で緩めず、原因と必要な判断を本人に報告する。
+Bun 本体の更新は `bun.lock` の解決を伴わないため、この手順を使わない。
+[Runtime toolchain updates](#runtime-toolchain-updates) に従い、独立した PR で判断する。
+
+参照 [Renovate のセキュリティ更新と待機](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)。
 
 ### 緊急セキュリティ更新（2026-12-01、PR #1216）
 
@@ -439,6 +480,7 @@ Node / Bun runtime version は `.node-version` / `.bun-version` を canonical so
 - CI の各 job では `bun install --frozen-lockfile` の前に `bun run verify:toolchain-versions` を実行する
 - `sync:toolchain-versions` は Renovate runtime PR automation の primary path ではなく、
   ローカルでの診断 / 手動補助ツールとして残している
+- Bun の版を検査するツールとテストは `.bun-version` を読み、版を直接書かない
 - Bun update 後は `bun install --frozen-lockfile`、`bun run security:audit`、
   `bun run quality:check`、`bun run build`、`bun run build:firefox` を review 時に確認する
 - runtime update は human manual merge とする

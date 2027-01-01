@@ -39,7 +39,7 @@ remain intact. The independent hidden tests verify the changed contract, and the
 curated existing tests, TypeScript compilation, and architecture checks guard
 the preserved contracts.
 
-All cases require Node 24.x and Bun 1.3.14 and install their historical lockfile
+All cases require Node 24.x and the Bun in `.bun-version` and install their historical lockfile
 with `bun install --frozen-lockfile`. The first two snapshots use Vitest 5.0.3 /
 TypeScript 7.0.2; the render-recovery snapshot uses Vitest 4.1.11 / TypeScript
 6.0.3. The runner must use each snapshot's installed toolchain rather than the
