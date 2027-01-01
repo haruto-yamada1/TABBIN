@@ -44,10 +44,26 @@ export type BackgroundSavedTabsRemoveUrlOptions = {
   readonly protectFavorite?: boolean
 }
 
+/** 保存されているのに、どの一覧にも表示されない URL (#1361)。 */
+export type HiddenSavedUrl = {
+  readonly id: string
+  readonly title: string
+  readonly url: string
+}
+
 export type BackgroundSavedTabsDataPlane = {
   readonly discardExpiredUrls: (ids: readonly string[]) => Promise<number>
   readonly listExpiredUrls: () => Promise<readonly ExpiredUrlRecoveryDto[]>
+  /**
+   * `waitForPageRead` を指定すると、新しく読み取らずに、画面が保存一覧を
+   * 読んだときの検査結果を使う。保存一覧を必ず読む画面だけで指定する。
+   */
+  readonly listHiddenUrls: (options?: {
+    readonly waitForPageRead: boolean
+  }) => Promise<readonly HiddenSavedUrl[]>
   readonly purgeExpiredUrls: () => Promise<void>
+  /** 隠れた URL を一覧へ戻す。利用者が明示的に選んだときだけ呼ぶ。 */
+  readonly relistHiddenUrls: (ids: readonly string[]) => Promise<number>
   readonly restoreExpiredUrls: (ids: readonly string[]) => Promise<number>
   readonly restoreExpiredUrlsWithUndo: (ids: readonly string[]) => Promise<{
     readonly result: number

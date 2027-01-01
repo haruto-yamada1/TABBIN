@@ -787,6 +787,16 @@ then starts the repair as a separate action. `repairSavedTabs` commits the diffe
 without the user's action, and a snapshot that would still be blocked is left
 unchanged.
 
+`ORPHAN_URL` is a warning, so the saved data stays readable and this blocking
+notice does not apply. `HiddenUrlNotice` reports those URLs instead (Issue
+#1361). The saved-tabs page always reads and checks the full snapshot, so the
+notice waits for that result and adds no read of its own. Other app pages compare
+only the URL and membership keys, and read the full snapshot only when an orphan
+exists. The user reviews the
+listed URLs and chooses to put them back, and `relistHiddenUrls` adds
+memberships under the normal save rules for the reviewed IDs only. No record is
+removed or merged, so no recovery export is required first.
+
 ## Query and projection boundary
 
 Normalized stores are write models. UI, analytics, and AI features do not join

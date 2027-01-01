@@ -198,3 +198,54 @@ test('a list that already contains a duplicated URL can be repaired from the rec
     new Set([deletedUrl, keptUrl]),
   )
 })
+
+test('a saved URL that an earlier undo removed from every list can be put back from the notice', async ({
+  extensionContext,
+  extensionId,
+  serviceWorker,
+}) => {
+  const hiddenUrl = `https://${domain}/hidden`
+  const persistence = createPersistence()
+  await seedSavedTabsFixture(serviceWorker, {
+    persistence: {
+      ...persistence,
+      // 修正前の「元に戻す」は、所属をすべて外して URL の記録だけを残した (#1273)。
+      urls: [
+        ...persistence.urls,
+        createUrlFixture('hidden', hiddenUrl, 'Hidden page', savedAt),
+      ],
+    },
+    storage: createStorage(),
+  })
+  const saved = await extensionContext.newPage()
+  await saved.goto(
+    getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=domain'),
+  )
+  const items = saved.getByTestId('sortable-url-item')
+  const notice = saved.getByRole('region', {
+    name: 'Saved URLs missing from the lists',
+  })
+  await expect(notice).toContainText('Saved URLs missing from the lists: 1')
+  await expect(items).toHaveCount(2)
+  await notice.getByText('Show URLs').click()
+  await expect(notice.getByText(hiddenUrl)).toBeVisible()
+
+  // 「あとで」では何も書き換えず、次に開いたときにもう一度知らせる。
+  await notice.getByRole('button', { name: 'Later' }).click()
+  await expect(notice).toHaveCount(0)
+  expect(
+    (await readPersistenceV2SavedTabsSnapshot(serviceWorker)).memberships,
+  ).toHaveLength(2)
+  await saved.reload()
+  await notice.getByRole('button', { name: 'Put back in the lists' }).click()
+
+  await expect(notice).toContainText('URLs put back in the lists: 1')
+  await expect(items).toHaveText([/Deleted page/, /Kept page/, /Hidden page/])
+  await saved.reload()
+  await expect(items).toHaveCount(3)
+  await expect(notice).toHaveCount(0)
+  await saved.goto(
+    getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=custom'),
+  )
+  await expect(saved.getByText('Hidden page')).toBeVisible()
+})
