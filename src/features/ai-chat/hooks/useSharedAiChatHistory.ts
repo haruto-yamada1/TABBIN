@@ -247,8 +247,9 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
         local: current.conversations,
         stored,
       })
+      const storedConversations = new Set(stored)
       for (const conversation of reconciled) {
-        if (stored.includes(conversation)) {
+        if (storedConversations.has(conversation)) {
           lastKnown.set(conversation.id, conversation)
         }
       }
@@ -354,12 +355,13 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
             }
           : {}),
       })
+      const deletedElsewhere = new Set(deletedElsewhereIds)
       for (const conversation of unsaved) {
-        if (!deletedElsewhereIds.includes(conversation.id)) {
+        if (!deletedElsewhere.has(conversation.id)) {
           lastKnown.set(conversation.id, conversation)
         }
       }
-      if (deletedElsewhereIds.length > 0) {
+      if (deletedElsewhere.size > 0) {
         enqueueSync()
         throw new Error('The conversation was deleted on another screen.')
       }
