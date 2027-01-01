@@ -119,6 +119,7 @@
       "src/contexts/backup/application/ExportBackupV2UseCase.ts",
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
       "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportAutoDelete.ts",
       "src/contexts/backup/application/backupImportPreflight.ts",
       "src/contexts/backup/application/PreImportRecoverySnapshotService.ts",
       "src/contexts/backup/application/RecoverySnapshotContracts.ts",
@@ -752,6 +753,7 @@
     "src/features/options/lib/import-export/v2/ImportBackupV2UseCase.ts": [
       "src/contexts/backup/application/ImportBackupV2UseCase.ts",
       "src/contexts/backup/application/BackupImportError.ts",
+      "src/contexts/backup/application/backupImportAutoDelete.ts",
       "src/contexts/backup/application/backupImportPreflight.ts"
     ],
     "src/features/options/lib/import-export/v2/PreImportRecoverySnapshotService.ts": [

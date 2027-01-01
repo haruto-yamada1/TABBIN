@@ -130,7 +130,10 @@ describe('expired-tabs route-aware background bridge', () => {
     expect(mocked.removeExpiredUrls).toHaveBeenCalledWith(
       Date.now() - 86_400_000,
       Date.now(),
-      { protectFavoriteFromAutoRemoval: true },
+      {
+        isPolicyCurrent: expect.any(Function),
+        protectFavoriteFromAutoRemoval: true,
+      },
     )
     expect(mocked.logger.info).toHaveBeenCalledWith(
       'background_expired_tabs_removed',
@@ -149,7 +152,10 @@ describe('expired-tabs route-aware background bridge', () => {
     expect(mocked.removeExpiredUrls).toHaveBeenCalledWith(
       expect.any(Number),
       expect.any(Number),
-      { protectFavoriteFromAutoRemoval: false },
+      {
+        isPolicyCurrent: expect.any(Function),
+        protectFavoriteFromAutoRemoval: false,
+      },
     )
   })
 

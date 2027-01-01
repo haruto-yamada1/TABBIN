@@ -11,6 +11,7 @@
  * 公開 port 経由でのみ行う。
  */
 
+export { countImmediatelyExpiringUrls } from './application/backupImportAutoDelete'
 export * from './application/BackupMapper'
 export * from './application/BackupV2ExportSelection'
 export * from './application/BackupV2ImportDiff'

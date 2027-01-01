@@ -124,7 +124,10 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
     currentTime,
     options = { protectFavoriteFromAutoRemoval: true },
   ) =>
-    session.runWithExpiredUrls((state) => {
+    session.runWithExpiredUrls(async (state) => {
+      if (options.isPolicyCurrent && !(await options.isPolicyCurrent())) {
+        return { removedCount: 0, sourceCount: 0 }
+      }
       const outcome = expireSavedUrls(state, {
         cutoff: cutoffTime,
         generateId: idGenerator,

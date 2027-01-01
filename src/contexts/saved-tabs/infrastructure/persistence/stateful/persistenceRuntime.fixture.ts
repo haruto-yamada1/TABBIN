@@ -138,6 +138,7 @@ export const createPersistenceRuntime = async () => {
       },
       subscribe: () => () => {},
     },
+    clock: { now: () => clock.time },
     idGenerator: { generate: () => 'import-change' },
     normalizeUserSettings: (value) => value,
     readUserSettings,

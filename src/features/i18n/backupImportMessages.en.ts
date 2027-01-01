@@ -28,6 +28,15 @@ const backupImportMessagesEn = {
   'options.importExport.entity.messages': 'Message',
   'options.importExport.entity.userSettings': 'Setting',
   'options.importExport.entity.analyticsViews': 'Analytics view',
+  'options.importExport.autoDeleteNoticeTitle':
+    'URLs that will be due for auto delete right after import: {{count}}',
+  'options.importExport.pauseAutoDelete': 'Turn off auto delete and import',
+  'options.importExport.pauseAutoDeleteDescription':
+    'Changes the auto delete period to "Do not auto delete". The URLs stay in your list and keep their original saved dates. If you turn auto delete back on in Scheduled tasks, URLs past the period will be due for deletion.',
+  'options.importExport.keepAutoDeleteDescription':
+    'Auto delete stays on, so these URLs leave your list right after import and move to the recovery list. You can restore up to {{max}} URLs for {{days}} days.',
+  'options.importExport.autoDeletePaused':
+    'Auto delete was turned off so the imported URLs stay in your list. You can turn it back on in Scheduled tasks.',
   'options.importExport.previewStale':
     'Data changed after the preview. Go back and select the file again to review the latest changes.',
 } as const

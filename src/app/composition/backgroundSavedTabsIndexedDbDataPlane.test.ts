@@ -102,7 +102,7 @@ const createDataPlane = (initialState = createState(), now = () => 10) => {
   const session = {
     runUndoableWithExpiredUrls: vi.fn(),
     runWithExpiredUrls: async <Result>(
-      operation: (value: ExpiredUrlRecoveryState) => Result,
+      operation: (value: ExpiredUrlRecoveryState) => Promise<Result> | Result,
     ): Promise<Result> => operation(state),
     run: async <Result>(
       operation: (

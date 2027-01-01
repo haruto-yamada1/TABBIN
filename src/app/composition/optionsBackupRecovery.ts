@@ -190,6 +190,7 @@ const createRuntime = (
   })
   const importBackupV2 = deps.createImportUseCase({
     changePort: deps.changePort,
+    clock: deps.clock,
     idGenerator: deps.idGenerator,
     normalizeUserSettings: deps.normalizeUserSettings,
     readUserSettings: deps.readUserSettings,

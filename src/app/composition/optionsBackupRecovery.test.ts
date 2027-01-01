@@ -198,6 +198,7 @@ describe('optionsBackupRecovery composition', () => {
     })
     expect(createImportUseCase).toHaveBeenCalledWith({
       changePort: deps.changePort,
+      clock: deps.clock,
       idGenerator: deps.idGenerator,
       normalizeUserSettings: deps.normalizeUserSettings,
       readUserSettings: deps.readUserSettings,

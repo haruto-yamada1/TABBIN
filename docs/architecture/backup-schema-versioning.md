@@ -227,6 +227,16 @@ data is local-only, is strictly parsed before restore, and is never included in
 the public backup, diagnostics, logs, or change-event payload. Legacy, future,
 and invalid inputs are classified before mutation.
 
+Imported URLs keep their original saved dates, so the resulting settings may
+expire them at the next background check. The preview counts those URLs with the
+same rule as the background check. Unless the user explicitly keeps automatic
+deletion, the import stores `autoDeletePeriod: 'never'` and reports the change.
+If the current policy would expire the imported URLs, deletion is stopped before
+the replacement transaction, because the settings write is separate. A failed
+import restores the previous period; an interrupted one leaves deletion off. The
+background check re-reads the policy after reading the saved list, so a check
+that started with older settings cannot remove newly imported URLs.
+
 `PreImportRecoverySnapshotService` holds the pre-restore logical state and
 settings in memory before replacement. A settings-write or target-readback
 failure after commit runs a second strict replacement to re-establish that

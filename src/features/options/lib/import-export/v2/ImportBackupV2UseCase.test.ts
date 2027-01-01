@@ -218,6 +218,7 @@ const createDeps = (
       publish: vi.fn(async () => undefined),
       subscribe: () => () => {},
     },
+    clock: { now: () => 1_000 },
     idGenerator: { generate: () => 'import-change' },
     normalizeUserSettings: (settings) => settings,
     readUserSettings: vi.fn(async () => {
@@ -322,6 +323,7 @@ describe('createImportBackupV2UseCase', () => {
     const result = await createImportBackupV2UseCase(deps)(createInspection())
     expect(eventsAtPublication).toEqual([
       'capture',
+      'read-settings',
       'replace',
       'write-settings',
       'read-snapshot',
@@ -381,6 +383,7 @@ describe('createImportBackupV2UseCase', () => {
     })
     expect(events).toEqual([
       'capture',
+      'read-settings',
       'replace',
       'write-settings',
       'read-snapshot',
@@ -542,7 +545,12 @@ describe('createImportBackupV2UseCase', () => {
     )
 
     expect(error.code).toBe('PERSISTENCE_REPLACEMENT_FAILED')
-    expect(events).toEqual(['capture', 'replace', 'restore:recovery-opaque-id'])
+    expect(events).toEqual([
+      'capture',
+      'read-settings',
+      'replace',
+      'restore:recovery-opaque-id',
+    ])
     expect(deps.recovery?.restore).toHaveBeenCalledOnce()
   })
 
@@ -562,6 +570,7 @@ describe('createImportBackupV2UseCase', () => {
     expect(error.code).toBe('SETTINGS_WRITE_FAILED')
     expect(events).toEqual([
       'capture',
+      'read-settings',
       'replace',
       'write-settings',
       'restore:recovery-opaque-id',
@@ -587,12 +596,14 @@ describe('createImportBackupV2UseCase', () => {
     expect(error.code).toBe('READBACK_FAILED')
     expect(events).toEqual([
       'capture',
+      'read-settings',
       'replace',
       'write-settings',
       'read-snapshot',
       'restore:recovery-opaque-id',
     ])
-    expect(deps.readUserSettings).not.toHaveBeenCalled()
+    // 置き換え前の確認だけ。読み戻しに失敗した後は設定を読まない。
+    expect(deps.readUserSettings).toHaveBeenCalledOnce()
   })
 
   it('restores once when canonical readback does not match', async () => {
@@ -618,6 +629,7 @@ describe('createImportBackupV2UseCase', () => {
     expect(error.code).toBe('READBACK_MISMATCH')
     expect(events).toEqual([
       'capture',
+      'read-settings',
       'replace',
       'write-settings',
       'read-snapshot',
@@ -652,7 +664,7 @@ describe('createImportBackupV2UseCase', () => {
     )
 
     expect(error.code).toBe('RECOVERY_RESTORE_FAILED')
-    expect(events).toEqual(['capture', 'replace', 'restore'])
+    expect(events).toEqual(['capture', 'read-settings', 'replace', 'restore'])
   })
 
   it('redacts a mapper failure before recovery capture or any write', async () => {

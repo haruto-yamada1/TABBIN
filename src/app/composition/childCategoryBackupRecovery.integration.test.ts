@@ -124,6 +124,7 @@ describe('Child category Backup V2 recovery', () => {
           publish: async () => undefined,
           subscribe: () => () => {},
         },
+        clock: { now: () => 1 },
         idGenerator: { generate: () => 'import-change' },
         ...settingsDeps,
         recovery: {

@@ -131,12 +131,14 @@ const archiveWithinCapacity = (
   return { archivedUrlIds, affectedDomainIds }
 }
 
-export const expireSavedUrls = (
-  state: ExpiredUrlRecoveryState,
-  options: ExpireSavedUrlsOptions,
+/** 自動削除の対象になる URL を選ぶ。取り込み前の件数表示と実際の削除で同じ判定を使う。 */
+export const selectExpiredUrlIds = (
+  state: Pick<PersistenceV2Snapshot, 'collections' | 'memberships' | 'urls'>,
+  {
+    cutoff,
+    protectFavorite,
+  }: Pick<ExpireSavedUrlsOptions, 'cutoff' | 'protectFavorite'>,
 ) => {
-  const { cutoff, now, protectFavorite } = options
-  const expiredUrls = getRecoverableExpiredUrls(state.expiredUrls, now)
   const collections = new Map(state.collections.map((item) => [item.id, item]))
   const urls = new Map(state.urls.map((url) => [url.id, url]))
   const candidates = new Set<string>()
@@ -155,6 +157,15 @@ export const expireSavedUrls = (
       candidates.add(urlId)
     }
   }
+  return { candidates, sourceCount }
+}
+
+export const expireSavedUrls = (
+  state: ExpiredUrlRecoveryState,
+  options: ExpireSavedUrlsOptions,
+) => {
+  const expiredUrls = getRecoverableExpiredUrls(state.expiredUrls, options.now)
+  const { candidates, sourceCount } = selectExpiredUrlIds(state, options)
   if (
     candidates.size === 0 ||
     expiredUrls.length >= MAX_EXPIRED_URL_RECOVERY_COUNT
@@ -165,6 +176,8 @@ export const expireSavedUrls = (
     }
   }
 
+  const collections = new Map(state.collections.map((item) => [item.id, item]))
+  const urls = new Map(state.urls.map((url) => [url.id, url]))
   const memberships = archiveMemberships(state, candidates, collections)
   const { archivedUrlIds, affectedDomainIds } = archiveWithinCapacity(
     expiredUrls,

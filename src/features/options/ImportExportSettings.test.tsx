@@ -17,7 +17,12 @@ import { ImportExportSettings } from './ImportExportSettings'
 import backupFixture from './lib/import-export/v2/fixtures/backup-v2-current.json'
 
 const current = { data: inspectBackupV2(backupFixture).data, revision: 1 }
-const comparison = { current, changes: [] }
+const comparison = {
+  changes: [],
+  checkedAt: 0,
+  current,
+  incoming: current.data,
+}
 
 vi.mock('sonner', () => ({
   toast: {
@@ -1124,7 +1129,7 @@ describe('ImportExportSettingsコンポーネント', () => {
         hasAiChat: false,
         hasAnalytics: false,
         comparison: {
-          current,
+          ...comparison,
           changes: Array.from({ length: 21 }, (_, i) => ({
             section: 'savedTabs',
             entity: 'urls',

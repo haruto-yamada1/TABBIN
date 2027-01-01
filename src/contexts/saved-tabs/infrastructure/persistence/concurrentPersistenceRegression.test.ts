@@ -325,6 +325,7 @@ describe('concurrent persistence operations across independent connections', () 
     let settings = backup.data.userSettings
     const importBackup = createImportBackupV2UseCase({
       changePort: { publish: async () => undefined, subscribe: () => () => {} },
+      clock: { now: () => 1 },
       idGenerator: { generate: () => 'import-change' },
       normalizeUserSettings: (value) => value,
       readUserSettings: async () => settings,
