@@ -1473,6 +1473,9 @@ describe('SavedTabsApp custom search', () => {
             customProjects: customProjectsSnapshot.map(
               toAppCustomProjectFixture,
             ),
+            parentCategories: mocked.categoryState.categories.map(
+              toAppParentCategoryFixture,
+            ),
             savedTabs: [toAppTabGroupFixture(group)],
           })),
           write: repositoryWriteMock,
@@ -1541,13 +1544,14 @@ describe('SavedTabsApp custom search', () => {
       | undefined
     await undoOptions?.action?.onClick?.()
 
-    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由になり、TabGroup /
-    // CustomProject / ParentCategory / customProjectOrder すべて
-    // repository 経由で個別に書き戻される（issue #487）。
-    // customProjectOrder は chromeCustomProjectRepository.saveOrder
-    // 経由で injected repository.set に到達する。
+    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由で、削除で失われた項目を
+    // いまの保存内容へ統合する。プロジェクトの並び順は削除で変わらないため、
+    // 後から変えた順序を上書きしないよう書き込まない (issue #1273)。
     expect(repositoryWriteMock).toHaveBeenLastCalledWith({
-      customProjectOrder: ['project-1'],
+      customProjects: customProjectsSnapshot.map(toAppCustomProjectFixture),
+    })
+    expect(repositoryWriteMock).not.toHaveBeenCalledWith({
+      customProjectOrder: expect.anything(),
     })
     expect(mocked.projectState.setCustomProjects).toHaveBeenCalledWith(
       customProjectsSnapshot.map((project) => expect.objectContaining(project)),
@@ -1991,13 +1995,14 @@ describe('SavedTabsApp domain actions and storage synchronization', () => {
       | undefined
     await undoOptions?.action?.onClick?.()
 
-    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由になり、TabGroup /
-    // CustomProject / customProjectOrder すべて repository 経由で
-    // 個別に書き戻される（issue #487）。customProjectOrder は
-    // chromeCustomProjectRepository.saveOrder 経由で injected repository
-    // に到達する。
+    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由で、削除で失われた項目を
+    // いまの保存内容へ統合する。プロジェクトの並び順は削除で変わらないため、
+    // 後から変えた順序を上書きしないよう書き込まない (issue #1273)。
     expect(repositoryWriteMock).toHaveBeenLastCalledWith({
-      customProjectOrder: ['project-1'],
+      customProjects: customProjectsSnapshot.map(toAppCustomProjectFixture),
+    })
+    expect(repositoryWriteMock).not.toHaveBeenCalledWith({
+      customProjectOrder: expect.anything(),
     })
     expect(mocked.projectState.setCustomProjects).toHaveBeenCalledWith(
       customProjectsSnapshot.map((project) => expect.objectContaining(project)),
@@ -2066,15 +2071,9 @@ describe('SavedTabsApp domain actions and storage synchronization', () => {
 
     await domainProps.handleDeleteUrl('group-1', 'https://example.com/a')
 
-    // 削除失敗時は catch から `notifyDeleteFailure` が呼ばれ、
-    // RestoreOpenedUrlsSnapshotUseCase 経由で snapshot が復元される。
-    // TabGroup / CustomProject / customProjectOrder すべて
-    // repository 経由で書き戻される（issue #487）。
-    // customProjectOrder は chromeCustomProjectRepository.saveOrder
-    // 経由で injected repository.set に到達する。
-    expect(repositoryWriteMock).toHaveBeenLastCalledWith({
-      customProjectOrder: ['project-1'],
-    })
+    // 削除失敗時は catch から `notifyDeleteFailure` が呼ばれる。この失敗では
+    // 何も削除されていないため、保存内容は書き換えない (issue #1273)。
+    expect(repositoryWriteMock).not.toHaveBeenCalled()
     expect(mocked.projectState.setCustomProjects).toHaveBeenCalledWith(
       customProjectsSnapshot.map((project) => expect.objectContaining(project)),
     )
@@ -2229,13 +2228,14 @@ describe('SavedTabsApp domain actions and storage synchronization', () => {
       | undefined
     await undoOptions?.action?.onClick?.()
 
-    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由になり、TabGroup /
-    // CustomProject / customProjectOrder すべて repository 経由で
-    // 個別に書き戻される（issue #487）。customProjectOrder は
-    // chromeCustomProjectRepository.saveOrder 経由で injected repository
-    // に到達する。
+    // 復元は RestoreOpenedUrlsSnapshotUseCase 経由で、削除で失われた項目を
+    // いまの保存内容へ統合する。プロジェクトの並び順は削除で変わらないため、
+    // 後から変えた順序を上書きしないよう書き込まない (issue #1273)。
     expect(repositoryWriteMock).toHaveBeenLastCalledWith({
-      customProjectOrder: ['project-1'],
+      customProjects: customProjectsSnapshot.map(toAppCustomProjectFixture),
+    })
+    expect(repositoryWriteMock).not.toHaveBeenCalledWith({
+      customProjectOrder: expect.anything(),
     })
     expect(mocked.projectState.setCustomProjects).toHaveBeenCalledWith(
       customProjectsSnapshot.map((project) => expect.objectContaining(project)),

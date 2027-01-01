@@ -6,6 +6,7 @@ import type { PersistenceLogicalSnapshot } from '@/contexts/saved-tabs/applicati
 import {
   assertPersistenceModel,
   assertSavedTabsRoundTrip,
+  canonicalRow,
   copyModelState,
   invariant,
   URL_CASES,
@@ -80,27 +81,106 @@ const categoryOperation = async (context: CommandContext): Promise<void> => {
 }
 
 const deleteOperation = async (context: CommandContext): Promise<void> => {
-  context.model.undo = copyModelState(context.model.state)
+  invariant(context.previous !== undefined, 'MISSING_MODEL_URL')
+  context.model.undo = {
+    slot: context.command.slot,
+    url: structuredClone(context.previous),
+  }
   context.real.undo = context.before
   await context.real.dataPlane.removeUrl(context.canonical)
   context.model.state.urls.delete(context.command.slot)
 }
 
-const undoOperation = async (context: CommandContext): Promise<void> => {
-  invariant(
-    context.model.undo !== null && context.real.undo !== null,
-    'UNDO_MISSING',
+const UNCATEGORIZED = 'custom-uncategorized'
+
+/**
+ * このモデルは URL ごとにプロジェクトを1つだけ持つ。削除後に別の名前付き
+ * プロジェクトへ入れた場合は両方に残るため、DeletionUndoMerger.test.ts で扱う。
+ */
+const undoKeepsOneProject = ({ state, undo }: PersistenceModel): boolean => {
+  const current = undo ? state.urls.get(undo.slot) : undefined
+  return (
+    !undo ||
+    !current ||
+    current.project === undo.url.project ||
+    (current.id !== undo.url.id && current.project === UNCATEGORIZED)
   )
-  await context.real.dataPlane.restoreUndoSnapshot(context.real.undo)
+}
+
+const mergeModelUrl = (
+  lost: ModelUrl,
+  current: ModelUrl | undefined,
+): ModelUrl => {
+  if (!current) {
+    return lost
+  }
+  if (current.project !== lost.project) {
+    const { category, customAdded, project } = lost
+    return { ...current, category, customAdded, project }
+  }
+  return current.id === lost.id
+    ? current
+    : { ...current, category: current.category ?? lost.category }
+}
+
+const assertRowsKept = (
+  expected: readonly unknown[],
+  actual: readonly unknown[],
+  code: string,
+): void => {
+  const rows = new Set(actual.map(canonicalRow))
   invariant(
-    JSON.stringify(
-      (await context.real.reader.readConsistentSnapshot()).savedTabs,
-    ) === JSON.stringify(context.real.undo.savedTabs),
-    'UNDO_METADATA',
+    expected.every((row) => rows.has(canonicalRow(row))),
+    code,
   )
-  context.model.state = copyModelState(context.model.undo)
-  context.model.undo = null
-  context.real.undo = null
+}
+
+const undoOperation = async ({
+  before,
+  model,
+  real,
+}: CommandContext): Promise<void> => {
+  invariant(model.undo !== null && real.undo !== null, 'UNDO_MISSING')
+  const { slot, url: lost } = model.undo
+  const current = model.state.urls.get(slot)
+  const pair = URL_CASES[slot]
+  invariant(pair !== undefined, 'INVALID_SYNTHETIC_SLOT')
+  await real.dataPlane.restoreDeletedUrls(real.undo, [pair[0]])
+  const after = (await real.reader.readConsistentSnapshot()).savedTabs
+
+  // 削除後の変更は、全フィールドがそのまま残る。
+  assertRowsKept(before.savedTabs.urls, after.urls, 'UNDO_LATER_URL')
+  assertRowsKept(
+    before.savedTabs.collections,
+    after.collections,
+    'UNDO_LATER_COLLECTION',
+  )
+  assertRowsKept(
+    before.savedTabs.memberships.filter(({ urlId }) => urlId !== current?.id),
+    after.memberships,
+    'UNDO_LATER_MEMBERSHIP',
+  )
+  // 保存し直していなければ、失われた記録は全フィールドが元に戻る。
+  if (!current) {
+    assertRowsKept(
+      real.undo.savedTabs.urls.filter(({ id }) => id === lost.id),
+      after.urls,
+      'UNDO_METADATA',
+    )
+    assertRowsKept(
+      real.undo.savedTabs.memberships.filter(
+        ({ collectionId, urlId }) =>
+          urlId === lost.id && collectionId === lost.project,
+      ),
+      after.memberships,
+      'UNDO_METADATA',
+    )
+  }
+  const merged = mergeModelUrl(lost, current)
+  model.state.urls.set(slot, merged)
+  model.state.hasUncategorized ||= merged.project === UNCATEGORIZED
+  model.undo = null
+  real.undo = null
 }
 
 const exportOperation = async (context: CommandContext): Promise<void> => {
@@ -242,7 +322,7 @@ export class PersistenceCommand implements fc.AsyncCommand<
   }
   check(model: Readonly<PersistenceModel>): boolean {
     if (this.kind === 'undo') {
-      return model.undo !== null
+      return model.undo !== null && undoKeepsOneProject(model)
     }
     if (this.kind === 'import') {
       return model.backup !== null

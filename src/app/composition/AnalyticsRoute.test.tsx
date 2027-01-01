@@ -68,7 +68,7 @@ const analyticsRouteMocks = vi.hoisted(() => ({
   requireSettingsMock: vi.fn(),
   loadViewsMock: vi.fn<() => Promise<SavedAnalyticsView[]>>(),
   readUndoSnapshotMock: vi.fn(),
-  restoreUndoSnapshotMock: vi.fn(),
+  restoreDeletedUrlsMock: vi.fn(),
   saveViewsMock: vi.fn(),
   sendMessageMock: vi.fn(),
   storageGetMock: vi.fn(),
@@ -79,7 +79,7 @@ const analyticsRouteMocks = vi.hoisted(() => ({
 vi.mock('@/app/composition/backgroundSavedTabsDataPlane', () => ({
   getBackgroundSavedTabsDataPlane: () => ({
     readUndoSnapshot: analyticsRouteMocks.readUndoSnapshotMock,
-    restoreUndoSnapshot: analyticsRouteMocks.restoreUndoSnapshotMock,
+    restoreDeletedUrls: analyticsRouteMocks.restoreDeletedUrlsMock,
   }),
 }))
 
@@ -739,7 +739,7 @@ beforeEach(() => {
   analyticsRouteMocks.requireSettingsMock.mockReset()
   analyticsRouteMocks.loadViewsMock.mockReset()
   analyticsRouteMocks.readUndoSnapshotMock.mockReset()
-  analyticsRouteMocks.restoreUndoSnapshotMock.mockReset()
+  analyticsRouteMocks.restoreDeletedUrlsMock.mockReset()
   analyticsRouteMocks.saveViewsMock.mockReset()
   analyticsRouteMocks.sendMessageMock.mockReset()
   analyticsRouteMocks.storageGetMock.mockReset()
@@ -761,7 +761,7 @@ beforeEach(() => {
       urls: [],
     },
   })
-  analyticsRouteMocks.restoreUndoSnapshotMock.mockResolvedValue(undefined)
+  analyticsRouteMocks.restoreDeletedUrlsMock.mockResolvedValue(undefined)
   analyticsRouteMocks.storageGetMock.mockResolvedValue({
     customProjectOrder: ['project-1'],
     customProjects: [
@@ -1390,10 +1390,11 @@ describe('AnalyticsRoute', () => {
       },
     }
     analyticsRouteMocks.readUndoSnapshotMock.mockResolvedValueOnce(undoSnapshot)
-    const undo = await prepareDeleteUndo()
+    const undo = await prepareDeleteUndo(['https://docs.example.com/a'])
     await undo()
-    expect(analyticsRouteMocks.restoreUndoSnapshotMock).toHaveBeenCalledWith(
+    expect(analyticsRouteMocks.restoreDeletedUrlsMock).toHaveBeenCalledWith(
       undoSnapshot,
+      ['https://docs.example.com/a'],
     )
 
     analyticsRouteMocks.sendMessageMock.mockImplementationOnce(
@@ -2559,6 +2560,14 @@ describe('AnalyticsRoute', () => {
         }),
       }),
     )
+    const undoOptions = vi.mocked(toast.info).mock.calls.at(-1)?.[1] as
+      | { action?: { onClick?: () => Promise<void> } }
+      | undefined
+    await undoOptions?.action?.onClick?.()
+    expect(analyticsRouteMocks.restoreDeletedUrlsMock).toHaveBeenCalledWith(
+      expect.anything(),
+      ['https://docs.example.com/a', 'https://docs.example.com/b'],
+    )
   })
 
   it('confirmDeleteAll=true のときドリルダウンのすべて削除は確認ダイアログを経由する', async () => {
@@ -2670,8 +2679,9 @@ describe('AnalyticsRoute', () => {
       | undefined
     await undoOptions?.action?.onClick?.()
 
-    expect(analyticsRouteMocks.restoreUndoSnapshotMock).toHaveBeenCalledWith(
+    expect(analyticsRouteMocks.restoreDeletedUrlsMock).toHaveBeenCalledWith(
       await analyticsRouteMocks.readUndoSnapshotMock.mock.results[0]?.value,
+      ['https://docs.example.com/a'],
     )
   })
 
@@ -2696,7 +2706,7 @@ describe('AnalyticsRoute', () => {
     analyticsRouteMocks.loadRecordsMock
       .mockResolvedValueOnce(records)
       .mockResolvedValueOnce([records[1]])
-    analyticsRouteMocks.restoreUndoSnapshotMock.mockRejectedValueOnce(
+    analyticsRouteMocks.restoreDeletedUrlsMock.mockRejectedValueOnce(
       new Error('restore failed'),
     )
 
@@ -2865,7 +2875,7 @@ describe('AnalyticsRoute', () => {
     })
   })
 
-  it('削除 Undo はversioned v2 snapshotをそのまま復元する', async () => {
+  it('削除 Undo は削除前の snapshot と削除した URL を渡して復元する', async () => {
     const user = userEvent.setup()
     const undoSnapshot = {
       revision: 9,
@@ -2903,8 +2913,9 @@ describe('AnalyticsRoute', () => {
       | undefined
     await undoOptions?.action?.onClick?.()
 
-    expect(analyticsRouteMocks.restoreUndoSnapshotMock).toHaveBeenCalledWith(
+    expect(analyticsRouteMocks.restoreDeletedUrlsMock).toHaveBeenCalledWith(
       undoSnapshot,
+      ['https://docs.example.com/a'],
     )
   })
 

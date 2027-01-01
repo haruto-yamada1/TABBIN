@@ -43,7 +43,10 @@ export type AnalyticsRouteProps = {
     confirmDeleteEach: boolean
     confirmDeleteAll: boolean
   }>
-  readonly prepareDeleteUndo: () => Promise<() => Promise<void>>
+  /** 削除する URL を渡し、その削除だけを取り消す操作を受け取る。 */
+  readonly prepareDeleteUndo: (
+    urls: readonly string[],
+  ) => Promise<() => Promise<void>>
   readonly removeUrlFromStorage: (url: string) => Promise<void>
   readonly removeUrlRecordsFromStorage: (ids: string[]) => Promise<void>
 }

@@ -11,6 +11,10 @@ import {
 } from '@/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import {
+  mergeDeletedRecords,
+  selectDeletedRecords,
+} from '@/contexts/saved-tabs/domain/services/DeletionUndoMerger'
+import {
   discardExpiredUrls,
   expireSavedUrls,
   isRecoverableExpiredUrl,
@@ -198,6 +202,17 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       (state, cutoff) => restoreArchivedUrls(state, ids, cutoff, idGenerator),
       now,
     ),
+  restoreDeletedUrls: async ({ savedTabs }, urls) =>
+    session.run((state) => {
+      Object.assign(
+        state,
+        mergeDeletedRecords(
+          state,
+          selectDeletedRecords(savedTabs, { urls }),
+          new Set(state.groups.map(({ id }) => id)),
+        ),
+      )
+    }),
   restoreUndoSnapshot: async (snapshot) =>
     session.run((state) => {
       Object.assign(state, {

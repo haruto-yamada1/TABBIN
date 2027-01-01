@@ -76,7 +76,8 @@ export type ModelState = {
 }
 export type PersistenceModel = {
   state: ModelState
-  undo: ModelState | null
+  /** 最後に削除した URL。Undo はこの1件だけを、いまの状態へ統合する。 */
+  undo: { slot: number; url: ModelUrl } | null
   backup: ModelState | null
 }
 export const createModel = (): PersistenceModel => ({
@@ -237,6 +238,10 @@ const canonicalJson = (value: unknown): unknown => {
   }
   return value
 }
+
+/** キーの順序によらず、全フィールドを比較できる文字列にする。 */
+export const canonicalRow = (row: unknown): string =>
+  JSON.stringify(canonicalJson(row))
 
 export const assertSavedTabsRoundTrip = (
   before: PersistenceV2Snapshot,

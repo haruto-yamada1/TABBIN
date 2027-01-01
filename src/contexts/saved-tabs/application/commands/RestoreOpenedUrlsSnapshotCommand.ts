@@ -4,6 +4,7 @@ import type {
   SavedTabsTabGroupDto,
   SavedTabsUrlRecordDto,
 } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDto'
+import type { DeletionTarget } from '@/contexts/saved-tabs/domain/services/DeletionUndoMerger'
 
 /**
  * `RestoreOpenedUrlsSnapshotUseCase` の入力。
@@ -14,6 +15,10 @@ import type {
  *
  * 全フィールド optional とし、snapshot が部分的にしか残っていない
  * ケース（例: `customProjects` だけ未保存）でも安全に復元できるようにする。
+ *
+ * 保存一覧全体の snapshot を渡すときは `deleted` に削除の対象を入れる。
+ * 省略すると snapshot の全件を失われたものとみなすため、削除後に別の操作で
+ * 消した項目も復活する (issue #1273)。
  *
  * @example
  * ```ts
@@ -26,6 +31,7 @@ import type {
  * ```
  */
 export type OpenedUrlsRestoreSnapshot = {
+  readonly deleted?: DeletionTarget
   readonly savedTabs?: readonly SavedTabsTabGroupDto[]
   readonly urlRecords?: readonly SavedTabsUrlRecordDto[]
   readonly customProjects?: readonly SavedTabsCustomProjectDto[]

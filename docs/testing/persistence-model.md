@@ -32,7 +32,7 @@ Undo / Backup の全フィールド検査には、操作前の実 snapshot を�
 | 参照整合性     | Membership の URL / Collection が存在し、category は同じ Collection に属する。Collection の group 参照も存在する。                                                                                                               |
 | 保存 / 再保存  | URL の firstSavedAt と ID を保持し、title / lastSavedAt を更新する。domain Membership の addedAt は保持する。background 保存は custom Membership を再作成し、custom-uncategorized 所属・category 未割当・今回の addedAt になる。 |
 | 移動 / 削除    | 参照モデルが期待する所属・削除結果と実データが一致し、不正な参照が残らない。拒否される操作は保存状態を変えない。                                                                                                                 |
-| Undo           | 削除の Undo は削除直前の savedTabs snapshot 全体と等しくなる。削除後に別 URL を保存した場合も、以前の URL / Collection ID と全 metadata を復元する。                                                                             |
+| Undo           | 削除の Undo は、削除した URL と所属だけを、いまの状態へ統合する。削除後の URL / Collection / Membership は全フィールドが変わらない。保存し直していなければ、削除した URL は以前の ID と全 metadata で戻る。                      |
 | Backup V2      | Export は状態を変更せず、公開 schema と export 順序を検査する。Import 後の savedTabs は export 直前の baseline と全フィールドで一致する。配列順は独立したソートで比較し、不正な Backup V2 の拒否で既存状態が失われない。         |
 
 故意に URL identity、参照、ID などを壊した synthetic counterexample を検査し、
@@ -49,8 +49,9 @@ test-first の oracle pressure と固定操作列により、次の production b
 
 - domain Collection を削除後、同じ domain の別 URL を保存し、古い削除を Undo すると、
   UnitOfWork の put-before-delete が domain の unique index に衝突していた。
-  同一 transaction 内で delete を先に予約し、その後 put することで古い Collection ID
-  を復元する。置換失敗時にも旧 record、index、他 store、revision が戻る regression
+  同一 transaction 内で delete を先に予約し、その後 put することで解消した。
+  現在の Undo は古い Collection を復元せず、いまの Collection へ統合する (#1273)。
+  置換失敗時にも旧 record、index、他 store、revision が戻る regression
   test を `IndexedDbPersistenceUnitOfWork.test.ts` に追加した。
 - background の保存・削除境界が `new URL(...).toString()` によって元文字列を
   直列化し、`exact-url-v1` では異なる URL を同一視していた。共有の

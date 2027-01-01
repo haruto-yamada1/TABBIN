@@ -225,6 +225,21 @@ describe('IndexedDB persistence model', () => {
     ).resolves.toBeUndefined()
   })
 
+  it('merges an Undo into a URL that was moved, deleted and saved again', async () => {
+    await expect(
+      runCommands([
+        new PersistenceCommand('save', 2),
+        new PersistenceCommand('category', 2, 1),
+        new PersistenceCommand('delete', 2),
+        new PersistenceCommand('resave', 2),
+        new PersistenceCommand('save', 2, 1),
+        new PersistenceCommand('save', 0),
+        new PersistenceCommand('move', 0),
+        new PersistenceCommand('undo'),
+      ]),
+    ).resolves.toBeUndefined()
+  })
+
   it('compares generated legal and rejected operations after every step', async () => {
     const parameters = persistenceParameters()
     const details = await fc.check(

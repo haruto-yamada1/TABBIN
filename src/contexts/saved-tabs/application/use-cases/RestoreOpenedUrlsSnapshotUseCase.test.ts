@@ -222,7 +222,7 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
     ])
   })
 
-  it('既存データに snapshot と同じ ID があれば snapshot 優先で上書きする', async () => {
+  it('既存データに snapshot と同じ ID があれば、いまの内容を残す (#1273)', async () => {
     const existing = createTabGroup({
       domain: 'old.example.com',
       id: 'group-1',
@@ -240,10 +240,10 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
       snapshot: { savedTabs: [toSavedTabsTabGroupDto(restored)] },
     })
 
-    expect(repos.tabGroups).toStrictEqual([restored])
+    expect(repos.tabGroups).toStrictEqual([existing])
   })
 
-  it('既存 urlRecords / customProjects に snapshot と重複 ID があれば snapshot 優先で置換する', async () => {
+  it('既存 urlRecords / customProjects に snapshot と重複 ID があれば、いまの内容を残す (#1273)', async () => {
     const existingUrl = createUrlRecord({
       id: 'url-existing',
       savedAt: 1,
@@ -285,8 +285,8 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
       },
     })
 
-    expect(repos.urlRecords).toStrictEqual([restoredUrl])
-    expect(repos.customProjects).toStrictEqual([restoredProject])
+    expect(repos.urlRecords).toStrictEqual([existingUrl])
+    expect(repos.customProjects).toStrictEqual([existingProject])
   })
 
   it('snapshot が空のときは何もせず DTO にも空配列を返す', async () => {
@@ -304,7 +304,7 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
     expect(repos.customProjectOrder).toStrictEqual([])
   })
 
-  it('snapshot の customProjectOrder を repository 経由で保存する', async () => {
+  it('customProjectOrder はいまの順序を保ち、無いプロジェクトだけを末尾へ足す (#1273)', async () => {
     const repos = createInMemoryRepositories({
       customProjectOrder: [
         createCustomProjectId('project-old'),
@@ -319,14 +319,9 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
       },
     })
 
-    expect(result.restoredCustomProjectOrder?.map((id) => id)).toStrictEqual([
-      'project-new',
-      'project-old',
-    ])
-    expect(repos.customProjectOrder.map((id) => id)).toStrictEqual([
-      'project-new',
-      'project-old',
-    ])
+    const expected = ['project-old', 'project-stale', 'project-new']
+    expect(result.restoredCustomProjectOrder).toStrictEqual(expected)
+    expect(repos.customProjectOrder).toStrictEqual(expected)
   })
 
   it('snapshot に customProjectOrder が無いとき repository には書き戻さない', async () => {
