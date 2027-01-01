@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TABBIN</title>
+    <style>
+      body {
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+        color-scheme: light dark;
+        background: Canvas;
+        color: CanvasText;
+        margin: 8vh auto;
+        max-width: 32rem;
+        padding: 1.5rem;
+      }
+      button {
+        font: inherit;
+        background: CanvasText;
+        color: Canvas;
+        padding: 0.6rem 1rem;
+        border: 0;
+        border-radius: 0.5rem;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TABBIN</h1>
+    <p id="instructions"></p>
+    <button disabled type="button">Open side panel</button>
+    <p role="alert"></p>
+    <a href="./app.html#/saved-tabs?mode=domain">Saved tabs</a>
+    <script type="module" src="./launcher.ts"></script>
+  </body>
+</html>
