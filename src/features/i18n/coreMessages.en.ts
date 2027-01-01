@@ -12,6 +12,8 @@ const coreMessagesEn = {
     '{{filename}} is not supported in the current AI chat ({{mediaType}}).',
   'aiChat.chatTitle': 'Chat',
   'aiChat.close': 'Close AI chat',
+  'aiChat.connectionTimedOut':
+    'The connection timed out while waiting for the AI response. Send your message again. If this keeps happening, try a smaller model.',
   'aiChat.copy.assistant': 'AI:',
   'aiChat.copy.attachments': 'Attachments:',
   'aiChat.copy.user': 'User:',

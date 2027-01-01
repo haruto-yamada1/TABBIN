@@ -178,6 +178,10 @@ const useChatStreamHandlers = ({
 
     const streamMessage: AiChatStreamServerMessage = message
 
+    if (streamMessage.type === 'keepalive') {
+      return false
+    }
+
     if (streamMessage.type === 'step') {
       handleStreamStep(assistantMessageId, streamMessage)
       return false
@@ -206,7 +210,7 @@ const useChatStreamHandlers = ({
       return
     }
 
-    setAssistantErrorState(assistantMessageId, t('aiChat.responseError'))
+    setAssistantErrorState(assistantMessageId, t('aiChat.connectionTimedOut'))
   }
 
   const startStreamingResponse = async ({

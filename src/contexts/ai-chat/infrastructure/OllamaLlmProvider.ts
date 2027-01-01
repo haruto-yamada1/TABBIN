@@ -1,4 +1,4 @@
-import { generateText, isStepCount } from 'ai'
+import { isStepCount, streamText } from 'ai'
 import type { ModelMessage, ToolSet } from 'ai'
 import { createOllama } from 'ai-sdk-ollama'
 
@@ -41,7 +41,7 @@ const getStringValue = (
 
 /**
  * Ollama 向け LLM Provider adapter。
- * AI SDK (generateText / ai-sdk-ollama) の型と呼び出しはこのファイルへ閉じ込め、
+ * AI SDK (streamText / ai-sdk-ollama) の型と呼び出しはこのファイルへ閉じ込め、
  * 失敗は Error Contract の分類 (AiChatProviderError) へ変換して投げる。
  * 接続先は呼び出し側が production network policy で解決した baseURL だけを使う。
  */
@@ -55,13 +55,30 @@ export const createOllamaLlmProvider = ({
   const generate = async (
     request: LlmGenerateRequest,
   ): Promise<LlmGenerateResult> => {
-    const ollama = createOllama({ baseURL: baseUrl })
+    const { signal } = request
+    const ollama = createOllama({
+      baseURL: baseUrl,
+      // ollama の client は chat へ渡された signal を無視するため、HTTP 要求へ
+      // 直接つなぐ。つながないと、中断後も Ollama が生成を続ける。
+      fetch: async (input, init) =>
+        fetchImpl(input, {
+          ...init,
+          ...(signal !== undefined
+            ? {
+                signal: init?.signal
+                  ? AbortSignal.any([signal, init.signal])
+                  : signal,
+              }
+            : {}),
+        }),
+    })
 
     try {
-      const result = await generateText({
-        ...(request.signal !== undefined
-          ? { abortSignal: request.signal }
-          : {}),
+      // streamText は失敗を投げずに onError へ渡す。途中の step まで成功した
+      // 応答を完了扱いにしないよう、最初の失敗を控えて読み終えた後に投げる。
+      let failure: { readonly error: unknown } | undefined
+      const result = streamText({
+        ...(signal !== undefined ? { abortSignal: signal } : {}),
         instructions: request.instructions,
         messages: request.messages.map((message): ModelMessage =>
           message.role === 'user'
@@ -87,6 +104,9 @@ export const createOllamaLlmProvider = ({
               },
         ),
         model: ollama(request.model),
+        onError: ({ error }) => {
+          failure ??= { error }
+        },
         onStepEnd: (stepResult) => {
           request.onStep?.({
             toolCalls: stepResult.toolCalls,
@@ -100,12 +120,19 @@ export const createOllamaLlmProvider = ({
         tools: request.tools as ToolSet,
       })
 
-      return {
-        steps: result.steps,
-        text: result.text,
-        toolCalls: result.toolCalls,
-        toolResults: result.toolResults,
+      await result.consumeStream()
+      signal?.throwIfAborted()
+      if (failure !== undefined) {
+        throw failure.error
       }
+
+      const [steps, text, toolCalls, toolResults] = await Promise.all([
+        result.steps,
+        result.text,
+        result.toolCalls,
+        result.toolResults,
+      ])
+      return { steps, text, toolCalls, toolResults }
     } catch (error) {
       throw new AiChatProviderError(classifyAiChatError(error), error)
     }

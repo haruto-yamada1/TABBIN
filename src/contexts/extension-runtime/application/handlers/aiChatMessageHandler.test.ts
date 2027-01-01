@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 import type { RuntimeStreamPort } from '@/contexts/extension-runtime/application/ports/RuntimePorts'
@@ -205,6 +205,102 @@ describe('aiChatMessageHandler', () => {
       setTimeout(resolve, 0)
     })
     expect(postMessage).not.toHaveBeenCalled()
+  })
+
+  describe('応答を待つ間の keepalive', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const startPendingRun = () => {
+      vi.useFakeTimers()
+      const result = Promise.withResolvers<{
+        answer: string
+        charts: never[]
+        reasoning: string
+        recordCount: number
+        toolTraces: never[]
+      }>()
+      const handlers = createAiChatMessageHandlers({
+        listLocalOllamaModels: vi.fn(async () => []),
+        logger,
+        runAiChatRequest: async () => result.promise,
+      })
+      const postMessage = vi.fn()
+      const disconnectListeners: (() => void)[] = []
+      handlers.handleStreamPortMessage(
+        {
+          disconnect: vi.fn(),
+          name: 'ai-chat-stream',
+          onDisconnect: {
+            addListener: (listener) => {
+              disconnectListeners.push(listener)
+            },
+          },
+          onMessage: { addListener: vi.fn() },
+          postMessage,
+          sender: undefined,
+        },
+        { history: [], prompt: '質問', type: 'run' },
+      )
+      return {
+        disconnect: () => {
+          for (const listener of disconnectListeners) {
+            listener()
+          }
+        },
+        postMessage,
+        result,
+      }
+    }
+
+    it('どの30秒間にも1回以上送る', () => {
+      const { postMessage } = startPendingRun()
+
+      for (let window = 1; window <= 10; window += 1) {
+        postMessage.mockClear()
+        vi.advanceTimersByTime(29_000)
+        expect(postMessage).toHaveBeenCalledWith({ type: 'keepalive' })
+      }
+    })
+
+    it('完了後は送らない', async () => {
+      const { postMessage, result } = startPendingRun()
+      result.resolve({
+        answer: '回答',
+        charts: [],
+        reasoning: '',
+        recordCount: 0,
+        toolTraces: [],
+      })
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ type: 'complete' }),
+      )
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('失敗後は送らない', async () => {
+      const { postMessage, result } = startPendingRun()
+      result.reject(new Error('down'))
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith({
+        error: 'down',
+        type: 'error',
+      })
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('切断後は送らない', async () => {
+      const { disconnect, postMessage } = startPendingRun()
+      disconnect()
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(postMessage).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('stream port は必須フィールドが欠けた run を error 応答にする', async () => {

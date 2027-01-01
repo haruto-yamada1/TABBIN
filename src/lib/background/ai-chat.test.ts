@@ -12,7 +12,7 @@ import { getAiChatToolDefinitions } from '@/features/i18n/lib/aiChatTools'
 
 const mocked = vi.hoisted(() => ({
   createOllama: vi.fn(),
-  generateText: vi.fn(),
+  streamText: vi.fn(),
   getUserSettings: vi.fn(),
   readAnalyticsRecords: vi.fn(),
   readInsightRecords: vi.fn(),
@@ -36,8 +36,37 @@ vi.mock('@/app/composition/savedTabsOrganization', () => ({
   }),
 }))
 
+// mocked.streamText は応答全体の Promise を返す。SDK と同じく、失敗は投げずに
+// onError へ渡し、結果は読み終えた後に個別の Promise で返す。
 vi.mock('ai', () => ({
-  generateText: mocked.generateText,
+  streamText: (options: { onError: (event: { error: unknown }) => void }) => {
+    const answer = Promise.resolve(mocked.streamText(options))
+    const pick = async (key: string): Promise<unknown> => {
+      const value: unknown = await answer
+      return typeof value === 'object' && value !== null
+        ? Reflect.get(value, key)
+        : undefined
+    }
+    return {
+      consumeStream: async () => {
+        await answer.catch((error: unknown) => {
+          options.onError({ error })
+        })
+      },
+      get steps() {
+        return pick('steps')
+      },
+      get text() {
+        return pick('text')
+      },
+      get toolCalls() {
+        return pick('toolCalls')
+      },
+      get toolResults() {
+        return pick('toolResults')
+      },
+    }
+  },
   isStepCount: vi.fn((count: number) => count),
   tool: vi.fn((definition: unknown) => definition),
 }))
@@ -401,7 +430,7 @@ describe('runAiChatRequest', () => {
       modelId,
       provider: 'ollama',
     }))
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       steps: [
         {
           text: 'tool step',
@@ -499,7 +528,10 @@ describe('runAiChatRequest', () => {
 
       await runAiChatRequest({ history: [], prompt: 'hello' })
 
-      expect(mocked.createOllama).toHaveBeenCalledWith({ baseURL: expected })
+      expect(mocked.createOllama).toHaveBeenCalledWith({
+        baseURL: expected,
+        fetch: expect.any(Function),
+      })
     },
   )
 
@@ -511,7 +543,7 @@ describe('runAiChatRequest', () => {
         ollamaBaseUrl: 'http://127.0.0.1:11434',
         ollamaModel: 'llama3.2',
       })
-      mocked.generateText.mockRejectedValueOnce(
+      mocked.streamText.mockRejectedValueOnce(
         kind === 'forbidden'
           ? new Error('Error 403: Forbidden')
           : new TypeError('Failed to fetch'),
@@ -541,7 +573,7 @@ describe('runAiChatRequest', () => {
     await runAiChatRequest({ history: [], prompt: '保存済みタブを整理して' })
 
     expect(mocked.readOrganizationCatalog).toHaveBeenCalledOnce()
-    const generateArgs = mocked.generateText.mock.calls[0]?.[0]
+    const generateArgs = mocked.streamText.mock.calls[0]?.[0]
     expect(generateArgs.tools.listOrganizationTargets).toBeDefined()
     expect(generateArgs.tools.proposeSavedTabsAction).toBeDefined()
     await expect(
@@ -566,7 +598,7 @@ describe('runAiChatRequest', () => {
     })
   })
 
-  it('保存済みタブ文脈を組み立てて generateText を呼ぶ', async () => {
+  it('保存済みタブ文脈を組み立てて streamText を呼ぶ', async () => {
     const result = await runAiChatRequest({
       history: [
         {
@@ -579,8 +611,9 @@ describe('runAiChatRequest', () => {
 
     expect(mocked.createOllama).toHaveBeenCalledWith({
       baseURL: 'http://localhost:11434',
+      fetch: expect.any(Function),
     })
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         messages: expect.arrayContaining([
           expect.objectContaining({
@@ -606,7 +639,7 @@ describe('runAiChatRequest', () => {
         }),
       }),
     )
-    const generateArgs = mocked.generateText.mock.calls[0]?.[0] as {
+    const generateArgs = mocked.streamText.mock.calls[0]?.[0] as {
       tools: Record<string, { description: string }>
     }
 
@@ -682,7 +715,7 @@ describe('runAiChatRequest', () => {
       prompt: 'What tabs did I add this month?',
     })
 
-    const generateArgs = mocked.generateText.mock.calls[0]?.[0] as {
+    const generateArgs = mocked.streamText.mock.calls[0]?.[0] as {
       tools: Record<string, { description: string }>
     }
 
@@ -726,22 +759,22 @@ describe('runAiChatRequest', () => {
       prompt: '今どんなタブがある？',
     })
 
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         instructions: expect.stringContaining('以下の前提を厳守してください。'),
       }),
     )
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         instructions: expect.stringContaining('保存済みタブ 1 件'),
       }),
     )
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         instructions: expect.stringContaining('最後に簡潔に答えてください。'),
       }),
     )
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         instructions: expect.not.stringContaining('{{saved_url_context}}'),
       }),
@@ -762,7 +795,7 @@ describe('runAiChatRequest', () => {
       fetchSpy.mockRestore()
     }
 
-    const generateArgs = mocked.generateText.mock.calls[0]?.[0] as {
+    const generateArgs = mocked.streamText.mock.calls[0]?.[0] as {
       instructions: string
     }
     const instructions = generateArgs.instructions
@@ -791,7 +824,7 @@ describe('runAiChatRequest', () => {
       prompt: '続けて教えて',
     })
 
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         messages: expect.arrayContaining([
           {
@@ -813,7 +846,7 @@ describe('runAiChatRequest', () => {
         prompt: '今何時？',
       })
 
-      const generateArgs = mocked.generateText.mock.calls.at(-1)?.[0] as {
+      const generateArgs = mocked.streamText.mock.calls.at(-1)?.[0] as {
         tools: {
           getCurrentDateTime: { execute: () => Promise<unknown> }
         }
@@ -871,7 +904,7 @@ describe('runAiChatRequest', () => {
       prompt: 'この添付を踏まえて答えて',
     })
 
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         messages: [
           {
@@ -901,7 +934,7 @@ describe('runAiChatRequest', () => {
       }),
     )
 
-    const messages = mocked.generateText.mock.calls.at(-1)?.[0]?.messages as
+    const messages = mocked.streamText.mock.calls.at(-1)?.[0]?.messages as
       | {
           content: (
             | { type: 'text'; text: string }
@@ -927,7 +960,7 @@ describe('runAiChatRequest', () => {
 
   it('onStepUpdate があれば step ごとの reasoning と tool trace を返す', async () => {
     const onStepUpdate = vi.fn()
-    mocked.generateText.mockImplementationOnce(
+    mocked.streamText.mockImplementationOnce(
       async (options: {
         onStepEnd?: (result: {
           toolCalls?: {
@@ -1041,7 +1074,7 @@ describe('runAiChatRequest', () => {
 
   it('ツール呼び出しの開始時に実行中トレースを onStepUpdate へ届ける', async () => {
     const onStepUpdate = vi.fn()
-    mocked.generateText.mockImplementationOnce(
+    mocked.streamText.mockImplementationOnce(
       async (options: {
         onStepEnd?: (result: {
           toolCalls?: {
@@ -1177,7 +1210,7 @@ describe('runAiChatRequest', () => {
     )
   })
 
-  it('request の abort signal を generateText へ渡す', async () => {
+  it('request の abort signal を streamText へ渡す', async () => {
     const controller = new AbortController()
 
     await runAiChatRequest(
@@ -1190,7 +1223,7 @@ describe('runAiChatRequest', () => {
       },
     )
 
-    expect(mocked.generateText).toHaveBeenCalledWith(
+    expect(mocked.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         abortSignal: controller.signal,
       }),
@@ -1199,7 +1232,7 @@ describe('runAiChatRequest', () => {
 
   it('onStepEnd に tool 情報が無くても空 trace で更新する', async () => {
     const onStepUpdate = vi.fn()
-    mocked.generateText.mockImplementationOnce(
+    mocked.streamText.mockImplementationOnce(
       async (options: {
         onStepEnd?: (result: Record<string, unknown>) => void
       }) => {
@@ -1240,7 +1273,7 @@ describe('runAiChatRequest', () => {
         prompt: 'test',
       }),
     ).rejects.toThrow('Ollama model is not configured')
-    expect(mocked.generateText).not.toHaveBeenCalled()
+    expect(mocked.streamText).not.toHaveBeenCalled()
   })
 
   it('provider 状態に関係なくモデルがあれば実行できる', async () => {
@@ -1261,7 +1294,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('tool を使わない回答では context 参照の reasoning を返す', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '保存済みタブの傾向をまとめました。',
       toolCalls: [],
       toolResults: [],
@@ -1281,7 +1314,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('チャート要求の質問では tool call がなくても interest chart を補助生成する', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '最近は Frontend 系をよく保存しています。',
       toolCalls: [],
       toolResults: [],
@@ -1318,7 +1351,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('配列でない tool output は取得済みとみなし、未知の tool 名はそのまま表示する', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '検索結果をまとめました。',
       toolCalls: [
         {
@@ -1363,7 +1396,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('paginated tool output では items 件数と totalItems を reasoning に反映する', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '保存済みタブを確認しました。',
       toolCalls: [
         {
@@ -1433,7 +1466,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('tool output の chartSpecs は有効なチャート定義だけを抽出する', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: 'チャートを作成しました。',
       toolCalls: [
         {
@@ -1489,7 +1522,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('chartSpecs が配列でない tool output はチャートなしとして扱う', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: 'チャートはありません。',
       toolCalls: [],
       toolResults: [
@@ -1519,7 +1552,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('tool result が無い場合は input-available として reasoning に反映する', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '確認中です。',
       toolCalls: [
         {
@@ -1554,7 +1587,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('top-level ではなく steps にある tool call/result も trace に含める', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       steps: [
         {
           toolCalls: [
@@ -1613,7 +1646,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('steps と top-level に同じ toolCallId があっても trace を重複させない', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       steps: [
         {
           toolCalls: [
@@ -1689,7 +1722,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('toolCalls と toolResults が未定義でも reasoning を組み立てる', async () => {
-    mocked.generateText.mockResolvedValue({
+    mocked.streamText.mockResolvedValue({
       text: '最近保存した URL を要約しました。',
     })
 
@@ -1726,7 +1759,7 @@ describe('runAiChatRequest', () => {
       prompt: 'test',
     })
 
-    const generateArgs = mocked.generateText.mock.calls[0]?.[0] as {
+    const generateArgs = mocked.streamText.mock.calls[0]?.[0] as {
       instructions: string
       tools: {
         findUrlsByMonth: { execute: (input: unknown) => Promise<unknown> }
@@ -1834,7 +1867,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('Ollama から 403 が返ったら OLLAMA_ORIGINS の案内に変換する', async () => {
-    mocked.generateText.mockRejectedValue(new Error('Error 403: Forbidden'))
+    mocked.streamText.mockRejectedValue(new Error('Error 403: Forbidden'))
 
     await expect(
       runAiChatRequest({
@@ -1851,7 +1884,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('Ollama から 403 が返ったら構造化された forbidden の Ollama エラーに変換する', async () => {
-    mocked.generateText.mockRejectedValue(new Error('Error 403: Forbidden'))
+    mocked.streamText.mockRejectedValue(new Error('Error 403: Forbidden'))
 
     const error = (await runAiChatRequest({
       history: [],
@@ -1869,8 +1902,8 @@ describe('runAiChatRequest', () => {
     })
   })
 
-  it('403 以外の generateText エラーはそのまま再throwする', async () => {
-    mocked.generateText.mockRejectedValue(new Error('model unavailable'))
+  it('403 以外の streamText エラーはそのまま再throwする', async () => {
+    mocked.streamText.mockRejectedValue(new Error('model unavailable'))
 
     await expect(
       runAiChatRequest({
@@ -1881,7 +1914,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('文字列の 403 エラーでも OLLAMA_ORIGINS の案内に変換する', async () => {
-    mocked.generateText.mockRejectedValue('Error 403: Forbidden')
+    mocked.streamText.mockRejectedValue('Error 403: Forbidden')
 
     await expect(
       runAiChatRequest({
@@ -1892,7 +1925,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('Failed to fetch でも接続 URL とコマンド付きの案内に変換する', async () => {
-    mocked.generateText.mockRejectedValue(new Error('Failed to fetch'))
+    mocked.streamText.mockRejectedValue(new Error('Failed to fetch'))
 
     await expect(
       runAiChatRequest({
@@ -1928,7 +1961,7 @@ describe('runAiChatRequest', () => {
   })
 
   it('Failed to fetch でも構造化された接続エラーに変換する', async () => {
-    mocked.generateText.mockRejectedValue(new Error('Failed to fetch'))
+    mocked.streamText.mockRejectedValue(new Error('Failed to fetch'))
 
     const error = (await runAiChatRequest({
       history: [],

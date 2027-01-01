@@ -17,14 +17,20 @@ export const isForbiddenError = (error: unknown): boolean => {
   return message.includes('403') && message.toLowerCase().includes('forbidden')
 }
 
-/** fetch 失敗や接続拒否など、Ollama へ届いていない失敗かどうかを判定する。 */
+/**
+ * fetch 失敗や接続拒否など、Ollama と通信できない失敗かどうかを判定する。
+ * 応答の受信中に切れた場合の文言は Chrome が `network error`、Firefox が
+ * `Error in input stream` になる。
+ */
 export const isConnectionError = (error: unknown): boolean => {
   const normalizedMessage = getErrorMessage(error).toLowerCase()
 
   return (
     normalizedMessage.includes('failed to fetch') ||
     normalizedMessage.includes('fetch failed') ||
-    normalizedMessage.includes('econnrefused')
+    normalizedMessage.includes('econnrefused') ||
+    normalizedMessage.includes('network error') ||
+    normalizedMessage.includes('error in input stream')
   )
 }
 
