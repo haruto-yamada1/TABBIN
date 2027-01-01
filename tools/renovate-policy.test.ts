@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 import { assert, describe, expect, it } from 'vitest'
 
@@ -257,7 +257,6 @@ describe('Renovate dependency update policy', () => {
     const workflowPaths = [
       '.github/workflows/ci.yml',
       '.github/workflows/react-doctor.yml',
-      '.github/workflows/update-pr-branches.yml',
     ]
     const workflows = workflowPaths.map(readRepositoryFile).join('\n')
     const externalActionReferences = [
@@ -272,11 +271,19 @@ describe('Renovate dependency update policy', () => {
       )
     }
 
-    const updateWorkflow = readRepositoryFile(
-      '.github/workflows/update-pr-branches.yml',
+    const workflowDirectory = '.github/workflows'
+    const allWorkflows = readdirSync(workflowDirectory).filter((file) =>
+      /\.ya?ml$/u.test(file),
     )
-    expect(updateWorkflow).toContain("pull.user.login === 'renovate[bot]'")
-    expect(updateWorkflow).toContain("pull.head.ref.startsWith('renovate/')")
+
+    expect(allWorkflows).toContain('ci.yml')
+    for (const file of allWorkflows) {
+      // REST / GraphQL / gh CLI のいずれでも PR ブランチを更新しない。
+      expect(
+        readRepositoryFile(`${workflowDirectory}/${file}`),
+        `${file} must not update pull request branches`,
+      ).not.toMatch(/updateBranch|update-branch|updatePullRequestBranch/u)
+    }
   })
 
   it('requires dashboard approval and disables automerge for Node and Bun runtime updates', () => {

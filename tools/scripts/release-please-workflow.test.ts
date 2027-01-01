@@ -137,9 +137,6 @@ describe('Release Please contract', () => {
   it('leaves the generated branch and changelog to Release Please', () => {
     // CHANGELOG に載らない変更だけの push でも、Release PR を最新の develop に合わせる。
     expect(config['always-update']).toBe(true)
-    expect(read('.github/workflows/update-pr-branches.yml')).toContain(
-      "pull.head.ref.startsWith('release-please--')",
-    )
     // 生成される箇条書きは oxfmt の書式と違うため、整形の対象にしない。
     expect(
       (JSON.parse(read('.oxfmtrc.json')) as { ignorePatterns: string[] })

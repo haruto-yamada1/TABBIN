@@ -64,7 +64,7 @@ write-all、credential persistence、未固定 action、危険 trigger は
 
 | finding / 対象                                                                                      | 判断・対応                                                                                                                                      | 再評価期限 |
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| excessive-permissions / React Doctor の issues・PR write と PR branch updater                       | workflow 全体から必要な job のみへ限定。既存コメント機能・更新機能を保持                                                                        | 解消済み   |
+| excessive-permissions / React Doctor の issues・PR write と PR branch updater                       | workflow 全体から必要な job のみへ限定。既存コメント機能を保持。branch updater は #1287 で削除                                                  | 解消済み   |
 | undocumented-permissions / 上記 job と Waza PR read                                                 | 権限の使用理由を対象行に記録                                                                                                                    | 解消済み   |
 | concurrency-limits / CI                                                                             | PR / branch 単位で旧 run を取り消す設定を追加                                                                                                   | 解消済み   |
 | SC2016 / Waza summary                                                                               | Markdown code の意図しない shell 解釈警告を bold 表記で解消                                                                                     | 解消済み   |
