@@ -17,6 +17,10 @@ import type { DeleteParentCategoryUseCase } from './use-cases/DeleteParentCatego
 import type { DeleteSavedUrlsUseCase } from './use-cases/DeleteSavedUrlsUseCase'
 import type { DeleteSavedUrlUseCase } from './use-cases/DeleteSavedUrlUseCase'
 import type { DeleteSelectedSavedUrlsUseCase } from './use-cases/DeleteSelectedSavedUrlsUseCase'
+import type {
+  DeleteSitesUseCase,
+  DeleteSiteUseCase,
+} from './use-cases/DeleteSitesUseCase'
 import type { DeleteTabGroupsUseCase } from './use-cases/DeleteTabGroupsUseCase'
 import type { DeleteTabGroupUseCase } from './use-cases/DeleteTabGroupUseCase'
 import type { FindUrlRecordByUrlUseCase } from './use-cases/FindUrlRecordByUrlUseCase'
@@ -70,6 +74,12 @@ export type SavedTabsUseCases = {
   readonly setSavedUrlFavorite: SetSavedUrlFavoriteUseCase
   readonly openSavedUrl: OpenSavedUrlUseCase
   readonly openAllSavedUrls: OpenAllSavedUrlsUseCase
+  /**
+   * サイトの削除を、プロジェクト側の URL まで含めて 1 回の commit で行う
+   * (issue #1274)。画面からのサイト削除にはこちらを使う。
+   */
+  readonly deleteSite: DeleteSiteUseCase
+  readonly deleteSites: DeleteSitesUseCase
   readonly deleteTabGroup: DeleteTabGroupUseCase
   readonly deleteTabGroups: DeleteTabGroupsUseCase
   /**
