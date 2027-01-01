@@ -1,10 +1,10 @@
 import { getPersistenceBootstrapRuntime } from '@/contexts/saved-tabs/infrastructure/composition/persistenceBootstrapRuntime'
 import { repairSavedTabs } from '@/contexts/saved-tabs/infrastructure/composition/repairSavedTabs'
 
-import { exportSavedTabsRecoveryData } from './persistenceRecoveryExport'
-
-/** 修復前のデータを書き出してから修復する。書き出せなければ何も変更しない。 */
+/**
+ * 保存データを修復する。ブラウザーがファイルを保存し終えたかは検知できないため、
+ * 書き出しと保存の確認を利用者が済ませてから呼ぶこと。
+ */
 export const repairSavedTabsData = async (): Promise<void> => {
-  await exportSavedTabsRecoveryData()
   await repairSavedTabs(getPersistenceBootstrapRuntime())
 }

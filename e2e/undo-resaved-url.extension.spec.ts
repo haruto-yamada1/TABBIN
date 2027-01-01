@@ -124,11 +124,18 @@ test('a list that already contains a duplicated URL can be repaired from the rec
   })
   await expect(notice).toBeVisible()
 
+  const repair = notice.getByRole('button', { name: 'File saved, repair data' })
+  await expect(repair).toBeDisabled()
   const download = saved.waitForEvent('download')
-  await notice.getByRole('button', { name: 'Export data and repair' }).click()
+  await notice
+    .getByRole('button', { name: 'Export saved-tab recovery data' })
+    .click()
   expect((await download).suggestedFilename()).toMatch(
     /^tabbin-saved-tabs-recovery-.*\.json$/,
   )
+  await expect(repair).toBeEnabled()
+  await expect(notice).toBeVisible()
+  await repair.click()
 
   await expect(notice).toHaveCount(0)
   const items = saved.getByTestId('sortable-url-item')

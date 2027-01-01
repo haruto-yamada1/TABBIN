@@ -769,9 +769,10 @@ entry; the notice, export, commit, and re-audit are shared.
   to the surviving ID; duplicates within one collection merge, and differing
   notes are both kept.
 
-The notice offers repair only when every blocking finding has a step. It exports
-the current saved-tab data first and stops if that fails. `repairSavedTabs` then
-commits the difference in one transaction with revision CAS. Repair never runs
+The notice offers repair only when every blocking finding has a step. The repair
+button stays disabled until the recovery export has run. A page cannot detect
+whether the browser finished saving the file, so the user checks the file and
+then starts the repair as a separate action. `repairSavedTabs` commits the difference in one transaction with revision CAS. Repair never runs
 without the user's action, and a snapshot that would still be blocked is left
 unchanged.
 

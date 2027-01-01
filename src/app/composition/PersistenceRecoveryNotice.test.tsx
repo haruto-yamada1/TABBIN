@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,8 +56,9 @@ class FakeRecoveryController implements PersistenceRecoveryControllerPort {
 
   readonly reportUnavailable = (
     errorCode: PersistenceBootstrapErrorCode,
+    options?: { readonly canRepair: true },
   ): void => {
-    this.state = { status: 'unavailable', errorCode }
+    this.state = { status: 'unavailable', errorCode, ...options }
     this.emit()
   }
 
@@ -89,6 +90,11 @@ const repairable = (): FakeRecoveryController =>
     errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
     status: 'unavailable',
   })
+
+const getExportButton = () =>
+  screen.getByRole('button', { name: 'Export saved-tab recovery data' })
+const getRepairButton = () =>
+  screen.getByRole('button', { name: 'File saved, repair data' })
 
 describe('PersistenceRecoveryNotice', () => {
   it('does not render while persistence is available', () => {
@@ -208,26 +214,60 @@ describe('PersistenceRecoveryNotice', () => {
     render(<PersistenceRecoveryNotice recovery={unavailable()} />)
 
     expect(
-      screen.queryByRole('button', { name: 'Export data and repair' }),
+      screen.queryByRole('button', { name: 'File saved, repair data' }),
     ).toBeNull()
+  })
+
+  it('does not repair until the recovery data has been exported', async () => {
+    const user = userEvent.setup()
+    exportSavedTabsRecoveryData.mockRejectedValueOnce(
+      new Error('private export failure'),
+    )
+    render(<PersistenceRecoveryNotice recovery={repairable()} />)
+    expect(
+      screen.getByText(/check that the file was saved, then repair/),
+    ).toBeVisible()
+    expect(getRepairButton()).toBeDisabled()
+
+    await user.click(getExportButton())
+    await screen.findByText('The action could not be completed. Try again.')
+    expect(getRepairButton()).toBeDisabled()
+
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+    // 書き出しただけでは修復しない。保存の確認は利用者に任せる。
+    expect(repairSavedTabsData).not.toHaveBeenCalled()
   })
 
   it('repairs on request, then rechecks the data before closing the notice', async () => {
     const user = userEvent.setup()
     const recovery = repairable()
     render(<PersistenceRecoveryNotice recovery={recovery} />)
-    expect(
-      screen.getByText(/repair this problem without removing any saved URL/),
-    ).toBeVisible()
-    expect(repairSavedTabsData).not.toHaveBeenCalled()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Export data and repair' }),
-    )
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+    await user.click(getRepairButton())
 
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
     expect(repairSavedTabsData).toHaveBeenCalledOnce()
     expect(recovery.retry).toHaveBeenCalledOnce()
+  })
+
+  it('requires a new export when another problem is reported later', async () => {
+    const user = userEvent.setup()
+    const recovery = repairable()
+    render(<PersistenceRecoveryNotice recovery={recovery} />)
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+
+    act(() => {
+      recovery.clear()
+      recovery.reportUnavailable('PERSISTENCE_RECOVERY_REQUIRED', {
+        canRepair: true,
+      })
+    })
+
+    expect(getRepairButton()).toBeDisabled()
   })
 
   it('blocks other actions while repairing and keeps the notice when repair fails', async () => {
@@ -241,17 +281,16 @@ describe('PersistenceRecoveryNotice', () => {
         }),
     )
     render(<PersistenceRecoveryNotice recovery={recovery} />)
-    const repair = screen.getByRole('button', {
-      name: 'Export data and repair',
-    })
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
 
-    await user.click(repair)
+    await user.click(getRepairButton())
     await waitFor(() => expect(repairSavedTabsData).toHaveBeenCalledOnce())
-    expect(repair).toBeDisabled()
+    expect(getRepairButton()).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled()
     rejectRepair?.(new Error('private repair failure'))
 
-    await waitFor(() => expect(repair).not.toBeDisabled())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
     expect(
       screen.getByText('The action could not be completed. Try again.'),
     ).toBeVisible()
