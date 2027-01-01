@@ -8,10 +8,10 @@ import type {
 /**
  * `RestoreOpenedUrlsSnapshotUseCase` の結果 DTO。
  *
- * 復元が部分的にしか行えなかった場合（例: 渡された `TabGroup` の ID が
- * 既に他の `TabGroup` と衝突する）を表現するため、各フィールドを
- * optional にしてある。presentation 層は件数だけ表示するか、
- * 個別に成功 / 失敗を通知するかを選べる。
+ * `restoredTabGroups` / `restoredCustomProjects` / `restoredParentCategories` は、
+ * 削除後の変更も含む復元後の全件。画面はこれで表示を置き換える (issue #1273)。
+ * `restoredTabGroupCount` は、そのうち今回の復元の対象にしたサイトの件数。
+ * `restoredUrlRecords` は、今回の復元で足した URL だけを含む。
  *
  * `restoredCustomProjectOrder` は snapshot に `customProjectOrder` が
  * 含まれていたときだけ値を返し、未指定なら `undefined` のまま。
@@ -19,6 +19,7 @@ import type {
  * 必須フィールドにはしない。
  */
 export type RestoredSnapshotDto = {
+  readonly restoredTabGroupCount: number
   readonly restoredTabGroups: readonly SavedTabsTabGroupDto[]
   readonly restoredUrlRecords: readonly SavedTabsUrlRecordDto[]
   readonly restoredCustomProjects: readonly SavedTabsCustomProjectDto[]

@@ -99,6 +99,55 @@ test('undoing a deletion after saving the same URL again keeps the list readable
   )
 })
 
+test('undoing a deletion keeps a different URL saved on the same site afterwards', async ({
+  extensionContext,
+  extensionId,
+  serviceWorker,
+}) => {
+  await seedSavedTabsFixture(serviceWorker, {
+    persistence: createPersistence(),
+    storage: createStorage(),
+  })
+  await extensionContext.route(`https://${domain}/**`, async (route) =>
+    route.fulfill({
+      body: '<!doctype html><title>Later page</title>',
+      contentType: 'text/html',
+    }),
+  )
+  const web = await extensionContext.newPage()
+  await web.goto(`https://${domain}/later`)
+  const saved = await extensionContext.newPage()
+  await saved.goto(
+    getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=domain'),
+  )
+  const items = saved.getByTestId('sortable-url-item')
+  await expect(items).toHaveCount(2)
+
+  const target = items.filter({ hasText: 'Deleted page' })
+  await target.hover()
+  await target.getByRole('button', { name: 'Delete tab: Deleted page' }).click()
+  await expect(items).toHaveCount(1)
+  // 通知にポインターを合わせている間は、「元に戻す」が消えない。
+  const undo = saved.getByRole('button', { exact: true, name: 'Undo' })
+  await undo.hover()
+  await web.bringToFront()
+  await triggerToolbarAction(extensionContext, web, extensionId)
+  await expect
+    .poll(
+      async () =>
+        (await readPersistenceV2SavedTabsSnapshot(serviceWorker)).urls.length,
+    )
+    .toBe(2)
+  await saved.bringToFront()
+  await undo.click()
+  await expect(saved.getByText('Restored saved data')).toBeVisible()
+
+  const titles = [/Deleted page/, /Kept page/, /Later page/]
+  await expect(items).toHaveText(titles)
+  await saved.reload()
+  await expect(items).toHaveText(titles)
+})
+
 test('a list that already contains a duplicated URL can be repaired from the recovery notice', async ({
   extensionContext,
   extensionId,

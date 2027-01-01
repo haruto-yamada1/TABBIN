@@ -34,10 +34,10 @@ const removeUrlRecordsFromStorage = async (urlIds: string[]): Promise<void> => {
 }
 
 // Undo の元レコードはここだけで保持する。画面には復旧操作だけを渡す。
-const prepareDeleteUndo = async () => {
+const prepareDeleteUndo = async (urls: readonly string[]) => {
   const plane = getBackgroundSavedTabsDataPlane()
   const snapshot = await plane.readUndoSnapshot()
-  return async () => plane.restoreUndoSnapshot(snapshot)
+  return async () => plane.restoreDeletedUrls(snapshot, urls)
 }
 
 export { prepareDeleteUndo, removeUrlFromStorage, removeUrlRecordsFromStorage }

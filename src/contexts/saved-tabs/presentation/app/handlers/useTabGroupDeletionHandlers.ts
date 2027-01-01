@@ -60,9 +60,12 @@ export const useTabGroupDeletionHandlers = ({
       let deleteSnapshot: OpenedUrlsStorageSnapshot | undefined
       try {
         // 削除前にカテゴリ設定と親カテゴリ情報を含めた snapshot を取得
-        deleteSnapshot = await savedTabsUseCases.buildSavedTabsSnapshot({
-          parentCategories: toDomainParentCategories(categories),
-        })
+        deleteSnapshot = {
+          ...(await savedTabsUseCases.buildSavedTabsSnapshot({
+            parentCategories: toDomainParentCategories(categories),
+          })),
+          deleted: { tabGroupIds: [id] },
+        }
         const savedTabs = getSnapshotSavedTabs(deleteSnapshot)
         const groupToDelete = savedTabs.find((group) => group.id === id)
         if (!groupToDelete) {
@@ -172,9 +175,12 @@ export const useTabGroupDeletionHandlers = ({
         // repository 群から組み立て、Undo 時の storage 全体復元
         // （`customProjects` / `customProjectOrder` を含む）で使う
         // （issue #494）。`savedTabs` 側の削除本体は use-case 側に委譲する。
-        deleteSnapshot = await savedTabsUseCases.buildSavedTabsSnapshot({
-          parentCategories: toDomainParentCategories(categories),
-        })
+        deleteSnapshot = {
+          ...(await savedTabsUseCases.buildSavedTabsSnapshot({
+            parentCategories: toDomainParentCategories(categories),
+          })),
+          deleted: { tabGroupIds: ids },
+        }
         const savedTabs = getSnapshotSavedTabs(deleteSnapshot)
 
         const deletedGroupIds = new Set(ids)
@@ -287,9 +293,12 @@ export const useTabGroupDeletionHandlers = ({
         // Undo 用 snapshot は `BuildSavedTabsSnapshotUseCase` 経由で
         // repository 群から組み立て、storage 直叩きは use-case 経由へ
         // 移行済み（issue #494）。
-        deleteSnapshot = await savedTabsUseCases.buildSavedTabsSnapshot({
-          parentCategories: toDomainParentCategories(categories),
-        })
+        deleteSnapshot = {
+          ...(await savedTabsUseCases.buildSavedTabsSnapshot({
+            parentCategories: toDomainParentCategories(categories),
+          })),
+          deleted: { urls: [url] },
+        }
         // 単体 URL 削除は DeleteSavedUrlUseCase 経由に置き換える。
         // TabGroup と未参照 UrlRecord の削除は use-case に委譲し、
         // customProject 側の URL 同期削除は他 storage key を触るため
@@ -337,9 +346,12 @@ export const useTabGroupDeletionHandlers = ({
       try {
         // Undo 用 snapshot は `BuildSavedTabsSnapshotUseCase` 経由で取得
         // （issue #494）。
-        deleteSnapshot = await savedTabsUseCases.buildSavedTabsSnapshot({
-          parentCategories: toDomainParentCategories(categories),
-        })
+        deleteSnapshot = {
+          ...(await savedTabsUseCases.buildSavedTabsSnapshot({
+            parentCategories: toDomainParentCategories(categories),
+          })),
+          deleted: { urls },
+        }
         // 複数 URL 削除は DeleteSavedUrlsUseCase 経由に置き換える。
         await savedTabsUseCases.deleteSavedUrls({
           tabGroupId: groupId,

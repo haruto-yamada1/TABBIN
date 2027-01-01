@@ -21,6 +21,7 @@ describe('RestoreOpenedUrlsSnapshotViewUseCase', () => {
       async ({ snapshot: restored }) => ({
         restoredCustomProjects: restored.customProjects ?? [],
         restoredParentCategories: restored.parentCategories ?? [],
+        restoredTabGroupCount: restored.savedTabs?.length ?? 0,
         restoredTabGroups: restored.savedTabs ?? [],
         restoredUrlRecords: restored.urlRecords ?? [],
       }),
@@ -83,6 +84,7 @@ describe('RestoreOpenedUrlsSnapshotViewUseCase', () => {
     const restoreOpenedUrlsSnapshot = vi.fn(async () => ({
       restoredCustomProjects: [],
       restoredParentCategories: [],
+      restoredTabGroupCount: 0,
       restoredTabGroups: [],
       restoredUrlRecords: [],
     }))

@@ -134,6 +134,7 @@ export const createDeleteSelectedSavedUrlsUseCase =
     const snapshot = {
       customProjectOrder: customProjectOrder.map(String),
       customProjects: projects.map(toSavedTabsCustomProjectDto),
+      deleted: { urls: [...urlsByGroup.values()].flatMap((urls) => [...urls]) },
       parentCategories: parentCategories.map(toSavedTabsParentCategoryDto),
       savedTabs: groups.map(toSavedTabsTabGroupDto),
       urlRecords: records.map(toSavedTabsUrlRecordDto),

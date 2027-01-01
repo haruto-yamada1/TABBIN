@@ -50,7 +50,12 @@ const setup = (options: { initial?: boolean } = {}) => {
     return {
       restoredCustomProjects: snapshot.customProjects ?? [],
       restoredParentCategories: snapshot.parentCategories ?? [],
-      restoredTabGroups: snapshot.savedTabs ?? [],
+      restoredTabGroupCount: snapshot.savedTabs?.length ?? 0,
+      // 復元後の全件には、今回の復元対象ではないサイトも含まれる。
+      restoredTabGroups: [
+        ...(snapshot.savedTabs ?? []),
+        createCurrentTabGroup({ domain: 'other.com', id: 'group-other' }),
+      ],
       restoredUrlRecords: snapshot.urlRecords ?? [],
     }
   })

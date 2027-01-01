@@ -72,13 +72,17 @@ export const createRestoreOpenedUrlsSnapshotViewUseCase = (
     const restored = await deps.restoreOpenedUrlsSnapshot(
       toRestoreOpenedUrlsSnapshotCommand(snapshot),
     )
-    // 保存し直された URL は ID が変わるため、snapshot ではなく保存した内容を返す。
+    // 削除後の変更を画面から消さないよう、snapshot ではなく復元後の全件を返す。
     const customProjects =
       snapshot.customProjects &&
       toStorageCustomProjects({
         customProjects: restored.restoredCustomProjects,
       })
-    const parentCategories = toStorageParentCategories(snapshot)
+    const parentCategories =
+      snapshot.parentCategories &&
+      toStorageParentCategories({
+        parentCategories: restored.restoredParentCategories,
+      })
     return {
       ...(customProjects !== undefined ? { customProjects } : {}),
       ...(parentCategories !== undefined ? { parentCategories } : {}),

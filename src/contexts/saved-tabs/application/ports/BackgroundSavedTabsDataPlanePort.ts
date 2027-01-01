@@ -69,6 +69,18 @@ export type BackgroundSavedTabsDataPlane = {
     options?: BackgroundSavedTabsRemoveUrlOptions,
   ) => Promise<number>
   readonly removeUrlIds: (urlIds: readonly string[]) => Promise<number>
+  /**
+   * `urls` の削除を取り消す。`snapshot` は削除前の保存一覧。
+   * 失われた項目だけを統合し、削除後の変更は残す (#1273)。
+   */
+  readonly restoreDeletedUrls: (
+    snapshot: PersistenceVersionedSavedTabsSnapshot,
+    urls: readonly string[],
+  ) => Promise<void>
+  /**
+   * 保存一覧全体を `snapshot` へ置き換える。検証用データの準備と後始末に使う。
+   * 後から加えた変更も消えるため、利用者の「元に戻す」には使わない。
+   */
   readonly restoreUndoSnapshot: (
     snapshot: PersistenceVersionedSavedTabsSnapshot,
   ) => Promise<void>

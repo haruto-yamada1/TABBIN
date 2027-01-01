@@ -106,7 +106,14 @@ export const useTabOpeningHandlers = ({
             refreshTabGroupsWithUrls,
             savedTabsUseCases,
             setCustomProjects,
-            snapshot,
+            snapshot: {
+              ...snapshot,
+              deleted: {
+                urls: result.removedUrlRecord
+                  ? [result.removedUrlRecord.url]
+                  : [],
+              },
+            },
             t,
           })
         } catch {
@@ -170,7 +177,12 @@ export const useTabOpeningHandlers = ({
                 refreshTabGroupsWithUrls,
                 savedTabsUseCases,
                 setCustomProjects,
-                snapshot,
+                snapshot: {
+                  ...snapshot,
+                  deleted: {
+                    urls: result.removedUrlRecords.map(({ url }) => url),
+                  },
+                },
                 t,
               })
             } catch {

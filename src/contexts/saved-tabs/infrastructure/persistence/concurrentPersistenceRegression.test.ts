@@ -266,7 +266,7 @@ describe('concurrent persistence operations across independent connections', () 
       const operation = async () =>
         kind === 'delete'
           ? page.dataPlane.removeUrl(SOURCE)
-          : page.dataPlane.restoreUndoSnapshot(undo)
+          : page.dataPlane.restoreDeletedUrls(undo, [SOURCE])
       const stale = operation()
       const conflict = rejectedConflict(stale)
       await paused.entered
@@ -282,14 +282,20 @@ describe('concurrent persistence operations across independent connections', () 
       await operation()
       const retried = await readHealthy(page)
       expect(retried.revision).toBe(winner.revision + 1)
-      // Undo explicitly restores the full snapshot; delete preserves later saves.
-      expect({
-        restored: kind === 'undo' ? retried.savedTabs : undefined,
-        urls: retried.savedTabs.urls.map(({ url }) => url),
-      }).toEqual({
-        restored: kind === 'undo' ? undo.savedTabs : undefined,
-        urls: kind === 'undo' ? [SOURCE] : [LATER],
-      })
+      // Both operations keep the save that won the race.
+      expect(retried.savedTabs.urls.map(({ url }) => url).toSorted()).toEqual(
+        kind === 'undo' ? [LATER, SOURCE] : [LATER],
+      )
+      expect(retried.savedTabs.urls).toEqual(
+        expect.arrayContaining([
+          ...winner.savedTabs.urls.filter(({ url }) => url === LATER),
+          ...(kind === 'undo' ? undo.savedTabs.urls : []),
+        ]),
+      )
+      // Each URL belongs to its domain and to the uncategorized project.
+      expect(retried.savedTabs.memberships).toHaveLength(
+        kind === 'undo' ? 4 : 2,
+      )
     },
   )
 

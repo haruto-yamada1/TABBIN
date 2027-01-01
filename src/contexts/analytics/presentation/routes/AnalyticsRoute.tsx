@@ -605,7 +605,7 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
           try {
             setDeletingUrl(record.url)
             await requireUserSettings()
-            const undo = await prepareDeleteUndo()
+            const undo = await prepareDeleteUndo([record.url])
             const nextRecords = await removeUrlFromStorage(record.url).then(
               async () => refreshRecords(),
             )
@@ -701,7 +701,9 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
         try {
           setIsBulkDeleting(true)
           await requireUserSettings()
-          const undo = await prepareDeleteUndo()
+          const undo = await prepareDeleteUndo(
+            matchingRecords.map((record) => record.url),
+          )
           const nextRecords = await removeUrlRecordsFromStorage(
             matchingRecords.map((record) => record.id),
           ).then(async () => refreshRecords())
