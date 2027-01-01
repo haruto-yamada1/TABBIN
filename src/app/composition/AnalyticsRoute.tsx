@@ -1,5 +1,4 @@
 import { AnalyticsRoute as AnalyticsScreen } from '@/contexts/analytics/presentation/routes/AnalyticsRoute'
-import { createBroadcastChannelPersistenceChangeAdapter } from '@/contexts/saved-tabs/infrastructure/browser/BroadcastChannelPersistenceChangeAdapter'
 import { AiChartRenderer } from '@/features/ai-chat/components/AiChartRenderer'
 import { LazySavedTabsChatWidget } from '@/features/ai-chat/components/LazySavedTabsChatWidget'
 import {
@@ -17,26 +16,10 @@ import {
   removeUrlRecordsFromStorage,
 } from './analyticsDrilldown'
 import { loadAnalyticsRecords } from './loadAnalyticsRecords'
+import { subscribePersistenceScope } from './subscribePersistenceScope'
 
-const subscribeViews = (reload: () => void) => {
-  window.addEventListener('focus', reload)
-  let unsubscribe: (() => void) | undefined
-  try {
-    unsubscribe = createBroadcastChannelPersistenceChangeAdapter().subscribe(
-      ({ scopes }) => {
-        if (scopes.includes('analyticsViews')) {
-          reload()
-        }
-      },
-    )
-  } catch {
-    // 通信経路が使えないブラウザでも再フォーカス時に再同期する。
-  }
-  return () => {
-    window.removeEventListener('focus', reload)
-    unsubscribe?.()
-  }
-}
+const subscribeViews = (reload: () => void) =>
+  subscribePersistenceScope('analyticsViews', reload)
 
 const saveView = async (view: SavedAnalyticsView) =>
   saveSavedAnalyticsViews([view])

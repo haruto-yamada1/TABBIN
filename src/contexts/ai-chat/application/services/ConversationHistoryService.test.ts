@@ -9,11 +9,11 @@ import { createConversationHistoryService } from './ConversationHistoryService'
 
 describe('ConversationHistoryService', () => {
   it('uses only the injected repository, time and ID for a new conversation', async () => {
-    const replace = vi.fn()
+    const change = vi.fn()
     const service = createConversationHistoryService<ConversationMessage>({
       repository: {
         read: async () => ({ activeConversationId: null, conversations: [] }),
-        replace,
+        change,
       },
       now: () => 10,
       newId: () => 'new',
@@ -26,7 +26,8 @@ describe('ConversationHistoryService', () => {
       conversations: [
         { createdAt: 10, updatedAt: 10, id: 'new', title: 'New', messages: [] },
       ],
+      unsavedConversationId: 'new',
     })
-    expect(replace).not.toHaveBeenCalled()
+    expect(change).not.toHaveBeenCalled()
   })
 })

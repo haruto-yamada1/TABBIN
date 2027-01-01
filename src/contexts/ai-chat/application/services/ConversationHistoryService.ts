@@ -1,4 +1,8 @@
-import type { AiConversationHistoryDataPlane } from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
+import type {
+  AiConversationHistoryChange,
+  AiConversationHistoryChangeResult,
+  AiConversationHistoryDataPlane,
+} from '@/contexts/ai-chat/application/ports/ConversationHistoryRepositoryPort'
 import {
   createConversationRecord,
   normalizeConversationHistory,
@@ -11,7 +15,12 @@ import type {
 export type ConversationHistoryState<Message extends ConversationMessage> = {
   activeConversationId: string
   conversations: ConversationRecord<Message>[]
+  /** 表示用に作っただけで、まだ保存していない会話。 */
+  unsavedConversationId?: string
 }
+
+export type ConversationHistoryChange<Message extends ConversationMessage> =
+  AiConversationHistoryChange<ConversationRecord<Message>>
 
 type ConversationHistoryDeps<Message extends ConversationMessage> = {
   readonly repository: AiConversationHistoryDataPlane
@@ -44,6 +53,7 @@ export const createConversationHistoryService = <
       return {
         activeConversationId: conversation.id,
         conversations: [conversation],
+        unsavedConversationId: conversation.id,
       }
     }
     const normalized = normalizeConversationHistory({
@@ -66,15 +76,29 @@ export const createConversationHistoryService = <
         ? stored.activeConversationId
         : firstId
     if (normalized.hasChanges) {
-      await deps.repository.replace({
+      // 他の画面で回答が続いている場合があるため、読み込み後に保存された内容を優先する。
+      await deps.repository.change({
         activeConversationId,
-        conversations: normalized.conversations,
+        put: normalized.conversations.flatMap((conversation, index) =>
+          conversation === conversations[index]
+            ? []
+            : [
+                {
+                  conflictWinner: 'stored' as const,
+                  conversation,
+                  lastKnown: conversations[index],
+                },
+              ],
+        ),
       })
     }
     return { activeConversationId, conversations: normalized.conversations }
   }
+  const readConversations = async (): Promise<ConversationRecord<Message>[]> =>
+    (await deps.repository.read()).conversations.filter(deps.parseConversation)
   const save = async (
-    state: ConversationHistoryState<Message>,
-  ): Promise<void> => deps.repository.replace(state)
-  return { load, save }
+    change: ConversationHistoryChange<Message>,
+  ): Promise<AiConversationHistoryChangeResult> =>
+    deps.repository.change(change)
+  return { load, readConversations, save }
 }

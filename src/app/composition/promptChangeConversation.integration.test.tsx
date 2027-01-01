@@ -198,9 +198,9 @@ describe('changing the system prompt during a conversation', () => {
   })
 
   const seedOriginalConversation = async () =>
-    getAiConversationHistoryDataPlane().replace({
+    getAiConversationHistoryDataPlane().change({
       activeConversationId: originalConversation.id,
-      conversations: [originalConversation],
+      put: [{ conversation: originalConversation }],
     })
 
   describe.each(views)('$name', ({ renderView }) => {

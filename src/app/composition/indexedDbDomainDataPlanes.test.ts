@@ -174,9 +174,9 @@ describe('IndexedDB domain data-plane production composition', () => {
       activeConversationId: conversation.id,
       conversations: [conversation],
     })
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: conversation.id,
-      conversations: [conversation],
+      put: [{ conversation, lastKnown: conversation }],
     })
 
     expect(storage.get).toHaveBeenCalledExactlyOnceWith(
@@ -218,9 +218,9 @@ describe('IndexedDB domain data-plane production composition', () => {
       activeConversationId: undefined,
       conversations: [conversation],
     })
-    await dataPlane.replace({
+    await dataPlane.change({
       activeConversationId: conversation.id,
-      conversations: [conversation],
+      put: [{ conversation, lastKnown: conversation }],
     })
 
     expect(writes).not.toHaveBeenCalled()

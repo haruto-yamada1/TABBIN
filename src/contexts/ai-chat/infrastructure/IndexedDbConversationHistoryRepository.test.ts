@@ -35,6 +35,7 @@ const createPlane = (snapshot: Snapshot) => {
   const selection = new Map<string, unknown>()
   const commit = vi.fn(async () => undefined)
   const plane = createIndexedDbAiConversationHistoryDataPlane({
+    isRevisionConflict: () => false,
     reader: { readConsistentSnapshot: async () => snapshot },
     selectionStorage: {
       get: async (keys: string | readonly string[]) => {
@@ -175,29 +176,33 @@ describe('createIndexedDbAiConversationHistoryDataPlane.read', () => {
   })
 })
 
-describe('createIndexedDbAiConversationHistoryDataPlane.replace', () => {
-  it('差分だけを commit し、選択を保存する', async () => {
+const storedConversation = {
+  createdAt: 10,
+  id: 'conv-1',
+  messages: [{ content: 'hello', id: 'msg-1', role: 'user' }],
+  title: 'Chat',
+  updatedAt: 100,
+}
+
+describe('createIndexedDbAiConversationHistoryDataPlane.change', () => {
+  it('渡した会話の差分だけを commit し、選択を保存する', async () => {
     const { commit, plane, selection } = createPlane({
       conversations: [conversationRecord()],
       messages: [messageRecord()],
       revision: 5,
     })
-    await plane.replace({
+    await plane.change({
       activeConversationId: 'conv-1',
-      conversations: [
+      put: [
+        { conversation: storedConversation, lastKnown: storedConversation },
         {
-          createdAt: 10,
-          id: 'conv-1',
-          messages: [{ content: 'hello', id: 'msg-1', role: 'user' }],
-          title: 'Chat',
-          updatedAt: 100,
-        },
-        {
-          createdAt: 20,
-          id: 'conv-2',
-          messages: [{ content: 'new', id: 'msg-2', role: 'assistant' }],
-          title: 'Second',
-          updatedAt: 200,
+          conversation: {
+            createdAt: 20,
+            id: 'conv-2',
+            messages: [{ content: 'new', id: 'msg-2', role: 'assistant' }],
+            title: 'Second',
+            updatedAt: 200,
+          },
         },
       ],
     })
@@ -215,90 +220,212 @@ describe('createIndexedDbAiConversationHistoryDataPlane.replace', () => {
     expect(selection.get('activeAiChatConversationId')).toBe('conv-1')
   })
 
-  it('削除対象を commit に含め、変更がなければ commit しない', async () => {
+  it('明示された会話だけを、画面が知らないメッセージも含めて削除する', async () => {
+    const snapshot = {
+      conversations: [
+        conversationRecord({
+          value: {
+            createdAt: 10,
+            messageIds: ['msg-1', 'msg-2'],
+            title: 'Chat',
+          },
+        }),
+        conversationRecord({
+          id: 'conv-2',
+          value: { createdAt: 10, messageIds: ['msg-3'], title: 'Other' },
+        }),
+      ],
+      messages: [
+        messageRecord(),
+        messageRecord({
+          id: 'msg-2',
+          value: { content: 'x', id: 'msg-2', role: 'user' },
+        }),
+        messageRecord({
+          conversationId: 'conv-2',
+          id: 'msg-3',
+          value: { content: 'x', id: 'msg-3', role: 'user' },
+        }),
+      ],
+      revision: 2,
+    }
+    const { commit, plane } = createPlane(snapshot)
+    await plane.change({ activeConversationId: 'conv-2', delete: ['conv-1'] })
+    expect(commit).toHaveBeenCalledExactlyOnceWith(
+      {
+        conversations: { delete: ['conv-1'] },
+        messages: { delete: ['msg-1', 'msg-2'] },
+      },
+      { expectedRevision: 2 },
+    )
+  })
+
+  it('変更がない場合や削除済みの会話の削除では commit しない', async () => {
     const { commit, plane } = createPlane({
       conversations: [conversationRecord()],
       messages: [messageRecord()],
       revision: 2,
     })
-    await plane.replace({ activeConversationId: undefined, conversations: [] })
-    expect(commit).toHaveBeenCalledTimes(1)
-    const [plan] = commit.mock.calls[0] as unknown as [
-      { conversations: { delete?: string[] }; messages: { delete?: string[] } },
-    ]
-    expect(plan.conversations.delete).toEqual(['conv-1'])
-    expect(plan.messages.delete).toEqual(['msg-1'])
-
-    const unchanged = createPlane({
-      conversations: [conversationRecord()],
-      messages: [messageRecord()],
-      revision: 2,
-    })
-    await unchanged.plane.replace({
+    await plane.change({ activeConversationId: 'conv-1' })
+    await plane.change({
       activeConversationId: 'conv-1',
-      conversations: [
-        {
-          createdAt: 10,
-          id: 'conv-1',
-          messages: [{ content: 'hello', id: 'msg-1', role: 'user' }],
-          title: 'Chat',
-          updatedAt: 100,
-        },
+      delete: ['already-deleted'],
+      put: [
+        { conversation: storedConversation, lastKnown: storedConversation },
       ],
     })
-    expect(unchanged.commit).not.toHaveBeenCalled()
+    expect(commit).not.toHaveBeenCalled()
+  })
+
+  it('他の画面で削除された会話は書き込まず、選択も変えずに知らせる', async () => {
+    const { commit, plane, selection } = createPlane({
+      conversations: [],
+      messages: [],
+      revision: 2,
+    })
+    selection.set('activeAiChatConversationId', 'conv-2')
+    await expect(
+      plane.change({
+        activeConversationId: 'conv-1',
+        put: [
+          {
+            conversation: { ...storedConversation, updatedAt: 200 },
+            lastKnown: storedConversation,
+          },
+        ],
+      }),
+    ).resolves.toEqual({ deletedElsewhereIds: ['conv-1'] })
+    expect(commit).not.toHaveBeenCalled()
+    expect(selection.get('activeAiChatConversationId')).toBe('conv-2')
+  })
+
+  it('保存の直前に他の画面が保存したら、最新の内容へ反映し直す', async () => {
+    const snapshots = [
+      {
+        conversations: [conversationRecord()],
+        messages: [messageRecord()],
+        revision: 1,
+      },
+      { conversations: [], messages: [], revision: 2 },
+    ]
+    const conflict = new Error('conflict')
+    const commit = vi.fn().mockRejectedValueOnce(conflict)
+    const plane = createIndexedDbAiConversationHistoryDataPlane({
+      isRevisionConflict: (error) => error === conflict,
+      reader: {
+        readConsistentSnapshot: async () => {
+          const next = snapshots.shift()
+          if (!next) {
+            throw new Error('unexpected read')
+          }
+          return next
+        },
+      },
+      selectionStorage: { get: async () => ({}), set: async () => {} },
+      unitOfWork: { commit },
+    })
+    await expect(
+      plane.change({
+        activeConversationId: 'conv-1',
+        put: [
+          {
+            conversation: { ...storedConversation, updatedAt: 200 },
+            lastKnown: storedConversation,
+          },
+        ],
+      }),
+    ).resolves.toEqual({ deletedElsewhereIds: ['conv-1'] })
+    expect(commit).toHaveBeenCalledTimes(1)
+  })
+
+  it('競合が続く場合と競合以外の失敗は呼び出し元へ返す', async () => {
+    const conflict = new Error('conflict')
+    const createFailingPlane = (error: Error) => {
+      const commit = vi.fn().mockRejectedValue(error)
+      const plane = createIndexedDbAiConversationHistoryDataPlane({
+        isRevisionConflict: (reason) => reason === conflict,
+        reader: {
+          readConsistentSnapshot: async () => ({
+            conversations: [],
+            messages: [],
+            revision: 1,
+          }),
+        },
+        selectionStorage: { get: async () => ({}), set: async () => {} },
+        unitOfWork: { commit },
+      })
+      return { commit, plane }
+    }
+    const change = {
+      activeConversationId: 'conv-1',
+      put: [{ conversation: storedConversation }],
+    }
+    const conflicting = createFailingPlane(conflict)
+    await expect(conflicting.plane.change(change)).rejects.toBe(conflict)
+    expect(conflicting.commit).toHaveBeenCalledTimes(5)
+
+    const unavailable = new Error('unavailable')
+    const failing = createFailingPlane(unavailable)
+    await expect(failing.plane.change(change)).rejects.toBe(unavailable)
+    expect(failing.commit).toHaveBeenCalledTimes(1)
   })
 
   it('重複 ID や不正な入力を拒否する', async () => {
-    const { plane } = createPlane({
-      conversations: [],
-      messages: [],
+    const { commit, plane } = createPlane({
+      conversations: [conversationRecord()],
+      messages: [messageRecord()],
       revision: 0,
     })
     const conversation = {
       createdAt: 10,
-      id: 'conv-1',
-      messages: [],
+      id: 'conv-2',
+      messages: [] as unknown[],
       title: 'Chat',
       updatedAt: 100,
     }
-    await expect(
-      plane.replace({
-        activeConversationId: 'conv-1',
-        conversations: [conversation, conversation],
-      }),
-    ).rejects.toThrow(TypeError)
-    await expect(
-      plane.replace({
-        activeConversationId: 'conv-1',
-        conversations: [{ ...conversation, createdAt: -5 }],
-      }),
-    ).rejects.toThrow(TypeError)
-    await expect(
-      plane.replace({
-        activeConversationId: 'conv-1',
-        conversations: [
-          {
-            ...conversation,
-            messages: [
-              { content: 'a', id: 'm', role: 'user' },
-              { content: 'b', id: 'm', role: 'assistant' },
-            ],
-          },
-        ],
-      }),
-    ).rejects.toThrow(TypeError)
-    await expect(
-      plane.replace({
-        activeConversationId: 'conv-1',
-        conversations: [
-          {
-            ...conversation,
-            messages: [{ content: 'a', id: 'm', role: 'system' }],
-          },
-        ],
-      }),
-    ).rejects.toThrow(TypeError)
+    const invalidConversations = [
+      [conversation, conversation],
+      [{ ...conversation, createdAt: -5 }],
+      [
+        {
+          ...conversation,
+          messages: [
+            { content: 'a', id: 'm', role: 'user' },
+            { content: 'b', id: 'm', role: 'assistant' },
+          ],
+        },
+      ],
+      [
+        {
+          ...conversation,
+          messages: [{ content: 'a', id: 'm', role: 'system' }],
+        },
+      ],
+      // 別の会話が保存済みのメッセージ ID
+      [
+        {
+          ...conversation,
+          messages: [{ content: 'a', id: 'msg-1', role: 'user' }],
+        },
+      ],
+      // 同時に保存する別の会話と同じメッセージ ID
+      ['conv-2', 'conv-3'].map((id) => ({
+        ...conversation,
+        id,
+        messages: [{ content: 'a', id: 'm', role: 'user' }],
+      })),
+    ]
+    await Promise.all(
+      invalidConversations.map(async (conversations) =>
+        expect(
+          plane.change({
+            activeConversationId: 'conv-2',
+            put: conversations.map((value) => ({ conversation: value })),
+          }),
+        ).rejects.toThrow(TypeError),
+      ),
+    )
+    expect(commit).not.toHaveBeenCalled()
   })
 
   it('JSON 化できないメッセージを拒否する', async () => {
@@ -314,17 +441,9 @@ describe('createIndexedDbAiConversationHistoryDataPlane.replace', () => {
     }
     cyclic.self = cyclic
     await expect(
-      plane.replace({
+      plane.change({
         activeConversationId: 'conv-1',
-        conversations: [
-          {
-            createdAt: 10,
-            id: 'conv-1',
-            messages: [cyclic],
-            title: 'Chat',
-            updatedAt: 100,
-          },
-        ],
+        put: [{ conversation: { ...storedConversation, messages: [cyclic] } }],
       }),
     ).rejects.toThrow(TypeError)
   })

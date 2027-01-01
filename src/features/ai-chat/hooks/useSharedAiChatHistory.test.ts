@@ -7,7 +7,9 @@ import type * as ConversationHistoryModule from '@/features/ai-chat/lib/conversa
 
 const mocked = vi.hoisted(() => ({
   loadConversationHistory: vi.fn(),
+  readStoredConversations: vi.fn(),
   saveConversationHistory: vi.fn(),
+  subscribeConversationHistory: vi.fn(),
 }))
 
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
@@ -57,7 +59,9 @@ vi.mock('@/features/ai-chat/lib/conversation-history', async () => {
       updatedAt: now,
     }),
     loadConversationHistory: mocked.loadConversationHistory,
+    readStoredConversations: mocked.readStoredConversations,
     saveConversationHistory: mocked.saveConversationHistory,
+    subscribeConversationHistory: mocked.subscribeConversationHistory,
   }
 })
 
@@ -101,7 +105,10 @@ describe('useSharedAiChatHistory', () => {
         },
       ],
     })
-    mocked.saveConversationHistory.mockResolvedValue(undefined)
+    mocked.saveConversationHistory.mockResolvedValue({
+      deletedElsewhereIds: [],
+    })
+    mocked.subscribeConversationHistory.mockReturnValue(() => {})
   })
 
   it('resolveNextActiveConversationId は削除対象外なら現在の会話を維持する', () => {
@@ -176,16 +183,21 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenCalledWith({
         activeConversationId: 'new-conversation',
-        conversations: [
-          expect.objectContaining({
-            id: 'new-conversation',
-            title: '朝確認したいタブを教えて',
-          }),
-          expect.objectContaining({ id: 'conversation-2' }),
-          expect.objectContaining({ id: 'conversation-1' }),
+        put: [
+          {
+            conversation: expect.objectContaining({
+              id: 'new-conversation',
+              title: '朝確認したいタブを教えて',
+            }),
+          },
         ],
       })
     })
+    expect(result.current.historyItems.map((item) => item.id)).toStrictEqual([
+      'new-conversation',
+      'conversation-2',
+      'conversation-1',
+    ])
   })
 
   it('新規会話の開始と完了が連続しても履歴を重複追加しない', async () => {
@@ -232,41 +244,45 @@ describe('useSharedAiChatHistory', () => {
     })
 
     await waitFor(() => {
-      expect(mocked.saveConversationHistory).toHaveBeenCalled()
+      expect(mocked.saveConversationHistory).toHaveBeenCalledTimes(2)
     })
 
-    const lastSavedHistory =
-      mocked.saveConversationHistory.mock.calls.at(-1)?.[0]
-
-    expect(
-      lastSavedHistory?.conversations.filter(
-        (conversation: { id: string }) =>
-          conversation.id === 'new-conversation',
-      ),
-    ).toHaveLength(1)
-    expect(lastSavedHistory).toStrictEqual({
+    // 2回目は、1回目で保存した内容からの更新として保存する。
+    expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
       activeConversationId: 'new-conversation',
-      conversations: [
-        expect.objectContaining({
-          id: 'new-conversation',
-          messages: [
-            {
-              content: '朝確認したいタブを教えて',
-              id: 'message-1',
-              role: 'user',
-            },
-            {
-              content: '朝の確認候補は 3 件あります',
-              id: 'message-2',
-              role: 'assistant',
-            },
-          ],
-          title: '朝確認したいタブを教えて',
-        }),
-        expect.objectContaining({ id: 'conversation-2' }),
-        expect.objectContaining({ id: 'conversation-1' }),
+      put: [
+        {
+          conversation: expect.objectContaining({
+            id: 'new-conversation',
+            messages: [
+              {
+                content: '朝確認したいタブを教えて',
+                id: 'message-1',
+                role: 'user',
+              },
+              {
+                content: '朝の確認候補は 3 件あります',
+                id: 'message-2',
+                role: 'assistant',
+              },
+            ],
+            title: '朝確認したいタブを教えて',
+          }),
+          lastKnown: expect.objectContaining({
+            id: 'new-conversation',
+            messages: [
+              expect.objectContaining({ id: 'message-1' }),
+              expect.objectContaining({ id: 'message-2', isStreaming: true }),
+            ],
+          }),
+        },
       ],
     })
+    expect(result.current.historyItems.map((item) => item.id)).toStrictEqual([
+      'new-conversation',
+      'conversation-2',
+      'conversation-1',
+    ])
   })
 
   it('履歴選択と既存会話更新を保存する', async () => {
@@ -283,10 +299,6 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenCalledWith({
         activeConversationId: 'conversation-2',
-        conversations: expect.arrayContaining([
-          expect.objectContaining({ id: 'conversation-1' }),
-          expect.objectContaining({ id: 'conversation-2' }),
-        ]),
       })
     })
     await waitFor(() => {
@@ -306,22 +318,24 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
         activeConversationId: 'conversation-2',
-        conversations: [
-          expect.objectContaining({
-            id: 'conversation-2',
-            messages: [
-              {
-                content: '保存済みタブの傾向を教えて',
-                id: 'message-3',
-                role: 'user',
-              },
-            ],
-            title: '保存済みタブの傾向を教えて',
-          }),
-          expect.objectContaining({
-            id: 'conversation-1',
-            title: '最初の会話',
-          }),
+        put: [
+          {
+            conversation: expect.objectContaining({
+              id: 'conversation-2',
+              messages: [
+                {
+                  content: '保存済みタブの傾向を教えて',
+                  id: 'message-3',
+                  role: 'user',
+                },
+              ],
+              title: '保存済みタブの傾向を教えて',
+            }),
+            lastKnown: expect.objectContaining({
+              id: 'conversation-2',
+              title: '別の会話',
+            }),
+          },
         ],
       })
     })
@@ -366,15 +380,17 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
         activeConversationId: 'conversation-1',
-        conversations: [
-          expect.objectContaining({
-            id: 'conversation-1',
-            title: 'あとで読み返したいタブを整理して',
-          }),
-          expect.objectContaining({
-            id: 'conversation-2',
-            title: '別の会話',
-          }),
+        put: [
+          {
+            conversation: expect.objectContaining({
+              id: 'conversation-1',
+              title: 'あとで読み返したいタブを整理して',
+            }),
+            lastKnown: expect.objectContaining({
+              id: 'conversation-1',
+              title: '最初の会話',
+            }),
+          },
         ],
       })
     })
@@ -540,8 +556,9 @@ describe('useSharedAiChatHistory', () => {
         await new Promise<void>((resolve) => {
           resolveFirstSave = resolve
         })
+        return { deletedElsewhereIds: [] }
       })
-      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ deletedElsewhereIds: [] })
     const { result } = renderHook(() => useSharedAiChatHistory())
 
     await waitFor(() => {
@@ -608,12 +625,7 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
         activeConversationId: 'conversation-1',
-        conversations: [
-          expect.objectContaining({
-            id: 'conversation-1',
-            title: '最初の会話',
-          }),
-        ],
+        delete: ['conversation-2'],
       })
     })
 
@@ -661,13 +673,12 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
         activeConversationId: 'new-conversation',
-        conversations: [
-          expect.objectContaining({
-            id: 'conversation-1',
-          }),
-        ],
+        delete: ['conversation-2'],
       })
     })
+    expect(result.current.historyItems.map((item) => item.id)).toStrictEqual([
+      'conversation-1',
+    ])
   })
 
   it('pending ID の既存会話がある場合は重複追加せず置き換える', async () => {
@@ -704,21 +715,28 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenCalledWith({
         activeConversationId: 'new-conversation',
-        conversations: [
-          expect.objectContaining({
-            id: 'new-conversation',
-            messages: [
-              {
-                content: '既存の pending 会話を更新',
-                id: 'message-1',
-                role: 'user',
-              },
-            ],
-            title: '既存の pending 会話を更新',
-          }),
+        put: [
+          {
+            conversation: expect.objectContaining({
+              id: 'new-conversation',
+              messages: [
+                {
+                  content: '既存の pending 会話を更新',
+                  id: 'message-1',
+                  role: 'user',
+                },
+              ],
+              title: '既存の pending 会話を更新',
+            }),
+            lastKnown: expect.objectContaining({
+              id: 'new-conversation',
+              messages: [],
+            }),
+          },
         ],
       })
     })
+    expect(result.current.historyItems).toHaveLength(1)
   })
 
   it('最後の会話を削除すると履歴を空にして新しい会話へ戻す', async () => {
@@ -754,7 +772,7 @@ describe('useSharedAiChatHistory', () => {
     await waitFor(() => {
       expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
         activeConversationId: 'new-conversation',
-        conversations: [],
+        delete: ['conversation-1'],
       })
     })
 
@@ -763,5 +781,89 @@ describe('useSharedAiChatHistory', () => {
       expect(result.current.activeConversation?.id).toBe('new-conversation')
       expect(result.current.activeConversation?.title).toBe('新しい会話')
     })
+  })
+
+  it('保存に失敗した会話は、次の保存に含めて失わない', async () => {
+    mocked.saveConversationHistory.mockRejectedValueOnce(
+      new Error('unavailable'),
+    )
+    const { result } = renderHook(() => useSharedAiChatHistory())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    act(() => {
+      result.current.updateMessages([
+        { content: '失敗する質問', id: 'message-3', role: 'user' },
+      ])
+    })
+    await waitFor(() => expect(result.current.historyError).toBe('save'))
+
+    act(() => {
+      result.current.selectConversation('conversation-2')
+    })
+
+    await waitFor(() => expect(result.current.historyError).toBeNull())
+    expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
+      activeConversationId: 'conversation-2',
+      put: [
+        {
+          conversation: expect.objectContaining({ title: '失敗する質問' }),
+          lastKnown: expect.objectContaining({ title: '最初の会話' }),
+        },
+      ],
+    })
+  })
+
+  it('保存と重なった再同期は、保存後の内容を読み直してから反映する', async () => {
+    const { result } = renderHook(() => useSharedAiChatHistory())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    const notify = mocked.subscribeConversationHistory.mock.calls[0]?.[0]
+    const added = {
+      createdAt: 3,
+      id: 'conversation-3',
+      messages: [],
+      title: '追加',
+      updatedAt: 3,
+    }
+    let resolveFirstRead: ((value: unknown) => void) | undefined
+    mocked.readStoredConversations
+      .mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            resolveFirstRead = resolve
+          }),
+      )
+      .mockResolvedValueOnce([added])
+
+    act(() => {
+      notify()
+      notify()
+    })
+    await waitFor(() => expect(resolveFirstRead).toBeDefined())
+    act(() => {
+      result.current.selectConversation('conversation-2')
+    })
+    await act(async () => resolveFirstRead?.([]))
+
+    await waitFor(() =>
+      expect(result.current.historyItems.map(({ id }) => id)).toStrictEqual([
+        'conversation-3',
+      ]),
+    )
+    expect(mocked.readStoredConversations).toHaveBeenCalledTimes(2)
+  })
+
+  it('再同期の読み込みに失敗しても表示中の履歴を保つ', async () => {
+    const { result } = renderHook(() => useSharedAiChatHistory())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    mocked.readStoredConversations.mockRejectedValueOnce(
+      new Error('unavailable'),
+    )
+
+    await act(async () => {
+      mocked.subscribeConversationHistory.mock.calls[0]?.[0]()
+    })
+
+    expect(mocked.readStoredConversations).toHaveBeenCalledOnce()
+    expect(result.current.historyItems).toHaveLength(2)
+    expect(result.current.historyError).toBeNull()
   })
 })

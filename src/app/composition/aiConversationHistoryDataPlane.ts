@@ -3,13 +3,18 @@ import type {
   AiConversationHistoryData,
   AiConversationHistoryDataPlane,
 } from '@/contexts/ai-chat/public-api'
+import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { createAiConversationPersistence } from '@/contexts/saved-tabs/infrastructure/composition/createOwnedPersistence'
 import { getChromeStorageLocal } from '@/lib/browser/chrome-storage'
+
+import { subscribePersistenceScope } from './subscribePersistenceScope'
 
 const createProductionIndexedDbDataPlane =
   (): AiConversationHistoryDataPlane => {
     return createIndexedDbAiConversationHistoryDataPlane({
       ...createAiConversationPersistence(),
+      isRevisionConflict: (error) =>
+        error instanceof PersistenceRevisionConflictError,
       selectionStorage: {
         get: async (keys) =>
           getChromeStorageLocal()?.get(
@@ -28,6 +33,9 @@ const getAiConversationHistoryDataPlane =
     return productionDataPlane
   }
 
+const subscribeAiConversationHistory = (listener: () => void): (() => void) =>
+  subscribePersistenceScope('conversations', listener)
+
 const resetAiConversationHistoryDataPlaneForTesting = (): void => {
   productionDataPlane = undefined
 }
@@ -37,4 +45,5 @@ export {
   createIndexedDbAiConversationHistoryDataPlane,
   getAiConversationHistoryDataPlane,
   resetAiConversationHistoryDataPlaneForTesting,
+  subscribeAiConversationHistory,
 }
