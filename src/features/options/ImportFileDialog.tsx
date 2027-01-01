@@ -27,6 +27,7 @@ import {
   validateBackupSerializedBytes,
 } from '@/lib/persistence/backupResourcePolicy'
 
+import { BackupImportAutoDeleteNotice } from './BackupImportAutoDeleteNotice'
 import { BackupImportDiffPreview } from './BackupImportDiffPreview'
 import {
   createCloseImportDialogAction,
@@ -36,6 +37,7 @@ import {
   resetImportFileInput,
 } from './importFileDialog.helpers'
 import type { PreviewData } from './importFileDialog.helpers'
+import { useImportAutoDeleteChoice } from './useImportAutoDeleteChoice'
 
 type ImportSelectStepProps = {
   isDragActive: boolean
@@ -84,6 +86,9 @@ type ImportPreviewStepProps = {
   previewData: PreviewData
   selection: BackupImportSelection
   onSelectionChange: (selection: BackupImportSelection) => void
+  expiringCount: number
+  allowImmediateExpiry: boolean
+  onAllowImmediateExpiryChange: (allow: boolean) => void
   disabled: boolean
 }
 
@@ -91,6 +96,9 @@ const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
   previewData,
   selection,
   onSelectionChange,
+  expiringCount,
+  allowImmediateExpiry,
+  onAllowImmediateExpiryChange,
   disabled,
 }) => {
   const { t } = useI18n()
@@ -147,6 +155,15 @@ const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
         </div>
       </details>
 
+      {expiringCount > 0 && (
+        <BackupImportAutoDeleteNotice
+          expiringCount={expiringCount}
+          allowImmediateExpiry={allowImmediateExpiry}
+          onAllowImmediateExpiryChange={onAllowImmediateExpiryChange}
+          disabled={disabled}
+        />
+      )}
+
       {previewData.comparison && (
         <BackupImportDiffPreview
           changes={previewData.comparison.changes}
@@ -164,6 +181,44 @@ const ImportPreviewStep: React.FC<ImportPreviewStepProps> = ({
         </AlertDescription>
       </Alert>
     </div>
+  )
+}
+
+type ImportPreviewFooterProps = {
+  canImport: boolean
+  isImporting: boolean
+  onBack: () => void
+  onConfirm: () => void
+}
+
+const ImportPreviewFooter: React.FC<ImportPreviewFooterProps> = ({
+  canImport,
+  isImporting,
+  onBack,
+  onConfirm,
+}) => {
+  const { t } = useI18n()
+
+  return (
+    <DialogFooter className='flex shrink-0 flex-col gap-2 sm:flex-row sm:justify-end'>
+      <Button
+        variant='outline'
+        onClick={onBack}
+        disabled={isImporting}
+        className='w-full cursor-pointer sm:w-auto'
+      >
+        {t('options.importExport.back')}
+      </Button>
+      <Button
+        onClick={onConfirm}
+        disabled={isImporting || !canImport}
+        className='w-full cursor-pointer sm:w-auto'
+      >
+        {isImporting
+          ? t('options.importExport.importing')
+          : t('options.importExport.confirmImport')}
+      </Button>
+    </DialogFooter>
   )
 }
 
@@ -187,6 +242,9 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
   const [selection, setSelection] = useState<BackupImportSelection>(
     ALL_BACKUP_IMPORT_SECTIONS,
   )
+  const comparison = importDialog.previewData?.comparison
+  const { allowImmediateExpiry, expiringCount, setAllowImmediateExpiry } =
+    useImportAutoDeleteChoice(comparison, selection)
 
   useEffect(
     () => () => {
@@ -220,6 +278,7 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
       const generation = ++previewGeneration.current
       selectedContentRef.current = null
       setSelection(ALL_BACKUP_IMPORT_SECTIONS)
+      setAllowImmediateExpiry(false)
 
       const reader = new FileReader()
       // eslint-disable-next-line unicorn/prefer-add-event-listener
@@ -268,7 +327,7 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
       // eslint-disable-next-line unicorn/prefer-blob-reading-methods
       reader.readAsText(file)
     },
-    [t],
+    [setAllowImmediateExpiry, t],
   )
 
   const handleFileChange = useCallback(
@@ -322,7 +381,6 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
 
   const handleConfirmImport = useCallback(async () => {
     const content = selectedContentRef.current
-    const comparison = importDialog.previewData?.comparison
     if (!content || !comparison || !Object.values(selection).some(Boolean)) {
       return
     }
@@ -331,6 +389,7 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
       const result = await importSettings(content, t, {
         current: comparison.current,
         selection,
+        ...(allowImmediateExpiry ? { allowImmediateExpiry } : {}),
       })
       if (result.success) {
         toast.success(result.message)
@@ -346,7 +405,14 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
     } finally {
       setIsImporting(false)
     }
-  }, [importDialog.previewData, onImportSuccess, resetFileInput, selection, t])
+  }, [
+    allowImmediateExpiry,
+    comparison,
+    onImportSuccess,
+    resetFileInput,
+    selection,
+    t,
+  ])
 
   const handleConfirmClick = useCallback(() => {
     void handleConfirmImport()
@@ -430,39 +496,26 @@ export const ImportFileDialog: React.FC<ImportFileDialogProps> = ({
                   previewData={importDialog.previewData}
                   selection={selection}
                   onSelectionChange={setSelection}
+                  expiringCount={expiringCount}
+                  allowImmediateExpiry={allowImmediateExpiry}
+                  onAllowImmediateExpiryChange={setAllowImmediateExpiry}
                   disabled={isImporting}
                 />
               )}
             </div>
           </ScrollArea>
 
-          <DialogFooter className='flex shrink-0 flex-col gap-2 sm:flex-row sm:justify-end'>
-            {importDialog.step === 'preview' && (
-              <Button
-                variant='outline'
-                onClick={handleResetAndBack}
-                disabled={isImporting}
-                className='w-full cursor-pointer sm:w-auto'
-              >
-                {t('options.importExport.back')}
-              </Button>
-            )}
-            {importDialog.step === 'preview' && (
-              <Button
-                onClick={handleConfirmClick}
-                disabled={
-                  isImporting ||
-                  !importDialog.previewData?.comparison ||
-                  !Object.values(selection).some(Boolean)
-                }
-                className='w-full cursor-pointer sm:w-auto'
-              >
-                {isImporting
-                  ? t('options.importExport.importing')
-                  : t('options.importExport.confirmImport')}
-              </Button>
-            )}
-          </DialogFooter>
+          {importDialog.step === 'preview' && (
+            <ImportPreviewFooter
+              canImport={
+                comparison !== undefined &&
+                Object.values(selection).some(Boolean)
+              }
+              isImporting={isImporting}
+              onBack={handleResetAndBack}
+              onConfirm={handleConfirmClick}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </>

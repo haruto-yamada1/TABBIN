@@ -1,4 +1,5 @@
 import type {
+  ClockPort,
   IdGeneratorPort,
   PersistenceChangePort,
 } from '@/contexts/saved-tabs/public-api'
@@ -8,6 +9,12 @@ import {
 } from '@/contexts/saved-tabs/public-api'
 import type { UserSettings } from '@/contexts/settings/public-api'
 
+import {
+  resolveImportedSettings,
+  resumeAndThrowStale,
+  suspendAutoDeleteForImport,
+} from './backupImportAutoDelete'
+import type { AutoDeleteSettingsPort } from './backupImportAutoDelete'
 import { BackupV2ImportError } from './BackupImportError'
 import type { BackupV2ImportErrorCode } from './BackupImportError'
 import {
@@ -44,21 +51,22 @@ export type OverwriteRecoveryCapability = {
   ) => Promise<void>
 }
 
-export type ImportBackupV2UseCaseDeps = {
+export type ImportBackupV2UseCaseDeps = AutoDeleteSettingsPort & {
   readonly changePort: PersistenceChangePort
+  readonly clock: ClockPort
   readonly idGenerator: IdGeneratorPort
   /** Must use the same normalization policy as writeUserSettings. */
   readonly normalizeUserSettings: (settings: UserSettings) => UserSettings
-  readonly readUserSettings: () => Promise<UserSettings>
   readonly recovery?: OverwriteRecoveryCapability | undefined
   readonly replacement: BackupReplacementPort
   readonly snapshotReader: {
     readonly readConsistentSnapshot: () => Promise<BackupSnapshot>
   }
-  readonly writeUserSettings: (settings: UserSettings) => Promise<void>
 }
 
 export type ImportBackupV2Result = {
+  /** 取り込んだ URL がすぐに消えないよう、自動削除を止めた。 */
+  readonly autoDeletePaused?: true
   readonly concurrentChange?: true
   readonly notification: RecoverySnapshotNotificationOutcome
   readonly entityCounts: BackupPreviewEntityCounts
@@ -77,6 +85,7 @@ const restoreAndThrow = async (
   options: {
     readonly preserveSettings: boolean
     readonly expectedRevision: number | undefined
+    readonly resumeAutoDelete: (() => Promise<void>) | undefined
   },
 ): Promise<never> => {
   try {
@@ -89,6 +98,10 @@ const restoreAndThrow = async (
       })
     } else {
       await recovery.restore(recoveryId)
+    }
+    if (options.preserveSettings) {
+      // Resume only after the original URLs are back.
+      await options.resumeAutoDelete?.()
     }
   } catch {
     throw new BackupV2ImportError('RECOVERY_RESTORE_FAILED')
@@ -150,9 +163,43 @@ const getConfirmedReplacementRevision = async (
   return recoveryId.revision
 }
 
+/** Captures recovery first, so the saved settings keep the original policy. */
+const prepareReplacement = async (
+  deps: ImportBackupV2UseCaseDeps,
+  recovery: OverwriteRecoveryCapability,
+  target: Pick<BackupDataV2, 'savedTabs'> & { readonly now: number },
+  options?: BackupImportOptions,
+) => {
+  if (options) {
+    await assertImportPreviewCurrent(deps, options)
+  }
+  let recoveryId: unknown
+  try {
+    recoveryId = await recovery.captureBeforeOverwrite()
+  } catch {
+    throw new BackupV2ImportError('RECOVERY_CAPTURE_FAILED')
+  }
+  const expectedRevision = options
+    ? await getConfirmedReplacementRevision(deps, options, recoveryId)
+    : undefined
+  return {
+    expectedRevision,
+    recoveryId,
+    resumeAutoDelete: await suspendAutoDeleteForImport(
+      deps,
+      target.savedTabs,
+      target.now,
+      options,
+    ),
+  }
+}
+
 const prepareRequestedBackup = (
   inspection: BackupV2Inspection,
-  normalizeUserSettings: ImportBackupV2UseCaseDeps['normalizeUserSettings'],
+  {
+    normalizeUserSettings,
+  }: Pick<ImportBackupV2UseCaseDeps, 'normalizeUserSettings'>,
+  now: number,
   options?: BackupImportOptions,
 ) => {
   const incomingEnvelope = reconstructEnvelope(inspection)
@@ -172,16 +219,24 @@ const prepareRequestedBackup = (
     : incomingEnvelope
   const requestedSnapshot = assertPreflight(envelope)
   let requestedData: BackupDataV2
+  let autoDeletePaused: boolean
   try {
+    const imported = resolveImportedSettings(
+      requestedSnapshot.savedTabs,
+      normalizeUserSettings(envelope.data.userSettings),
+      now,
+      options,
+    )
+    autoDeletePaused = imported.autoDeletePaused
     requestedData = BackupMapper.toBackupData(
       requestedSnapshot,
-      normalizeUserSettings(envelope.data.userSettings),
+      imported.settings,
     )
   } catch {
     throw new BackupV2ImportError('INVALID_BACKUP')
   }
   assertPreflight({ ...envelope, data: requestedData })
-  return { requestedData, requestedSnapshot }
+  return { autoDeletePaused, requestedData, requestedSnapshot }
 }
 
 const writeSelectedSettings = async (
@@ -228,7 +283,9 @@ const matchesImportedData = (
  *
  * IndexedDB logical data is replaced atomically by `replacement`. Chrome-owned
  * settings are necessarily written afterward through a separate storage engine,
- * so this use case intentionally makes no cross-engine atomicity claim. Any
+ * so this use case intentionally makes no cross-engine atomicity claim. When the
+ * current policy would expire imported URLs, automatic deletion is stopped first;
+ * an interrupted import therefore leaves deletion off rather than losing URLs. Any
  * failure after replacement requests revision-guarded restoration. A later
  * IndexedDB commit is preserved, and unselected settings are never restored.
  * A settings backend could still apply a partial write before reporting failure.
@@ -238,31 +295,22 @@ export const createImportBackupV2UseCase = (
 ): ImportBackupV2UseCase => {
   return async (inspection, options) => {
     const preserveSettings = options?.selection.userSettings === false
-    const { requestedData, requestedSnapshot } = prepareRequestedBackup(
-      inspection,
-      deps.normalizeUserSettings,
-      options,
-    )
+    const now = deps.clock.now()
+    const { autoDeletePaused, requestedData, requestedSnapshot } =
+      prepareRequestedBackup(inspection, deps, now, options)
     const recovery = deps.recovery
 
     if (recovery === undefined) {
       throw new BackupV2ImportError('OVERWRITE_RECOVERY_UNAVAILABLE')
     }
 
-    if (options) {
-      await assertImportPreviewCurrent(deps, options)
-    }
-
-    let recoveryId: unknown
-    try {
-      recoveryId = await recovery.captureBeforeOverwrite()
-    } catch {
-      throw new BackupV2ImportError('RECOVERY_CAPTURE_FAILED')
-    }
-
-    const expectedRevision = options
-      ? await getConfirmedReplacementRevision(deps, options, recoveryId)
-      : undefined
+    const { expectedRevision, recoveryId, resumeAutoDelete } =
+      await prepareReplacement(
+        deps,
+        recovery,
+        { now, savedTabs: requestedData.savedTabs },
+        options,
+      )
 
     let replacementResult: { readonly revision: number }
     try {
@@ -274,19 +322,20 @@ export const createImportBackupV2UseCase = (
     } catch (error) {
       if (isRevisionConflict(error)) {
         // The transaction aborted before any write. Restoring would erase another context's change.
-        throw new BackupV2ImportError('IMPORT_PREVIEW_STALE')
+        return resumeAndThrowStale(resumeAutoDelete)
       }
       return restoreAndThrow(
         recovery,
         recoveryId,
         'PERSISTENCE_REPLACEMENT_FAILED',
-        { preserveSettings, expectedRevision },
+        { preserveSettings, expectedRevision, resumeAutoDelete },
       )
     }
 
     const recoveryOptions = {
       preserveSettings,
       expectedRevision: options ? replacementResult.revision : undefined,
+      resumeAutoDelete,
     }
     try {
       await writeSelectedSettings(deps, requestedData, options)
@@ -336,6 +385,7 @@ export const createImportBackupV2UseCase = (
       scopes: RESTORE_CHANGE_SCOPES,
     })
     return {
+      ...(autoDeletePaused ? { autoDeletePaused: true as const } : {}),
       ...(concurrentChange ? { concurrentChange: true as const } : {}),
       notification,
       entityCounts: createEntityCounts(requestedData),

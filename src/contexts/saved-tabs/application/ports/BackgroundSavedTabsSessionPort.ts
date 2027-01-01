@@ -19,7 +19,7 @@ export type NativeSession = {
   ) => Promise<{ readonly result: Result; readonly undo?: () => Promise<void> }>
 
   readonly runWithExpiredUrls: <Result>(
-    operation: (state: ExpiredUrlRecoveryState) => Result,
+    operation: (state: ExpiredUrlRecoveryState) => Promise<Result> | Result,
   ) => Promise<Result>
   readonly run: <Result>(
     operation: (state: SavedTabsMutableState) => Promise<Result> | Result,

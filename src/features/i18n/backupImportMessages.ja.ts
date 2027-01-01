@@ -30,6 +30,15 @@ const backupImportMessagesJa = {
   'options.importExport.entity.messages': 'メッセージ',
   'options.importExport.entity.userSettings': '設定',
   'options.importExport.entity.analyticsViews': '分析ビュー',
+  'options.importExport.autoDeleteNoticeTitle':
+    '取り込むと、{{count}}件の URL がすぐに自動削除の対象になります',
+  'options.importExport.pauseAutoDelete': '自動削除を止めて取り込む',
+  'options.importExport.pauseAutoDeleteDescription':
+    '自動削除の期間を「自動削除しない」に変更します。URL は一覧に残り、元の保存日時も変わりません。「定期実行」画面で自動削除を再開すると、期限を過ぎた URL は削除の対象になります。',
+  'options.importExport.keepAutoDeleteDescription':
+    '自動削除を続けるため、対象の URL は取り込みの直後に一覧から消え、復元候補に移動します。復元できるのは{{days}}日間、最大{{max}}件です。',
+  'options.importExport.autoDeletePaused':
+    '取り込んだ URL が消えないように、自動削除を止めました。「定期実行」画面で再開できます。',
   'options.importExport.previewStale':
     'プレビュー後にデータが変更されました。戻ってファイルを選び直し、最新の差分を確認してください。',
 } as const satisfies Record<keyof typeof backupImportMessagesEn, string>

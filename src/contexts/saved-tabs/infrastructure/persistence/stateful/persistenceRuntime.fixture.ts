@@ -138,8 +138,12 @@ export const createPersistenceRuntime = async () => {
       },
       subscribe: () => () => {},
     },
+    clock: { now: () => clock.time },
     idGenerator: { generate: () => 'import-change' },
     normalizeUserSettings: (value) => value,
+    readAutoDeletePeriodChoiceId: async () => {
+      await Promise.resolve()
+    },
     readUserSettings,
     writeUserSettings: async (value) => {
       settings = structuredClone(value)

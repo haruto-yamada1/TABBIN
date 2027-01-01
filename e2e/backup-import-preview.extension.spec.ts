@@ -204,3 +204,73 @@ test('rejects confirmation when settings changed after the preview', async ({
     changedSettings,
   )
 })
+
+test('warns about URLs due for auto delete and keeps them unless the user opts out', async ({
+  extensionId,
+  page,
+  serviceWorker,
+}, testInfo) => {
+  const savedAt = Date.now() - 90 * 24 * 60 * 60 * 1000
+  const seed = createBaseSeed()
+  await seedSavedTabsFixture(serviceWorker, {
+    persistence: createExamplePersistenceFixture(savedAt),
+    storage: seed,
+  })
+  await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+  await waitForPersistenceV2Ready(serviceWorker)
+  const downloadPromise = page.waitForEvent('download')
+  await exportFullBackup(page)
+  const downloadPath = await (await downloadPromise).path()
+  const backup = BackupEnvelopeV2Schema.parse(
+    JSON.parse(await readFile(downloadPath as string, 'utf8')),
+  )
+  backup.data.userSettings.autoDeletePeriod = '30days'
+  const urlCount = backup.data.savedTabs.urls.length
+  await page.getByRole('button', { name: /import/i }).click()
+  await page.getByTestId('hidden-file-input').setInputFiles({
+    name: 'old-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  })
+  const dialog = page.getByRole('dialog')
+  const pause = dialog.getByRole('checkbox', {
+    name: 'Turn off auto delete and import',
+  })
+  await expect(pause).toBeChecked()
+  await expect(
+    dialog.getByText(
+      `URLs that will be due for auto delete right after import: ${urlCount}`,
+    ),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 960 })
+  const capture = async (name: 'keep' | 'pause') => {
+    await pause.setChecked(name === 'pause')
+    await pause.scrollIntoViewIfNeeded()
+    const path = testInfo.outputPath(`import-auto-delete-${name}.png`)
+    await page.screenshot({ animations: 'disabled', path })
+    await testInfo.attach(`import-auto-delete-${name}`, {
+      contentType: 'image/png',
+      path,
+    })
+  }
+  await capture('pause')
+  await capture('keep')
+  await pause.check()
+  await dialog.getByRole('button', { name: 'Confirm Import' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.evaluate(async () =>
+    chrome.runtime.sendMessage({
+      action: 'checkExpiredTabs',
+      forceReload: true,
+    }),
+  )
+  const after = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+  expect(after.urls).toHaveLength(urlCount)
+  expect(after.urls.map(({ lastSavedAt }) => lastSavedAt)).toEqual(
+    backup.data.savedTabs.urls.map(({ lastSavedAt }) => lastSavedAt),
+  )
+  expect(await readStorage(serviceWorker, ['userSettings'])).toMatchObject({
+    userSettings: { autoDeletePeriod: 'never' },
+  })
+})

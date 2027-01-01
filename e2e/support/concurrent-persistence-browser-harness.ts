@@ -78,8 +78,12 @@ const createBackupActions = (
     | undefined
   const importBackup = createImportBackupV2UseCase({
     changePort: createBroadcastChannelPersistenceChangeAdapter(),
+    clock: { now: () => Date.now() },
     idGenerator: createSystemIdGenerator(),
     normalizeUserSettings: (value) => structuredClone(value),
+    readAutoDeletePeriodChoiceId: async () => {
+      await Promise.resolve()
+    },
     readUserSettings,
     recovery: {
       captureBeforeOverwrite: async () => {

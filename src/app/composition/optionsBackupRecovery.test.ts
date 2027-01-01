@@ -57,6 +57,7 @@ const createRecoveryListing = () => {
     getOperationGate: createReadyPersistenceOperationGateStub,
     idGenerator: { generate: () => 'unused-id' },
     normalizeUserSettings: normalizeUserSettingsForStorage,
+    readAutoDeletePeriodChoiceId: unexpected,
     readUserSettings: unexpected,
     writeUserSettings: unexpected,
   }
@@ -171,6 +172,7 @@ describe('optionsBackupRecovery composition', () => {
       getOperationGate: vi.fn(() => operationGate),
       idGenerator: { generate: vi.fn(() => 'generated-id') },
       normalizeUserSettings: normalizeUserSettingsForStorage,
+      readAutoDeletePeriodChoiceId: vi.fn(),
       readUserSettings: vi.fn(),
       writeUserSettings: vi.fn(),
     }
@@ -198,8 +200,10 @@ describe('optionsBackupRecovery composition', () => {
     })
     expect(createImportUseCase).toHaveBeenCalledWith({
       changePort: deps.changePort,
+      clock: deps.clock,
       idGenerator: deps.idGenerator,
       normalizeUserSettings: deps.normalizeUserSettings,
+      readAutoDeletePeriodChoiceId: deps.readAutoDeletePeriodChoiceId,
       readUserSettings: deps.readUserSettings,
       recovery: {
         captureBeforeOverwrite: recoveryService.captureBeforeOverwrite,

@@ -7,6 +7,7 @@ import {
 import { createDefaultSettings } from '@/contexts/settings/domain/defaultSettings'
 
 import { createOptionsActions } from './editOptions'
+import type { OptionsEditorPort } from './ports/SettingsEditorPort'
 
 const defaultSettings = createDefaultSettings(
   {
@@ -22,6 +23,16 @@ const defaultSettings = createDefaultSettings(
   { id: 'prompt', template: 'test' },
 )
 
+const createActions = (
+  port: Omit<OptionsEditorPort, 'saveChosenAutoDeletePeriod'>,
+) =>
+  createOptionsActions({
+    ...port,
+    saveChosenAutoDeletePeriod: async () => {
+      throw new Error('The auto delete period was not chosen.')
+    },
+  })
+
 it('merges only the changed setting and waits for persistence before resetting the theme', async () => {
   const readCurrent = async () => ({
     ...defaultSettings,
@@ -29,7 +40,7 @@ it('merges only the changed setting and waits for persistence before resetting t
   })
   const save = vi.fn(async () => {})
   const resetTheme = vi.fn(async () => {})
-  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+  const actions = createActions({ readCurrent, save, resetTheme })
   const result = await actions.setColor('custom', 'blue')
   expect(result.colors).toEqual({ other: 'unchanged', custom: 'blue' })
   save.mockRejectedValueOnce(new Error('write failed'))
@@ -47,7 +58,7 @@ it('restores colors when theme reset fails after empty colors are saved', async 
   const resetTheme = vi
     .fn<() => Promise<void>>()
     .mockRejectedValueOnce(new Error('theme failed'))
-  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+  const actions = createActions({ readCurrent, save, resetTheme })
 
   await expect(actions.resetColors()).rejects.toThrow('theme failed')
 
@@ -71,7 +82,7 @@ it('reports both errors when restoring colors also fails', async () => {
   const resetTheme = vi
     .fn<() => Promise<void>>()
     .mockRejectedValueOnce(new Error('theme failed'))
-  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+  const actions = createActions({ readCurrent, save, resetTheme })
 
   await expect(actions.resetColors()).rejects.toBeInstanceOf(AggregateError)
 })
@@ -84,7 +95,7 @@ it('saves all preset colors once while preserving other settings', async () => {
   }))
   const save = vi.fn(async () => {})
   const resetTheme = vi.fn(async () => {})
-  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+  const actions = createActions({ readCurrent, save, resetTheme })
 
   const result = await actions.applyColorPreset(DARK_VIVID_COLORS)
 
@@ -109,7 +120,7 @@ it('rejects a preset save failure without resetting the theme', async () => {
     throw new Error('write failed')
   })
   const resetTheme = vi.fn(async () => {})
-  const actions = createOptionsActions({ readCurrent, save, resetTheme })
+  const actions = createActions({ readCurrent, save, resetTheme })
 
   await expect(actions.applyColorPreset(HIGH_CONTRAST_COLORS)).rejects.toThrow(
     'write failed',
@@ -120,4 +131,22 @@ it('rejects a preset save failure without resetting the theme', async () => {
     colors: HIGH_CONTRAST_COLORS,
   })
   expect(resetTheme).not.toHaveBeenCalled()
+})
+
+it('records the auto delete period as a choice while preserving other settings', async () => {
+  const current = { ...defaultSettings, colors: { other: 'unchanged' } }
+  const save = vi.fn(async () => {})
+  const saveChosenAutoDeletePeriod = vi.fn(async () => {})
+  const actions = createOptionsActions({
+    readCurrent: async () => current,
+    resetTheme: async () => {},
+    save,
+    saveChosenAutoDeletePeriod,
+  })
+
+  const result = await actions.setAutoDeletePeriod('never')
+
+  expect(result).toEqual({ ...current, autoDeletePeriod: 'never' })
+  expect(saveChosenAutoDeletePeriod).toHaveBeenCalledExactlyOnceWith(result)
+  expect(save).not.toHaveBeenCalled()
 })

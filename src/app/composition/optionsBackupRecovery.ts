@@ -33,6 +33,7 @@ import type {
 import type { PersistenceStorageEstimatePort } from '@/lib/persistence/capacity'
 import {
   normalizeUserSettingsForStorage,
+  readAutoDeletePeriodChoiceId,
   requireUserSettings,
   saveUserSettings,
 } from '@/lib/storage/settings'
@@ -75,6 +76,7 @@ export type OptionsBackupRecoveryRuntimeDeps = {
   readonly getOperationGate: () => PersistenceOperationGatePort
   readonly idGenerator: IdGeneratorPort
   readonly normalizeUserSettings: ImportBackupV2UseCaseDeps['normalizeUserSettings']
+  readonly readAutoDeletePeriodChoiceId: ImportBackupV2UseCaseDeps['readAutoDeletePeriodChoiceId']
   readonly readUserSettings: ImportBackupV2UseCaseDeps['readUserSettings']
   readonly writeUserSettings: ImportBackupV2UseCaseDeps['writeUserSettings']
 }
@@ -152,6 +154,7 @@ const defaultDeps: OptionsBackupRecoveryRuntimeDeps = {
   getOperationGate: () => getPersistenceBootstrapRuntime().operationGate,
   idGenerator: createSystemIdGenerator(),
   normalizeUserSettings: normalizeUserSettingsForStorage,
+  readAutoDeletePeriodChoiceId,
   readUserSettings: requireUserSettings,
   writeUserSettings: saveUserSettings,
 }
@@ -190,8 +193,10 @@ const createRuntime = (
   })
   const importBackupV2 = deps.createImportUseCase({
     changePort: deps.changePort,
+    clock: deps.clock,
     idGenerator: deps.idGenerator,
     normalizeUserSettings: deps.normalizeUserSettings,
+    readAutoDeletePeriodChoiceId: deps.readAutoDeletePeriodChoiceId,
     readUserSettings: deps.readUserSettings,
     recovery: {
       captureBeforeOverwrite: recoveryService.captureBeforeOverwrite,

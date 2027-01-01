@@ -56,6 +56,7 @@ describe('自動削除期間の安全な保存', () => {
     act(() => result.current.handleAutoDeletePeriodChange('1day'))
     await act(async () => result.current.applyAutoDeletePeriod())
     expect(set).toHaveBeenCalledWith({
+      autoDeletePeriodChoiceId: expect.any(String),
       userSettings: expect.objectContaining({
         removeTabAfterOpen: false,
         autoDeletePeriod: '1day',

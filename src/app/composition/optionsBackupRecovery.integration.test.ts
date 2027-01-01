@@ -25,6 +25,7 @@ import { isJsonValue } from '@/lib/persistence/jsonValue'
 import {
   defaultSettings,
   normalizeUserSettingsForStorage,
+  readAutoDeletePeriodChoiceId,
   requireUserSettings,
   saveUserSettings,
 } from '@/lib/storage/settings'
@@ -80,6 +81,7 @@ const createRuntime = (corruptImportedSettings = false) => {
     getOperationGate: () => gate,
     idGenerator: { generate: () => `settings-recovery-${++nextId}` },
     normalizeUserSettings: normalizeUserSettingsForStorage,
+    readAutoDeletePeriodChoiceId,
     readUserSettings: requireUserSettings,
     writeUserSettings,
   })

@@ -22,6 +22,11 @@ export type BackupImportCurrent = {
   readonly revision: number
 }
 export type BackupImportOptions = {
+  /**
+   * 利用者が選んだときだけ true。未指定なら、取り込み直後に期限切れになる
+   * URL がある場合に自動削除を止めて取り込む。
+   */
+  readonly allowImmediateExpiry?: boolean
   readonly current: BackupImportCurrent
   readonly selection: BackupImportSelection
 }

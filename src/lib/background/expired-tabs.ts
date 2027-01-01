@@ -40,6 +40,14 @@ const scanExpiredTabs = async (): Promise<void> => {
       cutoff,
       currentTime,
       {
+        isPolicyCurrent: async () => {
+          const latest = await requireOperationalUserSettings()
+          return (
+            latest.autoDeletePeriod === settings.autoDeletePeriod &&
+            latest.protectFavoriteFromAutoRemoval ===
+              settings.protectFavoriteFromAutoRemoval
+          )
+        },
         protectFavoriteFromAutoRemoval: settings.protectFavoriteFromAutoRemoval,
       },
     )

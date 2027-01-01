@@ -39,6 +39,7 @@ describe('Child category Backup V2 recovery', () => {
     let settings: UserSettings = structuredClone(canonicalUserSettings)
     const settingsDeps = {
       normalizeUserSettings: (value: UserSettings) => value,
+      readAutoDeletePeriodChoiceId: async () => undefined,
       readUserSettings: async () => structuredClone(settings),
       writeUserSettings: async (value: UserSettings) => {
         settings = structuredClone(value)
@@ -124,6 +125,7 @@ describe('Child category Backup V2 recovery', () => {
           publish: async () => undefined,
           subscribe: () => () => {},
         },
+        clock: { now: () => 1 },
         idGenerator: { generate: () => 'import-change' },
         ...settingsDeps,
         recovery: {

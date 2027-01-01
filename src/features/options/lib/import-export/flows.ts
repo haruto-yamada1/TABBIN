@@ -11,6 +11,8 @@ import type {
   BackupImportChange,
   BackupImportCurrent,
   BackupImportOptions,
+  BackupV2Inspection,
+  ImportBackupV2Result,
 } from '@/contexts/backup/public-api'
 import { logger } from '@/lib/logging/logger'
 import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePolicy'
@@ -145,6 +147,42 @@ const downloadAsJson = async (
   }
 }
 
+const getReplacedMessage = (
+  preview: BackupV2Inspection['preview'],
+  translate?: Translate,
+): string => {
+  const timestamp = formatLocaleDateTime(new Date(preview.exportedAt).getTime())
+  return translate
+    ? translate('options.importExport.replaceSuccess', undefined, {
+        timestamp,
+        unresolved: '',
+        version: preview.appVersion,
+      })
+    : `設定とタブデータを置き換えました（バージョン: ${preview.appVersion}、作成日時: ${timestamp}）`
+}
+
+const getConcurrentChangeMessage = (translate?: Translate): string =>
+  translate
+    ? translate('options.importExport.importConcurrentChange')
+    : '復元後に別の画面でデータが更新されました。最新の状態を確認してください。'
+
+const getImportSuccessMessage = (
+  imported: ImportBackupV2Result,
+  preview: BackupV2Inspection['preview'],
+  translate?: Translate,
+): string => {
+  const message = imported.concurrentChange
+    ? getConcurrentChangeMessage(translate)
+    : getReplacedMessage(preview, translate)
+  if (!imported.autoDeletePaused) {
+    return message
+  }
+  const notice = translate
+    ? translate('options.importExport.autoDeletePaused')
+    : '取り込んだ URL が消えないように、自動削除を止めました。'
+  return `${message} ${notice}`
+}
+
 const importSettings = async (
   jsonData: string,
   translate?: Translate,
@@ -158,26 +196,13 @@ const importSettings = async (
     const imported = options
       ? await importBackupV2WithRecovery(gateResult.inspection, options)
       : await importBackupV2WithRecovery(gateResult.inspection)
-    const formattedTimestamp = formatLocaleDateTime(
-      new Date(gateResult.inspection.preview.exportedAt).getTime(),
-    )
-    if (imported.concurrentChange) {
-      return {
-        success: true,
-        message: translate
-          ? translate('options.importExport.importConcurrentChange')
-          : '復元後に別の画面でデータが更新されました。最新の状態を確認してください。',
-      }
-    }
     return {
+      message: getImportSuccessMessage(
+        imported,
+        gateResult.inspection.preview,
+        translate,
+      ),
       success: true,
-      message: translate
-        ? translate('options.importExport.replaceSuccess', undefined, {
-            timestamp: formattedTimestamp,
-            unresolved: '',
-            version: gateResult.inspection.preview.appVersion,
-          })
-        : `設定とタブデータを置き換えました（バージョン: ${gateResult.inspection.preview.appVersion}、作成日時: ${formattedTimestamp}）`,
     }
   } catch (error) {
     const diagnostic = createImportFailureDiagnostic(error, stage)
@@ -201,6 +226,9 @@ const importSettings = async (
 type ImportPreview = {
   readonly comparison?: {
     readonly current: BackupImportCurrent
+    readonly incoming: BackupV2Inspection['data']
+    /** 期限切れの件数を数える基準時刻。 */
+    readonly checkedAt: number
     readonly changes: readonly BackupImportChange[]
   }
   readonly categoriesCount: number
@@ -269,19 +297,19 @@ const prepareImportPreview = async (
   try {
     const { inspection } = assertProductionImportAllowed(jsonData)
     const current = await readBackupImportCurrent()
+    const incoming = BackupMapper.toBackupData(
+      BackupMapper.toLogicalSnapshot(inspection.data, 0),
+      normalizeImportedSettings(inspection.data.userSettings),
+    )
     return {
       ...result,
       preview: {
         ...result.preview,
         comparison: {
           current,
-          changes: createBackupImportDiff(
-            current.data,
-            BackupMapper.toBackupData(
-              BackupMapper.toLogicalSnapshot(inspection.data, 0),
-              normalizeImportedSettings(inspection.data.userSettings),
-            ),
-          ),
+          incoming,
+          checkedAt: Date.now(),
+          changes: createBackupImportDiff(current.data, incoming),
         },
       },
     }

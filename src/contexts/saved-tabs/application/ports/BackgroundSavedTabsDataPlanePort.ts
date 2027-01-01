@@ -33,6 +33,11 @@ export type BackgroundSavedTabInput = {
 
 export type BackgroundSavedTabsRemoveExpiredUrlsOptions = {
   readonly protectFavoriteFromAutoRemoval: boolean
+  /**
+   * 保存一覧を読んだ後に呼ぶ。false なら何も削除しない。
+   * 設定の確認後に取り込まれた URL を、古い設定で消さないために使う (#1311)。
+   */
+  readonly isPolicyCurrent?: () => Promise<boolean>
 }
 
 export type BackgroundSavedTabsRemoveUrlOptions = {

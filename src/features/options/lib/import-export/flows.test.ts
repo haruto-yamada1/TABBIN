@@ -93,6 +93,29 @@ describe('production import flow', () => {
     })
   })
 
+  it.each([
+    [{ autoDeletePaused: true }, 'options.importExport.replaceSuccess'],
+    [
+      { autoDeletePaused: true, concurrentChange: true },
+      'options.importExport.importConcurrentChange',
+    ],
+  ])('tells the user that auto delete was paused (%o)', async (result, key) => {
+    mocks.assertProductionImportAllowed.mockReturnValue({
+      inspection: inspectBackupV2(backupFixture),
+      kind: 'v2-overwrite',
+    })
+    mocks.importBackupV2WithRecovery.mockResolvedValue(result)
+
+    await expect(importSettings('{}', (value) => value)).resolves.toEqual({
+      success: true,
+      message: `${key} options.importExport.autoDeletePaused`,
+    })
+    await expect(importSettings('{}')).resolves.toMatchObject({
+      message: expect.stringContaining('自動削除を止めました'),
+      success: true,
+    })
+  })
+
   it('fails closed when the current snapshot cannot be read', async () => {
     mocks.assertProductionImportAllowed.mockReturnValue({
       inspection: inspectBackupV2(backupFixture),
