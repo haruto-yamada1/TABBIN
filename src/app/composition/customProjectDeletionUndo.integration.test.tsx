@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { useProjectCrudHandlers } from '@/contexts/saved-tabs/presentation/hooks/useProjectCrudHandlers'
+import { toRawStorageCustomProject } from '@/contexts/saved-tabs/presentation/services/savedTabsUndoNotificationService'
 
 vi.mock('sonner', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -302,4 +303,96 @@ describe('custom deletion Undo at the UI and persistence boundary', () => {
       }
     },
   )
+
+  it('カテゴリのあるプロジェクトを削除しても URL は未分類に表示され、元に戻すとカテゴリも戻る (#1314)', async () => {
+    const fixture = await createFixture()
+    try {
+      const url = 'https://example.com/a'
+      await fixture.useCases.addCategoryToCustomProject({
+        categoryName: 'Docs',
+        projectId: 'first',
+      })
+      await fixture.useCases.setCustomProjectUrlCategory({
+        category: 'Docs',
+        projectId: 'first',
+        url,
+      })
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      const shown = () => {
+        const next = vi.mocked(fixture.deps.setCustomProjects).mock
+          .lastCall?.[0]
+        return Array.isArray(next)
+          ? next.map(({ id, memberships = [] }) => ({
+              id,
+              urls: memberships.map(({ category, urlId }) => [urlId, category]),
+            }))
+          : undefined
+      }
+      const second = {
+        id: 'second',
+        urls: [['b', undefined]],
+      }
+
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(shown()).toHaveLength(2)
+      expect(shown()).toEqual(
+        expect.arrayContaining([
+          second,
+          {
+            id: 'custom-uncategorized',
+            urls: [['a', undefined]],
+          },
+        ]),
+      )
+
+      await clickUndo()
+      await waitFor(() => {
+        expect(shown()).toEqual([
+          { id: 'first', urls: [['a', 'Docs']] },
+          second,
+        ])
+      })
+      expect(toast.success).toHaveBeenCalledWith(
+        'savedTabs.undo.operationUndone',
+      )
+      expect((await fixture.readAfterReopen()).savedTabs).toEqual(
+        before.savedTabs,
+      )
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('プロジェクト削除後の再読み込みに失敗しても、削除の失敗とは通知せず、元に戻せる', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      fixture.getRaws.mockRejectedValueOnce(new Error('list read failed'))
+
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'savedTabs.projects.refreshError',
+      )
+      await clickUndo()
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith(
+          'savedTabs.undo.operationUndone',
+        )
+      })
+      expect((await fixture.readAfterReopen()).savedTabs).toEqual(
+        before.savedTabs,
+      )
+    } finally {
+      fixture.close()
+    }
+  })
 })

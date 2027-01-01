@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { toast } from 'sonner'
 
+import { showUndoToast } from '@/components/ui/undo-toast'
 import { selectCustomProjectUndoSnapshotTargets } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
 import type { CustomProjectUndoSnapshot } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
 import type { SavedTabSelectionItem } from '@/contexts/saved-tabs/presentation/components/selection/SavedTabsSelectionProvider'
@@ -125,6 +126,11 @@ const useProjectCrudHandlers = ({
     ],
   )
 
+  const reloadProjects = useCallback(async (): Promise<void> => {
+    const updatedRaws = await refs.getCustomProjectRawsQueryRef.current()
+    setCustomProjects(updatedRaws.map(toRawStorageCustomProject))
+  }, [refs.getCustomProjectRawsQueryRef, setCustomProjects])
+
   const handleDeleteProject = useCallback(
     async (projectId: string): Promise<void> => {
       try {
@@ -134,15 +140,25 @@ const useProjectCrudHandlers = ({
         if (!project) {
           return
         }
-        await refs.deleteCustomProjectUseCaseRef.current({
+        const { undo } = await refs.deleteCustomProjectUseCaseRef.current({
           projectId,
         })
         setCustomProjects((prev) => prev.filter((p) => p.id !== projectId))
-        toast.success(
-          t('savedTabs.projects.deleted', undefined, {
-            name: project.name,
-          }),
-        )
+        const message = t('savedTabs.projects.deleted', undefined, {
+          name: project.name,
+        })
+        if (undo) {
+          showUndoToast({ message, onUndone: reloadProjects, t, undo })
+        } else {
+          toast.success(message)
+        }
+        // 未分類へ移った URL を、画面を読み込み直さなくても表示する。
+        try {
+          await reloadProjects()
+        } catch (error) {
+          console.error('プロジェクト削除後の再読み込みエラー:', error)
+          toast.error(t('savedTabs.projects.refreshError'))
+        }
       } catch (error) {
         console.error('プロジェクト削除エラー:', error)
         toast.error(t('savedTabs.projects.deleteError'))
@@ -151,6 +167,7 @@ const useProjectCrudHandlers = ({
     [
       customProjectsRef,
       refs.deleteCustomProjectUseCaseRef,
+      reloadProjects,
       setCustomProjects,
       t,
     ],
@@ -250,13 +267,12 @@ const useProjectCrudHandlers = ({
 
   const refreshProjectsAfterDeletion = useCallback(async (): Promise<void> => {
     try {
-      const updatedRaws = await refs.getCustomProjectRawsQueryRef.current()
-      setCustomProjects(updatedRaws.map(toRawStorageCustomProject))
+      await reloadProjects()
     } catch (error) {
       console.error('URL削除後の再読み込みエラー:', error)
       toast.error(t('savedTabs.selection.refreshFailed'))
     }
-  }, [refs.getCustomProjectRawsQueryRef, setCustomProjects, t])
+  }, [reloadProjects, t])
 
   const handleDeleteUrlFromProject = useCallback(
     async (projectId: string, url: string): Promise<void> => {

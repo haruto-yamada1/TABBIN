@@ -12,6 +12,8 @@ export type DeleteCustomProjectCommand = {
 
 export type DeleteCustomProjectResult = {
   readonly all: readonly SavedTabsCustomProjectDto[]
+  /** 削除前の記録へ戻す。削除後にデータが更新されていれば、何も変えずに失敗する。 */
+  readonly undo?: () => Promise<void>
 }
 
 export type DeleteCustomProjectUseCase = (

@@ -1,7 +1,8 @@
 import { IDBFactory } from 'fake-indexeddb'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
+import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
@@ -803,4 +804,76 @@ describe('custom project deletion (#1314)', () => {
       }
     },
   )
+
+  it.each([
+    { hasUncategorized: false, name: '未分類がまだない' },
+    { hasUncategorized: true, name: '未分類に同じ URL がある' },
+  ])(
+    '$name ときも、元に戻すとカテゴリを含めて削除前と同じ記録になる',
+    async ({ hasUncategorized }) => {
+      const fixture = await createFixture()
+      try {
+        if (hasUncategorized) {
+          // 先に other を消し、URL a と d が入った未分類を作る。
+          await fixture.useCases.deleteCustomProject({ projectId: 'other' })
+        }
+        const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+
+        const { undo } = await fixture.useCases.deleteCustomProject({
+          projectId: 'source',
+        })
+        assert.isDefined(undo)
+        await undo()
+
+        const restored = await fixture
+          .reopen()
+          .reader.readVerifiedSavedTabsSnapshot()
+        expect(restored.savedTabs).toEqual(before.savedTabs)
+      } finally {
+        fixture.close()
+      }
+    },
+  )
+
+  it('削除後に別の変更があれば、元に戻さず、変更後の記録を残す', async () => {
+    const fixture = await createFixture()
+    try {
+      const { undo } = await fixture.useCases.deleteCustomProject({
+        projectId: 'source',
+      })
+      assert.isDefined(undo)
+      await fixture.useCases.createCustomProject({ name: 'Later' })
+      const changed = await fixture.reader.readVerifiedSavedTabsSnapshot()
+
+      await expect(undo()).rejects.toBeInstanceOf(
+        PersistenceRevisionConflictError,
+      )
+
+      const after = await fixture
+        .reopen()
+        .reader.readVerifiedSavedTabsSnapshot()
+      expect(after).toEqual(changed)
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('保存に失敗した削除は、何も変えず、元に戻す操作も返さない', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      const failure = new Error('commit failed')
+      fixture.failWrites(failure)
+
+      await expect(
+        fixture.useCases.deleteCustomProject({ projectId: 'source' }),
+      ).rejects.toBe(failure)
+
+      expect(await fixture.reader.readVerifiedSavedTabsSnapshot()).toEqual(
+        before,
+      )
+    } finally {
+      fixture.close()
+    }
+  })
 })

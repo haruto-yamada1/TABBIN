@@ -850,6 +850,7 @@ const coreMessagesEn = {
   'savedTabs.projects.keywordsUpdateError': 'Failed to update keyword settings',
   'savedTabs.projects.keywordsUpdated': 'Updated keyword settings',
   'savedTabs.projects.orderUpdateError': 'Failed to update the project order',
+  'savedTabs.projects.refreshError': 'Reload the page to see the latest list.',
   'savedTabs.projects.orderUpdated': 'Updated the project order',
   'savedTabs.projectsCount': 'Projects:{{count}}',
   'savedTabs.projectsCountFiltered': 'Projects: {{count}} of {{total}}',

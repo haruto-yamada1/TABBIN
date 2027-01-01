@@ -105,6 +105,14 @@ export const createIndexedDbSavedTabsUseCases = (
       )
       return undo
     }
+  const deleteCustomProject: SavedTabsUseCases['deleteCustomProject'] = async (
+    command,
+  ) => {
+    const { result, undo } = await runtime.session.runUndoable(async (state) =>
+      createSessionUseCases(state).deleteCustomProject(command),
+    )
+    return { ...result, ...(undo ? { undo } : {}) }
+  }
   // Query 専用ポートで読み取り操作を実行する。
   const createSessionQueries = (state: IndexedDbSavedTabsMutableState) =>
     createSavedTabsQueries(
@@ -259,10 +267,7 @@ export const createIndexedDbSavedTabsUseCases = (
       runtime.session.run(async (state) =>
         createSessionUseCases(state).createCustomProject(...args),
       ),
-    deleteCustomProject: async (...args) =>
-      runtime.session.run(async (state) =>
-        createSessionUseCases(state).deleteCustomProject(...args),
-      ),
+    deleteCustomProject,
     updateCustomProjectName: async (...args) =>
       runtime.session.run(async (state) =>
         createSessionUseCases(state).updateCustomProjectName(...args),
