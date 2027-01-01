@@ -262,6 +262,17 @@ const useSavedTabsChatController = ({
     resetConversation()
   }, [onCreateConversation, resetConversation])
 
+  // Clearing only the screen would keep the conversation ID, so the next
+  // question would overwrite the stored messages.
+  const startConversationForPromptChange = useCallback(() => {
+    if (messagesRef.current.length === 0) {
+      resetConversation()
+      return
+    }
+    invalidateConversation()
+    createConversation()
+  }, [createConversation, invalidateConversation, resetConversation])
+
   const selectSystemPrompt = useCallback(
     async (promptId: string) => {
       if (!promptId || promptId === resolvedSettings.activeAiSystemPromptId) {
@@ -274,13 +285,13 @@ const useSavedTabsChatController = ({
         })
         await saveUserSettings(nextSettings)
         setSettings(nextSettings)
-        resetConversation()
+        startConversationForPromptChange()
       } catch {
         setChatOllamaError(undefined)
         setErrorMessage(t('aiChat.systemPrompt.switchSaveError'))
       }
     },
-    [resetConversation, resolvedSettings, t],
+    [resolvedSettings, startConversationForPromptChange, t],
   )
 
   const promptManager = useChatPromptManager({
@@ -288,7 +299,7 @@ const useSavedTabsChatController = ({
     activeSystemPrompt,
     language,
     t,
-    handleResetConversation: resetConversation,
+    handleStartConversation: startConversationForPromptChange,
     onSettingsChange: setSettings,
   })
   const { submitPrompt, handleSubmit } = useChatStreamHandlers({
