@@ -184,9 +184,12 @@ describe('Renovate dependency update policy', () => {
     expect(packageJson.scripts['deps:security-lock']).toBe(
       'bun tools/scripts/security-lock-update.ts',
     )
-    expect(
-      readRepositoryFile('docs/maintenance/dependency-updates.md'),
-    ).toContain('bun run deps:security-lock -- --advisory')
+    const procedure = readRepositoryFile(
+      'docs/maintenance/dependency-updates.md',
+    )
+    expect(procedure).toContain('bun run deps:security-lock -- --advisory')
+    expect(procedure).toContain('深刻度が High / Critical の勧告だけ')
+    expect(procedure).toContain('別のブランチや PR は作らない')
   })
 
   it('runs a blocking high-severity Bun audit in CI', () => {

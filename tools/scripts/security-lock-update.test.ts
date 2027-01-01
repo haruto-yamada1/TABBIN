@@ -34,6 +34,7 @@ const advisory = {
   ghsa_id: request.advisory,
   type: 'reviewed',
   withdrawn_at: null as string | null,
+  severity: 'high',
   vulnerabilities: [
     {
       package: { ecosystem: 'npm', name: 'target' },
@@ -288,11 +289,40 @@ describe('security lock update', () => {
       { ...advisory, type: 'unreviewed' },
       /not an active reviewed advisory/,
     ],
+    [
+      'a medium severity advisory',
+      { ...advisory, severity: 'medium' },
+      /not High or Critical/,
+    ],
+    [
+      'a low severity advisory',
+      { ...advisory, severity: 'low' },
+      /not High or Critical/,
+    ],
+    [
+      'an advisory of unknown severity',
+      { ...advisory, severity: 'unknown' },
+      /not High or Critical/,
+    ],
+    [
+      'an advisory without a severity',
+      { ...advisory, severity: undefined },
+      /severity/,
+    ],
   ])('rejects %s before resolving', async (_name, response, message) => {
     await expect(update(installer({}, updatedLock), response)).rejects.toThrow(
       message,
     )
     expect(usedDirectories).toEqual([])
+  })
+
+  it('admits a critical advisory like a high one', async () => {
+    const result = await update(installer({ target: '1.1.0' }, updatedLock), {
+      ...advisory,
+      severity: 'critical',
+    })
+    expect(result.exceptions.map((entry) => entry.package)).toEqual(['target'])
+    expect(read('bun.lock')).toBe(updatedLock)
   })
 
   it('requires the manifest update and the committed wait policy', async () => {

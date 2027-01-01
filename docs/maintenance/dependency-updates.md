@@ -63,7 +63,7 @@ ncu は `.ncurc.json` の cooldown で候補を絞る。Bun は `bunfig.toml` �
 Bun が公開直後の版を解決できない場合は、該当版の npm 公開日時から7日が過ぎるまで作業を止める。
 例えば node-forge 1.6.0 の公開は 2026-12-29 00:21:49.292 UTC で、再開できるのは
 2027-01-05 00:21:49.292 UTC 以降。待機が明けるまで再実行せず、cooldown、Bun の設定、
-除外リストを変更しない。セキュリティ更新だけは
+除外リストを変更しない。High / Critical のセキュリティ更新だけは
 [待機の例外手順](#セキュリティ更新の待機の例外手順) を使える。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
 
 install が失敗すると、対象 manifest と lockfile を更新開始前の状態へ復元する。
@@ -96,7 +96,11 @@ Dashboard 承認は [Renovate の責務](#renovate-の責務) に従う。
 
 ### セキュリティ更新の待機の例外手順
 
-通常更新の7日待機は変えず、公開済みの勧告を直す更新だけ待機を緩める（2027-01-01 決定、Issue #1290）。
+通常更新の7日待機は変えず、公開済みの High / Critical の勧告を直す更新だけ待機を緩める
+（2027-01-01 決定、対象の深刻度と lockfile の置き場所は 2027-01-02 決定、Issue #1290）。
+
+Medium 以下（Low と深刻度不明を含む）の勧告には、この手順を使えない。修正版と採用済みの版が
+公開から7日を過ぎるまで待ち、その後に Renovate の PR の rebase/retry で lockfile を作り直す。
 
 Renovate はセキュリティ更新を待機なしで提案する（`vulnerabilityAlerts` に
 `minimumReleaseAge` を設定しない）。一方、lockfile は Bun が `bunfig.toml` の7日待機で解決する。
@@ -107,9 +111,10 @@ PR に `Artifact update problem` を表示し、CI は `bun install --frozen-loc
 - lockfile にある採用済みの別の依存が、まだ公開から7日以内にある。Bun 1.3.14 は
   `overrides` が変わると、採用済みの版にも待機を適用する（#1254、#1255 の原因）。
 
-Renovate には Bun の待機をセキュリティ更新だけ外す設定がないため、lockfile は次の手順で更新する。
+Renovate には Bun の待機をセキュリティ更新だけ外す設定がないため、High / Critical の場合の lockfile は次の手順で更新する。
 
-1. 専用 worktree で、manifest に修正版が入ったブランチを用意する。`bun.lock` は更新前のままにする。
+1. Renovate の PR ブランチ（manifest に修正版が入り、`bun.lock` は更新前のもの）を専用 worktree に取り出す。
+   ブランチが古くてコマンドがない場合は、commit を足す前に rebase/retry で作り直す。
 2. `.bun-version` の Bun で、対象を1件だけ指定して実行する。
 
    ```sh
@@ -118,13 +123,19 @@ Renovate には Bun の待機をセキュリティ更新だけ外す設定がな
 
 3. `git diff -- bun.lock` を確認し、通常設定のまま `bun install --frozen-lockfile`、
    `bun run verify:dependency-licenses`、`bun run security:audit`、品質ゲートを実行する。
-4. コマンドが出力した JSON を PR 本文に載せる。例外にした版、公開日時、待機が明ける日時が残る。
+4. `bun.lock` は、その Renovate ブランチに新しい commit として足して push する。
+   別のブランチや PR は作らない。
+5. コマンドが出力した JSON を PR のコメントに載せる（Renovate は PR 本文を書き換えることがある）。
+   例外にした版、公開日時、待機が明ける日時が残る。
+
+Renovate の commit は amend しない。commit を足したブランチは、Renovate が以後の更新を止める。
+rebase/retry を選ぶと足した commit は捨てられるため、衝突などで作り直した場合はこの手順をやり直す。
 
 例外の範囲と期限はコマンドが強制する。
 
 | 項目 | 内容                                                                                                                                                 |
 | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 対象 | GitHub の審査済みで取り下げられていない勧告が、lockfile の版に該当し、指定した版で直る場合だけ。                                                     |
+| 対象 | 深刻度が High / Critical の勧告だけ。GitHub の審査済みで取り下げられていない勧告が、lockfile の版に該当し、指定した版で直る場合に限る。              |
 | 範囲 | 待機で実際に止まった依存のうち、指定した版と、lockfile にある採用済みの版だけ。待機中の新しい依存や別の版が必要なら、`bun.lock` を変えずに失敗する。 |
 | 期限 | その1回の解決だけ。除外は一時ディレクトリの設定に書いて破棄し、`bunfig.toml` と除外リストは変えない。後の版や次の更新には引き継がない。              |
 
@@ -132,7 +143,8 @@ Renovate には Bun の待機をセキュリティ更新だけ外す設定がな
 Bun 本体の更新は `bun.lock` の解決を伴わないため、この手順を使わない。
 [Runtime toolchain updates](#runtime-toolchain-updates) に従い、独立した PR で判断する。
 
-参照 [Renovate のセキュリティ更新と待機](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)。
+参照 [Renovate のセキュリティ更新と待機](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)、
+[Renovate ブランチを編集した場合](https://docs.renovatebot.com/updating-rebasing/)。
 
 ### 緊急セキュリティ更新（2026-12-01、PR #1216）
 

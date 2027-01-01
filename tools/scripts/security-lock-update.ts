@@ -21,7 +21,7 @@ import { sanitizeLogText, writeFileAtomically } from './local-dependency-update'
 import type { CommandResult } from './local-dependency-update'
 
 /**
- * セキュリティ更新の lockfile だけを、7日待機の例外つきで1回解決する。
+ * High / Critical のセキュリティ更新の lockfile だけを、7日待機の例外つきで1回解決する。
  *
  * 例外は一時ディレクトリの bunfig.toml にだけ書く。リポジトリの待機設定と
  * 除外リストは変えないため、次の解決には引き継がれない。
@@ -33,6 +33,8 @@ const emptyExcludes = /^minimumReleaseAgeExcludes = \[\]$/m
 const releaseAge = /^minimumReleaseAge = (\d+)$/m
 const blockedResolution =
   /No version matching "([^"]+)" found for specifier "([^"]+)" \(blocked by minimum-release-age/g
+// 深刻度が不明な勧告や新しい区分も、例外の対象にしない。
+const exceptionSeverities = new Set(['high', 'critical'])
 
 const argumentsSchema = z.strictObject({
   advisory: z.string().regex(/^GHSA(?:-[a-z\d]{4}){3}$/),
@@ -45,6 +47,7 @@ const advisorySchema = z.object({
   ghsa_id: z.string(),
   type: z.string(),
   withdrawn_at: z.string().nullable(),
+  severity: z.string(),
   vulnerabilities: z.array(
     z.object({
       package: z.object({ ecosystem: z.string(), name: z.string() }),
@@ -153,6 +156,11 @@ const assertSecurityUpdate = (
     advisory.withdrawn_at !== null
   ) {
     throw new Error(`${request.advisory} is not an active reviewed advisory`)
+  }
+  if (!exceptionSeverities.has(advisory.severity)) {
+    throw new Error(
+      `${request.advisory} is not High or Critical; wait for the normal release age instead`,
+    )
   }
   const ranges = advisory.vulnerabilities
     .filter(
