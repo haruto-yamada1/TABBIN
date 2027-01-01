@@ -59,6 +59,30 @@ describe('PersistenceOperationGateService', () => {
     expect(reportUnavailable).toHaveBeenCalledExactlyOnceWith(error.code)
   })
 
+  it('passes repairability to recovery when integrity can be restored', async () => {
+    const error = new PersistenceUnavailableError(
+      'PERSISTENCE_RECOVERY_REQUIRED',
+      { canRepair: true },
+    )
+    const reportUnavailable = vi.fn()
+    const gate = new PersistenceOperationGateService({
+      bootstrap: { ready: async () => undefined },
+      coordination: {
+        runExclusive: async (op) => op(),
+        runShared: async (op) => op(),
+      },
+      recovery: { reportUnavailable },
+    })
+    await expect(
+      gate.runIndexedDbRead(async () => {
+        throw error
+      }),
+    ).rejects.toBe(error)
+    expect(reportUnavailable).toHaveBeenCalledExactlyOnceWith(error.code, {
+      canRepair: true,
+    })
+  })
+
   it('preserves repository errors without hiding or retrying them', async () => {
     const error = new Error('repository failed')
     const reportUnavailable = vi.fn()

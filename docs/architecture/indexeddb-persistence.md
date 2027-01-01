@@ -130,6 +130,15 @@ prevents `fetch`, `chrome.*`, timers, async ID generation, or other external
 awaits from being inserted between IndexedDB requests and making the
 transaction inactive.
 
+A plan that touches a saved-tabs store also opens the other saved-tabs stores.
+After its mutations are queued, the same transaction reads those stores back and
+runs the read-side decoders and integrity checker. A state that the snapshot
+reader would reject aborts the transaction with
+`PersistenceCommitIntegrityError`, so no use case can commit unreadable data
+(Issue #1268). Stored data is intact in that case, so the error does not open
+the recovery notice. Plans that touch only conversations, messages, analytics
+views, expired URLs, or recovery snapshots skip this check.
+
 All stores touched by one use case plus `metadata` are opened in one
 `readwrite` transaction. A constraint, clone, quota, explicit abort, or request
 error rolls back every store. The revision read, `N -> N + 1` write, and domain

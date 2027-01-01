@@ -1,7 +1,10 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
-import type { PersistenceRecoveryControllerPort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
+import type {
+  PersistenceRecoveryControllerPort,
+  PersistenceRecoveryState,
+} from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import { getPersistenceRecoveryController } from './createPersistenceRecoveryController'
@@ -23,6 +26,10 @@ export const PersistenceRecoveryNotice = ({
   const [actionError, setActionError] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [isRepairing, setIsRepairing] = useState(false)
+  // 別の障害が起きたときに前回の書き出しを流用しないよう、対象の状態ごと覚える。
+  const [exportedState, setExportedState] = useState<PersistenceRecoveryState>()
+  const isBusy = isRetrying || isExporting || isRepairing
 
   const handleExport = useCallback((): void => {
     setActionError(false)
@@ -31,13 +38,16 @@ export const PersistenceRecoveryNotice = ({
       .then(async ({ exportSavedTabsRecoveryData }) =>
         exportSavedTabsRecoveryData(),
       )
+      .then(() => {
+        setExportedState(state)
+      })
       .catch(() => {
         setActionError(true)
       })
       .finally(() => {
         setIsExporting(false)
       })
-  }, [])
+  }, [state])
 
   const handleRetry = useCallback((): void => {
     setActionError(false)
@@ -49,6 +59,20 @@ export const PersistenceRecoveryNotice = ({
       })
       .finally(() => {
         setIsRetrying(false)
+      })
+  }, [recovery])
+
+  const handleRepair = useCallback((): void => {
+    setActionError(false)
+    setIsRepairing(true)
+    void import('./persistenceRepair')
+      .then(async ({ repairSavedTabsData }) => repairSavedTabsData())
+      .then(async () => recovery.retry())
+      .catch(() => {
+        setActionError(true)
+      })
+      .finally(() => {
+        setIsRepairing(false)
       })
   }, [recovery])
 
@@ -100,6 +124,14 @@ export const PersistenceRecoveryNotice = ({
           {t('options.persistenceRecovery.copyDiagnostic', 'Copy error code')}
         </Button>
       </details>
+      {state.canRepair ? (
+        <p className='text-sm text-foreground/80'>
+          {t(
+            'options.persistenceRecovery.repairDescription',
+            'TABBIN can repair this problem without removing any saved URL. Export the recovery data first, check that the file was saved, then repair.',
+          )}
+        </p>
+      ) : null}
       <p className='text-sm text-foreground/80'>
         {t(
           'options.persistenceRecovery.rescueDescription',
@@ -116,7 +148,7 @@ export const PersistenceRecoveryNotice = ({
       ) : null}
       <div className='flex flex-wrap justify-end gap-2'>
         <Button
-          disabled={isRetrying || isExporting}
+          disabled={isBusy}
           onClick={handleExport}
           type='button'
           variant='outline'
@@ -127,13 +159,22 @@ export const PersistenceRecoveryNotice = ({
           )}
         </Button>
         <Button
-          disabled={isRetrying || isExporting}
+          disabled={isBusy}
           onClick={handleRetry}
           type='button'
           variant='outline'
         >
           {t('options.persistenceRecovery.retry', 'Retry')}
         </Button>
+        {state.canRepair ? (
+          <Button
+            disabled={isBusy || exportedState !== state}
+            onClick={handleRepair}
+            type='button'
+          >
+            {t('options.persistenceRecovery.repair', 'File saved, repair data')}
+          </Button>
+        ) : null}
       </div>
     </section>
   )

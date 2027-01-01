@@ -17,6 +17,7 @@ import { IndexedDbConnectionManager } from './indexed-db/IndexedDbConnectionMana
 import { IndexedDbPersistenceReplacementAdapter } from './indexed-db/IndexedDbPersistenceReplacementAdapter'
 import { IndexedDbPersistenceSnapshotReader } from './indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from './indexed-db/IndexedDbPersistenceUnitOfWork'
+import { writeUncheckedPersistenceRecords } from './indexed-db/uncheckedPersistenceRecords.fixture'
 
 const SOURCE = 'https://synthetic.example/source'
 const LATER = 'https://synthetic.example/later'
@@ -161,9 +162,10 @@ describe('concurrent persistence operations across independent connections', () 
     if (!record || !current) {
       throw new Error('Missing expired or current URL.')
     }
-    const { revision } = await recovery.unit.commit({
-      urls: { put: [{ ...current, id: 'duplicate' }] },
+    await writeUncheckedPersistenceRecords(recovery.manager, {
+      urls: [{ ...current, id: 'duplicate' }],
     })
+    const revision = await recovery.unit.readRevision()
 
     await expect(
       recovery.dataPlane.restoreExpiredUrls([record.id]),

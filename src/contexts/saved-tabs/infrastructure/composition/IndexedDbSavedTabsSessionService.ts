@@ -48,6 +48,10 @@ type SavedTabsStateWithExpiredUrls = IndexedDbSavedTabsMutableState & {
 type SavedTabsSessionState = IndexedDbSavedTabsMutableState &
   Partial<Pick<SavedTabsStateWithExpiredUrls, 'expiredUrls'>>
 
+type ReadonlySavedTabsState = PersistenceV2Snapshot & {
+  readonly expiredUrls?: readonly ExpiredUrlRecoveryRecord[]
+}
+
 type SessionResult<Result> = {
   readonly result: Result
   readonly undo?: () => Promise<void>
@@ -128,9 +132,10 @@ const diffMemberships = (
     : undefined
 }
 
-const toWritePlan = (
-  current: SavedTabsSessionState,
-  next: SavedTabsSessionState,
+/** 2つの状態の差分だけを書き込む plan を作る。 */
+export const createSavedTabsWritePlan = (
+  current: ReadonlySavedTabsState,
+  next: ReadonlySavedTabsState,
 ): SavedTabsWritePlan => {
   const categories = diffById(current.categories, next.categories)
   const collections = diffById(current.collections, next.collections)
@@ -225,7 +230,7 @@ export class IndexedDbSavedTabsSessionService {
     const source = materializeListedState(savedTabs)
     const state = structuredClone(source)
     const result = await operation(state)
-    if (hasWritePlanChanges(toWritePlan(source, state))) {
+    if (hasWritePlanChanges(createSavedTabsWritePlan(source, state))) {
       throw new Error('Read-only Saved Tabs query attempted to mutate state.')
     }
     return result
@@ -309,7 +314,7 @@ export class IndexedDbSavedTabsSessionService {
     const archiveUndo =
       typeof options.undo === 'object' ? options.undo : undefined
     const result = await operation(state)
-    const plan = toWritePlan(source, state)
+    const plan = createSavedTabsWritePlan(source, state)
     if (!hasWritePlanChanges(plan)) {
       return { result }
     }
@@ -325,7 +330,7 @@ export class IndexedDbSavedTabsSessionService {
                 ({ recoverUntil }) => recoverUntil > archiveUndo.cutoff,
               ) ?? [],
           }
-    const inverse = options.undo && toWritePlan(state, undoSource)
+    const inverse = options.undo && createSavedTabsWritePlan(state, undoSource)
     const { storedCollections } = options
     const commit = this.commit(
       toStoredPlan(plan, storedCollections),

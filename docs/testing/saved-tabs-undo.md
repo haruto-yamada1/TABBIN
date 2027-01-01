@@ -15,9 +15,12 @@ Custom の削除、プロジェクト間移動、期限切れタブの一括復�
 
 移動と期限切れタブの一括復元では、既存の IndexedDB トランザクションが返すリビジョンに対して逆方向の変更を一括適用します。別画面からデータが更新された場合や、元の保管期限が切れた場合はエラーを表示し、更新後のデータを保持します。通知の操作は拡張機能内で完結します。
 
+削除した URL を保存し直してから元に戻した場合は、いま保存されている記録を残し、復元する所属をその ID へ付け替えます。題名やお気に入りも、いまの記録の値を使います（[#1268](https://github.com/haruto-yamada1/TABBIN/issues/1268)）。
+
 ## 回帰検証
 
 - `IndexedDbSavedTabsSessionService.test.ts` は復元する差分、リビジョン競合、保管期限と期限切れデータの扱いを検証。
+- `undoResavedUrl.integration.test.ts` と `undo-resaved-url.extension.spec.ts` は、再保存した URL の Undo と、重複済みデータの修復を検証。
 - `cross-mode-deletion.extension.spec.ts` は一括削除から5秒後の Undo と両モードでの再読み込みを検証。
 - Chromium と Firefox のキーボード D&D はプロジェクト間移動の Undo と IndexedDB の所属・メモを検証。
 - `expired-tabs-alarm-lifecycle.extension.spec.ts` は Chromium で一括復元と Undo を実行し、保管一覧へ戻った URL を再度復元できることを検証。

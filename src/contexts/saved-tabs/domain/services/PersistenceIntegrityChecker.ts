@@ -259,11 +259,11 @@ const createIssue = <Code extends PersistenceV2InvariantCode>(
   }
 }
 
-const groupBy = <Value>(
+export const groupBy = <Value>(
   values: readonly Value[],
   getKey: (value: Value) => string,
-): Map<string, Value[]> => {
-  const groups = new Map<string, Value[]>()
+): Map<string, [Value, ...Value[]]> => {
+  const groups = new Map<string, [Value, ...Value[]]>()
   for (const value of values) {
     const key = getKey(value)
     const group = groups.get(key)

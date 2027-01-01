@@ -58,8 +58,8 @@ export type RestoreOpenedUrlsSnapshotViewUseCase = (command: {
  * 責務 (issue #512):
  * 1. `RestoreOpenedUrlsSnapshotUseCase` へ snapshot をそのまま渡す
  *    (storage への書き戻しは use-case 側に委譲する)。
- * 2. `SavedTabsSnapshotMapper` 経由で snapshot 内の domain entity を
- *    storage 形配列へ変換し、UI state 反映用 payload として返す。
+ * 2. `SavedTabsSnapshotMapper` 経由で、復元した内容を storage 形配列へ
+ *    変換し、UI state 反映用 payload として返す。
  *    `customProjects` / `parentCategories` が `undefined` のときは
  *    `undefined` 維持とする (presentation 層が「空配列で全消し」しない
  *    よう意図的にマージしない)。
@@ -68,15 +68,23 @@ export const createRestoreOpenedUrlsSnapshotViewUseCase = (
   deps: RestoreOpenedUrlsSnapshotViewUseCaseDeps,
 ): RestoreOpenedUrlsSnapshotViewUseCase => {
   return async (command) => {
-    await deps.restoreOpenedUrlsSnapshot(
-      toRestoreOpenedUrlsSnapshotCommand(command.snapshot),
+    const { snapshot } = command
+    const restored = await deps.restoreOpenedUrlsSnapshot(
+      toRestoreOpenedUrlsSnapshotCommand(snapshot),
     )
-    const customProjects = toStorageCustomProjects(command.snapshot)
-    const parentCategories = toStorageParentCategories(command.snapshot)
+    // 保存し直された URL は ID が変わるため、snapshot ではなく保存した内容を返す。
+    const customProjects =
+      snapshot.customProjects &&
+      toStorageCustomProjects({
+        customProjects: restored.restoredCustomProjects,
+      })
+    const parentCategories = toStorageParentCategories(snapshot)
     return {
       ...(customProjects !== undefined ? { customProjects } : {}),
       ...(parentCategories !== undefined ? { parentCategories } : {}),
-      savedTabs: getSnapshotSavedTabs(command.snapshot),
+      savedTabs: getSnapshotSavedTabs({
+        savedTabs: restored.restoredTabGroups,
+      }),
     }
   }
 }

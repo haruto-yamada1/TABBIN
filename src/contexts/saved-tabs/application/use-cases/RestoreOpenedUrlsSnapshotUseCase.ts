@@ -4,6 +4,10 @@ import {
   toCreateCustomProjectInput,
   toCreateTabGroupInput,
 } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
+import {
+  mapSnapshotUrlIds,
+  remapCollectionUrlIds,
+} from '@/contexts/saved-tabs/application/mappers/SnapshotUrlIdentityMapper'
 import { createCustomProject } from '@/contexts/saved-tabs/domain/entities/CustomProject'
 import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
@@ -73,6 +77,9 @@ const normalizeCustomProjectOrder = (
  * マージ戦略:
  * - `savedTabs` / `urlRecords` / `customProjects` については、
  *   snapshot の内容を **既存データへ追加** する（ID 重複は snapshot 優先）。
+ * - 削除後に保存し直された URL は、いま保存されている記録を残し、
+ *   復元する所属をその ID へ付け替える。同じ URL の記録を2件にしない
+ *   （issue #1268）。
  * - `parentCategories` は `saveAll` で全置換する（カテゴリは集合として扱う）。
  * - `customProjectOrder` は `customProjectRepository.saveOrder` で
  *   snapshot の値で **全置換** する。`order` は表示用並び順なので
@@ -90,9 +97,29 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
 ): RestoreOpenedUrlsSnapshotUseCase => {
   return async (command) => {
     const { snapshot } = command
-    const restoredTabGroups = snapshot.savedTabs ?? []
-    const restoredUrlRecords = snapshot.urlRecords ?? []
-    const restoredCustomProjects = snapshot.customProjects ?? []
+    const snapshotUrlRecords = snapshot.urlRecords ?? []
+    const existingUrlRecords =
+      snapshotUrlRecords.length > 0
+        ? await deps.urlRecordRepository.findAll()
+        : []
+    const urlIdMap = mapSnapshotUrlIds(
+      snapshotUrlRecords,
+      [],
+      deps.urlRecordRepository.findAllRaw && existingUrlRecords.length > 0
+        ? await deps.urlRecordRepository.findAllRaw()
+        : existingUrlRecords,
+    )
+    const restoredTabGroups = remapCollectionUrlIds(
+      snapshot.savedTabs ?? [],
+      urlIdMap,
+    )
+    const restoredUrlRecords = snapshotUrlRecords.filter(
+      ({ id }) => urlIdMap.get(id) === id,
+    )
+    const restoredCustomProjects = remapCollectionUrlIds(
+      snapshot.customProjects ?? [],
+      urlIdMap,
+    )
     const restoredParentCategories = snapshot.parentCategories ?? []
     const restoredCustomProjectOrder = normalizeCustomProjectOrder(
       snapshot.customProjectOrder,
@@ -120,12 +147,11 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
     }
 
     if (restoredUrlRecordEntities.length > 0) {
-      const existing = await deps.urlRecordRepository.findAll()
       const incomingIds = new Set(
         restoredUrlRecordEntities.map((record) => record.id),
       )
       const merged = [
-        ...existing.filter((record) => !incomingIds.has(record.id)),
+        ...existingUrlRecords.filter((record) => !incomingIds.has(record.id)),
         ...restoredUrlRecordEntities,
       ]
       await deps.urlRecordRepository.saveAll(merged)

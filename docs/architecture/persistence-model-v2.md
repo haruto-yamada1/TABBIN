@@ -755,6 +755,27 @@ operations remains a caller-owned step after review and backup. Callers must
 re-run `checkPersistenceIntegrity` after any repair. An `error` finding blocks
 normal domain access; it does not authorize deleting data.
 
+### User-approved snapshot repair
+
+`repairPersistenceSnapshot(snapshot)` is the pure executor behind the repair
+action in the recovery notice (Issue #1268). `REPAIR_STEPS` in
+`PersistenceSnapshotRepairer.ts` registers one step per repairable invariant
+code. A step must keep every saved URL. Supporting another code means adding one
+entry; the notice, export, commit, and re-audit are shared.
+
+- `DUPLICATE_NORMALIZED_URL`: records of one URL merge into the earliest-saved
+  record. The merge keeps the earliest `firstSavedAt`, the latest `lastSavedAt`,
+  the newest non-empty title, and a favorite set on any record. Memberships move
+  to the surviving ID; duplicates within one collection merge, and differing
+  notes are both kept.
+
+The notice offers repair only when every blocking finding has a step. The repair
+button stays disabled until the recovery export has run. A page cannot detect
+whether the browser finished saving the file, so the user checks the file and
+then starts the repair as a separate action. `repairSavedTabs` commits the difference in one transaction with revision CAS. Repair never runs
+without the user's action, and a snapshot that would still be blocked is left
+unchanged.
+
 ## Query and projection boundary
 
 Normalized stores are write models. UI, analytics, and AI features do not join
@@ -792,6 +813,8 @@ reported through the typed persistence recovery path; retry closes and reopens
 the connection and revalidates the snapshot before clearing the notice. Decode
 failures and blocking integrity findings also report
 `PERSISTENCE_RECOVERY_REQUIRED`; no rows are implicitly repaired or deleted.
+When every finding is covered by the user-approved snapshot repair above, the
+notice also offers that repair.
 Recovery never falls back to legacy Chrome Storage.
 
 The notice offers a local saved-tab rescue export when normal reads or Backup

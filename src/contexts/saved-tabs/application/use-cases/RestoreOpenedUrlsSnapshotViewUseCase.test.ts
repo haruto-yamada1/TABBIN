@@ -17,16 +17,16 @@ import { createRestoreOpenedUrlsSnapshotViewUseCase } from './RestoreOpenedUrlsS
 
 describe('RestoreOpenedUrlsSnapshotViewUseCase', () => {
   it('use-case に snapshot を渡し、storage 形 payload へ変換して返す', async () => {
-    const restoreOpenedUrlsSnapshot = vi.fn(async () => ({
-      restoredCustomProjectOrder: undefined,
-      restoredCustomProjects: [],
-      restoredParentCategories: [],
-      restoredTabGroups: [],
-      restoredUrlRecords: [],
-    }))
+    const restoreOpenedUrlsSnapshot = vi.fn<RestoreOpenedUrlsSnapshotUseCase>(
+      async ({ snapshot: restored }) => ({
+        restoredCustomProjects: restored.customProjects ?? [],
+        restoredParentCategories: restored.parentCategories ?? [],
+        restoredTabGroups: restored.savedTabs ?? [],
+        restoredUrlRecords: restored.urlRecords ?? [],
+      }),
+    )
     const useCase = createRestoreOpenedUrlsSnapshotViewUseCase({
-      restoreOpenedUrlsSnapshot:
-        restoreOpenedUrlsSnapshot as unknown as RestoreOpenedUrlsSnapshotUseCase,
+      restoreOpenedUrlsSnapshot,
     })
 
     const snapshot: OpenedUrlsRestoreSnapshot = {

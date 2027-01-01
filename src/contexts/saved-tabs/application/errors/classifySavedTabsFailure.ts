@@ -5,6 +5,7 @@ import type { SavedTabsDomainErrorCode } from '@/contexts/saved-tabs/domain/erro
 
 import { BrowserOpenError } from './BrowserOpenError'
 import type { BrowserOpenFailureReason } from './BrowserOpenError'
+import { PersistenceCommitIntegrityError } from './PersistenceCommitIntegrityError'
 import { PersistenceUnavailableError } from './PersistenceUnavailableError'
 import { SavedTabsOrganizationError } from './SavedTabsOrganizationError'
 import type { SavedTabsOrganizationErrorCode } from './SavedTabsOrganizationError'
@@ -93,6 +94,9 @@ const classifyKind = (error: unknown): FailureKind => {
   }
   if (error instanceof PersistenceRevisionConflictError) {
     return 'conflict'
+  }
+  if (error instanceof PersistenceCommitIntegrityError) {
+    return 'invariant'
   }
   if (error instanceof PersistenceUnavailableError) {
     return persistenceKinds[error.code]

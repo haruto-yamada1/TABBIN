@@ -557,6 +557,9 @@ const coreMessagesJa = {
   'options.persistenceRecovery.quotaExceeded':
     'データの更新に必要なブラウザの保存領域を確保できませんでした。',
   'options.persistenceRecovery.recheck': '事前確認を再実行して再試行',
+  'options.persistenceRecovery.repair': '保存を確認して修復',
+  'options.persistenceRecovery.repairDescription':
+    'この問題は TABBIN で修復できます。保存した URL は失われません。先に救出データをエクスポートし、ファイルが保存されたことを確認してから修復してください。',
   'options.persistenceRecovery.retry': '再試行',
   'options.persistenceRecovery.rescueDescription':
     '手動での修復用に保存タブをエクスポートできます。個人データを含み、バックアップとしてはインポートできません。安全な場所に保管してください。',

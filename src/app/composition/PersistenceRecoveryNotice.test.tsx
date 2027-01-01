@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,9 +10,11 @@ import type {
 
 import { PersistenceRecoveryNotice } from './PersistenceRecoveryNotice'
 
-const { exportSavedTabsRecoveryData } = vi.hoisted(() => ({
+const { exportSavedTabsRecoveryData, repairSavedTabsData } = vi.hoisted(() => ({
   exportSavedTabsRecoveryData: vi.fn(async () => undefined),
+  repairSavedTabsData: vi.fn(async () => undefined),
 }))
+vi.mock('./persistenceRepair', () => ({ repairSavedTabsData }))
 vi.mock('./persistenceRecoveryExport', () => ({ exportSavedTabsRecoveryData }))
 
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
@@ -34,6 +36,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   exportSavedTabsRecoveryData.mockReset()
+  repairSavedTabsData.mockReset()
 })
 
 class FakeRecoveryController implements PersistenceRecoveryControllerPort {
@@ -53,8 +56,9 @@ class FakeRecoveryController implements PersistenceRecoveryControllerPort {
 
   readonly reportUnavailable = (
     errorCode: PersistenceBootstrapErrorCode,
+    options?: { readonly canRepair: true },
   ): void => {
-    this.state = { status: 'unavailable', errorCode }
+    this.state = { status: 'unavailable', errorCode, ...options }
     this.emit()
   }
 
@@ -79,6 +83,18 @@ const unavailable = (): FakeRecoveryController =>
     status: 'unavailable',
     errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
   })
+
+const repairable = (): FakeRecoveryController =>
+  new FakeRecoveryController({
+    canRepair: true,
+    errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
+    status: 'unavailable',
+  })
+
+const getExportButton = () =>
+  screen.getByRole('button', { name: 'Export saved-tab recovery data' })
+const getRepairButton = () =>
+  screen.getByRole('button', { name: 'File saved, repair data' })
 
 describe('PersistenceRecoveryNotice', () => {
   it('does not render while persistence is available', () => {
@@ -192,5 +208,93 @@ describe('PersistenceRecoveryNotice', () => {
     expect(screen.getByRole('alert')).toBeTruthy()
     expect(screen.queryByText(/private database failure/)).toBeNull()
     expect(recovery.retry).toHaveBeenCalledOnce()
+  })
+
+  it('offers repair only when the reported problem can be repaired', () => {
+    render(<PersistenceRecoveryNotice recovery={unavailable()} />)
+
+    expect(
+      screen.queryByRole('button', { name: 'File saved, repair data' }),
+    ).toBeNull()
+  })
+
+  it('does not repair until the recovery data has been exported', async () => {
+    const user = userEvent.setup()
+    exportSavedTabsRecoveryData.mockRejectedValueOnce(
+      new Error('private export failure'),
+    )
+    render(<PersistenceRecoveryNotice recovery={repairable()} />)
+    expect(
+      screen.getByText(/check that the file was saved, then repair/),
+    ).toBeVisible()
+    expect(getRepairButton()).toBeDisabled()
+
+    await user.click(getExportButton())
+    await screen.findByText('The action could not be completed. Try again.')
+    expect(getRepairButton()).toBeDisabled()
+
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+    // 書き出しただけでは修復しない。保存の確認は利用者に任せる。
+    expect(repairSavedTabsData).not.toHaveBeenCalled()
+  })
+
+  it('repairs on request, then rechecks the data before closing the notice', async () => {
+    const user = userEvent.setup()
+    const recovery = repairable()
+    render(<PersistenceRecoveryNotice recovery={recovery} />)
+
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+    await user.click(getRepairButton())
+
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(repairSavedTabsData).toHaveBeenCalledOnce()
+    expect(recovery.retry).toHaveBeenCalledOnce()
+  })
+
+  it('requires a new export when another problem is reported later', async () => {
+    const user = userEvent.setup()
+    const recovery = repairable()
+    render(<PersistenceRecoveryNotice recovery={recovery} />)
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+
+    act(() => {
+      recovery.clear()
+      recovery.reportUnavailable('PERSISTENCE_RECOVERY_REQUIRED', {
+        canRepair: true,
+      })
+    })
+
+    expect(getRepairButton()).toBeDisabled()
+  })
+
+  it('blocks other actions while repairing and keeps the notice when repair fails', async () => {
+    const user = userEvent.setup()
+    const recovery = repairable()
+    let rejectRepair: ((error: Error) => void) | undefined
+    repairSavedTabsData.mockImplementationOnce(
+      async () =>
+        new Promise<undefined>((_resolve, reject) => {
+          rejectRepair = reject
+        }),
+    )
+    render(<PersistenceRecoveryNotice recovery={recovery} />)
+    await user.click(getExportButton())
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+
+    await user.click(getRepairButton())
+    await waitFor(() => expect(repairSavedTabsData).toHaveBeenCalledOnce())
+    expect(getRepairButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled()
+    rejectRepair?.(new Error('private repair failure'))
+
+    await waitFor(() => expect(getRepairButton()).toBeEnabled())
+    expect(
+      screen.getByText('The action could not be completed. Try again.'),
+    ).toBeVisible()
+    expect(screen.queryByText(/private repair failure/)).toBeNull()
+    expect(recovery.retry).not.toHaveBeenCalled()
   })
 })
