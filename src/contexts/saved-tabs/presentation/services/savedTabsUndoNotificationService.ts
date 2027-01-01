@@ -99,6 +99,7 @@ const showOpenedUrlsUndoToast = ({
     }),
     {
       description: t('savedTabs.undo.availabilityNote'),
+      duration: UNDO_TOAST_DURATION_MS,
       action: {
         label: t('common.undo'),
         // eslint-disable-next-line typescript/no-misused-promises
