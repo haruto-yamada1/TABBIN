@@ -26,6 +26,8 @@ bun run academy:e2e --list
 bun run academy:e2e
 # Native Firefox/driverを先に準備し、両環境変数を指定する。
 bun run verify:firefox-smoke-environment
+# smoke は .output/firefox-mv2 を読み込むだけなので、先にビルドする。
+bun run build:firefox
 FIREFOX_EXTENSION_SMOKE=1 bun run test:firefox:smoke e2e/firefox.extension.academy.spec.ts --list
 FIREFOX_EXTENSION_SMOKE=1 bun run test:firefox:smoke e2e/firefox.extension.academy.spec.ts
 bun run release:check

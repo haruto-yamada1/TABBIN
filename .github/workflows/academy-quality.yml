@@ -74,6 +74,9 @@ jobs:
       - run: bun run verify:firefox-smoke-environment
         env:
           GECKODRIVER_PATH: /tmp/geckodriver
+      # The smoke loads .output/firefox-mv2 and does not build it itself.
+      - name: Build Firefox artifact
+        run: bun run build:firefox
       - name: Run required native Academy smoke
         run: bun run test:firefox:smoke e2e/firefox.extension.academy.spec.ts --list && bun run test:firefox:smoke e2e/firefox.extension.academy.spec.ts --output=test-results/academy-firefox
         env:
