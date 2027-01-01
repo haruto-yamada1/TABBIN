@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 import { exportFullBackup } from './helpers/backup-export'
 import {
+  defaultUserSettings,
   expect,
   getExtensionUrl,
   readPersistenceV2SavedTabsSnapshot,
@@ -231,6 +232,83 @@ test.describe('pregranted optional native title access', () => {
     expect(
       await readInjectedNativeTitle(serviceWorker, nativeTitleUrls.checkmark),
     ).toBeNull()
+  })
+})
+
+test.describe('bulk capture with a sleeping marked tab (#1276)', () => {
+  test.use({ pregrantNativeTitle: true })
+
+  test('saves the other tabs and leaves the discarded tab open with a count', async ({
+    extensionContext,
+    extensionId,
+    page,
+    serviceWorker,
+  }) => {
+    await routeNativeTitlePages(extensionContext)
+    const seed = createNativeTitleSeed()
+    await seedSavedTabsFixture(serviceWorker, {
+      ...seed,
+      storage: {
+        ...seed.storage,
+        userSettings: {
+          ...defaultUserSettings,
+          clickBehavior: 'saveWindowTabs',
+        },
+      },
+    })
+    await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+    await page.locator('#saved-tab-title-indicator').click()
+    const article = await extensionContext.newPage()
+    await article.goto(nativeTitleUrls.article)
+    await expectNativeTitle(article, serviceWorker, '✓ Article')
+    const unsaved = await extensionContext.newPage()
+    await unsaved.goto(nativeTitleUrls.unsaved)
+    await unsaved.bringToFront()
+
+    const findArticleTab = async () =>
+      serviceWorker.evaluate(async (url) => {
+        const tabs = await chrome.tabs.query({})
+        const found = tabs.find((tab) => tab.url === url)
+        return found && { discarded: found.discarded, title: found.title }
+      }, nativeTitleUrls.article)
+    await serviceWorker.evaluate(async (url) => {
+      const tabs = await chrome.tabs.query({})
+      const target = tabs.find((tab) => tab.url === url)
+      if (target?.id === undefined) {
+        throw new Error('The marked tab is unavailable.')
+      }
+      await chrome.tabs.discard(target.id)
+    }, nativeTitleUrls.article)
+    await expect
+      .poll(findArticleTab)
+      .toEqual({ discarded: true, title: '✓ Article' })
+
+    const notifications = await serviceWorker.evaluateHandle(() => {
+      const messages: string[] = []
+      Object.defineProperty(chrome.notifications, 'create', {
+        configurable: true,
+        value: async (options: chrome.notifications.NotificationOptions) => {
+          messages.push(options.message ?? '')
+          return 'notification'
+        },
+      })
+      return messages
+    })
+    const closed = unsaved.waitForEvent('close')
+    await triggerToolbarAction(extensionContext, unsaved, extensionId)
+    await closed
+
+    expect(await notifications.jsonValue()).toEqual([
+      expect.stringContaining('Not saved and left open: 1.'),
+    ])
+    expect(await findArticleTab()).toEqual({
+      discarded: true,
+      title: '✓ Article',
+    })
+    const { urls } = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+    const titles = new Map(urls.map(({ title, url }) => [url, title]))
+    expect(titles.get(nativeTitleUrls.unsaved)).toBe('Unsaved article')
+    expect(titles.get(nativeTitleUrls.article)).toBe('Article')
   })
 })
 

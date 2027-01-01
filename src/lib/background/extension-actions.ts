@@ -224,15 +224,28 @@ const notReopenableSummary = (language: AppLanguage, count: number): string =>
     count: String(count),
   })
 
+/** 元のタイトルを確認できず、保存も閉鎖もしなかったタブの件数 (#1276)。 */
+const unverifiedTitleSummary = (language: AppLanguage, count: number): string =>
+  getMessage(
+    language,
+    'background.saveTabs.unverifiedTitleSummary',
+    undefined,
+    { count: String(count) },
+  )
+
 const notifyNoneSaved = async (
   language: AppLanguage,
   messageKey: string | undefined,
   notReopenableCount = 0,
+  unverifiedTitleCount = 0,
 ): Promise<void> => {
   const lines =
     messageKey === undefined ? [] : [getMessage(language, messageKey)]
   if (notReopenableCount > 0) {
     lines.push(notReopenableSummary(language, notReopenableCount))
+  }
+  if (unverifiedTitleCount > 0) {
+    lines.push(unverifiedTitleSummary(language, unverifiedTitleCount))
   }
   await showNotification(
     getMessage(language, 'background.saveTabs.noneSavedTitle'),
@@ -368,6 +381,9 @@ const buildCaptureSavedMessage = ({
     )
   }
   lines.push(...buildSkippedLines(language, scope, skipped))
+  if (outcome.unverifiedTitleCount > 0) {
+    lines.push(unverifiedTitleSummary(language, outcome.unverifiedTitleCount))
+  }
   if (postSaveAction === 'saveOnly') {
     lines.push(getMessage(language, 'background.saveTabs.keptOpen'))
   }
@@ -384,9 +400,17 @@ const notifyCaptureError = async (
   } else if (error instanceof NativeSavedTabTitleCaptureError) {
     prefix = 'background.saveTabs.titleCaptureError'
   }
+  const lines = [getMessage(language, `${prefix}Message`)]
+  // 1件だけなら本文で足りる。複数のときは何件確認できなかったかを添える。
+  if (
+    error instanceof NativeSavedTabTitleCaptureError &&
+    error.unverifiedCount > 1
+  ) {
+    lines.push(unverifiedTitleSummary(language, error.unverifiedCount))
+  }
   await showNotification(
     getMessage(language, `${prefix}Title`),
-    getMessage(language, `${prefix}Message`),
+    lines.join('\n'),
   )
 }
 
@@ -400,6 +424,8 @@ type CaptureSaveOutcome = {
   resavedMovedCount: number
   /** savedUrls に含まれず保存されなかった対象タブの件数 (issue #892)。 */
   unsavedCount: number
+  /** 元のタイトルを確認できず、保存対象から外したタブの件数 (#1276)。 */
+  unverifiedTitleCount: number
 }
 
 const saveCaptureTabs = async (
@@ -427,6 +453,7 @@ const saveCaptureTabs = async (
     // savedUrls に含まれなかった対象タブ（無効URLなど）をタブ単位で数える。
     // savedTabs と同じ基準で、同一URLの複数タブも1タブずつ数える。
     unsavedCount: tabs.length - savedTabs.length,
+    unverifiedTitleCount: plan.includedTabs.length - tabs.length,
   }
 }
 
@@ -506,6 +533,7 @@ const executeImmediateCapture = async (
       language,
       'background.saveTabs.noneSavedUrlPolicy',
       skipped?.notReopenableCount,
+      outcome.unverifiedTitleCount,
     )
     return []
   }
@@ -658,7 +686,7 @@ const executeReviewedCapture = async ({
       if (attempted > 0) {
         const outcome = await saveCaptureTabs(plan)
         result.saved = outcome.savedTabs.length
-        result.failed = outcome.unsavedCount
+        result.failed = outcome.unsavedCount + outcome.unverifiedTitleCount
         const targetIds = new Set(closeTargetIds)
         const savedCloseTargets = plan.closeTargetIds.filter((id) =>
           targetIds.has(id),

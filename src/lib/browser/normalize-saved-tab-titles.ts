@@ -70,20 +70,26 @@ const isTitleResult = (value: unknown): value is NativeSavedTabTitleResult => {
 
 export class NativeSavedTabTitleCaptureError extends Error {
   readonly code = 'NATIVE_SAVED_TAB_TITLE_CAPTURE_UNAVAILABLE'
+  public readonly unverifiedCount: number
 
-  constructor() {
+  public constructor(unverifiedCount: number) {
     super('Native saved-tab title could not be verified. Retry saving the tab.')
     this.name = 'NativeSavedTabTitleCaptureError'
+    this.unverifiedCount = unverifiedCount
   }
 }
 
-/** Read only titles owned by our injected listener; never infer from a prefix. */
+/**
+ * Read only titles owned by our injected listener; never infer from a prefix.
+ * 元タイトルを確認できないタブ（休止中など）は結果から外し、呼び出し元が
+ * 保存も閉鎖もしないようにする。1件も確認できない場合だけ失敗にする (#1276)。
+ */
 export const normalizeSavedTabTitles = async <T extends CapturedTitleTab>(
   tabs: T[],
 ): Promise<T[]> => {
   const api = getTabMessagingApi()
   const normalized = await Promise.all(
-    tabs.map(async (tab) => {
+    tabs.map(async (tab): Promise<T | undefined> => {
       if (!isEligibleTab(tab)) {
         return tab
       }
@@ -98,10 +104,9 @@ export const normalizeSavedTabTitles = async <T extends CapturedTitleTab>(
         // The captured title still needs ownership proof after a channel failure.
       }
       if (isTitleResult(result)) {
-        if (result.url !== tab.url) {
-          throw new NativeSavedTabTitleCaptureError()
-        }
-        return { ...tab, title: result.baseTitle }
+        return result.url === tab.url
+          ? { ...tab, title: result.baseTitle }
+          : undefined
       }
       const mayContainOwnedMark =
         tab.title === '✓' || tab.title?.startsWith('✓ ') === true
@@ -109,12 +114,17 @@ export const normalizeSavedTabTitles = async <T extends CapturedTitleTab>(
         mayContainOwnedMark &&
         !(await proveCapturedTitleUnowned(tab).catch(() => false))
       ) {
-        throw new NativeSavedTabTitleCaptureError()
+        return undefined
       }
       return tab
     }),
   )
-  return normalized.every((tab, index) => tab === tabs[index])
+  const verified = normalized.filter((tab) => tab !== undefined)
+  if (tabs.length > 0 && verified.length === 0) {
+    throw new NativeSavedTabTitleCaptureError(tabs.length)
+  }
+  return verified.length === tabs.length &&
+    verified.every((tab, index) => tab === tabs[index])
     ? tabs
-    : normalized
+    : verified
 }
