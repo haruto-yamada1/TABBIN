@@ -148,18 +148,32 @@ describe('SavedTabsChatComposer', () => {
     })
   })
 
-  it('does not submit on Enter while IME composition is active', () => {
-    const props = createProps()
-    render(<SavedTabsChatComposer {...props} />)
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'does not submit on Enter while IME composition is active (%s)',
+    (_label, composing) => {
+      const props = createProps()
+      render(<SavedTabsChatComposer {...props} />)
+      const textarea = screen.getByRole('textbox', { name: 'Ask AI' })
+      const requestSubmit = vi
+        .spyOn(HTMLFormElement.prototype, 'requestSubmit')
+        .mockImplementation(() => {})
 
-    const textarea = screen.getByRole('textbox', { name: 'Ask AI' })
-    textarea.focus()
-    // eslint-disable-next-line testing-library/prefer-user-event
-    fireEvent.keyDown(textarea, { isComposing: true, key: 'Enter' })
+      // userEvent cannot reproduce a key press during composition.
+      // eslint-disable-next-line testing-library/prefer-user-event
+      fireEvent.keyDown(textarea, { key: 'Enter', ...composing })
 
-    expect(props.onSubmit).not.toHaveBeenCalled()
-    expect(props.onInputChange).not.toHaveBeenCalled()
-  })
+      expect(requestSubmit).not.toHaveBeenCalled()
+      expect(props.onInputChange).not.toHaveBeenCalled()
+
+      // eslint-disable-next-line testing-library/prefer-user-event
+      fireEvent.keyDown(textarea, { key: 'Enter' })
+      expect(requestSubmit).toHaveBeenCalledOnce()
+      requestSubmit.mockRestore()
+    },
+  )
 
   it('submits the prompt on Ctrl+Enter', async () => {
     const user = userEvent.setup()

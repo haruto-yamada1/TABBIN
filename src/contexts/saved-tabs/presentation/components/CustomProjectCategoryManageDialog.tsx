@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -122,7 +123,7 @@ export const CustomProjectCategoryManageDialog = ({
 
   const handleRenameInputKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
-      if (event.key !== 'Enter') {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
       event.preventDefault()

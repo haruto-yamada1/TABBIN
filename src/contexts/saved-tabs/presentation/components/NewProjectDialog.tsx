@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { Input } from '@/components/ui/input'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -71,15 +72,7 @@ export const NewProjectDialog = ({
   )
   const handleEnter = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Enter') {
-        return
-      }
-      const isComposing =
-        event.nativeEvent.isComposing ||
-        ('isComposing' in event &&
-          Boolean(Reflect.get(event, 'isComposing'))) ||
-        false
-      if (isComposing) {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
 

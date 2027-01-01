@@ -1,8 +1,16 @@
-import { act, renderHook } from '@testing-library/react'
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { savedTabsDefaultUserSettings } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import type { GetSavedTabsPageDataQuery } from '@/contexts/saved-tabs/application/queries/GetSavedTabsPageDataQuery'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 import { useCategoryModal } from './useCategoryModal'
 
@@ -105,6 +113,51 @@ describe('useCategoryModal', () => {
       result.current.selection.handleCategoryChange('existing')
     })
     expect(result.current.create.justCreatedCategory).toBeNull()
+  })
+
+  it('変換を確定する Enter では作成せず、確定後の Enter で作成する', async () => {
+    const user = userEvent.setup()
+    const created = { id: 'created', name: '仕事', collections: [] }
+    const createParentCategoryUseCase = vi.fn(async () => ({
+      all: [created],
+      category: created,
+    }))
+    const params: Parameters<typeof useCategoryModal>[0] = {
+      tabGroups: [],
+      getSavedTabsPageDataQuery: async () => ({
+        parentCategories: [],
+        tabGroups: [],
+        userSettings: savedTabsDefaultUserSettings,
+      }),
+      createParentCategoryUseCase,
+      deleteParentCategoryUseCase: vi.fn(),
+      assignDomainToCategoryUseCase: vi.fn(),
+    }
+    const CategoryNameInput = () => {
+      const { create, isLoading } = useCategoryModal(params)
+      return (
+        <input
+          disabled={isLoading}
+          onChange={create.handleCategoryNameChange}
+          onKeyDown={create.handleKeyDown}
+          value={create.newCategoryName}
+        />
+      )
+    }
+    render(<CategoryNameInput />)
+    const input = screen.getByRole('textbox')
+    await waitFor(() => {
+      expect(input).toBeEnabled()
+    })
+    await user.type(input, '仕事')
+
+    pressImeConfirmEnter(input)
+    expect(createParentCategoryUseCase).not.toHaveBeenCalled()
+
+    await user.type(input, '{Enter}')
+    await waitFor(() => {
+      expect(createParentCategoryUseCase).toHaveBeenCalledOnce()
+    })
   })
 
   it('keeps the selected parent when a domain update refreshes the modal', async () => {
