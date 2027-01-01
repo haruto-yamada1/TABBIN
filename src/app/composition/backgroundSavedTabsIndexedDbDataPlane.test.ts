@@ -424,15 +424,32 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
     )
   })
 
-  it('removes URL, memberships, empty domain collection, and its categories together', async () => {
-    const { dataPlane, state } = createDataPlane()
+  it('removes URL, memberships, and a domain collection without user settings together', async () => {
+    const state = createState()
+    state.categories = []
+    state.collections = state.collections.map(
+      ({ groupId: _groupId, ...collection }) => collection,
+    )
+    const { dataPlane } = createDataPlane(state)
 
     await expect(dataPlane.removeUrlIds(['url-1'])).resolves.toBe(1)
 
     expect(state.urls).toStrictEqual([])
     expect(state.memberships).toStrictEqual([])
     expect(state.collections.map(({ id }) => id)).toStrictEqual(['project-1'])
-    expect(state.categories).toStrictEqual([])
+  })
+
+  // 最後の URL を外しても、利用者がサイトに付けた設定は消さない (#1347)。
+  it('keeps the domain collection, its parent group, and its categories after the last URL is removed', async () => {
+    const { dataPlane, state } = createDataPlane()
+    const { categories, collections } = structuredClone(state)
+
+    await expect(dataPlane.removeUrlIds(['url-1'])).resolves.toBe(1)
+
+    expect(state.urls).toStrictEqual([])
+    expect(state.memberships).toStrictEqual([])
+    expect(state.collections).toStrictEqual(collections)
+    expect(state.categories).toStrictEqual(categories)
   })
 
   it('retires the URL across modes and preserves unrelated legacy orphans', async () => {
@@ -738,6 +755,7 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
     const [domain] = initial.collections
     assert.isDefined(original)
     assert.isDefined(domain)
+    const { groupId: _groupId, ...domainWithoutSettings } = domain
     initial.urls.push({
       ...original,
       id: 'other-url',
@@ -747,7 +765,7 @@ describe('backgroundSavedTabsIndexedDbDataPlane', () => {
       url: 'https://other.example/',
     })
     initial.collections.push({
-      ...domain,
+      ...domainWithoutSettings,
       definition: { domain: 'other.example', type: 'domain' },
       id: 'other-domain',
     })

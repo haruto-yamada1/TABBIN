@@ -242,6 +242,29 @@ describe('Header', () => {
     expect(screen.getByText('ドメイン: 全2件中1件')).toBeTruthy()
   })
 
+  // 設定だけが残るサイトは一覧に出ないため、総数にも数えない (#1347)。
+  it('検索中の全体件数に保存 URL が0件のサイトを含めない', () => {
+    render(
+      <Header
+        {...createProps({
+          searchQuery: 'example.com',
+          tabGroups: [
+            ...createTabGroups(),
+            {
+              domain: 'emptied.example',
+              id: 'emptied',
+              memberships: [],
+              subCategories: ['Docs'],
+            },
+          ],
+          filteredTabGroups: createTabGroups().slice(0, 1),
+        })}
+      />,
+    )
+
+    expect(screen.getByText('ドメイン: 全2件中1件')).toBeTruthy()
+  })
+
   it('custom モードの絞り込み中はプロジェクトの全体と結果を表示する', () => {
     const customProjects = [
       ...createCustomProjects(),

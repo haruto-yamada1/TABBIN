@@ -7,6 +7,7 @@ import type {
   PersistenceV2Snapshot,
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { retainDomainCollections } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 
 export const EXPIRED_URL_RECOVERY_DAYS = 30
 export const MAX_EXPIRED_URL_RECOVERY_COUNT = 2_000
@@ -37,23 +38,6 @@ export const getRecoverableExpiredUrls = (
   now: number,
 ): ExpiredUrlRecoveryRecord[] =>
   records.filter((record) => isRecoverableExpiredUrl(record, now))
-
-const retainDomainCollections = (
-  state: ExpiredUrlRecoveryState,
-  affectedDomainIds: ReadonlySet<string>,
-): PersistenceV2Collection[] => {
-  const retainedDomains = new Set([
-    ...state.memberships.map(({ collectionId }) => collectionId),
-    ...state.categories.map(({ collectionId }) => collectionId),
-  ])
-  return state.collections.filter(
-    ({ id, groupId, uncategorizedCategoryPosition }) =>
-      !affectedDomainIds.has(id) ||
-      retainedDomains.has(id) ||
-      groupId !== undefined ||
-      uncategorizedCategoryPosition !== undefined,
-  )
-}
 
 const archiveMemberships = (
   state: ExpiredUrlRecoveryState,

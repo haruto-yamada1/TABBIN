@@ -13,6 +13,7 @@ import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repos
 import type { ParentCategoryRepository } from '@/contexts/saved-tabs/domain/repositories/ParentCategoryRepository'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
+import { replaceTabGroupMemberships } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 import { collectReferencedUrlRecordIds } from '@/contexts/saved-tabs/domain/services/UrlReferenceService'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
@@ -110,10 +111,10 @@ export const createDeleteSelectedSavedUrlsUseCase =
       if (!selected) {
         return [group]
       }
-      const memberships = group.memberships.filter(
-        ({ urlId }) => !selected.has(urlId),
+      return replaceTabGroupMemberships(
+        group,
+        group.memberships.filter(({ urlId }) => !selected.has(urlId)),
       )
-      return memberships.length > 0 ? [{ ...group, memberships }] : []
     })
     const updatedProjects = projects.map((project) => {
       const memberships = project.memberships.filter(

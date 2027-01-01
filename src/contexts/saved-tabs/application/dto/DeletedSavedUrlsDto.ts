@@ -17,7 +17,7 @@ import type { SavedTabsUrlRecordDto } from './SavedTabsPresentationDto'
  * 該当 `UrlRecordId` をすべて取り除いた結果空になって削除されたもの。
  * `TabGroup` が残った場合はその ID は含まれない。
  *
- * `snapshot` は Undo 用。`savedTabs` には削除された `TabGroup` の
+ * `snapshot` は Undo 用。`savedTabs` には空になった `TabGroup` の
  * 削除前スナップショットを、`urlRecords` には実際に削除された
  * `UrlRecord` の配列を格納する。1 件も削除されなかったケースでは `null`。
  */

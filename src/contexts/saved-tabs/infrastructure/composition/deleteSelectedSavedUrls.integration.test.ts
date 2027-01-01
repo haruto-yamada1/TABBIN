@@ -93,7 +93,7 @@ afterEach(() => {
 })
 
 describe('selected saved-URL native persistence boundary', () => {
-  it('removes an entire categorized domain and custom memberships, then restores category metadata and manual order with one Undo', async () => {
+  it('removes every URL of a categorized domain and custom memberships but keeps its settings, then restores category metadata and manual order with one Undo', async () => {
     const fixture = await createFixture()
     const initial = await fixture.reader.readVerifiedSavedTabsSnapshot()
     const project = {
@@ -192,21 +192,20 @@ describe('selected saved-URL native persistence boundary', () => {
     expect(result.removedCount).toBe(3)
     const after = await fixture.reader.readVerifiedSavedTabsSnapshot()
     expect(after.revision).toBe(before.revision + 1)
+    // URL が0件になった first も、利用者の設定があるため残す (#1347)。
     expect(after.savedTabs.collections.map(({ id }) => id)).toEqual([
+      'first',
       'project',
       'second',
     ])
-    expect(after.savedTabs.categories.map(({ id }) => id)).toEqual([
-      'project:research',
-      'second:docs',
-    ])
+    expect(after.savedTabs.categories).toEqual(before.savedTabs.categories)
     expect(after.savedTabs.memberships).toMatchObject([
       { collectionId: 'project', urlId: 'd' },
       { collectionId: 'second', urlId: 'd' },
     ])
     const page = await fixture.useCases.getSavedTabsPageData()
     expect(page.parentCategories).toMatchObject([
-      { id: 'work', collections: [{ id: 'second' }] },
+      { id: 'work', collections: [{ id: 'second' }, { id: 'first' }] },
       { id: 'archive', collections: [] },
     ])
 

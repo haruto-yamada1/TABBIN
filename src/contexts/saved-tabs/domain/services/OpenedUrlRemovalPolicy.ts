@@ -1,5 +1,6 @@
 import type { TabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import { replaceTabGroupMemberships } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 /**
@@ -125,8 +126,8 @@ export const lookupUrlRecordIdsByUrl = ({
 /**
  * 指定 `UrlRecordId` の集合を取り除いた `TabGroup` 集合を返す pure 関数。
  *
- * 空になった `TabGroup` は結果から取り除く。
- * 既存 `removeUrlIdsFromSavedTabs` の domain 等価物。
+ * 空になった `TabGroup` は、子カテゴリや親カテゴリへの所属などの設定が
+ * なければ結果から取り除き、あれば URL 0件のまま残す (#1347)。
  *
  * @example
  * ```ts
@@ -155,13 +156,7 @@ export const removeUrlRecordIdsFromTabGroups = ({
       result.push(group)
       continue
     }
-    if (remainingMemberships.length === 0) {
-      continue
-    }
-    result.push({
-      ...group,
-      memberships: remainingMemberships,
-    })
+    result.push(...replaceTabGroupMemberships(group, remainingMemberships))
   }
   return result
 }

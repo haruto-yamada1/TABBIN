@@ -177,17 +177,15 @@ describe('custom and domain deletion consistency', () => {
         expect(after.savedTabs.urls).toEqual(
           before.savedTabs.urls.filter(({ id }) => !removedIds.includes(id)),
         )
-        expect(after.savedTabs.collections.map(({ id }) => id)).toEqual(
-          mode === 'single'
-            ? ['first', 'other', 'second', 'source', 'unrelated']
-            : ['other', 'source', 'unrelated'],
-        )
-        expect(after.savedTabs.categories).toEqual(
-          before.savedTabs.categories.filter(
-            ({ collectionId }) =>
-              mode === 'single' || !['first', 'second'].includes(collectionId),
-          ),
-        )
+        // 子カテゴリと親カテゴリのあるサイトは、URL が0件でも残す (#1347)。
+        expect(after.savedTabs.collections.map(({ id }) => id)).toEqual([
+          'first',
+          'other',
+          'second',
+          'source',
+          'unrelated',
+        ])
+        expect(after.savedTabs.categories).toEqual(before.savedTabs.categories)
         await reloaded.useCases.restoreCustomProjectsSnapshot({
           payload: { ...undo, customProjects: undo.customProjects ?? [] },
         })
@@ -513,8 +511,9 @@ describe('custom and domain deletion consistency', () => {
       expect(restored.savedTabs.memberships).not.toContainEqual(
         expect.objectContaining({ urlId: 'd' }),
       )
-      expect(restored.savedTabs.collections).not.toContainEqual(
-        expect.objectContaining({ id: 'unrelated' }),
+      // 後から削除した URL は戻さず、サイトの設定だけが残る (#1347)。
+      expect(restored.savedTabs.collections).toContainEqual(
+        expect.objectContaining({ groupId: 'work', id: 'unrelated' }),
       )
       expect(
         restored.savedTabs.memberships
@@ -537,8 +536,11 @@ describe('custom and domain deletion consistency', () => {
         projectId: 'source',
         url: 'https://example.com/c',
       })
+      // サイトの記録ごと削除され、同じドメインが別 ID で作り直された状態。
       await fixture.unitOfWork.commit({
+        categories: { delete: ['second:category'] },
         collections: {
+          delete: ['second'],
           put: [
             {
               createdAt: 4,

@@ -3,6 +3,7 @@ import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedT
 import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repositories/CustomProjectRepository'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
+import { removeUrlRecordIdsFromTabGroups } from '@/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy'
 
 export type CustomProjectUrlDeletionServiceDeps = {
   readonly customProjectRepository: CustomProjectRepository
@@ -43,14 +44,9 @@ export const deleteCustomProjectUrls = async (
     return
   }
 
-  const updatedGroups = groups.flatMap((group) => {
-    const memberships = group.memberships.filter(
-      ({ urlId }) => !selectedIds.has(urlId),
-    )
-    if (memberships.length === group.memberships.length) {
-      return [group]
-    }
-    return memberships.length > 0 ? [{ ...group, memberships }] : []
+  const updatedGroups = removeUrlRecordIdsFromTabGroups({
+    tabGroups: groups,
+    urlRecordIdsToRemove: selectedIds,
   })
   const updatedProjects = projects.map((project) => {
     const memberships = project.memberships.filter(
