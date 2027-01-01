@@ -15,7 +15,11 @@ import {
   BackupEnvelopeV2Schema,
   PersistenceV2SnapshotSchema,
 } from '@/contexts/backup/public-api'
-import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
+import type {
+  BackupEnvelopeV2,
+  BackupExportOmission,
+  ExportBackupV2Result,
+} from '@/contexts/backup/public-api'
 import { getMessages } from '@/features/i18n/messages'
 import { downloadAsJson } from '@/features/options/lib/import-export'
 import {
@@ -99,6 +103,15 @@ const createBackup = (): BackupEnvelopeV2 => {
   })
 }
 
+const createResult = (
+  envelope: BackupEnvelopeV2,
+  omissions: readonly BackupExportOmission[] = [],
+): ExportBackupV2Result => ({
+  collections: envelope.data.savedTabs.collections,
+  envelope,
+  omissions,
+})
+
 const openPreview = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(
     screen.getByRole('button', { name: 'Export settings and tab data' }),
@@ -110,7 +123,7 @@ const openPreview = async (user: ReturnType<typeof userEvent.setup>) => {
 describe('ExportBackupDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(exportBackupV2).mockResolvedValue(createBackup())
+    vi.mocked(exportBackupV2).mockResolvedValue(createResult(createBackup()))
     vi.mocked(downloadAsJson).mockResolvedValue(undefined)
   })
   afterEach(() => {
@@ -151,7 +164,7 @@ describe('ExportBackupDialog', () => {
         createUrlFixture('new', 'https://new.example/', 'New', 2),
       ],
     })
-    vi.mocked(exportBackupV2).mockResolvedValue(newer)
+    vi.mocked(exportBackupV2).mockResolvedValue(createResult(newer))
     await user.click(
       within(dialog).getByRole('button', { name: 'Download JSON backup' }),
     )
@@ -189,7 +202,7 @@ describe('ExportBackupDialog', () => {
 
   it('ignores an old read that finishes after closing and opening a new preview', async () => {
     const user = userEvent.setup()
-    let finishOld!: (backup: BackupEnvelopeV2) => void
+    let finishOld!: (result: ExportBackupV2Result) => void
     vi.mocked(exportBackupV2).mockReturnValueOnce(
       new Promise((resolve) => {
         finishOld = resolve
@@ -213,7 +226,7 @@ describe('ExportBackupDialog', () => {
       })),
     }
     await act(async () => {
-      finishOld(old)
+      finishOld(createResult(old))
     })
     expect(
       within(dialog).getByRole('checkbox', { name: 'Saved tabs' }),
@@ -294,7 +307,7 @@ describe('ExportBackupDialog', () => {
       ),
       memberships: [],
     })
-    vi.mocked(exportBackupV2).mockResolvedValue(backup)
+    vi.mocked(exportBackupV2).mockResolvedValue(createResult(backup))
     render(<ExportBackupDialog />)
     const dialog = await openPreview(user)
     expect(

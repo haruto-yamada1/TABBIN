@@ -8,7 +8,10 @@ import {
 } from '@/features/i18n/lib/language'
 
 export type RenderRecoveryOptions = {
-  readonly onExport?: (() => Promise<void>) | undefined
+  /** 上限を超えて書き出せなかった項目があれば、その件数を返す。 */
+  readonly onExport?:
+    | (() => Promise<{ readonly omittedCount: number } | undefined>)
+    | undefined
   readonly fallback?: ReactNode
 }
 
@@ -46,6 +49,8 @@ const getLabels = () => {
         privacy:
           'バックアップには個人データが含まれます。安全に保管してください。',
         actionFailed: '操作を完了できませんでした。再試行してください。',
+        omitted: (count: number) =>
+          `上限を超える${count.toLocaleString()}件の項目は、バックアップに含まれていません。`,
       }
     : {
         title: 'Something went wrong while displaying this page',
@@ -56,6 +61,8 @@ const getLabels = () => {
         exporting: 'Exporting…',
         privacy: 'The backup contains private data. Store it securely.',
         actionFailed: 'The action could not be completed. Please try again.',
+        omitted: (count: number) =>
+          `Items over the size limit that are not in the backup: ${count.toLocaleString()}`,
       }
 }
 
@@ -68,6 +75,7 @@ const RenderErrorFallback = ({
 }: RenderRecoveryOptions & { readonly onRetry: () => void }) => {
   const [exporting, setExporting] = useState(false)
   const [actionFailed, setActionFailed] = useState(false)
+  const [omittedCount, setOmittedCount] = useState(0)
   const handleReload = useCallback(() => {
     try {
       window.location.reload()
@@ -82,8 +90,12 @@ const RenderErrorFallback = ({
     }
     setExporting(true)
     setActionFailed(false)
+    setOmittedCount(0)
     void Promise.resolve()
       .then(onExport)
+      .then((result) => {
+        setOmittedCount(result?.omittedCount ?? 0)
+      })
       .catch(() => {
         setActionFailed(true)
       })
@@ -104,6 +116,9 @@ const RenderErrorFallback = ({
       {onExport ? <p className='mt-2 text-sm'>{labels.privacy}</p> : null}
       {actionFailed ? (
         <p className='mt-3 text-sm text-destructive'>{labels.actionFailed}</p>
+      ) : null}
+      {omittedCount > 0 ? (
+        <p className='mt-3 text-sm'>{labels.omitted(omittedCount)}</p>
       ) : null}
       <div className='mt-5 flex flex-wrap gap-3'>
         <button

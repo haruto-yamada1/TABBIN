@@ -304,12 +304,13 @@ describe('concurrent persistence operations across independent connections', () 
     let backup
     try {
       await seed.dataPlane.saveTabs([{ url: IMPORTED, title: 'Imported' }])
-      backup = await createExportBackupV2UseCase({
+      const exported = await createExportBackupV2UseCase({
         snapshotReader: seed.reader,
         readUserSettings: async () => structuredClone(defaultSettings),
         now: () => new Date(1000),
         getAppVersion: () => '2.0.8',
       })()
+      backup = exported.envelope
     } finally {
       seed.manager.close()
     }

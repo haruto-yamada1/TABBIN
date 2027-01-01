@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import type { Worker } from '@playwright/test'
 
 import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
+import { BACKUP_RESOURCE_LIMITS } from '@/lib/persistence/backupResourcePolicy'
 import {
   createCustomCollectionFixture,
   createDomainCollectionFixture,
@@ -402,4 +403,78 @@ test('paginates large collection lists and resets cancelled selections', async (
       exact: true,
     }),
   ).toBeChecked()
+})
+
+test('leaves out only a URL over the limit, names it, and still imports a healthy backup', async ({
+  extensionId,
+  page,
+  serviceWorker,
+}, testInfo) => {
+  const now = Date.now()
+  const longUrl = `https://public.example/search?q=${'a'.repeat(BACKUP_RESOURCE_LIMITS.maxUrlBytes)}`
+  const fixture = createExportFixture(now)
+  await seedSavedTabsFixture(serviceWorker, {
+    persistence: {
+      ...fixture,
+      urls: fixture.urls.map((url) =>
+        url.id === 'public-url'
+          ? { ...url, normalizedUrl: longUrl, url: longUrl }
+          : url,
+      ),
+    },
+    storage: createBaseSeed(),
+  })
+  await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+  await waitForPersistenceV2Ready(serviceWorker)
+  const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+
+  await page.setViewportSize({ width: 1280, height: 960 })
+  await page.getByRole('button', { name: /export/i }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export Preview' })
+  const omitted = dialog.getByRole('list', {
+    name: 'Items left out of the backup',
+  })
+  await expect(omitted.getByRole('listitem')).toHaveCount(1)
+  await expect(omitted).toContainText('Public <article>')
+  await expect(omitted).toContainText('the URL is too long (limit 8 KiB)')
+  const confirm = dialog.getByRole('button', { name: 'Download JSON backup' })
+  const capture = async (name: string) => {
+    await expect(confirm).toBeInViewport()
+    const path = testInfo.outputPath(`${name}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    await testInfo.attach(name, { path, contentType: 'image/png' })
+  }
+  await capture('backup-export-omission')
+  await page.setViewportSize({ width: 390, height: 960 })
+  await capture('backup-export-omission-narrow')
+  await page.setViewportSize({ width: 1280, height: 960 })
+  const download = page.waitForEvent('download')
+  await confirm.click()
+  const downloadPath = await (await download).path()
+  assert.ok(downloadPath)
+  const content = await readFile(downloadPath, 'utf8')
+  const backup = BackupEnvelopeV2Schema.parse(JSON.parse(content))
+  expect(backup.data.savedTabs.urls.map(({ id }) => id).toSorted()).toEqual([
+    'orphan-url',
+    'private-url',
+    'shared-url',
+  ])
+  expect(await readPersistenceV2SavedTabsSnapshot(serviceWorker)).toEqual(
+    before,
+  )
+
+  // The long URL is still on the device, so the recovery snapshot contains it.
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: /import/i }).click()
+  await page.getByTestId('hidden-file-input').setInputFiles({
+    name: 'healthy-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(content),
+  })
+  const importDialog = page.getByRole('dialog')
+  await importDialog.getByRole('button', { name: 'Confirm Import' }).click()
+  await expect(importDialog).toBeHidden()
+  const { revision: _revision, ...imported } =
+    await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+  expect(imported).toEqual(backup.data.savedTabs)
 })

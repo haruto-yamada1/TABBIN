@@ -152,7 +152,7 @@ describe('createExportBackupV2UseCase', () => {
   it('reads every dependency once and returns a strict V2 envelope without internals', async () => {
     const context = createDeps()
 
-    const envelope = await createExportBackupV2UseCase(context.deps)()
+    const { envelope } = await createExportBackupV2UseCase(context.deps)()
 
     expect(context.readConsistentSnapshot).toHaveBeenCalledTimes(1)
     expect(context.readUserSettings).toHaveBeenCalledTimes(1)
@@ -181,7 +181,7 @@ describe('createExportBackupV2UseCase', () => {
     }
     context.readUserSettings.mockResolvedValue(normalizedSettings)
 
-    const envelope = await createExportBackupV2UseCase(context.deps)()
+    const { envelope } = await createExportBackupV2UseCase(context.deps)()
 
     expect(envelope.data.userSettings).not.toHaveProperty(
       'activeAiSystemPrompt',
@@ -197,8 +197,12 @@ describe('createExportBackupV2UseCase', () => {
     const second = createDeps(createLogicalSnapshot(true))
     second.now.mockReturnValue(new Date('2026-07-28T03:04:06.000Z'))
 
-    const firstEnvelope = await createExportBackupV2UseCase(first.deps)()
-    const secondEnvelope = await createExportBackupV2UseCase(second.deps)()
+    const { envelope: firstEnvelope } = await createExportBackupV2UseCase(
+      first.deps,
+    )()
+    const { envelope: secondEnvelope } = await createExportBackupV2UseCase(
+      second.deps,
+    )()
 
     expect(firstEnvelope.data).toEqual(secondEnvelope.data)
     expect(firstEnvelope.appVersion).toBe(secondEnvelope.appVersion)

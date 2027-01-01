@@ -91,6 +91,7 @@ export type {
   StorageIntegrityIssueDetails,
   StorageIntegrityReport,
 } from './domain/services/PersistenceIntegrityChecker'
+export { retainDomainCollections } from './domain/services/DomainCollectionRetentionPolicy'
 export { selectExpiredUrlIds } from './domain/services/ExpiredUrlRecoveryService'
 export { createStorageRepairPlan } from './domain/services/PersistenceRepairPlanner'
 export type {

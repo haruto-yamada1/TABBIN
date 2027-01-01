@@ -113,7 +113,7 @@ const createInspection = async (
     savedTabs: createHealthyPersistenceV2Snapshot(),
   },
 ) => {
-  const envelope = await createExportBackupV2UseCase({
+  const { envelope } = await createExportBackupV2UseCase({
     getAppVersion: () => '2026.10.8',
     now: () => new Date('2026-10-08T00:00:00.000Z'),
     readUserSettings: async () => settings,
@@ -307,7 +307,7 @@ describe('Backup V2 with production settings storage', () => {
       readUserSettings: requireUserSettings,
       snapshotReader,
     })
-    const exported = JSON.stringify(await exportBackupV2())
+    const exported = JSON.stringify((await exportBackupV2()).envelope)
     expect(exported).not.toContain('expiredUrls')
     expect(exported).not.toContain(archivedUrl)
     const roundTrip = inspectBackupV2(exported)

@@ -12,11 +12,15 @@
  */
 
 export { countImmediatelyExpiringUrls } from './application/backupImportAutoDelete'
+export type {
+  BackupExportOmission,
+  BackupExportOmissionReason,
+} from './application/backupExportOmission'
 export * from './application/BackupMapper'
 export * from './application/BackupV2ExportSelection'
 export * from './application/BackupV2ImportDiff'
 export * from './application/BackupV2Inspector'
-export * from './application/BackupV2ResourceUsage'
+export { collectBackupV2ResourceUsage } from './application/BackupV2ResourceUsage'
 export * from './application/BackupV2Schema'
 export * from './application/ExportBackupV2UseCase'
 export * from './application/ImportBackupV2UseCase'

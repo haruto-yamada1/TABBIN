@@ -34,7 +34,7 @@ const readString = (
   return typeof candidate === 'string' ? candidate : undefined
 }
 
-const utf8Bytes = (value: string): number =>
+export const utf8Bytes = (value: string): number =>
   textEncoder.encode(value).byteLength
 
 const createInvalidMetricError = (
@@ -110,7 +110,7 @@ const getDecodedBase64Bytes = (value: string): number | null => {
     : null
 }
 
-const getAttachmentBytes = (attachment: JsonRecord): number | null => {
+export const getAttachmentBytes = (attachment: JsonRecord): number | null => {
   const content = readString(attachment, 'content')
   const kind = readString(attachment, 'kind')
   if (content === undefined || (kind !== 'image' && kind !== 'text')) {
@@ -122,7 +122,9 @@ const getAttachmentBytes = (attachment: JsonRecord): number | null => {
   return utf8Bytes(content)
 }
 
-const isRecognizableToolTrace = (value: unknown): value is JsonRecord => {
+export const isRecognizableToolTrace = (
+  value: unknown,
+): value is JsonRecord => {
   if (!isJsonRecord(value) || !Object.hasOwn(value, 'input')) {
     return false
   }
@@ -131,7 +133,7 @@ const isRecognizableToolTrace = (value: unknown): value is JsonRecord => {
   )
 }
 
-const getToolTracePayloadBytes = (toolTrace: JsonRecord): number => {
+export const getToolTracePayloadBytes = (toolTrace: JsonRecord): number => {
   const getSerializedBytes = (value: unknown): number => {
     const serialized: unknown = JSON.stringify(value)
     if (typeof serialized !== 'string') {
@@ -261,12 +263,11 @@ const collectMessageResources = (
 }
 
 /**
- * Collects the numeric Backup V2 policy metrics without retaining user content.
+ * Measures the numeric Backup V2 metrics without retaining user content.
  *
- * `serializedBytes` is supplied by the compact envelope serializer so callers
- * validate the exact representation that will be written.
+ * Local data can exceed the file limits, so this does not enforce them.
  */
-export const collectBackupV2ResourceUsage = (
+export const measureBackupV2ResourceUsage = (
   data: BackupDataV2,
   serializedBytes: number,
 ): BackupResourceUsage => {
@@ -279,7 +280,7 @@ export const collectBackupV2ResourceUsage = (
     groups: data.savedTabs.groups.length,
     memberships: data.savedTabs.memberships.length,
     messages: data.messages.length,
-    serializedBytes: 0,
+    serializedBytes,
     urls: data.savedTabs.urls.length,
   }
 
@@ -332,11 +333,28 @@ export const collectBackupV2ResourceUsage = (
     )
     usage = collectMessageResources(usage, message.value)
   }
+  return usage
+}
 
-  const validation = validateBackupResourceUsage(usage)
+/**
+ * Collects the metrics and enforces the Backup V2 file limits.
+ *
+ * `serializedBytes` is supplied by the compact envelope serializer so callers
+ * validate the exact representation that will be written.
+ */
+export const collectBackupV2ResourceUsage = (
+  data: BackupDataV2,
+  serializedBytes: number,
+): BackupResourceUsage => {
+  const usage = measureBackupV2ResourceUsage(data, serializedBytes)
+  // Logical overflow is reported before serialized overflow.
+  const validation = validateBackupResourceUsage({
+    ...usage,
+    serializedBytes: 0,
+  })
   if (!validation.success) {
     throw new BackupResourceLimitError(validation.error)
   }
   assertBackupSerializedBytes(serializedBytes)
-  return { ...usage, serializedBytes }
+  return usage
 }

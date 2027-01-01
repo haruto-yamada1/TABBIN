@@ -5,7 +5,10 @@ import type {
   BackupExportSelection,
 } from '@/contexts/backup/public-api'
 
-export { createBackupExportSelection } from '@/contexts/backup/public-api'
+export {
+  createBackupExportSelection,
+  selectBackupExportOmissions,
+} from '@/contexts/backup/public-api'
 export type { BackupExportSelection } from '@/contexts/backup/public-api'
 export const prepareBackupExport = (
   backup: BackupEnvelopeV2,

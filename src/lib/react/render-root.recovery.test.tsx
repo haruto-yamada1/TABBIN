@@ -192,8 +192,8 @@ describe('root render recovery', () => {
     let finish: (() => void) | undefined
     const onExport = vi.fn(
       async () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
+        new Promise<undefined>((resolve) => {
+          finish = () => resolve(undefined)
         }),
     )
     const Broken = () => {
@@ -212,6 +212,29 @@ describe('root render recovery', () => {
     await act(async () => finish?.())
     expect(screen.getByRole('button', { name: 'Export data' })).toBeEnabled()
     expect(screen.queryByText(/action could not be completed/)).toBeNull()
+  })
+
+  it('reports items left out of the export until the next export starts', async () => {
+    const user = userEvent.setup()
+    const onExport = vi
+      .fn<() => Promise<{ omittedCount: number } | undefined>>()
+      .mockResolvedValueOnce({ omittedCount: 2 })
+      .mockResolvedValueOnce(undefined)
+    const Broken = () => {
+      throw new Error('render failed')
+    }
+    await act(async () =>
+      renderToRoot(createContainer(), <Broken />, { onExport }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Export data' }))
+    expect(
+      await screen.findByText(
+        'Items over the size limit that are not in the backup: 2',
+      ),
+    ).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Export data' }))
+    expect(screen.queryByText(/not in the backup/)).toBeNull()
   })
 
   it('reload remains available when the feature cannot recover', async () => {

@@ -107,7 +107,7 @@ const createBackup = (): BackupEnvelopeV2 =>
   })
 
 const emptySelection = (backup: BackupEnvelopeV2): BackupExportSelection => ({
-  ...createBackupExportSelection(backup),
+  ...createBackupExportSelection(backup.data.savedTabs.collections),
   sections: {
     savedTabs: false,
     userSettings: false,
@@ -119,7 +119,9 @@ const emptySelection = (backup: BackupEnvelopeV2): BackupExportSelection => ({
 describe('Backup V2 export selection', () => {
   it('selects every section by default', () => {
     const backup = createBackup()
-    expect(createBackupExportSelection(backup)).toEqual({
+    expect(
+      createBackupExportSelection(backup.data.savedTabs.collections),
+    ).toEqual({
       sections: {
         savedTabs: true,
         userSettings: true,
@@ -166,7 +168,7 @@ describe('Backup V2 export selection', () => {
   it('filters collection dependencies without leaking excluded URLs or notes', () => {
     const backup = createBackup()
     const { envelope, counts } = prepareBackupExport(backup, {
-      ...createBackupExportSelection(backup),
+      ...createBackupExportSelection(backup.data.savedTabs.collections),
       collectionIds: ['public', 'unknown'],
       includeUncollectedUrls: false,
     })
@@ -192,7 +194,9 @@ describe('Backup V2 export selection', () => {
 
   it('includes uncollected URLs only when chosen and keeps shared URLs once', () => {
     const backup = createBackup()
-    const selected = createBackupExportSelection(backup)
+    const selected = createBackupExportSelection(
+      backup.data.savedTabs.collections,
+    )
     const publicOnly = prepareBackupExport(backup, {
       ...selected,
       collectionIds: ['public'],
@@ -240,7 +244,7 @@ describe('Backup V2 export selection', () => {
     const before = structuredClone(backup)
     const { envelope, counts } = prepareBackupExport(
       backup,
-      createBackupExportSelection(backup),
+      createBackupExportSelection(backup.data.savedTabs.collections),
     )
 
     expect(envelope).toEqual(before)

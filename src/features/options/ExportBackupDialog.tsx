@@ -13,10 +13,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
+import type {
+  BackupEnvelopeV2,
+  ExportBackupV2Result,
+} from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { downloadAsJson } from '@/features/options/lib/import-export'
 
+import { getBackupExportErrorMessage } from './backupExportLimits'
 import { BackupExportPreview } from './BackupExportPreview'
 
 const ISO_DATE_LENGTH = 10
@@ -24,7 +28,7 @@ const ISO_DATE_LENGTH = 10
 export const ExportBackupDialog = () => {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
-  const [backup, setBackup] = useState<BackupEnvelopeV2 | null>(null)
+  const [backup, setBackup] = useState<ExportBackupV2Result | null>(null)
   const [isDownloading, setIsDownloading] = useState(false)
   const generation = useRef(0)
   const downloadInFlight = useRef(false)
@@ -43,10 +47,10 @@ export const ExportBackupDialog = () => {
       if (request === generation.current) {
         setBackup(snapshot)
       }
-    } catch {
+    } catch (error) {
       if (request === generation.current) {
         setOpen(false)
-        toast.error(t('options.importExport.exportError'))
+        toast.error(getBackupExportErrorMessage(error, t))
       }
     }
   }, [t])
@@ -83,9 +87,9 @@ export const ExportBackupDialog = () => {
             toast.success(t('options.importExport.exportSuccess'))
           }
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (request === generation.current) {
-            toast.error(t('options.importExport.exportError'))
+            toast.error(getBackupExportErrorMessage(error, t))
           }
         })
         .finally(() => {
@@ -124,8 +128,10 @@ export const ExportBackupDialog = () => {
         </DialogHeader>
         {backup ? (
           <BackupExportPreview
-            backup={backup}
+            backup={backup.envelope}
+            collections={backup.collections}
             disabled={isDownloading}
+            omissions={backup.omissions}
             onCancel={cancel}
             onConfirm={handleDownload}
           />

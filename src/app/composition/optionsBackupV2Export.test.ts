@@ -149,7 +149,7 @@ describe('optionsBackupV2Export composition', () => {
       readUserSettings: async () => defaultSettings,
     })
 
-    const backup = await runtime.exportBackupV2()
+    const { envelope: backup } = await runtime.exportBackupV2()
     expect(backup).toMatchObject({
       appVersion: '2.0.20',
       data: {

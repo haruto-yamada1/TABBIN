@@ -18,6 +18,43 @@ const backupExportMessagesEn = {
   'options.importExport.exportPartialWarning':
     'Unselected data is empty in the file; unselected settings use defaults. When restoring a partial backup, select only the sections you intend to replace. A selected saved-tabs section replaces all current saved tabs.',
   'options.importExport.confirmExport': 'Download JSON backup',
+  'options.importExport.omittedTitle':
+    'Items over the size limit that will not be exported: {{count}}',
+  'options.importExport.omittedDescription':
+    'These items stay in your current data. If you later restore saved tabs or AI chat history from this backup, they will be missing from the restored data.',
+  'options.importExport.omittedList': 'Items left out of the backup',
+  'options.importExport.omittedPages': 'Left-out item pages',
+  'options.importExport.omitted.url':
+    'Tab left out: the URL is too long (limit {{limit}})',
+  'options.importExport.omitted.title':
+    'Tab left out: the title is too long (limit {{limit}})',
+  'options.importExport.omitted.favIcon':
+    'Only the site icon is left out (limit {{limit}})',
+  'options.importExport.omitted.notes':
+    'Only the note is left out (limit {{limit}})',
+  'options.importExport.omitted.attachment':
+    'Attachment left out (limit {{limit}} each)',
+  'options.importExport.omitted.attachmentTotal':
+    'Attachment left out (limit {{limit}} in total; newer chats are kept first)',
+  'options.importExport.omitted.toolTrace':
+    'AI tool record left out (limit {{limit}} each)',
+  'options.importExport.omitted.toolTraceTotal':
+    'AI tool record left out (limit {{limit}} in total; newer chats are kept first)',
+  'options.importExport.exportLimitExceeded':
+    'Export stopped because a limit was exceeded: {{item}} (current {{actual}}, limit {{limit}}).',
+  'options.importExport.limit.attachments': 'Number of attachments',
+  'options.importExport.limit.attachmentsPerMessage': 'Attachments per message',
+  'options.importExport.limit.chartDataPoints': 'Total chart data points',
+  'options.importExport.limit.chartDataPointsPerChart':
+    'Data points in one chart',
+  'options.importExport.limit.keywordBytes': 'Length of a category keyword',
+  'options.importExport.limit.keywordsPerEntity': 'Keywords in one category',
+  'options.importExport.limit.messageContentBytes': 'Length of a chat message',
+  'options.importExport.limit.messagesPerConversation': 'Messages in one chat',
+  'options.importExport.limit.nameBytes':
+    'Length of a project, category, or group name',
+  'options.importExport.limit.serializedBytes': 'Backup file size',
+  'options.importExport.limit.toolTraces': 'Number of AI tool records',
 } as const
 
 export { backupExportMessagesEn }

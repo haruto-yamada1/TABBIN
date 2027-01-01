@@ -105,13 +105,14 @@ const createBackupActions = (
     snapshotReader: reader,
     writeUserSettings,
   })
+  const exportBackup = createExportBackupV2UseCase({
+    getAppVersion: () => '2.0.20',
+    now: () => new Date(),
+    readUserSettings,
+    snapshotReader: reader,
+  })
   return {
-    exportBackup: createExportBackupV2UseCase({
-      getAppVersion: () => '2.0.20',
-      now: () => new Date(),
-      readUserSettings,
-      snapshotReader: reader,
-    }),
+    exportBackup: async () => (await exportBackup()).envelope,
     importBackup: async (input: unknown) =>
       importBackup(inspectBackupV2(input)),
   }

@@ -217,7 +217,7 @@ const prepareRequestedBackup = (
         ),
       }
     : incomingEnvelope
-  const requestedSnapshot = assertPreflight(envelope)
+  const requestedSnapshot = assertPreflight(envelope, 'merged')
   let requestedData: BackupDataV2
   let autoDeletePaused: boolean
   try {
@@ -235,7 +235,7 @@ const prepareRequestedBackup = (
   } catch {
     throw new BackupV2ImportError('INVALID_BACKUP')
   }
-  assertPreflight({ ...envelope, data: requestedData })
+  assertPreflight({ ...envelope, data: requestedData }, 'merged')
   return { autoDeletePaused, requestedData, requestedSnapshot }
 }
 

@@ -16,14 +16,15 @@ import type { JsonValue } from '@/lib/persistence/jsonValue'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 
 import { BackupMapper } from './BackupMapper'
-import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
+import { measureBackupV2ResourceUsage } from './BackupV2ResourceUsage'
 import { BACKUP_V2_SCHEMA_VERSION, BackupDataV2Schema } from './BackupV2Schema'
 import type { BackupDataV2, BackupSnapshot } from './BackupV2Schema'
 import { PreImportRecoverySnapshotError } from './RecoverySnapshotContracts'
 import type { RecoverySnapshotNotificationOutcome } from './RecoverySnapshotContracts'
 
 export const createEntityCounts = (data: BackupDataV2) => {
-  const usage = collectBackupV2ResourceUsage(data, measureSerializedBytes(data))
+  // 手元のデータはファイルの上限を超えることがある。控えは全件を残す。
+  const usage = measureBackupV2ResourceUsage(data, measureSerializedBytes(data))
   return {
     analyticsViews: usage.analyticsViews,
     attachments: usage.attachments,
