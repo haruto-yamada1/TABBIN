@@ -256,12 +256,8 @@ const showCustomProjectDeleteUndoToast = ({
               return
             }
 
-            // 削除した URL の `urls` / `urlMetadata` / `projectKeywords` のような
-            // domain entity 化されない rich フィールドを保持するため、payload に
-            // raw snapshot があれば `restoreCustomProjectsSnapshotUseCase` 内で
-            // `restoreAllRaw` 経路 (rich 保持) が走り、無ければ entity 経由
-            // `saveAll` へフォールバックする (issue #535 P1 / PR #506 review
-            // P2 対応の責務を application 層へ移設)。
+            // 削除で失われた項目だけを、ドメイン表示の Undo と同じ規則で
+            // いまの状態へ統合する (issue #1359)。
             await restoreCustomProjectsSnapshotUseCase({ payload })
             if (payload.openedUrlsSnapshot) {
               const currentProjects = await getCustomProjectRawsQuery()

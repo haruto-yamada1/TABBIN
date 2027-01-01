@@ -17,18 +17,18 @@ Custom の削除、プロジェクト間移動、期限切れタブの一括復�
 
 ## 削除後の変更の扱い
 
-Domain / Custom / Analytics の削除と、開いた後の削除の Undo は、保存一覧全体を巻き戻しません。その削除で失われた項目だけを、いまの状態へ統合します（[#1273](https://github.com/haruto-yamada1/TABBIN/issues/1273)）。Domain と Analytics の統合規則は `DeletionUndoMerger` にあります。
+Domain / Custom / Analytics の削除と、開いた後の削除の Undo は、保存一覧全体を巻き戻しません。その削除で失われた項目だけを、いまの状態へ統合します（[#1273](https://github.com/haruto-yamada1/TABBIN/issues/1273)）。統合規則は3画面とも `DeletionUndoMerger` にあり、プロジェクト表示（Custom）だけの規則はありません（[#1359](https://github.com/haruto-yamada1/TABBIN/issues/1359)）。
 
 - 削除後に保存した URL、作成・変更した親カテゴリ、プロジェクト、並び順は残ります。
 - 削除した URL を保存し直していれば、いまの記録を残し、復元する所属をその ID へ付け替えます。題名やお気に入りも、いまの記録の値を使います（[#1268](https://github.com/haruto-yamada1/TABBIN/issues/1268)）。元のプロジェクトへ戻るときは、自動で付いた「未分類」への所属を外します。未分類でメモや分類を付けていれば残します。
 - 削除したサイトへ保存し直していれば、いまのサイトへ URL と設定を戻します。いまのサイトにある設定は置き換えません。
 - 続けて削除した別の URL は、先の削除を元に戻しても復活しません。
-- Domain と Analytics では、削除後に消した親カテゴリ、子カテゴリ、プロジェクトは復活しません。プロジェクトを消していた場合、URL は「未分類」へ戻ります。
+- 削除後に消した親カテゴリ、子カテゴリ、プロジェクトは復活しません。プロジェクトを消していた場合、URL は「未分類」へ戻ります。
 
 ## 回帰検証
 
 - `IndexedDbSavedTabsSessionService.test.ts` は復元する差分、リビジョン競合、保管期限と期限切れデータの扱いを検証。
-- `DeletionUndoMerger.test.ts` は統合規則を、`undoKeepsLaterChanges.integration.test.tsx` は各削除経路と Analytics で削除後の変更が残ることを検証。
+- `DeletionUndoMerger.test.ts` は統合規則を、`undoKeepsLaterChanges.integration.test.tsx` は各削除経路と Analytics で削除後の変更が残ることと、同じ操作のあとの Undo が Domain と Custom で同じ結果になることを検証。
 - `undoResavedUrl.integration.test.ts` と `undo-resaved-url.extension.spec.ts` は、再保存した URL の Undo と、重複済みデータの修復を検証。後者は、削除後に同じサイトへ保存した別 URL が残ることも検証。
 - `cross-mode-deletion.extension.spec.ts` は一括削除から5秒後の Undo と両モードでの再読み込みを検証。
 - Chromium と Firefox のキーボード D&D はプロジェクト間移動の Undo と IndexedDB の所属・メモを検証。

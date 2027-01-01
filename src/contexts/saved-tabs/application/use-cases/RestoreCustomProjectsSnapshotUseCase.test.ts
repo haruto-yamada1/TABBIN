@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CustomProject } from '@/contexts/saved-tabs/domain/entities/CustomProject'
 import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/ParentCategory'
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
+import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import type {
   CustomProjectRawSnapshot,
   CustomProjectRepository,
@@ -45,13 +46,20 @@ const projects = [
 ]
 const raws: readonly CustomProjectRawSnapshot[] = projects
 
-const createSnapshotRepositories = () => ({
+const savedUrl = createUrlRecord({
+  id: 'url-1',
+  savedAt: 1,
+  title: 'Saved',
+  url: 'https://example.com/docs',
+})
+
+const createSnapshotRepositories = (urls: readonly UrlRecord[] = []) => ({
   parentCategoryRepository: createMockParentCategoryRepository({
     parentCategories: [],
   }),
   tabGroupRepository: createMockTabGroupRepository({ savedTabs: [] }),
   urlRecordRepository: {
-    findAll: vi.fn(async () => []),
+    findAll: vi.fn(async () => urls),
     findById: vi.fn(async () => null),
     removeByIds: vi.fn(async () => {}),
     saveAll: vi.fn(async () => {}),
@@ -59,56 +67,43 @@ const createSnapshotRepositories = () => ({
 })
 
 describe('RestoreCustomProjectsSnapshotUseCase', () => {
-  it('raw snapshotとrestoreAllRawがあればそのcurrent snapshotを復元する', async () => {
-    const restoreAllRaw = vi.fn(async () => {})
-    const saveAll = vi.fn(async () => {})
-    const saveOrder = vi.fn(async () => {})
-    const useCase = createRestoreCustomProjectsSnapshotUseCase({
-      ...createSnapshotRepositories(),
-      customProjectRepository: makeRepository({
+  it.each([
+    ['raw snapshotあり', raws],
+    ['raw snapshotなし', undefined],
+  ] as const)(
+    '%sでも全体を書き戻さず、失われたprojectだけをいまの状態へ足す',
+    async (_, rawSnapshot) => {
+      const later = createCustomProject({ id: 'later', name: 'Later' })
+      const restoreAllRaw = vi.fn(async () => {})
+      const saveAll = vi.fn(async () => {})
+      const saveOrder = vi.fn(async () => {})
+      const customProjectRepository = makeRepository({
         restoreAllRaw,
         saveAll,
         saveOrder,
-      }),
-    })
-
-    await useCase({
-      payload: {
-        customProjectOrder: ['project-1'],
-        customProjects: projects,
-        customProjectsRaw: raws,
-      },
-    })
-
-    expect(restoreAllRaw).toHaveBeenCalledWith(raws)
-    expect(saveAll).not.toHaveBeenCalled()
-    expect(saveOrder).toHaveBeenCalledWith(['project-1'])
-  })
-
-  it.each([
-    ['snapshotなし', undefined],
-    ['restore portなし', raws],
-  ] as const)(
-    '%sならnormalized projectsをsaveAllする',
-    async (_, rawSnapshot) => {
-      const saveAll = vi.fn(async () => {})
+      })
+      customProjectRepository.findAll = vi.fn(async () => [later])
+      customProjectRepository.findOrder = vi.fn(async () => [later.id])
       const useCase = createRestoreCustomProjectsSnapshotUseCase({
-        ...createSnapshotRepositories(),
-        customProjectRepository: makeRepository({ saveAll }),
+        ...createSnapshotRepositories([savedUrl]),
+        customProjectRepository,
       })
 
       await useCase({
         payload: {
+          customProjectOrder: ['project-1'],
           customProjects: projects,
           ...(rawSnapshot ? { customProjectsRaw: rawSnapshot } : {}),
         },
       })
 
-      expect(saveAll).toHaveBeenCalledWith(projects)
+      expect(restoreAllRaw).not.toHaveBeenCalled()
+      expect(saveAll).toHaveBeenCalledExactlyOnceWith([later, ...projects])
+      expect(saveOrder).toHaveBeenCalledExactlyOnceWith(['later', 'project-1'])
     },
   )
 
-  it('order省略時は空orderを書き戻す', async () => {
+  it('order省略時はいまの並び順を変えない', async () => {
     const saveOrder = vi.fn(async () => {})
     const useCase = createRestoreCustomProjectsSnapshotUseCase({
       ...createSnapshotRepositories(),
@@ -117,7 +112,7 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
 
     await useCase({ payload: { customProjects: projects } })
 
-    expect(saveOrder).toHaveBeenCalledWith([])
+    expect(saveOrder).not.toHaveBeenCalled()
   })
 
   it('空membershipをそのままcurrent projectとして保存する', async () => {
@@ -135,9 +130,9 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
     ])
   })
 
-  it('restores deleted domain, URL metadata and category links alongside raw custom data', async () => {
+  it('restores deleted domain, URL metadata and category links alongside custom data', async () => {
     const repositories = createSnapshotRepositories()
-    const restoreAllRaw = vi.fn(async () => {})
+    const saveAll = vi.fn(async () => {})
     const saveOrder = vi.fn(async () => {})
     const group = createTabGroup({
       domain: 'example.com',
@@ -160,7 +155,7 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
     })
     const useCase = createRestoreCustomProjectsSnapshotUseCase({
       ...repositories,
-      customProjectRepository: makeRepository({ restoreAllRaw, saveOrder }),
+      customProjectRepository: makeRepository({ saveAll, saveOrder }),
     })
 
     await useCase({
@@ -169,6 +164,8 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
         customProjects: projects,
         customProjectsRaw: raws,
         openedUrlsSnapshot: {
+          customProjectOrder: ['project-1'],
+          customProjects: projects,
           savedTabs: [group],
           urlRecords: [url],
           parentCategories: [category],
@@ -183,7 +180,7 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
       repositories.parentCategoryRepository.findAll(),
     ).resolves.toEqual([category])
     expect(repositories.urlRecordRepository.saveAll).toHaveBeenCalledWith([url])
-    expect(restoreAllRaw).toHaveBeenCalledWith(raws)
+    expect(saveAll).toHaveBeenCalledExactlyOnceWith(projects)
     expect(saveOrder).toHaveBeenLastCalledWith(['project-1'])
   })
 
@@ -223,7 +220,7 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
       ],
     })
     const repositories = {
-      ...createSnapshotRepositories(),
+      ...createSnapshotRepositories([savedUrl]),
       tabGroupRepository: createMockTabGroupRepository({
         savedTabs: [currentGroup],
       }),
@@ -239,7 +236,10 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
     await useCase({
       payload: {
         customProjects: [...projects, absentProject],
-        openedUrlsSnapshot: { savedTabs: [previousGroup] },
+        openedUrlsSnapshot: {
+          customProjects: [...projects, absentProject],
+          savedTabs: [previousGroup],
+        },
       },
     })
 
@@ -254,6 +254,53 @@ describe('RestoreCustomProjectsSnapshotUseCase', () => {
       expect.objectContaining({
         id: 'project-restored',
         memberships: absentProject.memberships,
+      }),
+    ])
+  })
+
+  it('表記の違う同じURLを保存し直していれば、URLを増やさず今の記録へ所属を戻す', async () => {
+    const deleted = createUrlRecord({
+      id: 'url-1',
+      savedAt: 1,
+      title: 'Imported',
+      url: 'https://EXAMPLE.com/docs',
+    })
+    const repositories = createSnapshotRepositories([
+      createUrlRecord({ ...savedUrl, id: 'saved-again' }),
+    ])
+    const saveAll = vi.fn(async () => {})
+    const useCase = createRestoreCustomProjectsSnapshotUseCase({
+      ...repositories,
+      customProjectRepository: makeRepository({ saveAll }),
+    })
+
+    await useCase({
+      payload: {
+        customProjects: projects,
+        openedUrlsSnapshot: {
+          customProjects: projects,
+          deleted: { urls: [deleted.url] },
+          urlRecords: [deleted],
+        },
+        urlRecordsRaw: [
+          {
+            firstSavedAt: 1,
+            id: deleted.id,
+            lastSavedAt: 1,
+            normalizedUrl: savedUrl.url,
+            title: deleted.title,
+            updatedAt: 1,
+            url: deleted.url,
+          },
+        ],
+      },
+    })
+
+    expect(repositories.urlRecordRepository.saveAll).not.toHaveBeenCalled()
+    expect(saveAll).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({
+        id: 'project-1',
+        memberships: [expect.objectContaining({ urlId: 'saved-again' })],
       }),
     ])
   })

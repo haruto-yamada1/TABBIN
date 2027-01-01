@@ -699,12 +699,18 @@ describe('custom and domain deletion consistency', () => {
           .filter(({ urlId }) => urlId === 'recaptured')
           .map(({ collectionId }) => collectionId),
       ).toEqual(['first', 'other', 'source'])
+      // 並べ替えていなければ、ドメイン表示の Undo と同じく元の位置へ戻す (#1359)。
       expect(
         restored.savedTabs.memberships.filter(
           ({ collectionId, urlId }) =>
             urlId === 'recaptured' && collectionId !== 'other',
         ),
-      ).toEqual(currentMemberships)
+      ).toEqual(
+        currentMemberships.map((membership) => ({
+          ...membership,
+          sortOrder: 0,
+        })),
+      )
       expect(restored.savedTabs.memberships).toContainEqual({
         addedAt: 3,
         addedAtProvenance: 'exact',

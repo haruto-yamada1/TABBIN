@@ -36,8 +36,8 @@ export type SaveCustomProjectsUseCaseDeps = {
  * (`customProjectRepository.saveAll(payload.customProjects)`) を
  * 使うため use-case 経由で呼ぶ。
  *
- * 互換 raw 入出力 (`restoreAllRaw`) が必要なら
- * `RestoreCustomProjectsSnapshotUseCase` 側を優先する。
+ * 削除の Undo は全体を書き戻さず、`RestoreCustomProjectsSnapshotUseCase`
+ * でいまの状態へ統合する。
  *
  * @example
  * ```ts
@@ -64,7 +64,4 @@ export const createSaveCustomProjectsUseCase = (
  *
  * `urls` / `urlMetadata` / `projectKeywords` / `categoryOrder` は
  * entity 境界で表現されないため、ここでは widening できない。
- * rich フィールドを保持したまま永続化したい場合は
- * `RestoreCustomProjectsSnapshotUseCase` 経由で `restoreAllRaw` を
- * 使うこと。
  */
