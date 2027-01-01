@@ -61,16 +61,16 @@ Release PR を作成・更新するだけで、タグも GitHub Release も作�
    [承認待ちで作られる](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)。
    更新のたびに承認が必要なので、リリースする直前にまとめて行う。
 3. 必須チェックの成功後、本人が Release PR をマージする。
-4. マージ commit の clean な checkout で `bun run release:zip` を成功させる。
-5. Actions → Release Please → Run workflow で、ブランチ `develop`、operation `publish` を選ぶ。
-   Release PR のマージ commit に `2.1.0` 形式（`v` なし）のタグと GitHub Release ができる。
+4. Actions → Release Please → Run workflow で、ブランチ `develop`、operation `publish` を選ぶ。
+   マージ commit の `bun run release:zip` と成果物検査が成功すると、`2.1.0` 形式（`v` なし）のタグと GitHub Release ができる。
+5. [GitHub Release への自動添付](#github-release-への自動添付)で説明する5点と実行サマリーの SHA-256 を確認する。
    `publish` するまで、次の Release PR は作られない。
 6. タグの commit から `release/v<version>` を作り、`main` への PR を**マージコミット**でマージする。
 7. ストアへの提出は、下の各ストアの手順で本人が行う。
 
 長期間有効なトークンを置かないため、GitHub App や PAT ではなく `GITHUB_TOKEN` を使う。
-この token で作った release は `on: release` の workflow を起動しない。後続の自動処理は、
-`publish` job の出力 `release_created` / `tag_name` を使う同じ workflow 内の job として追加する。
+この token で作った release は `on: release` の workflow を起動しない。同じ `publish` job 内で
+Release Please の `release_created` / `tag_name` / `sha` と実際のタグを照合して添付する。
 
 ### 緊急修正
 
@@ -87,14 +87,14 @@ Release PR を作成・更新するだけで、タグも GitHub Release も作�
 
 ### 失敗時の復旧
 
-| 状態                                              | 対応                                                                                                                                       |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Release PR の作成・更新に失敗した                 | 原因を直し、operation `release-pr` で再実行する。同じ PR が更新される                                                                      |
-| `publish` が途中で失敗した                        | 同じ operation で再実行する。タグと Release が既にあれば、二重に作らず重複エラーで止まり、PR のラベルだけが `autorelease: tagged` に変わる |
-| `publish` 済みの状態で再実行した                  | 対象がないため何も作らずに終わる                                                                                                           |
-| Release PR をマージしたが、`publish` 前に中止する | マージを取り消す PR を `develop` にマージし、元の Release PR から `autorelease: pending` ラベルを外す                                      |
-| `publish` 後に問題が見つかった                    | タグと Release を消したり付け直したりしない。`fix:` を入れて次の版を出す                                                                   |
-| 次の Release PR が作られない                      | マージ済み Release PR に `autorelease: pending` が残っていないか確認し、`publish` か上の中止手順を行う                                     |
+| 状態                                              | 対応                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Release PR の作成・更新に失敗した                 | 原因を直し、operation `release-pr` で再実行する。同じ PR が更新される                                  |
+| `publish` が途中で失敗した                        | 下記の[添付失敗時の復旧](#添付失敗時の復旧)に従う。途中まで添付した場合は元の実行を使う                |
+| `publish` 済みの状態で再実行した                  | 対象がないため何も作らずに終わる                                                                       |
+| Release PR をマージしたが、`publish` 前に中止する | マージを取り消す PR を `develop` にマージし、元の Release PR から `autorelease: pending` ラベルを外す  |
+| `publish` 後に問題が見つかった                    | タグと Release を消したり付け直したりしない。`fix:` を入れて次の版を出す                               |
+| 次の Release PR が作られない                      | マージ済み Release PR に `autorelease: pending` が残っていないか確認し、`publish` か上の中止手順を行う |
 
 自動化を止めるときは Actions 画面で Release Please workflow を無効にする。その間は `package.json`、
 `.release-please-manifest.json`、`CHANGELOG.md` を手で更新し、従来どおりタグを付ける。
@@ -319,16 +319,45 @@ Bun エコシステムに標準の SBOM 生成ツールがないため、`bun.lo
 5. 必要に応じてソースコードをアップロードします
 6. 審査を送信します
 
-## GitHub Release への添付（任意）
+## GitHub Release への自動添付
 
-GitHub Release を使う場合は、以下をリリース asset として添付することを検討してください。
+対象は `haruto-yamada1/TABBIN` の保護された `develop` で手動実行した `publish` だけ。
+`develop` のブランチ保護を維持し、公開中は他の Release PR をマージしたりタグ・ラベルを変更したりしない。
+この手順で完了するのは GitHub 上の配布物の登録まで。ストアへの提出、審査、公開は各ストアで別途確認し、本人が承認する。
 
-- Chrome ZIP
-- Firefox ZIP
-- `tabbin-{version}-build-metadata.json`
-- `tabbin-{version}-sbom.cdx.json`
+1. `candidate` が `autorelease: pending` のマージ済み Release PR を特定し、マージ commit が実行時の
+   `develop` に含まれることを確認する。0件なら何もしない。複数なら停止する。
+2. 読み取り専用の `build` がその SHA を clean checkout し、指定版の Node / Bun と frozen install で
+   `release:zip` を実行する。失敗・スキップ時は公開しない。以下の5点だけを Actions artifact にまとめる。
+   現行のライセンス検査は Firefox の sources ZIP も必須とする。
 
-これにより、git commit / 依存関係状態 / 配布 artifact を同一の release unit で保存できます。
+   - `tabbin-{version}-chrome.zip`
+   - `tabbin-{version}-firefox.zip`
+   - `tabbin-{version}-sources.zip`
+   - `tabbin-{version}-build-metadata.json`
+   - `tabbin-{version}-sbom.cdx.json`
+
+   両 manifest とソースの版、metadata の SHA・ZIP ハッシュ・lockfile、CycloneDX 1.6 の版と commit を照合する。
+   ZIP の中身と JSON は、秘密鍵・代表的なトークン形式、ブラウザの履歴・プロファイルやバックアップ等の
+   ファイル名も検査する。すべての機密情報を検出できる保証はないため、ソースに利用者データを含めない。
+
+3. `publish` は同じ実行の artifact ID を使い、ファイル名と SHA-256 の組をビルド時の値と照合する。
+   Release PR を再確認してタグを作成し、タグが検証済み SHA を指す正式な Release にだけ添付する。
+   既存の全 asset を先に確認し、同名で GitHub の digest が一致すれば送信を省く。
+   添付後にタグと5点を再確認する。Actions の実行サマリーにある値と、ダウンロード後の
+   `shasum -a 256 tabbin-*` の結果を空の作業ディレクトリで比較する。
+
+### 添付失敗時の復旧
+
+- ビルド失敗時は原因を確認する。変更が必要なら修正をレビューし、公開対象の commit を決め直す。
+- タグと Release の作成後に通信が切れた場合は、元の Actions 実行の **Re-run failed jobs** で
+  `publish` を再実行する。元の artifact（保持期間14日）から不足分だけを送る。
+  **Re-run all jobs** や新しい手動実行では元のファイルを復元できない。再ビルドで時刻・SBOM の UUID が変わる。
+- タグしかない、SHA が異なる、asset が重複・不完全・想定外、digest が欠落・不一致、HTTP 422、
+  artifact 期限切れの場合は作業を止める。タグの参照先、元の実行ログ・artifact、Release の asset 一覧を照合する。
+  タグや asset の削除・上書きは行わない。元の成果物を確認できなければ次の版で出し直す。
+- Release Please のラベル更新だけが失敗した場合は、添付完了と対象 PR を確認後、本人が
+  `autorelease: pending` を `autorelease: tagged` に変更する。
 
 ## 注意事項
 
