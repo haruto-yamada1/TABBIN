@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ConversationHistoryModule from '@/features/ai-chat/lib/conversation-history'
 
 const mocked = vi.hoisted(() => ({
+  interruptedResponse: 'interrupted',
   loadConversationHistory: vi.fn(),
   readStoredConversations: vi.fn(),
   saveConversationHistory: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
       (
         {
           'aiChat.history.startPrompt': '新しい会話を始めてください',
+          'aiChat.interruptedResponse': mocked.interruptedResponse,
           'aiChat.newConversation': '新しい会話',
         } satisfies Record<string, string>
       )[key] ?? key,
@@ -74,6 +76,7 @@ import {
 describe('useSharedAiChatHistory', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocked.interruptedResponse = 'interrupted'
     mocked.loadConversationHistory.mockResolvedValue({
       activeConversationId: 'conversation-1',
       conversations: [
@@ -809,6 +812,89 @@ describe('useSharedAiChatHistory', () => {
           lastKnown: expect.objectContaining({ title: '最初の会話' }),
         },
       ],
+    })
+  })
+
+  describe('削除の保存に失敗したとき', () => {
+    const deleteWithFailedSave = async (conversationId: string) => {
+      mocked.saveConversationHistory.mockRejectedValueOnce(
+        new Error('unavailable'),
+      )
+      const hook = renderHook(() => useSharedAiChatHistory())
+      await waitFor(() => expect(hook.result.current.isLoading).toBe(false))
+      act(() => hook.result.current.deleteConversation(conversationId))
+      await waitFor(() => expect(hook.result.current.historyError).toBe('save'))
+      return hook
+    }
+
+    it('次の保存で削除をやり直し、成功したら繰り返さない', async () => {
+      const { result } = await deleteWithFailedSave('conversation-2')
+
+      act(() => result.current.selectConversation('conversation-1'))
+      await waitFor(() => expect(result.current.historyError).toBeNull())
+      expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
+        activeConversationId: 'conversation-1',
+        delete: ['conversation-2'],
+      })
+
+      act(() => result.current.selectConversation('conversation-1'))
+      await waitFor(() =>
+        expect(mocked.saveConversationHistory).toHaveBeenCalledTimes(3),
+      )
+      expect(mocked.saveConversationHistory).toHaveBeenLastCalledWith({
+        activeConversationId: 'conversation-1',
+      })
+    })
+
+    it('再同期で読み直しても、削除した会話を一覧へ戻さない', async () => {
+      const { result } = await deleteWithFailedSave('conversation-2')
+      const { conversations } = await mocked.loadConversationHistory()
+      mocked.readStoredConversations.mockResolvedValueOnce(conversations)
+
+      await act(async () => {
+        mocked.subscribeConversationHistory.mock.calls[0]?.[0]()
+      })
+
+      expect(mocked.readStoredConversations).toHaveBeenCalledOnce()
+      expect(result.current.historyItems.map(({ id }) => id)).toStrictEqual([
+        'conversation-1',
+      ])
+    })
+
+    it('表示言語の変更で読み込み直しても、残った会話を表示する', async () => {
+      const { rerender, result } = await deleteWithFailedSave('conversation-1')
+
+      mocked.interruptedResponse = '中断されました'
+      rerender()
+
+      await waitFor(() => expect(result.current.historyError).toBeNull())
+      expect(mocked.loadConversationHistory).toHaveBeenCalledTimes(2)
+      expect(result.current.historyItems).toMatchObject([
+        { id: 'conversation-2', isActive: true },
+      ])
+    })
+  })
+
+  it('削除前に待っていた保存へ、削除する会話の内容を含めない', async () => {
+    const { result } = renderHook(() => useSharedAiChatHistory())
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+    act(() => {
+      result.current.updateMessages([
+        { content: '削除直前の質問', id: 'message-3', role: 'user' },
+      ])
+      result.current.deleteConversation('conversation-1')
+    })
+
+    await waitFor(() =>
+      expect(mocked.saveConversationHistory).toHaveBeenCalledTimes(2),
+    )
+    expect(mocked.saveConversationHistory).toHaveBeenNthCalledWith(1, {
+      activeConversationId: 'conversation-1',
+      delete: ['conversation-1'],
+    })
+    expect(mocked.saveConversationHistory).toHaveBeenNthCalledWith(2, {
+      activeConversationId: 'conversation-2',
     })
   })
 

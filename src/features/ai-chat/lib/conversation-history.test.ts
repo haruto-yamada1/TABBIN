@@ -24,7 +24,14 @@ describe('conversation-history', () => {
       activeConversationId: undefined,
       conversations: [],
     })
-    mocked.change.mockResolvedValue({ deletedElsewhereIds: [] })
+    // 保存した会話は、次の読み取りで返る。
+    mocked.change.mockImplementation(async ({ activeConversationId, put }) => {
+      const conversations = (put ?? []).map(
+        ({ conversation }: { conversation: unknown }) => conversation,
+      )
+      mocked.read.mockResolvedValue({ activeConversationId, conversations })
+      return { deletedElsewhereIds: [] }
+    })
   })
 
   it('最初の user メッセージから会話タイトルを生成する', () => {

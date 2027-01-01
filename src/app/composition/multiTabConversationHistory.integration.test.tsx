@@ -267,6 +267,61 @@ describe('AI chat history shared by two tabs', () => {
     await waitFor(() => expect(listedIds(tabA)).toEqual(['x']))
   })
 
+  it('shows the answer finished in the other tab while this tab was opening', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined)
+    const dataPlane = getAiConversationHistoryDataPlane()
+    const generating = {
+      ...conversationX,
+      messages: [question('x-q1'), answer('x-a1', 'Partial', true)],
+    }
+    const finished = {
+      ...conversationX,
+      messages: [question('x-q1'), answer('x-a1', 'Finished')],
+    }
+    await dataPlane.change({
+      activeConversationId: 'x',
+      put: [{ conversation: generating }],
+    })
+    const read = dataPlane.read
+    vi.spyOn(dataPlane, 'read').mockImplementationOnce(async () => {
+      const beforeFinish = await read()
+      await dataPlane.change({
+        activeConversationId: 'x',
+        put: [{ conversation: finished, lastKnown: generating }],
+      })
+      return beforeFinish
+    })
+
+    const tab = await openTab()
+
+    expect(tab.current.activeConversation?.messages).toEqual(finished.messages)
+  })
+
+  it('finishes a failed deletion with the next save instead of restoring it', async () => {
+    await seed()
+    vi.stubGlobal('BroadcastChannel', undefined)
+    const tab = await openTab()
+    vi.spyOn(
+      getAiConversationHistoryDataPlane(),
+      'change',
+    ).mockRejectedValueOnce(new Error('unavailable'))
+    act(() => tab.current.deleteConversation('y'))
+    await waitFor(() => expect(tab.current.historyError).toBe('save'))
+    expect([...(await readConversations()).keys()]).toEqual(['x', 'y'])
+
+    // Reading the stored list again must not undo the deletion on screen.
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    send(tab, question('x-q2'))
+
+    await waitFor(async () =>
+      expect([...(await readConversations()).keys()]).toEqual(['x']),
+    )
+    await waitFor(() => expect(tab.current.historyError).toBeNull())
+    expect(listedIds(tab)).toEqual(['x'])
+  })
+
   it('does not interrupt an answer being generated when another tab opens and writes', async () => {
     await seed()
     const tabA = await openTab()
