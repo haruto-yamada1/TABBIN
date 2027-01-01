@@ -1,3 +1,4 @@
+import { PersistenceCommitIntegrityError } from '@/contexts/saved-tabs/application/errors/PersistenceCommitIntegrityError'
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
 import type {
   PersistenceChangeScope,
@@ -7,10 +8,19 @@ import type {
   PersistenceV2WritePlan,
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import {
+  checkPersistenceIntegrity,
+  hasBlockingPersistenceIntegrityIssues,
+} from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { isJsonValue } from '@/lib/persistence/jsonValue'
 
 import type { IndexedDbConnectionManager } from './IndexedDbConnectionManager'
 import { toIndexedDbError } from './IndexedDbError'
+import {
+  materializeSavedTabsSnapshot,
+  queueSavedTabsRequests,
+  SAVED_TABS_DOMAIN_STORE_NAMES,
+} from './IndexedDbSavedTabsSnapshot'
 import { queueIndexedDbTransaction } from './IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from './persistenceDatabaseSchema'
 import type { PersistenceStoreName } from './persistenceDatabaseSchema'
@@ -105,6 +115,50 @@ const assertJsonSafeValues = (plan: PersistenceV2WritePlan): void => {
   }
 }
 
+const savedTabsDomainStoreNames: ReadonlySet<PersistenceStoreName> = new Set(
+  SAVED_TABS_DOMAIN_STORE_NAMES,
+)
+
+const assertReadableAfterCommit = (
+  requests: ReturnType<typeof queueSavedTabsRequests>,
+): void => {
+  let snapshot: ReturnType<typeof materializeSavedTabsSnapshot>
+  try {
+    snapshot = materializeSavedTabsSnapshot(requests)
+  } catch (error) {
+    throw new PersistenceCommitIntegrityError({ cause: error })
+  }
+  const report = checkPersistenceIntegrity(snapshot)
+  if (hasBlockingPersistenceIntegrityIssues(report)) {
+    throw new PersistenceCommitIntegrityError({ report })
+  }
+}
+
+/**
+ * 書き込み後の状態を同じ transaction 内で読み直し、読み込み時と同じ検査に
+ * 失敗するなら全体を取り消す。use case ごとの検査漏れをここで塞ぐ (#1268)。
+ */
+const queueIntegrityCheck = (
+  transaction: IDBTransaction,
+  abortWithError: (error: unknown) => void,
+): void => {
+  const requests = queueSavedTabsRequests(transaction)
+  const allRequests = Object.values(requests)
+  const checkWhenAllRead = (): void => {
+    if (allRequests.some(({ readyState }) => readyState !== 'done')) {
+      return
+    }
+    try {
+      assertReadableAfterCommit(requests)
+    } catch (error) {
+      abortWithError(error)
+    }
+  }
+  for (const request of allRequests) {
+    request.addEventListener('success', checkWhenAllRead)
+  }
+}
+
 export class PersistenceEmptyWritePlanError extends Error {
   constructor() {
     super('Persistence write plan must contain at least one mutation.')
@@ -142,6 +196,9 @@ export class IndexedDbPersistenceUnitOfWork implements PersistenceV2UnitOfWorkPo
         throw new PersistenceEmptyWritePlanError()
       }
 
+      const changesSavedTabs = storeNames.some((name) =>
+        savedTabsDomainStoreNames.has(name),
+      )
       const database = await this.connectionManager.open()
       let committedRevision: number | undefined
       await queueIndexedDbTransaction(
@@ -151,7 +208,13 @@ export class IndexedDbPersistenceUnitOfWork implements PersistenceV2UnitOfWorkPo
             ? { durability: options.durability }
             : {}),
           mode: 'readwrite',
-          storeNames: [...storeNames, PERSISTENCE_STORE_NAMES.metadata],
+          storeNames: [
+            ...new Set([
+              ...storeNames,
+              ...(changesSavedTabs ? SAVED_TABS_DOMAIN_STORE_NAMES : []),
+              PERSISTENCE_STORE_NAMES.metadata,
+            ]),
+          ],
         },
         (transaction, abortWithError) => {
           const metadata = transaction.objectStore(
@@ -185,6 +248,9 @@ export class IndexedDbPersistenceUnitOfWork implements PersistenceV2UnitOfWorkPo
               }
               committedRevision = current + 1
               metadata.put({ key: 'revision', value: committedRevision })
+              if (changesSavedTabs) {
+                queueIntegrityCheck(transaction, abortWithError)
+              }
             } catch (error) {
               abortWithError(error)
             }

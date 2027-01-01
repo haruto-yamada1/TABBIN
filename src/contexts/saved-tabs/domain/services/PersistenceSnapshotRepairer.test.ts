@@ -1,0 +1,259 @@
+import { describe, expect, it } from 'vitest'
+
+import type {
+  PersistenceV2Snapshot,
+  PersistenceV2Url,
+} from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { createHealthyPersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/testing/persistenceV2IntegrityFixtures'
+
+import { checkPersistenceIntegrity } from './PersistenceIntegrityChecker'
+import {
+  canRepairPersistenceSnapshot,
+  repairPersistenceSnapshot,
+} from './PersistenceSnapshotRepairer'
+
+const url = (
+  id: string,
+  overrides: Partial<PersistenceV2Url> = {},
+): PersistenceV2Url => ({
+  firstSavedAt: 10,
+  firstSavedAtProvenance: 'exact',
+  id,
+  lastSavedAt: 20,
+  lastSavedAtProvenance: 'exact',
+  normalizedUrl: 'https://example.com/same',
+  title: id,
+  updatedAt: 20,
+  url: 'https://example.com/same',
+  ...overrides,
+})
+
+const collection = (id: string, domain: string) => ({
+  createdAt: 1,
+  definition: { domain, type: 'domain' as const },
+  id,
+  name: domain,
+  sortOrder: 0,
+  updatedAt: 1,
+})
+
+const snapshot = (
+  overrides: Partial<PersistenceV2Snapshot>,
+): PersistenceV2Snapshot => ({
+  categories: [],
+  collections: [collection('first', 'example.com')],
+  groups: [],
+  memberships: [],
+  urls: [],
+  ...overrides,
+})
+
+const membership = (collectionId: string, urlId: string) => ({
+  addedAt: 10,
+  collectionId,
+  sortOrder: 0,
+  updatedAt: 10,
+  urlId,
+})
+
+describe('repairPersistenceSnapshot', () => {
+  it('問題のない snapshot はそのまま返す', () => {
+    const healthy = createHealthyPersistenceV2Snapshot()
+
+    expect(repairPersistenceSnapshot(healthy)).toBe(healthy)
+    expect(
+      canRepairPersistenceSnapshot(checkPersistenceIntegrity(healthy)),
+    ).toBe(false)
+  })
+
+  it('同じ URL の記録を1件にまとめ、日時・お気に入り・所属を失わない', () => {
+    const broken = snapshot({
+      collections: [
+        collection('first', 'example.com'),
+        collection('second', 'example.org'),
+      ],
+      memberships: [
+        membership('first', 'restored'),
+        membership('second', 'resaved'),
+      ],
+      urls: [
+        url('resaved', {
+          firstSavedAt: 50,
+          lastSavedAt: 60,
+          title: 'Latest',
+          updatedAt: 60,
+        }),
+        url('restored', {
+          favIconUrl: 'https://example.com/icon.png',
+          firstSavedAtProvenance: 'legacy-fallback',
+          isFavorite: true,
+        }),
+      ],
+    })
+    const original = structuredClone(broken)
+
+    const repaired = repairPersistenceSnapshot(broken)
+
+    expect(repaired?.urls).toEqual([
+      {
+        favIconUrl: 'https://example.com/icon.png',
+        firstSavedAt: 10,
+        firstSavedAtProvenance: 'legacy-fallback',
+        id: 'restored',
+        isFavorite: true,
+        lastSavedAt: 60,
+        lastSavedAtProvenance: 'exact',
+        normalizedUrl: 'https://example.com/same',
+        title: 'Latest',
+        updatedAt: 60,
+        url: 'https://example.com/same',
+      },
+    ])
+    expect(repaired?.memberships).toEqual([
+      membership('first', 'restored'),
+      membership('second', 'restored'),
+    ])
+    expect(broken).toEqual(original)
+  })
+
+  it('同じコレクションへの所属もまとめ、異なるメモは両方残す', () => {
+    const broken = snapshot({
+      categories: [
+        {
+          collectionId: 'first',
+          createdAt: 1,
+          id: 'docs',
+          keywords: [],
+          name: 'Docs',
+          sortOrder: 0,
+          updatedAt: 1,
+        },
+      ],
+      memberships: [
+        {
+          ...membership('first', 'newer'),
+          addedAt: 40,
+          addedAtProvenance: 'exact' as const,
+          notes: 'new note',
+          sortOrder: 5,
+          updatedAt: 40,
+        },
+        {
+          ...membership('first', 'older'),
+          categoryId: 'docs',
+          notes: 'old note',
+        },
+      ],
+      urls: [
+        url('newer', { firstSavedAt: 40, lastSavedAt: 40, updatedAt: 40 }),
+        url('older', { title: '' }),
+      ],
+    })
+
+    expect(repairPersistenceSnapshot(broken)?.memberships).toEqual([
+      {
+        addedAt: 10,
+        categoryId: 'docs',
+        collectionId: 'first',
+        notes: 'old note\n\nnew note',
+        sortOrder: 5,
+        updatedAt: 40,
+        urlId: 'older',
+      },
+    ])
+  })
+
+  it('3件以上の重複も1件にまとめ、記録の並びに結果が左右されない', () => {
+    const urls = [
+      url('c', { title: '', updatedAt: 90 }),
+      url('a', { title: 'Title A' }),
+      url('b', { firstSavedAt: 5, lastSavedAt: 5, title: '', updatedAt: 5 }),
+    ]
+    const memberships = urls.map(({ id }) => membership('first', id))
+
+    const forward = repairPersistenceSnapshot(snapshot({ memberships, urls }))
+    const backward = repairPersistenceSnapshot(
+      snapshot({ memberships, urls: urls.toReversed() }),
+    )
+
+    expect(forward?.urls).toEqual([
+      url('b', { firstSavedAt: 5, title: 'Title A', updatedAt: 90 }),
+    ])
+    expect(forward?.memberships).toEqual([membership('first', 'b')])
+    expect(backward).toEqual(forward)
+  })
+
+  it('先に保存した記録の方が新しく更新されていれば、その値を残す', () => {
+    const {
+      firstSavedAtProvenance: _first,
+      lastSavedAtProvenance: _last,
+      ...original
+    } = url('original', { lastSavedAt: 90, title: 'Edited', updatedAt: 90 })
+    const broken = snapshot({
+      memberships: [
+        { ...membership('first', 'original'), notes: 'same', updatedAt: 90 },
+        {
+          ...membership('first', 'copy'),
+          addedAt: 5,
+          addedAtProvenance: 'legacy-fallback',
+          notes: 'same',
+        },
+      ],
+      urls: [original, url('copy', { firstSavedAt: 15 })],
+    })
+
+    const repaired = repairPersistenceSnapshot(broken)
+
+    // 由来の分からない日時に、別の記録の由来を付けない。
+    expect(repaired?.urls).toEqual([original])
+    expect(repaired?.memberships).toEqual([
+      {
+        ...membership('first', 'original'),
+        addedAt: 5,
+        addedAtProvenance: 'legacy-fallback',
+        notes: 'same',
+        updatedAt: 90,
+      },
+    ])
+  })
+
+  it('同時刻に保存された重複は、ID の順で残す記録を決める', () => {
+    const urls = [url('b'), url('a')]
+
+    expect(repairPersistenceSnapshot(snapshot({ urls }))?.urls).toMatchObject([
+      { id: 'a' },
+    ])
+    expect(
+      repairPersistenceSnapshot(snapshot({ urls: urls.toReversed() }))?.urls,
+    ).toMatchObject([{ id: 'a' }])
+  })
+
+  it('重複以外の問題が残る場合は、部分的に直さず修復できないと判断する', () => {
+    const broken = snapshot({
+      memberships: [membership('first', 'missing')],
+      urls: [url('a'), url('b')],
+    })
+
+    expect(
+      canRepairPersistenceSnapshot(checkPersistenceIntegrity(broken)),
+    ).toBe(false)
+    expect(repairPersistenceSnapshot(broken)).toBeUndefined()
+  })
+
+  it('検査の警告だけが残る記録は、消さずに残す', () => {
+    const broken = snapshot({
+      urls: [
+        url('a'),
+        url('b'),
+        url('orphan', {
+          normalizedUrl: 'https://example.com/orphan',
+          url: 'https://example.com/orphan',
+        }),
+      ],
+    })
+
+    expect(repairPersistenceSnapshot(broken)?.urls.map(({ id }) => id)).toEqual(
+      ['a', 'orphan'],
+    )
+  })
+})

@@ -23,6 +23,8 @@ export const PersistenceRecoveryNotice = ({
   const [actionError, setActionError] = useState(false)
   const [isRetrying, setIsRetrying] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [isRepairing, setIsRepairing] = useState(false)
+  const isBusy = isRetrying || isExporting || isRepairing
 
   const handleExport = useCallback((): void => {
     setActionError(false)
@@ -49,6 +51,20 @@ export const PersistenceRecoveryNotice = ({
       })
       .finally(() => {
         setIsRetrying(false)
+      })
+  }, [recovery])
+
+  const handleRepair = useCallback((): void => {
+    setActionError(false)
+    setIsRepairing(true)
+    void import('./persistenceRepair')
+      .then(async ({ repairSavedTabsData }) => repairSavedTabsData())
+      .then(async () => recovery.retry())
+      .catch(() => {
+        setActionError(true)
+      })
+      .finally(() => {
+        setIsRepairing(false)
       })
   }, [recovery])
 
@@ -100,6 +116,14 @@ export const PersistenceRecoveryNotice = ({
           {t('options.persistenceRecovery.copyDiagnostic', 'Copy error code')}
         </Button>
       </details>
+      {state.canRepair ? (
+        <p className='text-sm text-foreground/80'>
+          {t(
+            'options.persistenceRecovery.repairDescription',
+            'TABBIN can repair this problem without removing any saved URL. Your current data is exported to a file first.',
+          )}
+        </p>
+      ) : null}
       <p className='text-sm text-foreground/80'>
         {t(
           'options.persistenceRecovery.rescueDescription',
@@ -116,7 +140,7 @@ export const PersistenceRecoveryNotice = ({
       ) : null}
       <div className='flex flex-wrap justify-end gap-2'>
         <Button
-          disabled={isRetrying || isExporting}
+          disabled={isBusy}
           onClick={handleExport}
           type='button'
           variant='outline'
@@ -127,13 +151,18 @@ export const PersistenceRecoveryNotice = ({
           )}
         </Button>
         <Button
-          disabled={isRetrying || isExporting}
+          disabled={isBusy}
           onClick={handleRetry}
           type='button'
           variant='outline'
         >
           {t('options.persistenceRecovery.retry', 'Retry')}
         </Button>
+        {state.canRepair ? (
+          <Button disabled={isBusy} onClick={handleRepair} type='button'>
+            {t('options.persistenceRecovery.repair', 'Export data and repair')}
+          </Button>
+        ) : null}
       </div>
     </section>
   )

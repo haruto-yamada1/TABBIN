@@ -560,6 +560,9 @@ const coreMessagesEn = {
   'options.persistenceRecovery.quotaExceeded':
     'There is not enough browser storage to complete the update.',
   'options.persistenceRecovery.recheck': 'Run checks and retry',
+  'options.persistenceRecovery.repair': 'Export data and repair',
+  'options.persistenceRecovery.repairDescription':
+    'TABBIN can repair this problem without removing any saved URL. Your current data is exported to a file first.',
   'options.persistenceRecovery.retry': 'Retry',
   'options.persistenceRecovery.rescueDescription':
     'Export saved tabs for manual repair. The file contains private data and cannot be imported as a backup. Store it securely.',

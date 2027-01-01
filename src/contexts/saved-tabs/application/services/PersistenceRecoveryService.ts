@@ -32,16 +32,19 @@ export class PersistenceRecoveryService implements PersistenceBootstrapRecoveryC
 
   readonly reportUnavailable = (
     errorCode: PersistenceBootstrapErrorCode,
+    options?: { readonly canRepair: true },
   ): void => {
     if (
       this.state.status === 'unavailable' &&
-      this.state.errorCode === errorCode
+      this.state.errorCode === errorCode &&
+      this.state.canRepair === options?.canRepair
     ) {
       return
     }
     this.state = {
       status: 'unavailable',
       errorCode,
+      ...options,
     }
     this.emit()
   }
@@ -71,7 +74,10 @@ export class PersistenceRecoveryService implements PersistenceBootstrapRecoveryC
 
   private readonly retainFailure = (error: unknown): void => {
     if (error instanceof PersistenceUnavailableError) {
-      this.reportUnavailable(error.code)
+      this.reportUnavailable(
+        error.code,
+        error.canRepair ? { canRepair: true } : undefined,
+      )
       return
     }
     this.reportUnavailable('PERSISTENCE_RECOVERY_REQUIRED')

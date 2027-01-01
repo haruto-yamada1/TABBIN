@@ -33,10 +33,15 @@ export type PersistenceRecoveryState =
   | {
       readonly status: 'unavailable'
       readonly errorCode: PersistenceBootstrapErrorCode
+      /** 修復操作で直せる不整合だけが原因のとき true。 */
+      readonly canRepair?: true
     }
 
 export type PersistenceRecoveryReporterPort = {
-  readonly reportUnavailable: (errorCode: PersistenceBootstrapErrorCode) => void
+  readonly reportUnavailable: (
+    errorCode: PersistenceBootstrapErrorCode,
+    options?: { readonly canRepair: true },
+  ) => void
 }
 
 export type PersistenceBootstrapRecoveryControllerPort =

@@ -36,7 +36,13 @@ export class PersistenceOperationGateService implements PersistenceOperationGate
       return await this.options.coordination.runShared(operation)
     } catch (error) {
       if (error instanceof PersistenceUnavailableError) {
-        this.options.recovery.reportUnavailable(error.code)
+        if (error.canRepair) {
+          this.options.recovery.reportUnavailable(error.code, {
+            canRepair: true,
+          })
+        } else {
+          this.options.recovery.reportUnavailable(error.code)
+        }
       }
       throw error
     }

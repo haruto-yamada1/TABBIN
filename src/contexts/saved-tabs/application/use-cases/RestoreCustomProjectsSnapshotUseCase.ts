@@ -4,17 +4,18 @@ import type {
   SavedTabsCustomProjectDto,
   SavedTabsParentCategoryDto,
   SavedTabsTabGroupDto,
-  SavedTabsUrlRecordDto,
 } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDto'
 import type { SavedTabsUrlRecordRawSnapshotDto } from '@/contexts/saved-tabs/application/dto/SavedTabsUrlRecordRawSnapshotDto'
 import { toCustomProjectRawSnapshot } from '@/contexts/saved-tabs/application/mappers/SavedTabsCustomProjectRawSnapshotMapper'
 import { toCreateCustomProjectInput } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
+import {
+  mapSnapshotUrlIds,
+  remapCollectionUrlIds,
+} from '@/contexts/saved-tabs/application/mappers/SnapshotUrlIdentityMapper'
 import type { CollectionProjectionDto } from '@/contexts/saved-tabs/domain/dto/CollectionProjectionDto'
 import { createCustomProject } from '@/contexts/saved-tabs/domain/entities/CustomProject'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
-import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
-import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 
 import type { RestoreOpenedUrlsSnapshotUseCaseDeps } from './RestoreOpenedUrlsSnapshotUseCase'
 import { createRestoreOpenedUrlsSnapshotUseCase } from './RestoreOpenedUrlsSnapshotUseCase'
@@ -144,18 +145,6 @@ const mergeParentCategorySnapshots = (
   )
 }
 
-const remapCollectionUrlIds = <Collection extends CollectionProjectionDto>(
-  collections: readonly Collection[],
-  urlIdMap: ReadonlyMap<string, UrlRecordId>,
-): Collection[] =>
-  collections.map((collection) => ({
-    ...collection,
-    memberships: collection.memberships.map((membership) => ({
-      ...membership,
-      urlId: urlIdMap.get(membership.urlId) ?? membership.urlId,
-    })),
-  }))
-
 const remapDomainCollections = (
   snapshot: readonly SavedTabsTabGroupDto[],
   current: readonly SavedTabsTabGroupDto[],
@@ -201,33 +190,6 @@ const remapDomainCollections = (
     })
   })
   return { collectionIdMap, groups }
-}
-
-const mapSnapshotUrlIds = (
-  snapshot: readonly SavedTabsUrlRecordDto[],
-  snapshotRaw: readonly SavedTabsUrlRecordRawSnapshotDto[],
-  current: readonly {
-    readonly id: string
-    readonly normalizedUrl?: string
-    readonly url: string
-  }[],
-): ReadonlyMap<string, UrlRecordId> => {
-  const snapshotRawById = new Map(
-    snapshotRaw.map((record) => [record.id, record]),
-  )
-  const currentIdByUrl = new Map(
-    current.map((record) => [record.normalizedUrl ?? record.url, record.id]),
-  )
-  return new Map(
-    snapshot.map((record) => [
-      record.id,
-      createUrlRecordId(
-        currentIdByUrl.get(
-          snapshotRawById.get(record.id)?.normalizedUrl ?? record.url,
-        ) ?? record.id,
-      ),
-    ]),
-  )
 }
 
 const mergeUrlDeletionSnapshot = async (

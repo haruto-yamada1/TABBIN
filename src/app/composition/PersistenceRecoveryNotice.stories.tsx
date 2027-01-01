@@ -14,13 +14,23 @@ const recoveryState = {
   status: 'unavailable',
 } satisfies PersistenceRecoveryState
 
-const recovery = {
+const repairableState = {
+  ...recoveryState,
+  canRepair: true,
+} satisfies PersistenceRecoveryState
+
+const createRecovery = (
+  state: PersistenceRecoveryState,
+): PersistenceRecoveryControllerPort => ({
   clear: () => undefined,
-  getSnapshot: () => recoveryState,
+  getSnapshot: () => state,
   reportUnavailable: () => undefined,
   retry: async () => undefined,
   subscribe: () => () => undefined,
-} satisfies PersistenceRecoveryControllerPort
+})
+
+const recovery = createRecovery(recoveryState)
+const repairableRecovery = createRecovery(repairableState)
 
 export default {
   component: PersistenceRecoveryNotice,
@@ -35,3 +45,11 @@ export default {
 type Story = StoryObj<typeof PersistenceRecoveryNotice>
 
 export const DatabaseFailure: Story = {}
+
+export const RepairableData: Story = {
+  render: () => (
+    <I18nProvider>
+      <PersistenceRecoveryNotice recovery={repairableRecovery} />
+    </I18nProvider>
+  ),
+}

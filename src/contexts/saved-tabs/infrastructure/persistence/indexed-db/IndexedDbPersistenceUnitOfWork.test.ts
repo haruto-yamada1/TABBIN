@@ -1,6 +1,8 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb'
 import { describe, expect, it, vi } from 'vitest'
 
+import { PersistenceCommitIntegrityError } from '@/contexts/saved-tabs/application/errors/PersistenceCommitIntegrityError'
+import { PersistenceUnavailableError } from '@/contexts/saved-tabs/application/errors/PersistenceUnavailableError'
 import {
   PersistenceRevisionConflictError,
   restrictPersistenceUnitOfWork,
@@ -18,6 +20,7 @@ import {
   queueIndexedDbTransaction,
 } from './IndexedDbTransaction'
 import { PERSISTENCE_STORE_NAMES } from './persistenceDatabaseSchema'
+import { writeUncheckedPersistenceRecords } from './uncheckedPersistenceRecords.fixture'
 
 const operationGate = createReadyPersistenceOperationGateStub()
 
@@ -707,5 +710,123 @@ describe('IndexedDbPersistenceUnitOfWork', () => {
       'success',
       expect.any(Function),
     )
+  })
+
+  it.each([
+    {
+      code: 'DUPLICATE_NORMALIZED_URL',
+      plan: { urls: { put: [{ ...createUrl('saved'), id: 'duplicate' }] } },
+    },
+    {
+      code: 'URL_MISSING',
+      plan: { urls: { delete: ['saved'] } },
+    },
+    {
+      code: 'INVALID_TIMESTAMP_RELATION',
+      plan: { urls: { put: [{ ...createUrl('saved'), lastSavedAt: 0 }] } },
+    },
+    {
+      code: 'GROUP_MISSING',
+      plan: {
+        collections: {
+          put: [{ ...createDomainCollection('collection'), groupId: 'none' }],
+        },
+      },
+    },
+  ])(
+    '$code になる書き込みは、全storeとrevisionを戻して拒否する (#1268)',
+    async ({ code, plan }) => {
+      const manager = new IndexedDbConnectionManager({
+        databaseName: `integrity-${code}`,
+        indexedDb: new IDBFactory(),
+      })
+      const unit = new IndexedDbPersistenceUnitOfWork(manager, operationGate)
+      const reader = new IndexedDbPersistenceSnapshotReader(
+        manager,
+        operationGate,
+      )
+      try {
+        await unit.commit({
+          collections: { put: [createDomainCollection('collection')] },
+          memberships: {
+            put: [
+              {
+                addedAt: 1,
+                collectionId: 'collection',
+                sortOrder: 0,
+                updatedAt: 1,
+                urlId: 'saved',
+              },
+            ],
+          },
+          urls: { put: [createUrl('saved')] },
+        })
+        const before = await reader.readConsistentSnapshot()
+
+        const error = await unit
+          .commit({
+            ...plan,
+            conversations: {
+              put: [{ id: 'conversation', updatedAt: 1, value: {} }],
+            },
+          })
+          .catch((error: unknown) => error)
+
+        expect(error).toBeInstanceOf(PersistenceCommitIntegrityError)
+        // 保存済みのデータは無傷なので、復旧画面を出すエラーにはしない。
+        expect(error).not.toBeInstanceOf(PersistenceUnavailableError)
+        expect(error).toMatchObject({
+          report: {
+            issues: expect.arrayContaining([expect.objectContaining({ code })]),
+          },
+        })
+        await expect(reader.readConsistentSnapshot()).resolves.toEqual(before)
+      } finally {
+        manager.close()
+      }
+    },
+  )
+
+  it('読み込めない形の記録も、書き込む前の状態へ戻して拒否する', async () => {
+    const manager = new IndexedDbConnectionManager({
+      databaseName: 'integrity-invalid-record',
+      indexedDb: new IDBFactory(),
+    })
+    const unit = new IndexedDbPersistenceUnitOfWork(manager, operationGate)
+    try {
+      await expect(
+        Reflect.apply(unit.commit, unit, [
+          { urls: { put: [{ ...createUrl('invalid'), title: 1 }] } },
+        ]),
+      ).rejects.toMatchObject({
+        cause: { name: 'PersistenceRecordDecodeError' },
+        name: 'PersistenceCommitIntegrityError',
+      })
+      await expect(unit.readRevision()).resolves.toBe(0)
+    } finally {
+      manager.close()
+    }
+  })
+
+  it('保存一覧が壊れていても、AI の会話だけの書き込みは妨げない', async () => {
+    const manager = new IndexedDbConnectionManager({
+      databaseName: 'integrity-unrelated-store',
+      indexedDb: new IDBFactory(),
+    })
+    const unit = new IndexedDbPersistenceUnitOfWork(manager, operationGate)
+    try {
+      await writeUncheckedPersistenceRecords(manager, {
+        urls: [createUrl('saved'), { ...createUrl('saved'), id: 'duplicate' }],
+      })
+      await expect(
+        unit.commit({
+          conversations: {
+            put: [{ id: 'conversation', updatedAt: 1, value: {} }],
+          },
+        }),
+      ).resolves.toEqual({ changedScopes: ['conversations'], revision: 1 })
+    } finally {
+      manager.close()
+    }
   })
 })

@@ -5,6 +5,7 @@ import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedT
 
 import { BrowserOpenError } from './BrowserOpenError'
 import { classifySavedTabsFailure } from './classifySavedTabsFailure'
+import { PersistenceCommitIntegrityError } from './PersistenceCommitIntegrityError'
 import { PersistenceUnavailableError } from './PersistenceUnavailableError'
 import { SavedTabsOrganizationError } from './SavedTabsOrganizationError'
 import { UrlOpeningPostProcessingError } from './UrlOpeningPostProcessingError'
@@ -21,6 +22,12 @@ describe('classifySavedTabsFailure', () => {
         actualRevision: 5,
       }),
     ).toStrictEqual({ kind: 'unknown', retry: 'reconcile-first' })
+  })
+
+  it('treats a rolled-back unreadable commit as an invariant failure', () => {
+    expect(
+      classifySavedTabsFailure(new PersistenceCommitIntegrityError()),
+    ).toStrictEqual({ kind: 'invariant', retry: 'reconcile-first' })
   })
 
   it.each([

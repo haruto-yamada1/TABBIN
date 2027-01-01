@@ -64,4 +64,31 @@ describe('PersistenceRecoveryService', () => {
       errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
     })
   })
+
+  it('publishes repairability separately from the error code', async () => {
+    const service = new PersistenceRecoveryService({
+      retry: async () => {
+        throw new PersistenceUnavailableError('PERSISTENCE_RECOVERY_REQUIRED', {
+          canRepair: true,
+        })
+      },
+    })
+    const listener = vi.fn()
+    service.subscribe(listener)
+    service.reportUnavailable('PERSISTENCE_RECOVERY_REQUIRED')
+
+    await expect(service.retry()).rejects.toThrow(
+      'PERSISTENCE_RECOVERY_REQUIRED',
+    )
+    service.reportUnavailable('PERSISTENCE_RECOVERY_REQUIRED', {
+      canRepair: true,
+    })
+
+    expect(service.getSnapshot()).toEqual({
+      canRepair: true,
+      errorCode: 'PERSISTENCE_RECOVERY_REQUIRED',
+      status: 'unavailable',
+    })
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
 })
