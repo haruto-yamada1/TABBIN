@@ -265,7 +265,8 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
           urlIds.has(url.id)
             ? {
                 ...url,
-                lastSavedAt: timestamp,
+                // 過去の時刻も指定できるが、最初の保存より前にはしない (#1310)。
+                lastSavedAt: Math.max(timestamp, url.firstSavedAt),
                 lastSavedAtProvenance: 'exact',
                 updatedAt: timestamp,
               }

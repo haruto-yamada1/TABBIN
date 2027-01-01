@@ -292,6 +292,98 @@ describe('repairPersistenceSnapshot', () => {
     ).toMatchObject([{ id: 'a' }])
   })
 
+  it('逆転した日時は遅い方へそろえ、ほかの値と正しい記録は変えない (#1310)', () => {
+    const healthy = createHealthyPersistenceV2Snapshot()
+    const reversed = { createdAt: 30, updatedAt: 20 }
+    const broken: PersistenceV2Snapshot = {
+      categories: healthy.categories.map((record) => ({
+        ...record,
+        ...reversed,
+      })),
+      collections: healthy.collections.map((record) => ({
+        ...record,
+        ...reversed,
+      })),
+      groups: healthy.groups.map((record) => ({ ...record, ...reversed })),
+      memberships: healthy.memberships.map((record) => ({
+        ...record,
+        addedAt: 30,
+        updatedAt: 20,
+      })),
+      urls: healthy.urls.map((record, index) =>
+        index === 0 ? { ...record, firstSavedAt: 30, lastSavedAt: 20 } : record,
+      ),
+    }
+    const original = structuredClone(broken)
+
+    const aligned = { createdAt: 30, updatedAt: 30 }
+    expect(repairPersistenceSnapshot(broken)).toEqual({
+      categories: healthy.categories.map((record) => ({
+        ...record,
+        ...aligned,
+      })),
+      collections: healthy.collections.map((record) => ({
+        ...record,
+        ...aligned,
+      })),
+      groups: healthy.groups.map((record) => ({ ...record, ...aligned })),
+      memberships: healthy.memberships.map((record) => ({
+        ...record,
+        addedAt: 30,
+        updatedAt: 30,
+      })),
+      urls: healthy.urls.map((record, index) =>
+        index === 0 ? { ...record, firstSavedAt: 30, lastSavedAt: 30 } : record,
+      ),
+    })
+    expect(broken).toEqual(original)
+  })
+
+  it('置き換えた最終保存日時には、採用した日時の由来を付ける', () => {
+    const { firstSavedAtProvenance: _unknown, ...unknownOrigin } = url('b', {
+      firstSavedAt: 30,
+      normalizedUrl: 'https://example.com/other',
+      url: 'https://example.com/other',
+    })
+    const { lastSavedAtProvenance: _replaced, ...withoutOrigin } = unknownOrigin
+
+    expect(
+      repairPersistenceSnapshot(
+        snapshot({
+          urls: [
+            url('a', {
+              firstSavedAt: 30,
+              firstSavedAtProvenance: 'legacy-fallback',
+            }),
+            unknownOrigin,
+          ],
+        }),
+      )?.urls,
+    ).toEqual([
+      url('a', {
+        firstSavedAt: 30,
+        firstSavedAtProvenance: 'legacy-fallback',
+        lastSavedAt: 30,
+        lastSavedAtProvenance: 'legacy-fallback',
+      }),
+      { ...withoutOrigin, lastSavedAt: 30 },
+    ])
+  })
+
+  it('日時の逆転と URL の重複が同時にあっても、最も遅い保存日時を残す', () => {
+    const broken = snapshot({
+      memberships: [membership('first', 'a'), membership('first', 'b')],
+      urls: [
+        url('a', { firstSavedAt: 50, lastSavedAt: 40 }),
+        url('b', { firstSavedAt: 60, lastSavedAt: 45 }),
+      ],
+    })
+
+    expect(repairPersistenceSnapshot(broken)?.urls).toEqual([
+      url('a', { firstSavedAt: 50, lastSavedAt: 60, title: 'b' }),
+    ])
+  })
+
   it('重複以外の問題が残る場合は、部分的に直さず修復できないと判断する', () => {
     const broken = snapshot({
       memberships: [membership('first', 'missing')],

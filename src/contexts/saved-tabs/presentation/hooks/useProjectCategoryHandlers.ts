@@ -120,7 +120,7 @@ const useProjectCategoryHandlers = ({
               categoryOrder: baseCategoryOrder.includes(categoryName)
                 ? baseCategoryOrder
                 : [...baseCategoryOrder, categoryName],
-              updatedAt: Date.now(),
+              updatedAt: Math.max(Date.now(), p.updatedAt),
             }
           }),
         )
@@ -206,7 +206,7 @@ const useProjectCategoryHandlers = ({
               ? {
                   ...p,
                   categoryOrder: newOrder,
-                  updatedAt: Date.now(),
+                  updatedAt: Math.max(Date.now(), p.updatedAt),
                 }
               : p,
           ),
@@ -251,7 +251,7 @@ const useProjectCategoryHandlers = ({
             return {
               ...projectWithoutUrls,
               ...(memberships !== undefined ? { memberships } : {}),
-              updatedAt: Date.now(),
+              updatedAt: Math.max(Date.now(), project.updatedAt),
               ...(urls !== undefined ? { urls } : {}),
             }
           }),

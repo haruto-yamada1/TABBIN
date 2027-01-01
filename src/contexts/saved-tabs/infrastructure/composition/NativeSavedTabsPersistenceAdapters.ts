@@ -336,7 +336,11 @@ const createParentCategoryRepository = (
       ) {
         return collection
       }
-      return { ...collection, sortOrder: nextSortOrder, updatedAt: timestamp }
+      return {
+        ...collection,
+        sortOrder: nextSortOrder,
+        updatedAt: Math.max(timestamp, collection.updatedAt),
+      }
     })
   }
 
@@ -353,7 +357,7 @@ const createParentCategoryRepository = (
         id: category.id,
         name: category.name,
         sortOrder,
-        updatedAt: now,
+        updatedAt: Math.max(now, current?.updatedAt ?? now),
       }
     })
     const groupIdByCollection = new Map<string, string>(
@@ -373,7 +377,7 @@ const createParentCategoryRepository = (
       return {
         ...collectionWithoutGroupId,
         ...(groupId !== undefined ? { groupId } : {}),
-        updatedAt: now,
+        updatedAt: Math.max(now, collection.updatedAt),
       }
     })
     syncDomainCollectionOrder(normalizedCategories)
@@ -483,7 +487,7 @@ const createCustomProjectsCommandService = (
   const touch = (projectId: string): void => {
     updateCustomCollection(state, projectId, (project) => ({
       ...project,
-      updatedAt: now(),
+      updatedAt: Math.max(now(), project.updatedAt),
     }))
   }
   const removeUrlIds = (projectId: string, ids: ReadonlySet<string>): void => {
@@ -603,7 +607,10 @@ const createCustomProjectsCommandService = (
         if (membership.categoryId !== category.id) {
           return membership
         }
-        const next = { ...membership, updatedAt: now() }
+        const next = {
+          ...membership,
+          updatedAt: Math.max(now(), membership.updatedAt),
+        }
         Reflect.deleteProperty(next, 'categoryId')
         return next
       })
@@ -649,7 +656,11 @@ const createCustomProjectsCommandService = (
       }
       state.categories = state.categories.map((candidate) =>
         candidate.id === category.id
-          ? { ...candidate, name: newName, updatedAt: now() }
+          ? {
+              ...candidate,
+              name: newName,
+              updatedAt: Math.max(now(), candidate.updatedAt),
+            }
           : candidate,
       )
       touch(projectId)
@@ -672,7 +683,7 @@ const createCustomProjectsCommandService = (
           ? {
               ...membership,
               sortOrder: order.get(membership.urlId) ?? 0,
-              updatedAt: now(),
+              updatedAt: Math.max(now(), membership.updatedAt),
             }
           : membership,
       )
@@ -696,7 +707,7 @@ const createCustomProjectsCommandService = (
         const next = {
           ...membership,
           ...(category ? { categoryId: category.id } : {}),
-          updatedAt: now(),
+          updatedAt: Math.max(now(), membership.updatedAt),
         }
         if (!category) {
           Reflect.deleteProperty(next, 'categoryId')
@@ -712,7 +723,7 @@ const createCustomProjectsCommandService = (
           ? {
               ...category,
               sortOrder: order.get(category.name) ?? 0,
-              updatedAt: now(),
+              updatedAt: Math.max(now(), category.updatedAt),
             }
           : category,
       )
@@ -725,7 +736,7 @@ const createCustomProjectsCommandService = (
           projectKeywords: structuredClone(keywords),
           type: 'custom',
         },
-        updatedAt: now(),
+        updatedAt: Math.max(now(), project.updatedAt),
       }))
     },
   }
@@ -772,7 +783,7 @@ export const createNativeSavedTabsPersistenceAdapters = (
           keywords: [...(keywordsByName.get(name) ?? current?.keywords ?? [])],
           name,
           sortOrder,
-          updatedAt: timestamp,
+          updatedAt: Math.max(timestamp, current?.updatedAt ?? timestamp),
         }
       }),
     ]
@@ -847,7 +858,7 @@ export const createNativeSavedTabsPersistenceAdapters = (
           return {
             ...collectionWithoutGroupId,
             ...(groupId !== undefined ? { groupId } : {}),
-            updatedAt: now(),
+            updatedAt: Math.max(now(), collection.updatedAt),
           }
         })
       },
@@ -893,7 +904,10 @@ export const createNativeSavedTabsPersistenceAdapters = (
             if (membership.categoryId !== category.id) {
               return membership
             }
-            const next = { ...membership, updatedAt: now() }
+            const next = {
+              ...membership,
+              updatedAt: Math.max(now(), membership.updatedAt),
+            }
             Reflect.deleteProperty(next, 'categoryId')
             return next
           })
@@ -941,7 +955,7 @@ export const createNativeSavedTabsPersistenceAdapters = (
           return {
             ...membership,
             categoryId: category.id,
-            updatedAt: timestamp,
+            updatedAt: Math.max(timestamp, membership.updatedAt),
           }
         })
       },

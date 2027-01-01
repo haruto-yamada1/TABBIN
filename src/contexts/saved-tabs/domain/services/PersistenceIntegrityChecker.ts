@@ -89,7 +89,7 @@ export const PERSISTENCE_V2_INVARIANT_POLICY = {
     severity: 'error',
   },
   INVALID_TIMESTAMP_RELATION: {
-    repairability: 'not-repairable',
+    repairability: 'requires-review',
     severity: 'error',
   },
   MISSING_TIMESTAMP_PROVENANCE: {
