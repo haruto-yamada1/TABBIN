@@ -12,6 +12,7 @@ import {
 } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
+import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { useSelectedSavedTabsDeletion } from '@/contexts/saved-tabs/presentation/app/handlers/useSelectedSavedTabsDeletion'
 import { useTabGroupDeletionHandlers } from '@/contexts/saved-tabs/presentation/app/handlers/useTabGroupDeletionHandlers'
 import { useTabOpeningHandlers } from '@/contexts/saved-tabs/presentation/app/handlers/useTabOpeningHandlers'
@@ -123,10 +124,23 @@ const createFixture = async () => {
     assert.isDefined(site)
     return site.id
   }
+  /** 取り込んだ記録のように、`url` の表記だけを `normalizedUrl` と違うものにする。 */
+  const spellStoredUrl = async (normalizedUrl: string, url: string) => {
+    const record = (await read()).urls.find(
+      (candidate) => candidate.normalizedUrl === normalizedUrl,
+    )
+    assert.isDefined(record)
+    await new IndexedDbPersistenceUnitOfWork(
+      options.connectionManager,
+      options.operationGate,
+    ).commit({ urls: { put: [{ ...record, url }] } })
+    return record.id
+  }
   return {
     background,
     common,
     handlers: result.current,
+    spellStoredUrl,
     listed,
     read,
     siteId,
@@ -766,6 +780,58 @@ describe('ドメイン表示とプロジェクト表示で「元に戻す」の�
       await fixture.undo()
 
       expect(await overview(fixture)).toEqual(expected)
+    })
+  })
+})
+
+const imported = `https://${SITE.toUpperCase()}/first`
+
+/** それぞれの画面と同じ手順で、`url` の URL を削除する。 */
+const deleteByView = {
+  ドメイン表示: async ({ handlers, siteId }: Fixture, url: string) =>
+    handlers.deletion.handleDeleteUrl(await siteId(), url),
+  プロジェクト表示: async (
+    { common, useCases }: Fixture,
+    url: string,
+  ): Promise<void> => {
+    const target = { projectId: UNCATEGORIZED, urls: [url] }
+    const snapshot = await useCases.getCustomProjectUndoSnapshot({
+      includeSavedUrls: true,
+      targets: [target],
+    })
+    await useCases.removeUrlsFromCustomProject(target)
+    showCustomProjectDeleteUndoToast({
+      count: 1,
+      getCustomProjectRawsQuery: useCases.getCustomProjectRaws,
+      restoreCustomProjectsSnapshotUseCase:
+        useCases.restoreCustomProjectsSnapshot,
+      setCustomProjects: common.setCustomProjects,
+      snapshot,
+      t: common.t,
+    })
+  },
+}
+
+describe('url と normalizedUrl が違う記録を取り込み直してから元に戻す (#1268)', () => {
+  describe.each(Object.entries(deleteByView))('%s', (_view, deleteUrl) => {
+    it.each([
+      { after: imported, before: imported, name: '同じ表記で取り込み直す' },
+      { after: imported, before: first.url, name: '違う表記で取り込む' },
+    ])('$name と、URL を増やさず今の記録へ戻す', async ({ after, before }) => {
+      const fixture = await createFixture()
+      await fixture.background.saveTabs([first, second])
+      await fixture.spellStoredUrl(first.url, before)
+      await deleteUrl(fixture, before)
+      await fixture.background.saveTabs([first])
+      const currentId = await fixture.spellStoredUrl(first.url, after)
+
+      await fixture.undo()
+
+      const { urls } = await fixture.read()
+      expect(
+        urls.filter(({ normalizedUrl }) => normalizedUrl === first.url),
+      ).toMatchObject([{ id: currentId, url: after }])
+      expect(urls).toHaveLength(2)
     })
   })
 })

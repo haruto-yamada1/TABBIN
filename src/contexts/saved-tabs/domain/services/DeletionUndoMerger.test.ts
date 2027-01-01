@@ -243,6 +243,36 @@ describe('mergeDeletedRecords', () => {
         urls: [url('old', 'a')],
       })
 
+    const spelled = 'https://SITE.example/a'
+    const { normalizedUrl: _, ...listed } = url('old', 'a')
+    type ListedUrl = typeof listed & { readonly normalizedUrl?: string }
+
+    it.each<{ current: PersistenceV2Url; deleted: ListedUrl; name: string }>([
+      {
+        current: url('new', 'a', { url: spelled }),
+        deleted: url('old', 'a', { url: spelled }),
+        name: 'どちらも url の表記が違う',
+      },
+      {
+        current: url('new', 'a', { url: spelled }),
+        deleted: listed,
+        name: '削除した記録が normalizedUrl を持たない',
+      },
+      {
+        current: url('new', 'a', { normalizedUrl: spelled, url: spelled }),
+        deleted: url('old', 'a', { url: spelled }),
+        name: 'url だけが一致する',
+      },
+    ])('$name 記録も、同じ URL とみなす', ({ current, deleted }) => {
+      const merged = mergeDeletedRecords<ListedUrl>(
+        records({ urls: [current] }),
+        { ...records(), urls: [deleted] },
+        noGroups,
+      )
+
+      expect(merged.urls).toEqual([current])
+    })
+
     it('分類・メモ・並び位置を、いまの所属へ補う', () => {
       const merged = mergeDeletedRecords(
         resaved([
