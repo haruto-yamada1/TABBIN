@@ -9,10 +9,10 @@ import type {
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { selectOrphanUrls } from '@/contexts/saved-tabs/domain/services/OrphanUrlSelector'
 import {
   checkPersistenceIntegrity,
   hasBlockingPersistenceIntegrityIssues,
-  selectOrphanUrls,
 } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import type { StorageIntegrityReport } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { canRepairPersistenceSnapshot } from '@/contexts/saved-tabs/domain/services/PersistenceSnapshotRepairer'

@@ -109,7 +109,7 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       )
       .map(toExpiredUrlRecoveryDto)
   },
-  listHiddenUrls: async ({ waitForPageRead } = { waitForPageRead: false }) => {
+  listHiddenUrls: async ({ waitForPageRead = false } = {}) => {
     const toDto = ({ id, title, url }: HiddenSavedUrl) => ({ id, title, url })
     if (waitForPageRead && waitForHiddenUrls) {
       return (await waitForHiddenUrls()).map(toDto)

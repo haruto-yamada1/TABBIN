@@ -262,6 +262,7 @@
       "src/contexts/saved-tabs/domain/services/ExistingTabSelectionPolicy.ts",
       "src/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService.ts",
       "src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.ts",
+      "src/contexts/saved-tabs/domain/services/OrphanUrlSelector.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceRepairPlanner.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceSnapshotRepairer.ts",

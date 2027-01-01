@@ -3,10 +3,8 @@ import type {
   PersistenceV2Snapshot,
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
-import {
-  checkPersistenceIntegrity,
-  selectOrphanUrls,
-} from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
+import { selectOrphanUrls } from '@/contexts/saved-tabs/domain/services/OrphanUrlSelector'
+import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { toHostname } from '@/utils/domain-normalize'
 
 import {

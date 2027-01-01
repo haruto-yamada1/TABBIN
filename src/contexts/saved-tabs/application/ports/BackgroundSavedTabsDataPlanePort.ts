@@ -59,7 +59,7 @@ export type BackgroundSavedTabsDataPlane = {
    * 読んだときの検査結果を使う。保存一覧を必ず読む画面だけで指定する。
    */
   readonly listHiddenUrls: (options?: {
-    readonly waitForPageRead: boolean
+    readonly waitForPageRead?: boolean
   }) => Promise<readonly HiddenSavedUrl[]>
   readonly purgeExpiredUrls: () => Promise<void>
   /** 隠れた URL を一覧へ戻す。利用者が明示的に選んだときだけ呼ぶ。 */
