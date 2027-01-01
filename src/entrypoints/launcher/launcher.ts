@@ -5,6 +5,7 @@ import {
   resolveLanguage,
   syncDocumentLanguage,
 } from '@/features/i18n/lib/language'
+import { openSidePanel } from '@/lib/browser/side-panel'
 import { getUserSettings } from '@/lib/storage/settings'
 
 import { messages } from './messages'
@@ -35,15 +36,7 @@ const initialize = async () => {
   button.disabled = false
   const openPanel = async () => {
     error.textContent = ''
-    try {
-      if (import.meta.env.FIREFOX) {
-        await browser.sidebarAction.open()
-      } else if (tabId !== undefined) {
-        await chrome.sidePanel.open({ tabId })
-      } else {
-        error.textContent = copy.error
-      }
-    } catch {
+    if (!(await openSidePanel({ id: tabId }))) {
       error.textContent = copy.error
     }
   }

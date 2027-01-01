@@ -3,6 +3,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as ContextMenuModule from './context-menu'
 
 const mocked = vi.hoisted(() => ({
+  openSidebar: vi.fn(),
   getBackgroundMessage: vi.fn(async (key: string) => key),
   handleSaveCurrentTab: vi.fn(),
   handleSaveLink: vi.fn(),
@@ -17,6 +18,9 @@ const mocked = vi.hoisted(() => ({
   handleSaveAllWindowsTabsOnly: vi.fn(),
   openSavedTabsPage: vi.fn(),
   logger: { error: vi.fn(), warn: vi.fn() },
+}))
+vi.mock('webextension-polyfill', () => ({
+  default: { sidebarAction: { open: mocked.openSidebar } },
 }))
 vi.mock('./i18n', () => ({ getBackgroundMessage: mocked.getBackgroundMessage }))
 vi.mock('./extension-actions', () => ({
@@ -48,6 +52,7 @@ type SettingsListener = (
 const ids = [
   'saveLinkToTabbin',
   'openSavedTabs',
+  'openSidePanel',
   'sepOpenSavedTabs',
   'saveCurrentTab',
   'saveAllTabs',
@@ -121,6 +126,7 @@ const createChromeHarness = () => {
     settingsListeners.add(listener)
   })
   const api = {
+    sidePanel: { open: vi.fn().mockResolvedValue(undefined) },
     runtime: Object.assign(runtime, {
       getManifest: vi.fn(() => ({ manifest_version: 3 })),
     }),
@@ -160,6 +166,7 @@ beforeEach(async () => {
   vi.resetModules()
   vi.resetAllMocks()
   mocked.getBackgroundMessage.mockImplementation(async (key: string) => key)
+  mocked.openSidebar.mockResolvedValue(undefined)
   for (const action of [
     mocked.handleSaveCurrentTab,
     mocked.handleSaveLink,
@@ -180,6 +187,66 @@ beforeEach(async () => {
 })
 
 describe('synchronous context menu subscriptions', () => {
+  it('クリックと同じ処理内で対象タブのパネルを開き、タブを保存しない', () => {
+    const { api, listeners } = createChromeHarness()
+    subject.registerContextMenuClickListener()
+    const [click] = listeners
+    assert.isDefined(click)
+    void click(
+      { menuItemId: 'openSidePanel' } as chrome.contextMenus.OnClickData,
+      { id: 7, windowId: 42 } as chrome.tabs.Tab,
+    )
+    expect(api.sidePanel.open).toHaveBeenCalledExactlyOnceWith({ tabId: 7 })
+    expect(mocked.openSidebar).not.toHaveBeenCalled()
+    expect(mocked.handleSaveCurrentTab).not.toHaveBeenCalled()
+    expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+  })
+
+  it('Firefox はタブが未指定でもクリック中に sidebarAction を呼ぶ', () => {
+    const { api, listeners } = createChromeHarness()
+    api.runtime.getManifest.mockReturnValue({ manifest_version: 2 })
+    subject.registerContextMenuClickListener()
+    const [click] = listeners
+    assert.isDefined(click)
+    void click({
+      menuItemId: 'openSidePanel',
+    } as chrome.contextMenus.OnClickData)
+    expect(mocked.openSidebar).toHaveBeenCalledOnce()
+    expect(api.sidePanel.open).not.toHaveBeenCalled()
+  })
+
+  it('パネルを開けないときは重複タブを閉じずに既存の保存一覧を開く', async () => {
+    const { api, listeners } = createChromeHarness()
+    api.sidePanel.open.mockRejectedValueOnce(new Error('unavailable'))
+    subject.registerContextMenuClickListener()
+    const [click] = listeners
+    assert.isDefined(click)
+    void click(
+      { menuItemId: 'openSidePanel' } as chrome.contextMenus.OnClickData,
+      { windowId: 42 } as chrome.tabs.Tab,
+    )
+    expect(api.sidePanel.open).toHaveBeenCalledWith({ windowId: 42 })
+    await vi.waitFor(() =>
+      expect(mocked.openSavedTabsPage).toHaveBeenCalledExactlyOnceWith({
+        closeDuplicates: false,
+      }),
+    )
+  })
+
+  it('Chrome で操作対象を特定できないときは別ウィンドウのパネルを開かない', async () => {
+    const { api, listeners } = createChromeHarness()
+    subject.registerContextMenuClickListener()
+    const [click] = listeners
+    assert.isDefined(click)
+    void click({
+      menuItemId: 'openSidePanel',
+    } as chrome.contextMenus.OnClickData)
+    await vi.waitFor(() =>
+      expect(mocked.openSavedTabsPage).toHaveBeenCalledOnce(),
+    )
+    expect(api.sidePanel.open).not.toHaveBeenCalled()
+  })
+
   it('removeAll callback が未解決でも click listener を同期登録する', async () => {
     const harness = createChromeHarness()
     const removal = Promise.withResolvers<undefined>()
@@ -402,7 +469,11 @@ describe('recoverable context menu reconciliation', () => {
           title: `background.contextMenu.${id}`,
         })
       }
-      for (const id of ['saveSelectedTabs', 'saveSelectedTabsOnly']) {
+      for (const id of [
+        'openSidePanel',
+        'saveSelectedTabs',
+        'saveSelectedTabsOnly',
+      ]) {
         expect(harness.menus.get(id)).toMatchObject({
           contexts: [context],
           title: `background.contextMenu.${id}`,

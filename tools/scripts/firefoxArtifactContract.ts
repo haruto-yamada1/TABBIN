@@ -20,6 +20,7 @@ const CHROME_ONLY_API_PERMISSIONS = new Set([
   'system.display',
   'platformKeys',
   'printerProvider',
+  'sidePanel',
   'fileBrowserHandler',
   'input',
   'ttsengine',

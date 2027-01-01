@@ -356,6 +356,27 @@ const assertManifestSurfaceDelta = (
     )
   }
 
+  if (
+    'sidebar_action' in chromeManifest ||
+    canonicalJson(chromeManifest.side_panel) !==
+      canonicalJson({ default_path: 'sidepanel.html' })
+  ) {
+    throw new Error(`${chromeLabel} must declare only the reviewed side_panel`)
+  }
+  if (
+    'side_panel' in firefoxManifest ||
+    canonicalJson(firefoxManifest.sidebar_action) !==
+      canonicalJson({
+        default_panel: 'sidepanel.html',
+        default_title: 'TABBIN',
+        open_at_install: false,
+      })
+  ) {
+    throw new Error(
+      `${firefoxLabel} must declare only the reviewed sidebar_action without automatic opening`,
+    )
+  }
+
   // background: MV3 uses service_worker, MV2 uses scripts. Normalize to a
   // common scripts representation and compare the full structure so extra
   // browser-specific fields (e.g. type, persistent) diverge instead of being
@@ -427,8 +448,11 @@ export const assertChromeFirefoxManifestDelta = (
   )
     .filter((permission) => !isHostPermission(permission))
     .toSorted()
+  // Firefox declares its sidebar without a corresponding API permission.
   if (
-    canonicalJson(chromeApiPermissions) !== canonicalJson(firefoxApiPermissions)
+    firefoxApiPermissions.includes('sidePanel') ||
+    canonicalJson(chromeApiPermissions) !==
+      canonicalJson([...firefoxApiPermissions, 'sidePanel'].toSorted())
   ) {
     throw new Error(
       `Chrome and Firefox API permissions diverge: chrome=${canonicalJson(chromeApiPermissions)} firefox=${canonicalJson(firefoxApiPermissions)}`,
@@ -513,6 +537,8 @@ export const assertChromeFirefoxManifestDelta = (
     'content_security_policy',
     'action',
     'browser_action',
+    'side_panel',
+    'sidebar_action',
     'background',
     'browser_specific_settings',
   ])

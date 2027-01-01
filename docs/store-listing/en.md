@@ -45,7 +45,8 @@ https://github.com/haruto-yamada1/TABBIN/blob/main/PRIVACY.md
 WHY EACH PERMISSION IS NEEDED
 - Tabs: to save titles and URLs and to open saved tabs
 - Notifications and alarms: to show save results and check for expired tabs
-- Context menus: to save tabs from the right-click menu
+- Context menus: to save tabs or open the side panel by right-clicking the TABBIN icon
+- Side panel (Chrome): to save, search and reopen tabs beside the current page
 - Storage: to keep saved tabs and settings in your browser
 - Access to localhost: to use Ollama on your computer
 - Site access (optional): requested only when you turn on the saved-page mark or saving multiple links from a page

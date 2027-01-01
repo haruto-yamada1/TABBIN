@@ -541,6 +541,16 @@ describe('production network call-site inventory', () => {
   })
 })
 
+const sharedApiPermissions = [
+  'alarms',
+  'tabs',
+  'storage',
+  'contextMenus',
+  'notifications',
+  'unlimitedStorage',
+]
+const chromeApiPermissions = [...sharedApiPermissions, 'sidePanel']
+
 const reviewedOptionalAccess = {
   optional_permissions: ['scripting'],
   optional_host_permissions: ['http://*/*', 'https://*/*'],
@@ -557,14 +567,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
     ...reviewedOptionalAccess,
     optional_permissions: ['scripting'],
     optional_host_permissions: ['http://*/*', 'https://*/*'],
-    permissions: [
-      'alarms',
-      'tabs',
-      'storage',
-      'contextMenus',
-      'notifications',
-      'unlimitedStorage',
-    ],
+    permissions: chromeApiPermissions,
   }
 
   it('accepts exactly the reviewed optional title indicator access in Chrome and Firefox', () => {
@@ -581,7 +584,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           incognito: 'not_allowed',
           manifest_version: 2,
           permissions: [
-            ...reviewedOptionalChrome.permissions,
+            ...sharedApiPermissions,
             ...reviewedOptionalChrome.host_permissions,
           ],
           optional_permissions: ['scripting', 'http://*/*', 'https://*/*'],
@@ -637,14 +640,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           incognito: 'not_allowed',
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'manifest.json',
       ),
@@ -668,14 +664,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ...(incognito === undefined ? {} : { incognito }),
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         `${label}-incognito.json`,
       ),
@@ -735,14 +724,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
       manifest_version: 3,
       ...reviewedOptionalAccess,
     }
-    const requiredPermissions = [
-      'alarms',
-      'tabs',
-      'storage',
-      'contextMenus',
-      'notifications',
-      'unlimitedStorage',
-    ]
+    const requiredPermissions = chromeApiPermissions
 
     expect(() =>
       assertManifestMatchesProductionNetworkPolicy(
@@ -976,14 +958,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           manifest_version: 3,
           ...reviewedOptionalAccess,
           optional_host_permissions: [],
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'empty-optional.json',
       ),
@@ -1030,14 +1005,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'external-connectable.json',
       ),
@@ -1065,14 +1033,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'content-scripts.json',
       ),
@@ -1092,14 +1053,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
           web_accessible_resources: ['options.html'],
         },
         'war.json',
@@ -1121,14 +1075,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           incognito: 'not_allowed',
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'no-war.json',
       ),
@@ -1213,14 +1160,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
           web_accessible_resources: [
             { matches: ['https://example.com/*'], resources: ['options.html'] },
           ],
@@ -1244,14 +1184,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
         },
         'malformed-content-scripts.json',
       ),
@@ -1273,14 +1206,7 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
           ],
           manifest_version: 3,
           ...reviewedOptionalAccess,
-          permissions: [
-            'alarms',
-            'tabs',
-            'storage',
-            'contextMenus',
-            'notifications',
-            'unlimitedStorage',
-          ],
+          permissions: chromeApiPermissions,
           web_accessible_resources: 'options.html',
         },
         'malformed-war.json',
@@ -1322,17 +1248,16 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
       manifest_version: 3,
       ...reviewedOptionalAccess,
       name: 'TABBIN',
-      permissions: [
-        'alarms',
-        'tabs',
-        'storage',
-        'contextMenus',
-        'notifications',
-        'unlimitedStorage',
-      ],
+      permissions: chromeApiPermissions,
+      side_panel: { default_path: 'sidepanel.html' },
       version: '1.0.0',
     }
     const firefoxBase = {
+      sidebar_action: {
+        default_panel: 'sidepanel.html',
+        default_title: 'TABBIN',
+        open_at_install: false,
+      },
       browser_action: { default_title: '__MSG_extensionName__' },
       browser_specific_settings: {
         gecko: { data_collection_permissions: { required: ['none'] } },
@@ -1354,6 +1279,62 @@ describe('assertManifestMatchesProductionNetworkPolicy', () => {
       ],
       version: '1.0.0',
     }
+
+    it.each([
+      [{ permissions: sharedApiPermissions }, {}],
+      [{ permissions: [...chromeApiPermissions, 'sidePanel'] }, {}],
+      [{}, { permissions: [...firefoxBase.permissions, 'sidePanel'] }],
+    ])(
+      'requires sidePanel exactly once and only for Chrome %j %j',
+      (chromeExtra, firefoxExtra) => {
+        expect(() =>
+          assertChromeFirefoxManifestDelta(
+            { ...chromeBase, ...chromeExtra },
+            { ...firefoxBase, ...firefoxExtra },
+            'chrome.json',
+            'firefox.json',
+          ),
+        ).toThrow(/API permissions diverge/)
+      },
+    )
+
+    it.each([
+      [{ side_panel: { default_path: 'app.html' } }, {}],
+      [{ side_panel: undefined }, {}],
+      [{ sidebar_action: firefoxBase.sidebar_action }, {}],
+      [{}, { side_panel: chromeBase.side_panel }],
+      [{}, { sidebar_action: undefined }],
+      [
+        {},
+        {
+          sidebar_action: {
+            ...firefoxBase.sidebar_action,
+            open_at_install: true,
+          },
+        },
+      ],
+      [
+        {},
+        {
+          sidebar_action: {
+            ...firefoxBase.sidebar_action,
+            default_panel: 'app.html',
+          },
+        },
+      ],
+    ])(
+      'rejects unreviewed panel declarations %j %j',
+      (chromeExtra, firefoxExtra) => {
+        expect(() =>
+          assertChromeFirefoxManifestDelta(
+            { ...chromeBase, ...chromeExtra },
+            { ...firefoxBase, ...firefoxExtra },
+            'chrome.json',
+            'firefox.json',
+          ),
+        ).toThrow(/side_panel|sidebar_action/)
+      },
+    )
 
     it('accepts the expected Chrome MV3 / Firefox MV2 divergence', () => {
       expect(() =>

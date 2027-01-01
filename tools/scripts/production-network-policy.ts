@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import {
+  PRODUCTION_CHROME_EXTENSION_PERMISSIONS,
   PRODUCTION_EXTENSION_PERMISSIONS,
   PRODUCTION_OPTIONAL_EXTENSION_PERMISSIONS,
   PRODUCTION_OPTIONAL_HOST_PERMISSIONS,
@@ -690,9 +691,10 @@ export const assertManifestMatchesProductionNetworkPolicy = (
   const actualApiPermissions = readStringArray(manifest, 'permissions', label)
     .filter((permission) => !isHostPermission(permission))
     .toSorted()
-  const expectedApiPermissions = [
-    ...PRODUCTION_EXTENSION_PERMISSIONS,
-  ].toSorted()
+  const approved = isManifestV2
+    ? PRODUCTION_EXTENSION_PERMISSIONS
+    : PRODUCTION_CHROME_EXTENSION_PERMISSIONS
+  const expectedApiPermissions = [...approved].toSorted()
   if (
     JSON.stringify(actualApiPermissions) !==
     JSON.stringify(expectedApiPermissions)

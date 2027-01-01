@@ -238,7 +238,7 @@ describe('collectFirefoxArtifactContractViolations', () => {
 
   it('rejects Chrome-only API permissions in the manifest', () => {
     const manifest = createCompliantManifest()
-    manifest.permissions = ['alarms', 'debugger', 'tabs', 'gcm']
+    manifest.permissions = ['alarms', 'debugger', 'tabs', 'gcm', 'sidePanel']
 
     const violations = collectFirefoxArtifactContractViolations({
       manifest,
@@ -255,6 +255,11 @@ describe('collectFirefoxArtifactContractViolations', () => {
       category: 'manifest',
       path: 'firefox-mv2.permissions',
       reason: 'Chrome-only API permission detected: gcm',
+    })
+    expect(violations).toContainEqual({
+      category: 'manifest',
+      path: 'firefox-mv2.permissions',
+      reason: 'Chrome-only API permission detected: sidePanel',
     })
   })
 

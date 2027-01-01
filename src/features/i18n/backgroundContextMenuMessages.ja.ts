@@ -2,6 +2,7 @@ import type { backgroundContextMenuMessagesEn } from './backgroundContextMenuMes
 
 const backgroundContextMenuMessagesJa = {
   'background.contextMenu.openSavedTabs': '保存したタブを開く',
+  'background.contextMenu.openSidePanel': 'サイドパネルを開く',
   'background.contextMenu.saveAllTabs': 'ウィンドウのタブを確認して保存…',
   'background.contextMenu.saveAllWindowsTabs':
     'すべてのウィンドウのタブを確認して保存…',
