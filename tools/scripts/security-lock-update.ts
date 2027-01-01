@@ -143,12 +143,12 @@ const assertDeclared = (root: string, request: SecurityLockRequest): void => {
   }
 }
 
-/** 勧告が現在の版を対象とし、更新先で直ることを確かめる。 */
+/** 勧告が現在の版を対象とし、更新先で直ることを確かめ、脆弱な版の判定を返す。 */
 const assertSecurityUpdate = (
   input: unknown,
   request: SecurityLockRequest,
   currentVersions: readonly string[],
-): void => {
+): ((version: string) => boolean) => {
   const advisory = advisorySchema.parse(input)
   if (
     advisory.ghsa_id !== request.advisory ||
@@ -186,6 +186,7 @@ const assertSecurityUpdate = (
       `${request.package}@${request.version} is still affected by ${request.advisory}`,
     )
   }
+  return isVulnerable
 }
 
 /** Bun の版によって名前と版の並びが逆になるため、既知の名前で判定する。 */
@@ -337,7 +338,7 @@ export const updateSecurityLock = async (input: {
   const original = readFileSync(path.join(root, lockFile), 'utf8')
   const before = readResolutions(original)
   assertDeclared(root, request)
-  assertSecurityUpdate(
+  const isVulnerable = assertSecurityUpdate(
     await fetchJson(`https://api.github.com/advisories/${request.advisory}`),
     request,
     lockedVersions(before, request.package),
@@ -355,6 +356,15 @@ export const updateSecurityLock = async (input: {
     })
     const after = readResolutions(content)
     assertScopedChanges({ request, excluded, before, after })
+    // 別の依存の下に入れ子で残る版も含め、脆弱な解決が1つでもあれば書き込まない。
+    const remaining = lockedVersions(after, request.package)
+      .filter(isVulnerable)
+      .map((version) => `${request.package}@${version}`)
+    if (remaining.length > 0) {
+      throw new Error(
+        `${request.advisory} still affects the resolved ${remaining.join(', ')}; update the dependency that requires it first`,
+      )
+    }
     const exceptions = (
       await describeExceptions({
         request,

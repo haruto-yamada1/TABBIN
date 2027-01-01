@@ -43,7 +43,12 @@ const advisory = {
   ],
 }
 const publishTimes: Record<string, Record<string, string>> = {
-  target: { '1.0.0': daysAgo(90), '1.1.0': daysAgo(1) },
+  target: {
+    '0.9.0': daysAgo(200),
+    '1.0.0': daysAgo(90),
+    '1.0.5': daysAgo(80),
+    '1.1.0': daysAgo(1),
+  },
   approved: { '2.0.0': daysAgo(3) },
 }
 
@@ -323,6 +328,45 @@ describe('security lock update', () => {
     })
     expect(result.exceptions.map((entry) => entry.package)).toEqual(['target'])
     expect(read('bun.lock')).toBe(updatedLock)
+  })
+
+  /** 別の依存の下に、対象の版が入れ子で解決されている lockfile を作る。 */
+  const withNested = (content: string, version: string): string => {
+    const parsed = JSON.parse(content)
+    parsed.packages['parent/target'] = [
+      `target@${version}`,
+      '',
+      {},
+      `sha512-nested-${version}`,
+    ]
+    return JSON.stringify(parsed)
+  }
+  const commitNested = (version: string): string => {
+    const base = withNested(originalLock, version)
+    write('bun.lock', base)
+    git('commit', '--all', '--quiet', '-m', 'Nested target')
+    return base
+  }
+
+  it.each(['1.0.0', '1.0.5'])(
+    'rejects a nested target@%s that stays vulnerable and keeps the lockfile',
+    async (version) => {
+      const base = commitNested(version)
+      await expect(
+        update(
+          installer({ target: '1.1.0' }, withNested(updatedLock, version)),
+        ),
+      ).rejects.toThrow(`still affects the resolved target@${version}`)
+      expect(read('bun.lock')).toBe(base)
+      expect(git('status', '--porcelain').toString()).toBe('')
+    },
+  )
+
+  it('keeps a nested target outside the vulnerable range', async () => {
+    commitNested('0.9.0')
+    const updated = withNested(updatedLock, '0.9.0')
+    await update(installer({ target: '1.1.0' }, updated))
+    expect(read('bun.lock')).toBe(updated)
   })
 
   it('requires the manifest update and the committed wait policy', async () => {
