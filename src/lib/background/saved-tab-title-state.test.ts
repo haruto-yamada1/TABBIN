@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createSavedTabTitleState } from './saved-tab-title-state'
+import type { NativeTitleStateDeps } from './saved-tab-title-state'
 
 const A = 'https://example.com/a'
 const B = 'https://example.com/b'
@@ -14,7 +15,7 @@ const setup = () => {
     { id: 2, url: B, incognito: false },
   ])
   const apply = vi.fn(async () => {})
-  const restore = vi.fn(async () => {})
+  const restore = vi.fn<NativeTitleStateDeps['restore']>(async () => {})
   const state = createSavedTabTitleState({
     readEnabled,
     readSavedUrls,
@@ -100,6 +101,72 @@ describe('native saved tab title state', () => {
     await second
     expect(f.restore).toHaveBeenCalledWith(1)
     expect(f.readEnabled).toHaveBeenCalledTimes(2)
+  })
+
+  /** 読み込みが終わらないページへの注入は、終わるまで解決しない (#1340)。 */
+  const holdWrite = () => {
+    let finish: () => void = () => {}
+    const write = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    return { finish: () => finish(), write: async () => write }
+  }
+
+  it.each([
+    { held: 'apply', args: [2, B] },
+    { held: 'restore', args: [1] },
+  ] as const)(
+    'keeps marking other tabs while $held for a loading tab never settles (#1340)',
+    async ({ held, args }) => {
+      const f = setup()
+      f[held].mockImplementationOnce(holdWrite().write)
+      const settled = vi.fn()
+
+      void f.state.refresh().then(settled)
+      await vi.waitFor(() => expect(settled).toHaveBeenCalled())
+      await f.state.update({ id: 3, url: A, incognito: false })
+
+      expect(f.apply).toHaveBeenCalledWith(3, A)
+      // The next revision must still reach the tab that is not loading.
+      f.readSavedUrls.mockResolvedValue(new Set([B]))
+      await f.state.refresh()
+      await vi.waitFor(() => expect(f[held]).toHaveBeenLastCalledWith(...args))
+    },
+  )
+
+  it('applies the latest state to a loading tab once its pending write settles (#1340)', async () => {
+    const f = setup()
+    const held = holdWrite()
+    f.apply.mockImplementationOnce(held.write)
+    await f.state.refresh()
+    await vi.waitFor(() => expect(f.apply).toHaveBeenCalledWith(1, A))
+    // 待っている間の変更は、最後の状態だけを書き込む。
+    for (const enabled of [false, true, false]) {
+      f.readEnabled.mockResolvedValue(enabled)
+      // eslint-disable-next-line eslint/no-await-in-loop -- queue each revision in order
+      await f.state.refresh()
+    }
+    expect(f.restore).not.toHaveBeenCalledWith(1)
+
+    held.finish()
+
+    await vi.waitFor(() => expect(f.restore).toHaveBeenCalledWith(1))
+    expect(f.restore.mock.calls.filter(([id]) => id === 1)).toHaveLength(1)
+    expect(f.apply).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards a projection superseded while it was being read', async () => {
+    const f = setup()
+    f.readSavedUrls.mockImplementationOnce(async () => {
+      void f.state.refresh()
+      return new Set([B])
+    })
+
+    await f.state.refresh()
+
+    expect(f.readSavedUrls).toHaveBeenCalledTimes(2)
+    expect(f.queryTabs).toHaveBeenCalledTimes(1)
+    expect(f.apply).toHaveBeenCalledExactlyOnceWith(1, A)
   })
 
   it('contains browser/injection failures and avoids user-data diagnostics', async () => {
