@@ -412,7 +412,9 @@ describe('createIndexedDbSavedTabsUseCases', () => {
           updatedDomains: reversed,
         })
       } else {
-        await useCases.reorderTabGroups({ tabGroups: reversed })
+        await useCases.reorderTabGroups({
+          tabGroupIds: reversed.map(({ id }) => id),
+        })
       }
       const confirmed = await useCases.getSavedTabsPageData()
       expect(confirmed.tabGroups.map(({ id }) => id)).toEqual([

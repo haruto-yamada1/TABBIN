@@ -1,11 +1,12 @@
-import { assert, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { toSavedTabsTabGroupDto } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import { createTabGroup } from '@/contexts/saved-tabs/testing/createCurrentCollectionFixtures'
 
 import type { ReorderTabGroupsUseCaseDeps } from './ReorderTabGroupsUseCase'
 import { createReorderTabGroupsUseCase } from './ReorderTabGroupsUseCase'
+
+type TabGroup = ReturnType<typeof createTabGroup>
 
 type Repositories = ReorderTabGroupsUseCaseDeps & {
   tabGroups: ReturnType<typeof createTabGroup>[]
@@ -65,7 +66,7 @@ describe('ReorderTabGroupsUseCase', () => {
     const useCase = createReorderTabGroupsUseCase(repositories)
 
     await useCase({
-      tabGroups: [third, first, second].map(toSavedTabsTabGroupDto),
+      tabGroupIds: ['group-3', 'group-1', 'group-2'],
     })
 
     expect(repositories.saveAllSpy).toHaveBeenCalledTimes(1)
@@ -81,45 +82,64 @@ describe('ReorderTabGroupsUseCase', () => {
     ])
   })
 
-  it('空配列を渡された場合は repository へ空配列を保存する', async () => {
+  it('渡されなかった TabGroup は内容も位置も残し、保存済みの一覧にない ID は追加しない', async () => {
+    const [first, hidden, third] = ['first', 'hidden', 'third'].map(
+      (name, sortOrder) => {
+        const group = createTabGroup({
+          domain: `${name}.com`,
+          id: name,
+          memberships: [{ urlId: `${name}-url` }],
+        })
+        return { ...group, collection: { ...group.collection, sortOrder } }
+      },
+    ) as [TabGroup, TabGroup, TabGroup]
     const repositories = createInMemoryRepositories({
-      tabGroups: [
-        createTabGroup({
-          domain: 'a.com',
-          id: 'group-1',
-          memberships: ['url-1'].map((urlId) => ({ urlId })),
-        }),
-      ],
+      tabGroups: [first, hidden, third],
     })
     const useCase = createReorderTabGroupsUseCase(repositories)
 
-    await useCase({ tabGroups: [] })
+    await useCase({ tabGroupIds: ['third', 'deleted-elsewhere', 'first'] })
 
-    expect(repositories.saveAllSpy).toHaveBeenCalledWith([])
-    expect(repositories.tabGroups).toStrictEqual([])
+    expect(repositories.tabGroups).toStrictEqual([
+      { ...third, collection: { ...third.collection, sortOrder: 0 } },
+      hidden,
+      { ...first, collection: { ...first.collection, sortOrder: 2 } },
+    ])
   })
 
-  it('空membershipのcurrent DTOをそのままdomain entityとして保存する', async () => {
-    const repositories = createInMemoryRepositories()
+  it('空の並び順を渡されても、保存済みの TabGroup を削除しない', async () => {
+    const group = createTabGroup({
+      domain: 'a.com',
+      id: 'group-1',
+      memberships: ['url-1'].map((urlId) => ({ urlId })),
+    })
+    const repositories = createInMemoryRepositories({ tabGroups: [group] })
     const useCase = createReorderTabGroupsUseCase(repositories)
 
-    await useCase({
-      tabGroups: [
-        createTabGroup({
-          domain: 'legacy.com',
-          id: 'group-legacy',
-        }),
-      ],
-    })
+    await useCase({ tabGroupIds: [] })
 
-    expect(repositories.saveAllSpy).toHaveBeenCalledTimes(1)
-    const [saveCall] = repositories.saveAllSpy.mock.calls
-    assert.isDefined(saveCall)
-    const [savedGroups] = saveCall
-    expect(savedGroups).toHaveLength(1)
-    expect(savedGroups[0]).toMatchObject({
-      id: 'group-legacy',
-      memberships: [],
+    expect(repositories.tabGroups).toStrictEqual([group])
+  })
+
+  it('URL が空の TabGroup も残したまま並べ替える', async () => {
+    const [empty, other] = ['group-empty', 'group-other'].map((id) =>
+      createTabGroup({ domain: `${id}.com`, id }),
+    ) as [TabGroup, TabGroup]
+    const repositories = createInMemoryRepositories({
+      tabGroups: [empty, other],
     })
+    const useCase = createReorderTabGroupsUseCase(repositories)
+
+    await useCase({ tabGroupIds: ['group-other', 'group-empty'] })
+
+    expect(
+      repositories.tabGroups.map(({ id, memberships }) => ({
+        id,
+        memberships,
+      })),
+    ).toStrictEqual([
+      { id: 'group-other', memberships: [] },
+      { id: 'group-empty', memberships: [] },
+    ])
   })
 })

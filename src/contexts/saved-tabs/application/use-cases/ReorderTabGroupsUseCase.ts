@@ -1,7 +1,6 @@
 import type { ReorderTabGroupsCommand } from '@/contexts/saved-tabs/application/commands/ReorderTabGroupsCommand'
-import { toCreateTabGroupInput } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
-import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
+import { mergeVisibleOrder } from '@/contexts/saved-tabs/domain/services/VisibleOrderMerger'
 
 /**
  * `ReorderTabGroupsUseCase` が依存する repository 群。
@@ -27,25 +26,24 @@ export type ReorderTabGroupsUseCase = (
  * `ReorderTabGroupsUseCase` を生成する。
  *
  * 責務:
- * 1. UI 側で並び替えた `TabGroup[]` を `TabGroupRepository.saveAll`
- *    に委譲する。並び順の検証は UI 側（dnd-kit の arrayMove 出力）に
- *    委ねる。
+ * 1. 保存済みの全 `TabGroup` を読み直し、渡された ID の順番だけを反映する。
+ *    渡されなかった `TabGroup` は内容も位置も残し、保存済みの一覧にない ID は
+ *    無視する。
+ * 2. 並び順を振り直した全件を `TabGroupRepository.saveAll` で書き戻す。
  *
- * 旧 `SavedTabsApp.tsx` の
- * `chrome.storage.local.set({ savedTabs: newTabGroups })` を
- * repository 経由へ移す目的（issue #494）。
+ * `saveAll` は一覧にないドメインを削除するため、画面から受け取った一覧を
+ * そのまま渡してはならない (#1267)。
  */
 export const createReorderTabGroupsUseCase = (
   deps: ReorderTabGroupsUseCaseDeps,
 ): ReorderTabGroupsUseCase => {
-  return async (command) => {
+  return async ({ tabGroupIds }) => {
+    const tabGroups = await deps.tabGroupRepository.findAll()
     await deps.tabGroupRepository.saveAll(
-      command.tabGroups
-        .map((group, sortOrder) => ({
-          ...toCreateTabGroupInput(group),
-          collection: { ...group.collection, sortOrder },
-        }))
-        .map(createTabGroup),
+      mergeVisibleOrder(tabGroups, tabGroupIds).map((group, sortOrder) => ({
+        ...group,
+        collection: { ...group.collection, sortOrder },
+      })),
     )
   }
 }

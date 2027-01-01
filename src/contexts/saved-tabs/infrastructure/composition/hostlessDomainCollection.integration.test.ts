@@ -142,7 +142,9 @@ describe('空ドメインで保存済みのコレクション (#1269)', () => {
     const { listed, read, useCases } = await createFixture()
 
     const { tabGroups } = await useCases.getSavedTabsPageData()
-    await useCases.reorderTabGroups({ tabGroups: tabGroups.toReversed() })
+    await useCases.reorderTabGroups({
+      tabGroupIds: tabGroups.toReversed().map(({ id }) => id),
+    })
 
     expect((await listed()).map(({ domain }) => domain)).toEqual([
       HOSTLESS_DOMAIN_NAME,
@@ -165,7 +167,9 @@ describe('空ドメインで保存済みのコレクション (#1269)', () => {
     const { read, useCases } = await createFixture(stored)
 
     const { tabGroups } = await useCases.getSavedTabsPageData()
-    await useCases.reorderTabGroups({ tabGroups: tabGroups.toReversed() })
+    await useCases.reorderTabGroups({
+      tabGroupIds: tabGroups.toReversed().map(({ id }) => id),
+    })
 
     const saved = (await read()).collections.find(({ id }) => id === 'hostless')
     expect(saved?.sortOrder).not.toBe(stored.sortOrder)
