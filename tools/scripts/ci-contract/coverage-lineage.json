@@ -504,7 +504,8 @@
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/PersistenceRevision.ts",
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/benchmarkIndexedDbPersistence.ts",
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceBenchmarkFixtures.ts",
-      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema.ts"
+      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema.ts",
+      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/purgeExpiredRecoverySnapshots.ts"
     ],
     "saved-tabs-presentation": [
       "src/contexts/saved-tabs/presentation/app/SavedTabsApp.tsx",

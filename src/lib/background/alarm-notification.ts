@@ -5,9 +5,11 @@
 import type { Browser } from 'wxt/browser'
 import { browser } from 'wxt/browser'
 
+import { purgeExpiredImportRecoverySnapshots } from '@/app/composition/expiredRecoverySnapshots'
 import { getExpiredUrlRecovery } from '@/app/composition/expiredUrlRecovery'
 import { getPersistenceBootstrapRuntime } from '@/app/composition/persistenceBootstrap'
 import { logger } from '@/lib/logging/logger'
+import type { LogEvent } from '@/lib/logging/logger'
 import { requireUserSettings } from '@/lib/storage/settings'
 
 import { checkAndRemoveExpiredTabs } from './expired-tabs'
@@ -87,15 +89,30 @@ const reconcileExpiredTabsAlarm = async (): Promise<boolean> => {
   return alarmReconciliation
 }
 
+const runPurge = async (
+  failureEvent: LogEvent,
+  purge: () => Promise<void>,
+): Promise<void> => {
+  try {
+    await getPersistenceBootstrapRuntime().bootstrap.ready()
+    await purge()
+  } catch (error) {
+    logger.error(failureEvent, error)
+  }
+}
+
+// Each purge reports its own failure, so one cannot keep the other's data alive.
 const runRecoveryPurge = async (): Promise<void> => {
-  purgeInFlight ??= Promise.resolve()
-    .then(async () => {
-      await getPersistenceBootstrapRuntime().bootstrap.ready()
-      await getExpiredUrlRecovery().purge()
-    })
-    .catch((error: unknown) => {
-      logger.error('background_expired_url_recovery_purge_failed', error)
-    })
+  purgeInFlight ??= Promise.all([
+    runPurge('background_expired_url_recovery_purge_failed', async () =>
+      getExpiredUrlRecovery().purge(),
+    ),
+    runPurge(
+      'background_recovery_snapshot_purge_failed',
+      purgeExpiredImportRecoverySnapshots,
+    ),
+  ])
+    .then(() => undefined)
     .finally(() => {
       purgeInFlight = undefined
     })

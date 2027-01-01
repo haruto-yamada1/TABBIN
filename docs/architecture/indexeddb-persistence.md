@@ -39,6 +39,14 @@ commit, it compensates by replacing the previous logical state and settings,
 verifies that compensation, and only then reports the restore failure. A failed
 compensation has its own fixed error code.
 
+Expiry does not wait for the next save. The background purges snapshots with
+`expiresAt <= now` at startup and from the hourly `purgeExpiredUrlRecovery` alarm
+(#1350). `purgeExpiredRecoverySnapshots` walks only the keys of the `expiresAt`
+index, so it never loads a payload and also removes expired records that no longer
+decode. Every read path already hides these records, so the purge neither
+increments the revision nor publishes an invalidation; doing so would fail an
+open import preview or Undo with a false conflict.
+
 The recovery snapshot save and restore paths follow #739 post-commit semantics:
 change-ID generation or publication failure resolves as typed partial success
 with the committed revision, scopes, and failed stage. It never reports the
@@ -100,7 +108,7 @@ contract is defined in
 | `messages`              | `id`                    | `conversationId`, `[conversationId, createdAt]`, `createdAt`                                               | Messages are queryable without loading a conversation blob; timestamps are not ordering surrogates.                            |
 | `analyticsViews`        | `id`                    | `updatedAt`                                                                                                | Context-owned JSON-safe projection.                                                                                            |
 | `expiredUrls`           | `id`                    | none                                                                                                       | Bounded [automatic expiry recovery](../adr/0001-saved-tabs-deletion-confirmation-policy.md#automatic-expiry-recovery) records. |
-| `recoverySnapshots`     | `id`                    | `createdAt`, `expiresAt`                                                                                   | At most 2 snapshots, 7 days, and 256 MiB aggregate; expired/older records are pruned atomically on save.                       |
+| `recoverySnapshots`     | `id`                    | `createdAt`, `expiresAt`                                                                                   | At most 2 snapshots, 7 days, and 256 MiB aggregate; pruned atomically on save, and expired records also hourly.                |
 | `metadata`              | `key`                   | none                                                                                                       | Internal monotonic revision; not part of Backup V2.                                                                            |
 
 Arbitrary runtime values are not accepted merely because structured clone can
