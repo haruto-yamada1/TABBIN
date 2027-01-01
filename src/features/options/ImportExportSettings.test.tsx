@@ -244,6 +244,7 @@ describe('ImportExportSettingsコンポーネント', () => {
       MockFileReader as unknown as typeof FileReader
 
     vi.mocked(exportBackupV2).mockResolvedValue({
+      collections: [],
       envelope: {
         appVersion: '2.0.20',
         data: {

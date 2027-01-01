@@ -14,11 +14,18 @@ export type BackupExportSelection = {
   readonly includeUncollectedUrls: boolean
 }
 
+/** 選択画面に並べるドメインとプロジェクト。 */
+export type BackupExportCollection = Pick<
+  BackupDataV2['savedTabs']['collections'][number],
+  'id' | 'name'
+>
+
+/** `collections` には、上限を超える項目を除く前の一覧を渡す。 */
 export const createBackupExportSelection = (
-  backup: BackupEnvelopeV2,
+  collections: readonly BackupExportCollection[],
 ): BackupExportSelection => ({
   sections: { ...ALL_BACKUP_IMPORT_SECTIONS },
-  collectionIds: backup.data.savedTabs.collections.map(({ id }) => id),
+  collectionIds: collections.map(({ id }) => id),
   includeUncollectedUrls: true,
 })
 

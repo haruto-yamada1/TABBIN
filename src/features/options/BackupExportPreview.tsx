@@ -6,6 +6,7 @@ import { DialogFooter } from '@/components/ui/dialog'
 import { BACKUP_IMPORT_SECTIONS } from '@/contexts/backup/public-api'
 import type {
   BackupEnvelopeV2,
+  BackupExportCollection,
   BackupExportOmission,
 } from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -21,12 +22,14 @@ import {
 
 export const BackupExportPreview = ({
   backup,
+  collections,
   disabled,
   omissions,
   onCancel,
   onConfirm,
 }: {
   readonly backup: BackupEnvelopeV2
+  readonly collections: readonly BackupExportCollection[]
   readonly disabled: boolean
   readonly omissions: readonly BackupExportOmission[]
   readonly onCancel: () => void
@@ -34,7 +37,7 @@ export const BackupExportPreview = ({
 }) => {
   const { t } = useI18n()
   const [selection, setSelection] = useState(() =>
-    createBackupExportSelection(backup),
+    createBackupExportSelection(collections),
   )
   const { envelope, counts } = useMemo(
     () => prepareBackupExport(backup, selection),
@@ -88,6 +91,7 @@ export const BackupExportPreview = ({
         {selection.sections.savedTabs && (
           <BackupExportCollections
             backup={backup}
+            collections={collections}
             disabled={disabled}
             selection={selection}
             onSelectionChange={setSelection}

@@ -129,6 +129,7 @@ export const ExportBackupDialog = () => {
         {backup ? (
           <BackupExportPreview
             backup={backup.envelope}
+            collections={backup.collections}
             disabled={isDownloading}
             omissions={backup.omissions}
             onCancel={cancel}

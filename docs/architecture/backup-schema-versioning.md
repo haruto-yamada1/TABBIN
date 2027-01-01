@@ -115,6 +115,10 @@ The export use case returns these omissions next to the envelope, and every
 export surface must show them. The file format does not change. Any other
 exceeded limit still rejects the export, and the error names the limit.
 
+The result also lists the domains and projects from before the omission. A domain
+that lost all its tabs is removed from the envelope, but the preview still lists
+it, so its omissions are shown unless the user clears it.
+
 Import enforces all limits on the file itself. Data already on the device is
 checked only against the serialized limit, both when it is merged for an
 unselected section and when the recovery snapshot is captured. The snapshot

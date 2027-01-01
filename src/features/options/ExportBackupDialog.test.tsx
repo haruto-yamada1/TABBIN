@@ -106,7 +106,11 @@ const createBackup = (): BackupEnvelopeV2 => {
 const createResult = (
   envelope: BackupEnvelopeV2,
   omissions: readonly BackupExportOmission[] = [],
-): ExportBackupV2Result => ({ envelope, omissions })
+): ExportBackupV2Result => ({
+  collections: envelope.data.savedTabs.collections,
+  envelope,
+  omissions,
+})
 
 const openPreview = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(

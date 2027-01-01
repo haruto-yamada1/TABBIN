@@ -123,7 +123,7 @@ describe('上限を超える項目の書き出し', () => {
   it('タブも設定もなくなるサイトは、空のまま残さない', async () => {
     const long = `https://alpha.test/${'a'.repeat(BACKUP_RESOURCE_LIMITS.maxUrlBytes)}`
     const savedTabs = withAlphaUrl({ normalizedUrl: long, url: long })
-    const { envelope } = await exportSource({
+    const { collections, envelope, omissions } = await exportSource({
       savedTabs: {
         ...savedTabs,
         categories: [],
@@ -138,6 +138,22 @@ describe('上限を超える項目の書き出し', () => {
     expect(envelope.data.savedTabs.collections.map(({ id }) => id)).toEqual([
       'collection-custom',
     ])
+
+    // 消えたサイトの省略も、既定の全体の書き出しで知らせる。
+    const all = createBackupExportSelection(collections)
+    expect(all.collectionIds.toSorted()).toEqual([
+      'collection-custom',
+      'collection-domain',
+    ])
+    expect(selectBackupExportOmissions(omissions, all)).toEqual([
+      expect.objectContaining({ id: 'url-alpha', reason: 'url' }),
+    ])
+    expect(
+      selectBackupExportOmissions(omissions, {
+        ...all,
+        collectionIds: ['collection-custom'],
+      }),
+    ).toEqual([])
   })
 
   it('アイコンとメモは、その値だけを除いてタブを残す', async () => {
@@ -293,7 +309,7 @@ describe('上限を超える項目の書き出し', () => {
   it('選択したデータに属する項目だけを知らせる', async () => {
     const long = `https://alpha.test/${'a'.repeat(BACKUP_RESOURCE_LIMITS.maxUrlBytes)}`
     const savedTabs = withAlphaUrl({ normalizedUrl: long, url: long })
-    const { envelope, omissions } = await exportSource({
+    const { collections, omissions } = await exportSource({
       conversations: [{ id: 'chat', updatedAt: 1, value: { title: 'chat' } }],
       messages: [
         createMessage('message', 'chat', {
@@ -322,7 +338,7 @@ describe('上限を超える項目の書き出し', () => {
         ],
       },
     })
-    const all = createBackupExportSelection(envelope)
+    const all = createBackupExportSelection(collections)
     const select = (overrides: Partial<typeof all>) =>
       selectBackupExportOmissions(omissions, { ...all, ...overrides }).map(
         ({ id }) => id,

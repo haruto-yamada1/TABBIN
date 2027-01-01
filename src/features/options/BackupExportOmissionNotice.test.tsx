@@ -11,7 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exportBackupV2 } from '@/app/composition/optionsBackupV2Export'
 import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
-import type { BackupExportOmission } from '@/contexts/backup/public-api'
+import type {
+  BackupExportCollection,
+  BackupExportOmission,
+} from '@/contexts/backup/public-api'
 import { getMessages } from '@/features/i18n/messages'
 import {
   BACKUP_RESOURCE_LIMITS,
@@ -55,9 +58,17 @@ const createOmission = (
   ...overrides,
 })
 
-const openDialog = async (omissions: readonly BackupExportOmission[]) => {
+const openDialog = async (
+  omissions: readonly BackupExportOmission[],
+  removedCollections: readonly BackupExportCollection[] = [],
+) => {
+  const envelope = BackupEnvelopeV2Schema.parse(backupFixture)
   vi.mocked(exportBackupV2).mockResolvedValue({
-    envelope: BackupEnvelopeV2Schema.parse(backupFixture),
+    collections: [
+      ...envelope.data.savedTabs.collections,
+      ...removedCollections,
+    ],
+    envelope,
     omissions,
   })
   const user = userEvent.setup()
@@ -106,6 +117,22 @@ describe('書き出しの確認画面に示す、除いた項目', () => {
     expect(screen.getByText(/合計の上限 32 MiB/)).toBeVisible()
     await user.click(screen.getByRole('checkbox', { name: 'AIチャット履歴' }))
     expect(screen.queryByText(/書き出さない項目/)).toBeNull()
+  })
+
+  it('全タブを除いてドメインごと消えた場合も示し、そのドメインの選択を外したときだけ消す', async () => {
+    const user = await openDialog(
+      [createOmission({ collectionIds: ['removed-domain'] })],
+      [{ id: 'removed-domain', name: 'removed.example' }],
+    )
+    const title = '上限を超えるため書き出さない項目: 1件'
+    expect(screen.getByText(title)).toBeVisible()
+
+    const domain = screen.getByRole('checkbox', { name: 'removed.example' })
+    expect(domain).toBeChecked()
+    await user.click(domain)
+    expect(screen.queryByText(title)).toBeNull()
+    await user.click(domain)
+    expect(screen.getByText(title)).toBeVisible()
   })
 
   it('項目が多い場合はページを分け、名前のない項目は URL で示す', async () => {

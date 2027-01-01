@@ -2,7 +2,10 @@ import { useCallback, useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
-import type { BackupEnvelopeV2 } from '@/contexts/backup/public-api'
+import type {
+  BackupEnvelopeV2,
+  BackupExportCollection,
+} from '@/contexts/backup/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import type { BackupExportSelection } from './lib/import-export/v2/BackupV2ExportSelection'
@@ -11,18 +14,19 @@ const PAGE_SIZE = 20
 
 export const BackupExportCollections = ({
   backup,
+  collections,
   disabled,
   selection,
   onSelectionChange,
 }: {
   readonly backup: BackupEnvelopeV2
+  readonly collections: readonly BackupExportCollection[]
   readonly disabled: boolean
   readonly selection: BackupExportSelection
   readonly onSelectionChange: (selection: BackupExportSelection) => void
 }) => {
   const { t } = useI18n()
   const [page, setPage] = useState(0)
-  const collections = backup.data.savedTabs.collections
   const selectedIds = useMemo(
     () => new Set(selection.collectionIds),
     [selection.collectionIds],

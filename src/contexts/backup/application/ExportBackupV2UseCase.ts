@@ -4,6 +4,7 @@ import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePol
 import { omitOversizedBackupItems } from './backupExportOmission'
 import type { BackupExportOmission } from './backupExportOmission'
 import { BackupMapper } from './BackupMapper'
+import type { BackupExportCollection } from './BackupV2ExportSelection'
 import { collectBackupV2ResourceUsage } from './BackupV2ResourceUsage'
 import {
   BACKUP_V2_SCHEMA_VERSION,
@@ -25,6 +26,11 @@ export type ExportBackupV2UseCaseDeps = {
 }
 
 export type ExportBackupV2Result = {
+  /**
+   * 項目を除く前のドメインとプロジェクト。全タブを除いて envelope から
+   * 消えたドメインも含むため、利用者はその省略を確認し、選択を外せる。
+   */
+  readonly collections: readonly BackupExportCollection[]
   readonly envelope: BackupEnvelopeV2
   /** 上限を超えたため envelope に含まれない項目。必ず利用者に示す。 */
   readonly omissions: readonly BackupExportOmission[]
@@ -53,9 +59,8 @@ export const createExportBackupV2UseCase = (
     ])
     const appVersion = deps.getAppVersion()
     const exportedAt = deps.now().toISOString()
-    const { data, omissions } = omitOversizedBackupItems(
-      BackupMapper.toBackupData(snapshot, userSettings),
-    )
+    const source = BackupMapper.toBackupData(snapshot, userSettings)
+    const { data, omissions } = omitOversizedBackupItems(source)
     const envelope = BackupEnvelopeV2Schema.parse({
       appVersion,
       data,
@@ -65,6 +70,13 @@ export const createExportBackupV2UseCase = (
     collectBackupV2ResourceUsage(envelope.data, 0)
     const serialized = JSON.stringify(envelope)
     assertBackupSerializedBytes(new TextEncoder().encode(serialized).byteLength)
-    return { envelope, omissions }
+    return {
+      collections: source.savedTabs.collections.map(({ id, name }) => ({
+        id,
+        name,
+      })),
+      envelope,
+      omissions,
+    }
   }
 }
