@@ -60,6 +60,26 @@ host permission `http://*/*` / `https://*/*` を再利用します。ON のユ�
 稼働中ページへの再注入は同じ controller を再利用し、確認中・再試行待ちのバッチを
 消しません。制限ページ、Web Store、権限のないページには適用できません。
 
+拡張機能の更新では、開いたままのページに新しい版が別の実行環境として注入されます。
+DOM は共有しますが、グローバル変数は共有しません。古い controller は拡張機能と通信
+できないため、次の3段階で終了させ、ページの再読み込みなしで新しい版に引き継ぎます
+（Issue #1334）。
+
+1. 新しい版の開始を WXT の `ctx.onInvalidated` で受け取り、`runtime.id` が失われていれば
+   終了する。同じ版の再注入でも古い context は無効になるため、`runtime.id` が残っている
+   場合は controller を維持し、次の更新は新しい context で待つ。
+2. 入力を処理する前に `runtime.id` を確認し、失われていれば横取りせずに終了する。
+   拡張機能の無効化・削除後は、新しい版が来なくても通常のリンク操作に戻る。
+3. この処理を持たない旧版は、残っている `data-tabbin-link-capture` 要素へ bubble しない
+   `pagehide` を送って終了させ、要素を取り除く。ページ側で capture を指定した `pagehide`
+   リスナーには届くが、通常のリスナーには届かない。
+
+更新時に表示中だった確認・再試行の内容は引き継ぎません。古い版からは保存できないため、
+更新後にもう一度操作します。
+
+`e2e/link-capture-update.extension.spec.ts` は、ページを開いたまま拡張機能の版を2回上げて
+再読み込みし、クリック保存と矩形選択を確認します。ストア経由の自動更新は対象外です。
+
 Chrome の [scripting API](https://developer.chrome.com/docs/extensions/reference/api/scripting)
 は `scripting` と対象ページのアクセス権限を要求します。
 [Firefox の registerContentScripts](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/scripting/registerContentScripts)

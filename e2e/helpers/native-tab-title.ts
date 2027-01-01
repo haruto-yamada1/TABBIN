@@ -112,6 +112,10 @@ export const readInjectedNativeTitle = async (worker: Worker, url: string) =>
     }
   }, url)
 
+const originalArtifact =
+  process.env.TABBIN_E2E_EXTENSION_PATH ??
+  path.join(process.cwd(), '.output', 'chrome-mv3')
+
 const manifestSchema = z
   .object({
     permissions: z.array(z.string()),
@@ -129,22 +133,38 @@ const manifestSchema = z
  * All assertions run against the production manifest and native APIs; no API is
  * mocked, and the original .output artifact is never edited.
  */
-export const test = extensionTest.extend<{ pregrantNativeTitle: boolean }>({
+export const test = extensionTest.extend<{
+  pregrantNativeTitle: boolean
+  nativeTitleRoot: string
+  /** The loaded directory. It is a disposable copy only with pregranted access. */
+  extensionArtifact: string
+}>({
   pregrantNativeTitle: [false, { option: true }],
-  extensionContext: async (
-    { browserName, pregrantNativeTitle },
-    runFixture,
-  ) => {
+  nativeTitleRoot: async ({ browserName }, runFixture) => {
     void browserName
     const temporaryRoot = await mkdtemp(
       path.join(os.tmpdir(), 'tabbin-native-title-'),
     )
-    const original =
-      process.env.TABBIN_E2E_EXTENSION_PATH ??
-      path.join(process.cwd(), '.output', 'chrome-mv3')
-    const artifact = pregrantNativeTitle
-      ? path.join(temporaryRoot, 'extension')
-      : original
+    try {
+      await runFixture(temporaryRoot)
+    } finally {
+      await rm(temporaryRoot, { force: true, recursive: true })
+    }
+  },
+  extensionArtifact: async (
+    { nativeTitleRoot, pregrantNativeTitle },
+    runFixture,
+  ) => {
+    await runFixture(
+      pregrantNativeTitle
+        ? path.join(nativeTitleRoot, 'extension')
+        : originalArtifact,
+    )
+  },
+  extensionContext: async (
+    { extensionArtifact: artifact, nativeTitleRoot, pregrantNativeTitle },
+    runFixture,
+  ) => {
     let context: BrowserContext | undefined
     const violations = new Set<string>()
     const handleRequest = (request: Request) => {
@@ -157,7 +177,7 @@ export const test = extensionTest.extend<{ pregrantNativeTitle: boolean }>({
       let originalManifest: string | undefined
       const manifestPath = path.join(artifact, 'manifest.json')
       if (pregrantNativeTitle) {
-        await cp(original, artifact, { recursive: true })
+        await cp(originalArtifact, artifact, { recursive: true })
         originalManifest = await readFile(manifestPath, 'utf8')
         const manifest = manifestSchema.parse(JSON.parse(originalManifest))
         manifest.permissions = [
@@ -177,14 +197,17 @@ export const test = extensionTest.extend<{ pregrantNativeTitle: boolean }>({
         await writeFile(manifestPath, JSON.stringify(manifest))
       }
       const launch = async () =>
-        chromium.launchPersistentContext(path.join(temporaryRoot, 'profile'), {
-          channel: 'chromium',
-          args: [
-            '--enable-unsafe-extension-debugging',
-            `--disable-extensions-except=${artifact}`,
-            `--load-extension=${artifact}`,
-          ],
-        })
+        chromium.launchPersistentContext(
+          path.join(nativeTitleRoot, 'profile'),
+          {
+            channel: 'chromium',
+            args: [
+              '--enable-unsafe-extension-debugging',
+              `--disable-extensions-except=${artifact}`,
+              `--load-extension=${artifact}`,
+            ],
+          },
+        )
       context = await launch()
       context.on('request', handleRequest)
       if (originalManifest !== undefined) {
@@ -210,7 +233,6 @@ export const test = extensionTest.extend<{ pregrantNativeTitle: boolean }>({
     } finally {
       context?.off('request', handleRequest)
       await context?.close()
-      await rm(temporaryRoot, { force: true, recursive: true })
     }
     expect([...violations], 'unexpected extension outbound request').toEqual([])
   },
