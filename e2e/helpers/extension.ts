@@ -265,7 +265,7 @@ type PersistenceV2SavedTabsStoreName =
 
 export const readPersistenceV2Store = async <T>(
   serviceWorker: Pick<Worker, 'evaluate'>,
-  storeName: PersistenceV2SavedTabsStoreName,
+  storeName: PersistenceV2SavedTabsStoreName | 'messages',
 ): Promise<T[]> =>
   serviceWorker.evaluate(async (value) => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {

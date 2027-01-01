@@ -148,6 +148,49 @@ describe('useSavedTabsChatController', () => {
     )
   })
 
+  it.each([
+    { createCount: 1, messages: [{ content: 'Q', id: 'm1', role: 'user' }] },
+    { createCount: 0, messages: [] },
+  ] as { createCount: number; messages: ChatMessage[] }[])(
+    'プロンプト切り替え時、会話があるときだけ新しい会話の作成を依頼する ($createCount)',
+    async ({ createCount, messages }) => {
+      const baseSettings = buildConfiguredSettings()
+      mocked.requireUserSettings.mockResolvedValue({
+        ...baseSettings,
+        aiSystemPrompts: [
+          ...(baseSettings.aiSystemPrompts ?? []),
+          {
+            id: 'custom',
+            name: 'Custom',
+            template: 'Custom prompt',
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      })
+      const onCreateConversation = vi.fn()
+      const onMessagesChange = vi.fn()
+      const { result } = renderHook(() =>
+        useSavedTabsChatController({
+          conversationId: 'conversation-1',
+          initialMessages: messages,
+          mode: 'page',
+          onCreateConversation,
+          onMessagesChange,
+        }),
+      )
+
+      act(() => result.current.actions.handleSelectSystemPrompt('custom'))
+      await waitFor(() =>
+        expect(result.current.settings.activeSystemPromptId).toBe('custom'),
+      )
+
+      expect(onCreateConversation).toHaveBeenCalledTimes(createCount)
+      expect(onMessagesChange).not.toHaveBeenCalled()
+      expect(result.current.messages.items).toEqual(messages)
+    },
+  )
+
   it('keeps page mode open and owns floating open state callbacks', () => {
     const onOpenChange = vi.fn()
     const page = renderHook(() => useSavedTabsChatController({ mode: 'page' }))

@@ -47,14 +47,14 @@ const useChatPromptManager = ({
   activeSystemPrompt,
   language,
   t,
-  handleResetConversation,
+  handleStartConversation,
   onSettingsChange,
 }: {
   resolvedSettings: UserSettings
   activeSystemPrompt: AiSystemPromptPreset
   language: AppLanguage
   t: TranslateFn
-  handleResetConversation: () => void
+  handleStartConversation: () => void
   onSettingsChange: (nextSettings: UserSettings) => void
 }) => {
   const [isPromptManagerOpen, setIsPromptManagerOpen] = useState(false)
@@ -291,15 +291,15 @@ const useChatPromptManager = ({
       await saveUserSettings(nextSettings)
 
       const nextActivePrompt = getActiveAiSystemPrompt(nextSettings)
-      const shouldResetConversation =
+      const shouldStartConversation =
         nextActivePrompt.id !== activeSystemPrompt.id ||
         nextActivePrompt.template !== activeSystemPrompt.template
 
       onSettingsChange(nextSettings)
       handleCancelSystemPromptManager()
 
-      if (shouldResetConversation) {
-        handleResetConversation()
+      if (shouldStartConversation) {
+        handleStartConversation()
       }
     } catch {
       setPromptManagerError(t('aiChat.systemPrompt.saveError'))

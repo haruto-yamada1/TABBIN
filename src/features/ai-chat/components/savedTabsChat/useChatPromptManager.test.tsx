@@ -31,7 +31,7 @@ const useManager = (resolvedSettings: UserSettings = displaySettings) =>
     activeSystemPrompt: getActiveAiSystemPrompt(displaySettings),
     language: 'en',
     t,
-    handleResetConversation: vi.fn(),
+    handleStartConversation: vi.fn(),
     onSettingsChange: vi.fn(),
   })
 
