@@ -161,6 +161,9 @@ export const createLargeBackupHarness = (databaseName: string) => {
     },
     idGenerator: { generate: () => crypto.randomUUID() },
     normalizeUserSettings: (value: typeof settings) => value,
+    readAutoDeletePeriodChoiceId: async () => {
+      await Promise.resolve()
+    },
     readUserSettings: async () => {
       await Promise.resolve()
       return settings

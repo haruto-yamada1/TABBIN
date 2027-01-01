@@ -77,15 +77,21 @@ export const resolveImportedSettings = (
   }
 }
 
-export type ResumeAutoDelete = () => Promise<void>
+type ResumeAutoDelete = () => Promise<void>
 
-type AutoDeleteSettingsPort = {
+export type AutoDeleteSettingsPort = {
+  /** 利用者が自動削除の期間を保存するたびに変わる値を読む。 */
+  readonly readAutoDeletePeriodChoiceId: () => Promise<unknown>
   readonly readUserSettings: () => Promise<UserSettings>
   readonly writeUserSettings: (settings: UserSettings) => Promise<void>
 }
 
 const suspendAutoDelete = async (
-  { readUserSettings, writeUserSettings }: AutoDeleteSettingsPort,
+  {
+    readAutoDeletePeriodChoiceId,
+    readUserSettings,
+    writeUserSettings,
+  }: AutoDeleteSettingsPort,
   savedTabs: BackupDataV2['savedTabs'],
   now: number,
   options?: BackupImportOptions,
@@ -95,7 +101,11 @@ const suspendAutoDelete = async (
   if (options?.selection.savedTabs === false || keepsCurrentPolicy) {
     return undefined
   }
-  const settings = await readUserSettings()
+  // 選んだ記録を先に読む。後に読むと、読む間の選択を見落とす。
+  const [choiceId, settings] = await Promise.all([
+    readAutoDeletePeriodChoiceId(),
+    readUserSettings(),
+  ])
   const { autoDeletePeriod } = settings
   if (
     autoDeletePeriod === undefined ||
@@ -107,7 +117,11 @@ const suspendAutoDelete = async (
   return async () => {
     const latest = await readUserSettings()
     // 取り込み中に利用者が選び直した期間は上書きしない。
-    if (latest.autoDeletePeriod === 'never') {
+    // 一時停止と同じ「自動削除しない」を選んだ場合は、選んだ記録で見分ける。
+    if (
+      latest.autoDeletePeriod === 'never' &&
+      (await readAutoDeletePeriodChoiceId()) === choiceId
+    ) {
       await writeUserSettings({ ...latest, autoDeletePeriod })
     }
   }

@@ -81,6 +81,9 @@ const createBackupActions = (
     clock: { now: () => Date.now() },
     idGenerator: createSystemIdGenerator(),
     normalizeUserSettings: (value) => structuredClone(value),
+    readAutoDeletePeriodChoiceId: async () => {
+      await Promise.resolve()
+    },
     readUserSettings,
     recovery: {
       captureBeforeOverwrite: async () => {

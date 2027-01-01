@@ -778,4 +778,45 @@ describe('strict settings states and recovery', () => {
     })
     expect(set).not.toHaveBeenCalled()
   })
+
+  it('利用者が選んだ自動削除の期間だけ、設定と同時に選んだ記録を更新する', async () => {
+    const {
+      defaultSettings,
+      readAutoDeletePeriodChoiceId,
+      saveChosenAutoDeletePeriod,
+      saveUserSettings,
+    } = await loadModule()
+    let stored: Record<string, unknown> = {}
+    const set = vi.fn(async (items: Record<string, unknown>) => {
+      stored = { ...stored, ...items }
+    })
+    mocks.getChromeStorageLocal.mockReturnValue({
+      get: async () => stored,
+      set,
+    })
+    const settings = { ...defaultSettings, autoDeletePeriod: 'never' }
+
+    await saveUserSettings(settings)
+    await expect(readAutoDeletePeriodChoiceId()).resolves.toBeUndefined()
+
+    await saveChosenAutoDeletePeriod(settings)
+    const first = await readAutoDeletePeriodChoiceId()
+    expect(first).toEqual(expect.any(String))
+    expect(set).toHaveBeenCalledTimes(2)
+    expect(stored.userSettings).toMatchObject({ autoDeletePeriod: 'never' })
+    expect(stored.userSettings).not.toHaveProperty('autoDeletePeriodChoiceId')
+
+    await saveUserSettings(settings)
+    await expect(readAutoDeletePeriodChoiceId()).resolves.toBe(first)
+    await saveChosenAutoDeletePeriod(settings)
+    await expect(readAutoDeletePeriodChoiceId()).resolves.not.toBe(first)
+  })
+
+  it('保存先を使えなければ、自動削除の期間を選んだ記録を読めたことにしない', async () => {
+    const { readAutoDeletePeriodChoiceId } = await loadModule()
+    mocks.getChromeStorageLocal.mockReturnValue(null)
+    await expect(readAutoDeletePeriodChoiceId()).rejects.toMatchObject({
+      status: 'unavailable',
+    })
+  })
 })

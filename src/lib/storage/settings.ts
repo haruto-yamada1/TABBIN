@@ -158,9 +158,12 @@ export const normalizeUserSettingsForStorage = (
   )
 }
 
-// Settings writes require a verified current value, even when a caller displayed defaults.
-export const saveUserSettings = async (
+/** 利用者が自動削除の期間を保存するたびに変わる値。設定やバックアップには含めない。 */
+const AUTO_DELETE_PERIOD_CHOICE_KEY = 'autoDeletePeriodChoiceId'
+
+const writeUserSettings = async (
   settings: UserSettings,
+  extraItems: Readonly<Record<string, string>> = {},
 ): Promise<void> => {
   const normalizedSettings = normalizeUserSettingsForStorage(settings)
   await requireUserSettings()
@@ -168,7 +171,33 @@ export const saveUserSettings = async (
   if (!storageLocal) {
     throw new UserSettingsReadError('unavailable')
   }
-  await storageLocal.set({ userSettings: normalizedSettings })
+  await storageLocal.set({ ...extraItems, userSettings: normalizedSettings })
+}
+
+// Settings writes require a verified current value, even when a caller displayed defaults.
+export const saveUserSettings = async (settings: UserSettings): Promise<void> =>
+  writeUserSettings(settings)
+
+/**
+ * 利用者が選んだ自動削除の期間を保存する。
+ * 取り込み中の一時停止と同じ「自動削除しない」を選んでも区別できるよう、
+ * 選んだことを示す値も同じ書き込みで更新する。
+ */
+export const saveChosenAutoDeletePeriod = async (
+  settings: UserSettings,
+): Promise<void> =>
+  writeUserSettings(settings, {
+    [AUTO_DELETE_PERIOD_CHOICE_KEY]: crypto.randomUUID(),
+  })
+
+/** 前回の値と違えば、その間に利用者が自動削除の期間を保存している。 */
+export const readAutoDeletePeriodChoiceId = async (): Promise<unknown> => {
+  const storageLocal = getChromeStorageLocal()
+  if (!storageLocal) {
+    throw new UserSettingsReadError('unavailable')
+  }
+  const stored = await storageLocal.get([AUTO_DELETE_PERIOD_CHOICE_KEY])
+  return stored[AUTO_DELETE_PERIOD_CHOICE_KEY]
 }
 
 const finishUserSettingsInstall = async (

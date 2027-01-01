@@ -328,6 +328,7 @@ describe('concurrent persistence operations across independent connections', () 
       clock: { now: () => 1 },
       idGenerator: { generate: () => 'import-change' },
       normalizeUserSettings: (value) => value,
+      readAutoDeletePeriodChoiceId: async () => undefined,
       readUserSettings: async () => settings,
       writeUserSettings: async (value) => {
         settings = value

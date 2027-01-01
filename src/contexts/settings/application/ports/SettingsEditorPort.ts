@@ -18,5 +18,7 @@ export type SettingsEditorPort = {
 export type OptionsEditorPort = {
   readonly readCurrent: () => Promise<UserSettings>
   readonly save: (settings: UserSettings) => Promise<void>
+  /** 利用者が自動削除の期間を選んだことも、設定と同時に記録する。 */
+  readonly saveChosenAutoDeletePeriod: (settings: UserSettings) => Promise<void>
   readonly resetTheme: () => Promise<void>
 }

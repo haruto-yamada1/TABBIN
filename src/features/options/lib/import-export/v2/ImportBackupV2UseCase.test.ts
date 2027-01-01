@@ -221,6 +221,7 @@ const createDeps = (
     clock: { now: () => 1_000 },
     idGenerator: { generate: () => 'import-change' },
     normalizeUserSettings: (settings) => settings,
+    readAutoDeletePeriodChoiceId: async () => undefined,
     readUserSettings: vi.fn(async () => {
       events.push('read-settings')
       return structuredClone(

@@ -24,6 +24,7 @@ import { checkAndRemoveExpiredTabs } from '@/lib/background/expired-tabs'
 import {
   defaultSettings,
   normalizeUserSettingsForStorage,
+  readAutoDeletePeriodChoiceId,
   requireUserSettings,
   saveUserSettings,
 } from '@/lib/storage/settings'
@@ -34,6 +35,7 @@ import {
   getOptionsBackupRecoveryRuntime,
   resetOptionsBackupRecoveryRuntimeForTesting,
 } from './optionsBackupRecovery'
+import { optionsActions } from './optionsPreferences'
 
 const mocked = vi.hoisted(() => ({
   dataPlane: undefined as unknown,
@@ -99,11 +101,11 @@ const createInspection = (snapshot: BackupSnapshot, settings: UserSettings) =>
   })
 
 const createFixture = () => {
-  let stored: unknown
+  let stored: { readonly userSettings?: unknown } = {}
   const local = {
-    get: vi.fn(async () => ({ userSettings: structuredClone(stored) })),
-    set: vi.fn(async ({ userSettings }: { userSettings: UserSettings }) => {
-      stored = structuredClone(userSettings)
+    get: vi.fn(async () => structuredClone(stored)),
+    set: vi.fn(async (items: Readonly<Record<string, unknown>>) => {
+      stored = { ...stored, ...structuredClone(items) }
     }),
   }
   vi.stubGlobal('chrome', {
@@ -155,6 +157,7 @@ const createFixture = () => {
     getOperationGate: () => operationGate,
     idGenerator: { generate },
     normalizeUserSettings: normalizeUserSettingsForStorage,
+    readAutoDeletePeriodChoiceId,
     readUserSettings: requireUserSettings,
     writeUserSettings: saveUserSettings,
   })
@@ -419,6 +422,57 @@ describe('古いバックアップの取り込みと自動削除 (#1311)', () =>
     ).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_STALE' })
 
     expect(await period()).toBe('365days')
+  })
+
+  it.each([
+    [
+      'IMPORT_PREVIEW_STALE',
+      Object.assign(new Error('conflict'), { code: 'REVISION_CONFLICT' }),
+    ],
+    ['PERSISTENCE_REPLACEMENT_FAILED', new Error('write failed')],
+  ])(
+    '%s で失敗しても、止めている間に利用者が選んだ「自動削除しない」を保つ',
+    async (code, failure) => {
+      const { replaceAll, runtime } = createFixture()
+      await optionsActions.setAutoDeletePeriod('30days')
+      const current = await runtime.readImportCurrent()
+      replaceAll.mockImplementationOnce(async () => {
+        expect(await period()).toBe('never')
+        await optionsActions.setAutoDeletePeriod('never')
+        throw failure
+      })
+
+      await expect(
+        runtime.importBackupV2(
+          createInspection(createSnapshot('old', savedAt), defaultSettings),
+          { current, selection: select({ userSettings: false }) },
+        ),
+      ).rejects.toMatchObject({ code })
+
+      expect(await period()).toBe('never')
+    },
+  )
+
+  it('止めている間にほかの設定だけを変えたら、その変更を残して元の期間へ戻す', async () => {
+    const { replaceAll, runtime } = createFixture()
+    await optionsActions.setAutoDeletePeriod('30days')
+    const current = await runtime.readImportCurrent()
+    replaceAll.mockImplementationOnce(async () => {
+      await optionsActions.setColor('custom', '#000000')
+      throw Object.assign(new Error('conflict'), { code: 'REVISION_CONFLICT' })
+    })
+
+    await expect(
+      runtime.importBackupV2(
+        createInspection(createSnapshot('old', savedAt), defaultSettings),
+        { current, selection: select({ userSettings: false }) },
+      ),
+    ).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_STALE' })
+
+    expect(await requireUserSettings()).toMatchObject({
+      autoDeletePeriod: '30days',
+      colors: { custom: '#000000' },
+    })
   })
 
   it('自動削除を止められなければ、保存一覧を置き換えずに中止する', async () => {

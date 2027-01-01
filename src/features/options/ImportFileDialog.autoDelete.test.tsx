@@ -82,8 +82,7 @@ const createData = (
     { ...defaultSettings, autoDeletePeriod },
   )
 
-const openPreview = async (incoming: BackupDataV2) => {
-  render(<ImportFileDialog onImportSuccess={async () => undefined} />)
+const selectFile = (incoming: BackupDataV2) => {
   const backup = { ...backupFixture, data: incoming }
   expect(inspectBackupV2(backup).data).toStrictEqual(incoming)
   // eslint-disable-next-line testing-library/prefer-user-event -- the file input is hidden
@@ -96,6 +95,11 @@ const openPreview = async (incoming: BackupDataV2) => {
       ],
     },
   })
+}
+
+const openPreview = async (incoming: BackupDataV2) => {
+  render(<ImportFileDialog onImportSuccess={async () => undefined} />)
+  selectFile(incoming)
   await screen.findByRole('checkbox', { name: '保存タブ' })
 }
 
@@ -195,9 +199,12 @@ describe('取り込み前の自動削除の確認 (#1311)', () => {
     }
     await user.click(checkbox)
     expect(pauseCheckbox()?.checked).toBe(false)
-    cleanup()
 
-    await openPreview(createData('30days', 2))
+    // 同じ画面のまま選び直す。作り直すと、選択が残る不具合を見逃す。
+    selectFile(createData('30days', 2))
+    await screen.findByText(
+      '取り込むと、2件の URL がすぐに自動削除の対象になります',
+    )
     expect(pauseCheckbox()?.checked).toBe(true)
   })
 })

@@ -7,16 +7,17 @@ import type {
 export const createOptionsActions = (port: OptionsEditorPort) => {
   const update = async (
     patch: (current: UserSettings) => Partial<UserSettings>,
+    save = port.save,
   ) => {
     const current = await port.readCurrent()
     const updated = { ...current, ...patch(current) }
-    await port.save(updated)
+    await save(updated)
     return updated
   }
   return {
     setAutoDeletePeriod: async (
       autoDeletePeriod: UserSettings['autoDeletePeriod'],
-    ) => update(() => ({ autoDeletePeriod })),
+    ) => update(() => ({ autoDeletePeriod }), port.saveChosenAutoDeletePeriod),
     applyColorPreset: async (colors: Record<string, string>) =>
       update(() => ({ colors: { ...colors } })),
     setColor: async (key: string, value: string) =>

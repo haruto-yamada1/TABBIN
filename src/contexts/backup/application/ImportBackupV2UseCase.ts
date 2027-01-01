@@ -14,7 +14,7 @@ import {
   resumeAndThrowStale,
   suspendAutoDeleteForImport,
 } from './backupImportAutoDelete'
-import type { ResumeAutoDelete } from './backupImportAutoDelete'
+import type { AutoDeleteSettingsPort } from './backupImportAutoDelete'
 import { BackupV2ImportError } from './BackupImportError'
 import type { BackupV2ImportErrorCode } from './BackupImportError'
 import {
@@ -51,19 +51,17 @@ export type OverwriteRecoveryCapability = {
   ) => Promise<void>
 }
 
-export type ImportBackupV2UseCaseDeps = {
+export type ImportBackupV2UseCaseDeps = AutoDeleteSettingsPort & {
   readonly changePort: PersistenceChangePort
   readonly clock: ClockPort
   readonly idGenerator: IdGeneratorPort
   /** Must use the same normalization policy as writeUserSettings. */
   readonly normalizeUserSettings: (settings: UserSettings) => UserSettings
-  readonly readUserSettings: () => Promise<UserSettings>
   readonly recovery?: OverwriteRecoveryCapability | undefined
   readonly replacement: BackupReplacementPort
   readonly snapshotReader: {
     readonly readConsistentSnapshot: () => Promise<BackupSnapshot>
   }
-  readonly writeUserSettings: (settings: UserSettings) => Promise<void>
 }
 
 export type ImportBackupV2Result = {
@@ -87,7 +85,7 @@ const restoreAndThrow = async (
   options: {
     readonly preserveSettings: boolean
     readonly expectedRevision: number | undefined
-    readonly resumeAutoDelete: ResumeAutoDelete | undefined
+    readonly resumeAutoDelete: (() => Promise<void>) | undefined
   },
 ): Promise<never> => {
   try {
