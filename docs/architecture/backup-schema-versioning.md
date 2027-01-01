@@ -124,6 +124,15 @@ checked only against the serialized limit, both when it is merged for an
 unselected section and when the recovery snapshot is captured. The snapshot
 therefore keeps oversized items, and restoring it brings them back.
 
+Import also checks that every screen can read the file's records, before the
+preview and again before any write. `backupReadability.ts` builds the records
+with the same functions the screens use, so the two rules cannot drift. One
+unreadable record, such as a URL without a scheme or a malformed conversation,
+rejects the whole file as `INVALID_BACKUP`; no record is dropped silently. An
+empty domain saved before #1269 is readable, so it is accepted. This check is not
+part of `BackupDataV2Schema`, because data already on the device may be unreadable
+and must still be captured in the recovery snapshot and replaced by a good backup.
+
 ## Format detection boundary
 
 Unknown JSON is classified before version-specific parsing:

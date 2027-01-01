@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type {
   PersistenceJsonRecord,
   PersistenceMessageRecord,
-} from './IndexedDbConversationHistoryRepository'
+} from '@/contexts/ai-chat/domain/storedConversation'
+
 import { createIndexedDbAiConversationHistoryDataPlane } from './IndexedDbConversationHistoryRepository'
 
 type Snapshot = {

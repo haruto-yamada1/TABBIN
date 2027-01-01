@@ -1,6 +1,7 @@
 import { createBackupMigrationPipeline } from '@/lib/persistence/backupMigrationPipeline'
 import { BackupSchemaError } from '@/lib/persistence/backupSchema'
 
+import { assertReadableBackupData } from './backupReadability'
 import {
   BACKUP_V2_SCHEMA_VERSION,
   BackupEnvelopeV2Schema,
@@ -67,6 +68,11 @@ export const inspectBackupV2 = (input: unknown): BackupV2Inspection => {
     parseUnknownInput(input),
   )
   const { backup } = migrationResult
+  try {
+    assertReadableBackupData(backup.data)
+  } catch {
+    throw new BackupSchemaError('INVALID_SCHEMA')
+  }
 
   return {
     data: backup.data,

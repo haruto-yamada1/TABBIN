@@ -1,23 +1,6 @@
 import type { PersistenceV2Collection } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { projectHostlessDomainCollection } from '@/contexts/saved-tabs/domain/services/HostlessDomainCollectionPolicy'
 import { HOSTLESS_DOMAIN_NAME } from '@/contexts/saved-tabs/domain/value-objects/DomainName'
-
-/**
- * 空ドメインで保存済みのコレクションを、読み込み側が受け付ける形で投影する。
- *
- * 読み飛ばすと、domain コレクション全体を置き換える保存処理が、見えていない
- * グループと URL を消してしまう。そのため代替名を付けて一覧に残す (#1269)。
- */
-export const projectHostlessDomainCollection = (
-  collection: PersistenceV2Collection,
-): PersistenceV2Collection =>
-  collection.definition.type === 'domain' &&
-  collection.definition.domain.trim() === ''
-    ? {
-        ...collection,
-        definition: { domain: HOSTLESS_DOMAIN_NAME, type: 'domain' },
-        name: collection.name.trim() || HOSTLESS_DOMAIN_NAME,
-      }
-    : collection
 
 const isHostlessProjection = (collection: PersistenceV2Collection): boolean =>
   collection.definition.type === 'domain' &&

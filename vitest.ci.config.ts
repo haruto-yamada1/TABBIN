@@ -295,6 +295,12 @@ export default defineConfig({
           functions: 95,
           lines: 95,
         },
+        'src/contexts/backup/application/backupReadability.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/backup/application/RecoverySnapshotContracts.ts': {
           statements: 95,
           branches: 90,
@@ -339,6 +345,12 @@ export default defineConfig({
             functions: 95,
             lines: 95,
           },
+        'src/contexts/ai-chat/domain/storedConversation.ts': {
+          statements: 95,
+          branches: 90,
+          functions: 95,
+          lines: 95,
+        },
         'src/contexts/ai-chat/infrastructure/IndexedDbConversationHistoryRepository.ts':
           {
             statements: 95,

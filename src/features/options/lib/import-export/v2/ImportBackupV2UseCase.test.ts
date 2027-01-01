@@ -68,12 +68,12 @@ const createSnapshot = (revision = 12): PersistenceLogicalSnapshot => ({
     {
       id: 'conversation-b',
       updatedAt: 2,
-      value: { title: 'secondary conversation' },
+      value: { createdAt: 2, title: 'secondary conversation' },
     },
     {
       id: 'conversation-a',
       updatedAt: 1,
-      value: { title: SECRET_VALUES[1] },
+      value: { createdAt: 1, title: SECRET_VALUES[1] },
     },
   ],
   messages: [
@@ -81,13 +81,17 @@ const createSnapshot = (revision = 12): PersistenceLogicalSnapshot => ({
       conversationId: 'conversation-b',
       createdAt: 2,
       id: 'message-b',
-      value: { content: 'secondary message' },
+      value: {
+        content: 'secondary message',
+        id: 'message-b',
+        role: 'user',
+      },
     },
     {
       conversationId: 'conversation-a',
       createdAt: 1,
       id: 'message-a',
-      value: { content: 'private message' },
+      value: { content: 'private message', id: 'message-a', role: 'user' },
     },
   ],
   revision,

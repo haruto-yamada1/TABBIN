@@ -16,11 +16,9 @@ import type {
   PersistenceV2Snapshot,
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { projectHostlessDomainCollection } from '@/contexts/saved-tabs/domain/services/HostlessDomainCollectionPolicy'
 
-import {
-  createHostlessDomainCollectionRestorer,
-  projectHostlessDomainCollection,
-} from './hostlessDomainCollection'
+import { createHostlessDomainCollectionRestorer } from './hostlessDomainCollection'
 
 type SavedTabsWritePlan = Parameters<SavedTabsUnitOfWork['commit']>[0]
 

@@ -6,6 +6,7 @@ import { assertBackupSerializedBytes } from '@/lib/persistence/backupResourcePol
 
 import { BackupV2ImportError } from './BackupImportError'
 import { BackupMapper } from './BackupMapper'
+import { assertReadableBackupData } from './backupReadability'
 import type {
   BackupPreviewEntityCounts,
   BackupV2Inspection,
@@ -53,7 +54,8 @@ export const reconstructEnvelope = (
 
 /**
  * `merged` は、ファイルの検査後に手元のデータを合わせた envelope。手元の項目は
- * ファイルの上限を超えることがあるため、合計サイズだけを検査する。
+ * ファイルの上限を超えることや、すでに読み込めないことがあるため、合計サイズと
+ * 整合性だけを検査する。
  */
 export const assertPreflight = (
   envelope: BackupEnvelopeV2,
@@ -81,6 +83,9 @@ export const assertPreflight = (
   }
 
   try {
+    if (source === 'file') {
+      assertReadableBackupData(envelope.data)
+    }
     return BackupMapper.toLogicalSnapshot(envelope.data, 0)
   } catch {
     throw new BackupV2ImportError('INVALID_BACKUP')

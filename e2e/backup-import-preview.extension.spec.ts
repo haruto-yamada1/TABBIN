@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 import { BackupEnvelopeV2Schema } from '@/contexts/backup/public-api'
+import type { BackupDataV2 } from '@/contexts/backup/public-api'
 import {
   createExamplePersistenceFixture,
   createUrlFixture,
@@ -274,3 +275,68 @@ test('warns about URLs due for auto delete and keeps them unless the user opts o
     userSettings: { autoDeletePeriod: 'never' },
   })
 })
+
+const invalidRecords = {
+  conversation: (data: BackupDataV2) => ({
+    ...data,
+    conversations: [{ id: 'chat', updatedAt: 1, value: { title: 'Chat' } }],
+  }),
+  url: (data: BackupDataV2) => ({
+    ...data,
+    savedTabs: {
+      ...data.savedTabs,
+      urls: data.savedTabs.urls.map((url) => ({
+        ...url,
+        url: 'example.com/page',
+      })),
+    },
+  }),
+}
+
+for (const [name, corrupt] of Object.entries(invalidRecords)) {
+  test(`stops before the preview when a ${name} would be unreadable and keeps current data (#1351)`, async ({
+    extensionId,
+    page,
+    serviceWorker,
+  }, testInfo) => {
+    await seedSavedTabsFixture(serviceWorker, {
+      persistence: createExamplePersistenceFixture(Date.now()),
+      storage: createBaseSeed(),
+    })
+    await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+    await waitForPersistenceV2Ready(serviceWorker)
+    const downloadPromise = page.waitForEvent('download')
+    await exportFullBackup(page)
+    const downloadPath = await (await downloadPromise).path()
+    const backup = BackupEnvelopeV2Schema.parse(
+      JSON.parse(await readFile(downloadPath, 'utf8')),
+    )
+    const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+    await page.getByRole('button', { name: /import/i }).click()
+    const dialog = page.getByRole('dialog')
+
+    await page.getByTestId('hidden-file-input').setInputFiles({
+      name: `${name}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({ ...backup, data: corrupt(backup.data) }),
+      ),
+    })
+
+    const toast = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'The imported data format is invalid' })
+    await expect(toast).toBeVisible()
+    await expect(dialog.getByTestId('import-dropzone')).toBeVisible()
+    await expect(
+      dialog.getByRole('button', { name: 'Confirm Import' }),
+    ).toHaveCount(0)
+    expect(await readPersistenceV2SavedTabsSnapshot(serviceWorker)).toEqual(
+      before,
+    )
+    await expect(toast).toHaveCSS('opacity', '1')
+    await page.screenshot({
+      path: testInfo.outputPath(`import-rejected-${name}.png`),
+    })
+  })
+}

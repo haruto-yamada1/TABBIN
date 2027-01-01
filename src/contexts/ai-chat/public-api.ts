@@ -17,6 +17,7 @@ export type {
   ConversationMessage,
   ConversationRecord,
 } from './domain/conversation'
+export { assertReadableConversations } from './domain/storedConversation'
 export { createConversationHistoryService } from './application/services/ConversationHistoryService'
 export type {
   ConversationHistoryChange,

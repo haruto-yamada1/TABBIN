@@ -14,12 +14,24 @@ import type {
   PersistenceV2Url,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
-import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import {
   normalizeParentCategories,
   normalizePersistenceUrls,
   normalizeUrlRecords,
 } from '@/contexts/saved-tabs/domain/services/normalizeAggregateRecords'
+import {
+  isCustomCollection,
+  isDomainCollection,
+  orderDomainCollections,
+  readCustomProjects,
+  readParentCategories,
+  readTabGroups,
+  readUrlRecords,
+} from '@/contexts/saved-tabs/domain/services/SavedTabsAggregateReader'
+import type {
+  CustomCollection,
+  DomainCollection,
+} from '@/contexts/saved-tabs/domain/services/SavedTabsAggregateReader'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { preserveCategoryProjectionMetadata } from './preserveCategoryProjectionMetadata'
@@ -36,41 +48,9 @@ type ExternalDeps = Pick<
   | 'userSettingsRepository'
 >
 
-type DomainCollection = PersistenceV2Collection & {
-  readonly definition: Extract<
-    PersistenceV2Collection['definition'],
-    { readonly type: 'domain' }
-  >
-}
-
-type CustomCollection = PersistenceV2Collection & {
-  readonly definition: Extract<
-    PersistenceV2Collection['definition'],
-    { readonly type: 'custom' }
-  >
-}
-
-const isDomainCollection = (
-  collection: PersistenceV2Collection,
-): collection is DomainCollection => collection.definition.type === 'domain'
-
-const isCustomCollection = (
-  collection: PersistenceV2Collection,
-): collection is CustomCollection => collection.definition.type === 'custom'
-
 const domainCollections = (
   state: IndexedDbSavedTabsMutableState,
 ): DomainCollection[] => state.collections.filter(isDomainCollection)
-
-const compareDomainCollectionOrder = (
-  left: Pick<DomainCollection, 'id' | 'sortOrder'>,
-  right: Pick<DomainCollection, 'id' | 'sortOrder'>,
-): number => left.sortOrder - right.sortOrder || left.id.localeCompare(right.id)
-
-const orderedDomainCollections = (
-  state: IndexedDbSavedTabsMutableState,
-): DomainCollection[] =>
-  domainCollections(state).toSorted(compareDomainCollectionOrder)
 
 const customCollections = (
   state: IndexedDbSavedTabsMutableState,
@@ -104,26 +84,6 @@ const membershipsFor = (
   state.memberships
     .filter((membership) => membership.collectionId === collectionId)
     .toSorted((left, right) => left.sortOrder - right.sortOrder)
-
-// Rebuild for each repository read: commands may replace or append to state
-// within the same session, so retaining this index would return stale joins.
-const groupCollectionRecords = <
-  Value extends { readonly collectionId: string },
->(
-  records: readonly Value[],
-): ReadonlyMap<string, readonly Value[]> => {
-  const byCollection = new Map<string, Value[]>()
-  for (const record of records) {
-    const { collectionId } = record
-    const group = byCollection.get(collectionId)
-    if (group) {
-      group.push(record)
-    } else {
-      byCollection.set(collectionId, [record])
-    }
-  }
-  return byCollection
-}
 
 const replaceCollectionAggregates = (
   state: IndexedDbSavedTabsMutableState,
@@ -175,23 +135,7 @@ const removeCollections = (
 const createTabGroupRepository = (
   state: IndexedDbSavedTabsMutableState,
 ): SavedTabsUseCasesDeps['tabGroupRepository'] => {
-  const findAll = async () => {
-    const categoriesByCollection = groupCollectionRecords(state.categories)
-    const membershipsByCollection = groupCollectionRecords(state.memberships)
-    return domainCollections(state)
-      .toSorted((left, right) => left.sortOrder - right.sortOrder)
-      .map((collection) =>
-        createTabGroup({
-          collection,
-          collectionCategories: (
-            categoriesByCollection.get(collection.id) ?? []
-          ).toSorted((left, right) => left.sortOrder - right.sortOrder),
-          memberships: (
-            membershipsByCollection.get(collection.id) ?? []
-          ).toSorted((left, right) => left.sortOrder - right.sortOrder),
-        }),
-      )
-  }
+  const findAll = async () => readTabGroups(state)
   return {
     findAll,
     findById: async (id) =>
@@ -217,23 +161,7 @@ const createTabGroupRepository = (
 const createCustomProjectRepository = (
   state: IndexedDbSavedTabsMutableState,
 ): SavedTabsUseCasesDeps['customProjectRepository'] => {
-  const findAll = async () => {
-    const categoriesByCollection = groupCollectionRecords(state.categories)
-    const membershipsByCollection = groupCollectionRecords(state.memberships)
-    return customCollections(state)
-      .toSorted((left, right) => left.sortOrder - right.sortOrder)
-      .map((collection) =>
-        createCustomProject({
-          collection,
-          collectionCategories: (
-            categoriesByCollection.get(collection.id) ?? []
-          ).toSorted((left, right) => left.sortOrder - right.sortOrder),
-          memberships: (
-            membershipsByCollection.get(collection.id) ?? []
-          ).toSorted((left, right) => left.sortOrder - right.sortOrder),
-        }),
-      )
-  }
+  const findAll = async () => readCustomProjects(state)
   return {
     findAll,
     findAllRaw: findAll,
@@ -273,27 +201,7 @@ const createCustomProjectRepository = (
 const createParentCategoryRepository = (
   state: IndexedDbSavedTabsMutableState,
 ): SavedTabsUseCasesDeps['parentCategoryRepository'] => {
-  const findAll = async () => {
-    const collections = orderedDomainCollections(state)
-    return state.groups
-      .toSorted((left, right) => left.sortOrder - right.sortOrder)
-      .map((group) =>
-        createParentCategory({
-          collections: collections.flatMap((collection) =>
-            collection.groupId === group.id
-              ? [
-                  {
-                    domain: collection.definition.domain,
-                    id: collection.id,
-                  },
-                ]
-              : [],
-          ),
-          id: group.id,
-          name: group.name,
-        }),
-      )
-  }
+  const findAll = async () => readParentCategories(state)
 
   // Persistence v2 has no category-local collection rank. Encode the
   // ParentCategory.collections order in the domain collection ranks while
@@ -301,7 +209,7 @@ const createParentCategoryRepository = (
   const syncDomainCollectionOrder = (
     categories: readonly ParentCategory[],
   ): void => {
-    const currentCollections = orderedDomainCollections(state)
+    const currentCollections = orderDomainCollections(state)
     const currentIds = new Set(currentCollections.map(({ id }) => id))
     const orderedIds: string[] = []
     const seenIds = new Set<string>()
@@ -399,17 +307,7 @@ const createParentCategoryRepository = (
 const createUrlRecordRepository = (
   state: IndexedDbSavedTabsMutableState,
 ): SavedTabsUseCasesDeps['urlRecordRepository'] => {
-  const findAll = async () =>
-    state.urls.map((url) =>
-      createUrlRecord({
-        ...(url.favIconUrl !== undefined ? { favIconUrl: url.favIconUrl } : {}),
-        ...(url.isFavorite !== undefined ? { isFavorite: url.isFavorite } : {}),
-        id: url.id,
-        savedAt: url.lastSavedAt,
-        title: url.title,
-        url: url.url,
-      }),
-    )
+  const findAll = async () => readUrlRecords(state)
   return {
     findAll,
     findById: async (id) =>
