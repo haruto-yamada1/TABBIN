@@ -667,6 +667,8 @@
       "src/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper.ts",
       "src/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper.ts",
       "src/contexts/saved-tabs/presentation/pages/SavedTabsPage.tsx",
+      "src/contexts/saved-tabs/presentation/pages/SavedTabsSidePanel.tsx",
+      "src/contexts/saved-tabs/presentation/pages/useSavedTabsSidePanel.ts",
       "src/contexts/saved-tabs/presentation/routes/SavedTabsRoute.tsx",
       "src/contexts/saved-tabs/presentation/services/modeSyncService.ts",
       "src/contexts/saved-tabs/presentation/services/savedTabsUndoNotificationService.ts",
