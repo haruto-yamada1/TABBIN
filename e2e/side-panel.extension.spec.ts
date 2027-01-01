@@ -69,6 +69,41 @@ test('only the explicit trial build registers the window side panel', async ({
 })
 
 if (isPoc) {
+  test('a moved launcher opens the panel only in its new window', async ({
+    extensionId,
+    page,
+    serviceWorker,
+  }) => {
+    await seedSavedTabsFixture(serviceWorker, fixture())
+    await page.goto(getExtensionUrl(extensionId, 'launcher.html'))
+    const open = page.getByRole('button', { name: 'サイドパネルを開く' })
+    await expect(open).toBeEnabled()
+    const launcher = await page.evaluate(async () => chrome.tabs.getCurrent())
+    expect(launcher?.id).toBeDefined()
+    const destination = await serviceWorker.evaluate(
+      async (id) => (await chrome.windows.create({ tabId: id }))?.id,
+      launcher?.id,
+    )
+    expect(destination).toBeDefined()
+    expect(destination).not.toBe(launcher?.windowId)
+    await expect
+      .poll(async () =>
+        page.evaluate(async () => (await chrome.tabs.getCurrent())?.windowId),
+      )
+      .toBe(destination)
+    // A side panel's runtime context can report WINDOW_ID_NONE. The open
+    // event identifies the window that actually received the panel.
+    const openedIn = await page.evaluateHandle(() => {
+      const windows: number[] = []
+      chrome.sidePanel.onOpened.addListener(({ windowId }) => {
+        windows.push(windowId)
+      })
+      return windows
+    })
+    await open.click()
+    await expect.poll(async () => openedIn.jsonValue()).toEqual([destination])
+  })
+
   test('the launcher opens a native panel and saves the active tab without closing it', async ({
     extensionId,
     extensionContext,

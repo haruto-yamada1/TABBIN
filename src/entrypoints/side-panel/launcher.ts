@@ -27,16 +27,19 @@ const initialize = async () => {
   button.textContent = copy.open
   link.textContent = copy.link
   description.textContent = copy.instructions
-  const windowId = (await browser.windows.getCurrent().catch(() => undefined))
-    ?.id
+  // The launcher's tab ID follows it between windows. Resolve it before
+  // the click so open() runs directly in the user gesture.
+  const tabId = import.meta.env.FIREFOX
+    ? undefined
+    : (await browser.tabs.getCurrent().catch(() => undefined))?.id
   button.disabled = false
   const openPanel = async () => {
     error.textContent = ''
     try {
       if (import.meta.env.FIREFOX) {
         await browser.sidebarAction.open()
-      } else if (windowId !== undefined) {
-        await chrome.sidePanel.open({ windowId })
+      } else if (tabId !== undefined) {
+        await chrome.sidePanel.open({ tabId })
       } else {
         error.textContent = copy.error
       }

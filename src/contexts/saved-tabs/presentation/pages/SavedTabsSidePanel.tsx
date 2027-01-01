@@ -2,10 +2,9 @@ import { BookmarkPlus, ArrowUpRight, Search } from 'lucide-react'
 import { useCallback } from 'react'
 import type { ChangeEvent, MouseEvent } from 'react'
 
+import { useSavedTabsSidePanel } from '@/contexts/saved-tabs/presentation/controllers/useSavedTabsSidePanel'
+import type { SidePanelProps } from '@/contexts/saved-tabs/presentation/controllers/useSavedTabsSidePanel'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
-
-import { useSavedTabsSidePanel } from './useSavedTabsSidePanel'
-import type { SidePanelProps } from './useSavedTabsSidePanel'
 
 const copy = {
   ja: {
