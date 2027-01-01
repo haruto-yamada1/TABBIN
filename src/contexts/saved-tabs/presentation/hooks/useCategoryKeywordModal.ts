@@ -112,6 +112,48 @@ const findStoredKeywords = (
     ?.keywords ?? (group.subCategories?.includes(categoryName) ? [] : undefined)
 
 /**
+ * 選択中のカテゴリか、その保存済みキーワードが変わったら表示を合わせる。
+ * `group` は改名・追加の保存後に遅れて更新される。選択中の名前が `group` に
+ * まだ無い間は「キーワードなし」とみなさず、表示中の一覧を保つ (issue #1348)。
+ *
+ * @param group 対象の TabGroup
+ * @param syncedCategory 選択中のカテゴリ。モーダルを閉じている間は空文字
+ * @param updateCategoryEditState 表示中の状態を更新する関数
+ */
+const useStoredKeywordsSync = (
+  group: TabGroup,
+  syncedCategory: string,
+  updateCategoryEditState: (updates: Partial<CategoryEditState>) => void,
+): void => {
+  const storedKeywords = syncedCategory
+    ? findStoredKeywords(group, syncedCategory)
+    : undefined
+  const storedKeywordsKey = storedKeywords && JSON.stringify(storedKeywords)
+  const [prevKeywordSync, setPrevKeywordSync] = useState<{
+    category: string | null
+    keywordsKey: string | undefined
+  }>({ category: null, keywordsKey: undefined })
+
+  if (
+    syncedCategory !== prevKeywordSync.category ||
+    storedKeywordsKey !== prevKeywordSync.keywordsKey
+  ) {
+    setPrevKeywordSync({
+      category: syncedCategory,
+      keywordsKey: storedKeywordsKey,
+    })
+    if (syncedCategory) {
+      updateCategoryEditState({
+        ...(storedKeywords ? { keywords: storedKeywords } : {}),
+        ...(syncedCategory === prevKeywordSync.category
+          ? {}
+          : { isRenaming: false, newCategoryName: '' }),
+      })
+    }
+  }
+}
+
+/**
  * CategoryKeywordModal の状態ロジックを管理するカスタムフック
  * @param params フックの引数
  * @returns サブカテゴリ・キーワード・リネーム・削除・親カテゴリ関連の状態と操作
@@ -287,36 +329,11 @@ export const useCategoryKeywordModal = ({
   }, [isOpen, loadParentCategories])
 
   // --- カテゴリ変更時のキーワード読み込み ---
-  // 選択中のカテゴリか、その保存済みキーワードが変わったら表示を合わせる。
-  // `group` は改名・追加の保存後に遅れて更新される。選択中の名前が `group` に
-  // まだ無い間は「キーワードなし」とみなさず、表示中の一覧を保つ (issue #1348)。
-  const syncedCategory = isOpen ? activeCategory : ''
-  const storedKeywords = syncedCategory
-    ? findStoredKeywords(group, syncedCategory)
-    : undefined
-  const storedKeywordsKey = storedKeywords && JSON.stringify(storedKeywords)
-  const [prevKeywordSync, setPrevKeywordSync] = useState<{
-    category: string | null
-    keywordsKey: string | undefined
-  }>({ category: null, keywordsKey: undefined })
-
-  if (
-    syncedCategory !== prevKeywordSync.category ||
-    storedKeywordsKey !== prevKeywordSync.keywordsKey
-  ) {
-    setPrevKeywordSync({
-      category: syncedCategory,
-      keywordsKey: storedKeywordsKey,
-    })
-    if (syncedCategory) {
-      updateCategoryEditState({
-        ...(storedKeywords ? { keywords: storedKeywords } : {}),
-        ...(syncedCategory === prevKeywordSync.category
-          ? {}
-          : { isRenaming: false, newCategoryName: '' }),
-      })
-    }
-  }
+  useStoredKeywordsSync(
+    group,
+    isOpen ? activeCategory : '',
+    updateCategoryEditState,
+  )
 
   // --- キーワード追加 ---
   const handleAddKeyword = useCallback(async () => {
