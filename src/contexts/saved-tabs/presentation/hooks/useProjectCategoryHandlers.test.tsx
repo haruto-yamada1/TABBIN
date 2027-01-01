@@ -37,7 +37,7 @@ describe('useProjectCategoryHandlers', () => {
     logError.mockRestore()
   })
 
-  it('URL並べ替え後は authoritative memberships の順序で state を更新する', async () => {
+  it('URL並べ替え後は、渡されなかった URL を元の位置に残して state を更新する (#1316)', async () => {
     const initialProject: CustomProject = {
       categories: [],
       createdAt: 1,
@@ -104,7 +104,9 @@ describe('useProjectCategoryHandlers', () => {
     })
     expect(
       result.current.projects[0]?.memberships?.map(({ urlId }) => urlId),
-    ).toStrictEqual(['url-b', 'url-a', 'url-orphan'])
+    ).toStrictEqual(['url-orphan', 'url-b', 'url-a'])
+    // 渡された URL は全件ではないため、プロジェクトの URL 一覧にしない。
+    expect(result.current.projects[0]).not.toHaveProperty('urls')
   })
 
   it('時計が作成前まで戻っていても、画面の更新時刻を作成時刻より前にしない (#1310)', async () => {

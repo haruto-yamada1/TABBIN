@@ -8,6 +8,7 @@ import { createParentCategory } from '@/contexts/saved-tabs/domain/entities/Pare
 import { createUrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import { createCustomProjectId } from '@/contexts/saved-tabs/domain/value-objects/CustomProjectId'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { createNativeSavedTabsPersistenceAdapters } from './NativeSavedTabsPersistenceAdapters'
@@ -626,5 +627,95 @@ describe('aggregate invariants at repository boundaries (#1202)', () => {
     await adapters.parentCategoryRepository.saveAll(before)
     const after = await adapters.parentCategoryRepository.findAll()
     expect(after).toStrictEqual(before)
+  })
+})
+
+describe('createNativeSavedTabsPersistenceAdapters custom order (#1316)', () => {
+  const collection = (id: string, sortOrder: number) => ({
+    ...createCustomCollection(id),
+    sortOrder,
+  })
+  const membership = (
+    collectionId: string,
+    urlId: string,
+    sortOrder: number,
+  ) => ({ addedAt: 1, collectionId, sortOrder, updatedAt: 1, urlId })
+
+  it.each([
+    {
+      expected: { a: 3, b: 1, c: 2, d: 0 },
+      name: '渡されなかったプロジェクトは元の位置に残る',
+      order: ['d', 'a'],
+      sortOrders: [0, 1, 2, 3],
+    },
+    {
+      expected: { a: 1, b: 0, c: 2, d: 3 },
+      name: '存在しない ID は無視する',
+      order: ['b', 'deleted', 'a'],
+      sortOrders: [0, 1, 2, 3],
+    },
+    {
+      expected: { a: 0, b: 3, c: 2, d: 1 },
+      name: '重複した番号が残っていても、全件の番号を重ならないように振り直す',
+      order: ['d', 'b'],
+      sortOrders: [0, 0, 1, 1],
+    },
+  ])('saveOrder: $name', async ({ expected, order, sortOrders }) => {
+    const state = createState()
+    const domain = {
+      ...collection('domain', 7),
+      definition: { domain: 'example.com', type: 'domain' as const },
+    }
+    state.collections = [
+      domain,
+      ...['a', 'b', 'c', 'd'].map((id, index) =>
+        collection(id, sortOrders[index] ?? 0),
+      ),
+    ]
+    const { customProjectRepository } =
+      createNativeSavedTabsPersistenceAdapters(state, createExternalDeps())
+
+    await customProjectRepository.saveOrder(order.map(createCustomProjectId))
+
+    expect(
+      Object.fromEntries(
+        state.collections.map(({ id, sortOrder }) => [id, sortOrder]),
+      ),
+    ).toEqual({ ...expected, domain: 7 })
+  })
+
+  it('reorderProjectUrls: 渡されなかった URL は内容も位置も残り、他のプロジェクトは変わらない', async () => {
+    const state = createState()
+    state.collections = [collection('project', 0), collection('other', 1)]
+    const hidden = [
+      membership('project', 'b', 1),
+      membership('project', 'd', 3),
+    ]
+    const others = [membership('other', 'c', 0), membership('other', 'a', 1)]
+    state.memberships = [
+      membership('project', 'a', 0),
+      ...hidden,
+      membership('project', 'c', 2),
+      ...others,
+    ]
+    const { customProjectsCommandService } =
+      createNativeSavedTabsPersistenceAdapters(state, createExternalDeps())
+
+    await customProjectsCommandService.reorderProjectUrls(
+      'project',
+      ['c', 'deleted', 'a'].map((id) => ({
+        id,
+        savedAt: 1,
+        title: id,
+        url: `https://${id}.example/`,
+      })),
+    )
+
+    expect(state.memberships).toEqual([
+      { ...membership('project', 'a', 2), updatedAt: 100 },
+      ...hidden,
+      { ...membership('project', 'c', 0), updatedAt: 100 },
+      ...others,
+    ])
   })
 })

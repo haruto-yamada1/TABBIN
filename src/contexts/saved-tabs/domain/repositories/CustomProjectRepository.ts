@@ -52,6 +52,10 @@ export type CustomProjectRepository = {
   saveAll: (projects: readonly CustomProject[]) => Promise<void>
   removeByIds: (ids: readonly CustomProjectId[]) => Promise<void>
   findOrder: () => Promise<readonly CustomProjectId[]>
+  /**
+   * 渡された ID の順番を保存する。`order` に無いプロジェクトは、
+   * 現在の並びでの位置に残す (#1316)。
+   */
   saveOrder: (order: readonly CustomProjectId[]) => Promise<void>
   /**
    * undo 用の生 snapshot 取得。domain entity 化されない `urls` /
