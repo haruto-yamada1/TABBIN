@@ -116,11 +116,19 @@ test('a list with reversed timestamps can be repaired from the recovery notice w
   })
   await expect(notice).toBeVisible()
 
-  const download = saved.waitForEvent('download')
-  await notice.getByRole('button', { name: 'Export data and repair' }).click()
-  expect((await download).suggestedFilename()).toMatch(
+  const repair = notice.getByRole('button', { name: 'File saved, repair data' })
+  await expect(repair).toBeDisabled()
+  const [download] = await Promise.all([
+    saved.waitForEvent('download'),
+    notice
+      .getByRole('button', { name: 'Export saved-tab recovery data' })
+      .click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(
     /^tabbin-saved-tabs-recovery-.*\.json$/,
   )
+  expect(await download.failure()).toBeNull()
+  await repair.click()
 
   await expect(notice).toHaveCount(0)
   const items = saved.getByTestId('sortable-url-item')

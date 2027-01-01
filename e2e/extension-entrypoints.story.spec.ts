@@ -3,7 +3,7 @@ import {
   expect,
   getExtensionUrl,
   readStorage,
-  seedPersistenceV2SavedTabs,
+  seedSavedTabsFixture,
   seedStorage,
   test,
   waitForPersistenceV2Ready,
@@ -233,13 +233,14 @@ test.describe('extension entrypoint stories', () => {
   }) => {
     const pageErrors: string[] = []
     page.on('pageerror', (error) => pageErrors.push(error.message))
-    await seedStorage(serviceWorker, createBaseSeed())
+    await seedSavedTabsFixture(serviceWorker, {
+      storage: createBaseSeed(),
+      persistence: createAnalyticsSeed(),
+    })
     await page.goto(getExtensionUrl(extensionId, 'app.html#/analytics'))
     await expect(
       page.getByRole('heading', { name: 'Analytics canvas' }),
     ).toBeVisible()
-    await waitForPersistenceV2Ready(serviceWorker)
-    await seedPersistenceV2SavedTabs(serviceWorker, createAnalyticsSeed())
     const seededUrlIds = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('tabbin-persistence-v2')
@@ -293,8 +294,8 @@ test.describe('extension entrypoint stories', () => {
       page.getByRole('heading', { name: 'Saved count by domain' }),
     ).toBeVisible()
     await page
-      .locator('[data-testid="analytics-canvas-pane"]')
-      .getByText('docs.example.com')
+      .getByTestId('analytics-sticky-chart-panel')
+      .getByText('docs.example…', { exact: true })
       .click()
 
     await expect(page.getByText('Saved tabs in this item')).toBeVisible()

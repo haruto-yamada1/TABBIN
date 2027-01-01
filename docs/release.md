@@ -202,7 +202,13 @@ SHA-256 で固定します。download、checksum、artifact metadata、Persisten
 Firefox は公開済み artifact が存在しないため対象外とし、理由と follow-up を
 [配布済み artifact からの更新検証](testing/published-artifact-upgrade.md) に記録しています。
 
-通常 PR CI の検査範囲と `quality:check` は維持します。全 E2E は `bun run e2e`、
+通常 PR では、保存に失敗してもタブを閉じず再試行できることも検査します。
+`develop` への push と CI の手動実行では、`bun run e2e` の全件を 4 分割して実行します。
+「Check full E2E coverage」は同じコミットの `--list` と各組の成功一覧を照合します。
+未実行、重複、スキップ、失敗があると CI が失敗し、GitHub Actions にエラーが表示されます。
+通知は GitHub の Actions 通知設定に従います。差分の `-` 行は成功一覧にないテストです。
+ローカルでは `bun run e2e --list` で対象を確認し、例えば 1 組目は
+`bun run e2e --shard=1/4` で再実行できます。
 Firefox startup / UI smoke は従来どおり manual workflow で確認します。
 配布前の主要テストだけを再実行するときは `bun run release:e2e` を使えますが、
 最終配布には `release:check` / `release:zip` 全体の成功が必要です。
