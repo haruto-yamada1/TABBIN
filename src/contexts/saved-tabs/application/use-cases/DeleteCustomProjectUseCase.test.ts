@@ -67,6 +67,38 @@ describe('DeleteCustomProjectUseCase', () => {
     expect(saveAll).toHaveBeenCalledOnce()
   })
 
+  it('元のprojectのカテゴリだけを外し、メモと未分類側のカテゴリは残す (#1314)', async () => {
+    const target = createCustomProject({
+      categories: ['Docs'],
+      id: 'target',
+      memberships: [
+        { category: 'Docs', urlId: 'url-1' },
+        { category: 'Docs', notes: 'memo', urlId: 'url-2' },
+      ],
+      name: 'Target',
+    })
+    const uncategorized = createCustomProject({
+      categories: ['Kept'],
+      id: 'custom-uncategorized',
+      memberships: [{ category: 'Kept', urlId: 'url-1' }],
+      name: '未分類',
+    })
+    const { run, saveAll } = createUseCase([target, uncategorized])
+
+    await run({ projectId: 'target' })
+
+    const [[saved]] = saveAll.mock.calls as [[readonly CustomProject[]]]
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.collectionCategories).toEqual(
+      uncategorized.collectionCategories,
+    )
+    expect(saved[0]?.memberships).toEqual([
+      uncategorized.memberships[0],
+      expect.objectContaining({ notes: 'memo', urlId: 'url-2' }),
+    ])
+    expect(saved[0]?.memberships[1]).not.toHaveProperty('categoryId')
+  })
+
   it('未分類collectionが無ければcurrent projectionで生成する', async () => {
     const target = createCustomProject({
       id: 'target',

@@ -39,8 +39,10 @@ const mergeIntoUncategorized = (
       continue
     }
     existingUrlIds.add(membership.urlId)
+    // カテゴリは元のプロジェクトと一緒に消えるため、参照を未分類へ持ち込まない。
+    const { categoryId: _categoryId, ...uncategorizedMembership } = membership
     memberships.push({
-      ...membership,
+      ...uncategorizedMembership,
       collectionId: uncategorized.id,
       sortOrder: memberships.length,
     })

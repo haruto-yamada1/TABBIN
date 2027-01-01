@@ -2,6 +2,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
+import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
@@ -725,4 +726,81 @@ describe('custom and domain deletion consistency', () => {
       fixture.close()
     }
   })
+})
+
+describe('custom project deletion (#1314)', () => {
+  it.each([
+    { name: 'カテゴリに入れた URL がある', withCategory: true },
+    { name: 'カテゴリに入れた URL がない', withCategory: false },
+  ])(
+    '$name プロジェクトを削除すると、URL は未分類に残る',
+    async ({ withCategory }) => {
+      const fixture = await createFixture()
+      try {
+        if (!withCategory) {
+          await fixture.useCases.removeCategoryFromCustomProject({
+            categoryName: 'Docs',
+            projectId: 'source',
+          })
+        }
+        const { savedTabs: before } =
+          await fixture.reader.readVerifiedSavedTabsSnapshot()
+        expect(
+          before.memberships
+            .filter(({ collectionId }) => collectionId === 'source')
+            .map(({ categoryId }) => categoryId !== undefined),
+        ).toEqual([withCategory, withCategory, withCategory])
+
+        await fixture.useCases.deleteCustomProject({ projectId: 'source' })
+
+        const { savedTabs: after } = await fixture
+          .reopen()
+          .reader.readVerifiedSavedTabsSnapshot()
+        expect(checkPersistenceIntegrity(after).issues).toEqual(
+          checkPersistenceIntegrity(before).issues,
+        )
+        expect(after.collections.map(({ id }) => id).toSorted()).toEqual([
+          'custom-uncategorized',
+          'first',
+          'other',
+          'second',
+          'unrelated',
+        ])
+        expect(after.urls).toEqual(before.urls)
+        // 元のプロジェクトのカテゴリだけが消え、ほかのカテゴリは変わらない。
+        expect(after.categories).toEqual(
+          before.categories.filter(
+            ({ collectionId }) => collectionId !== 'source',
+          ),
+        )
+        expect(
+          after.memberships.filter(
+            ({ collectionId }) => collectionId !== 'custom-uncategorized',
+          ),
+        ).toEqual(
+          before.memberships.filter(
+            ({ collectionId }) => collectionId !== 'source',
+          ),
+        )
+        // カテゴリ以外（メモ、追加日時）は、そのまま未分類へ移る。
+        expect(
+          after.memberships.filter(
+            ({ collectionId }) => collectionId === 'custom-uncategorized',
+          ),
+        ).toEqual(
+          ['a', 'b', 'c'].map((urlId, sortOrder) => ({
+            addedAt: 3,
+            addedAtProvenance: 'exact',
+            collectionId: 'custom-uncategorized',
+            notes: `source-${urlId}`,
+            sortOrder,
+            updatedAt: expect.any(Number),
+            urlId,
+          })),
+        )
+      } finally {
+        fixture.close()
+      }
+    },
+  )
 })
