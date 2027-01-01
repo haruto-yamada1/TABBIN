@@ -135,6 +135,32 @@ const assertRowsKept = (
   )
 }
 
+/**
+ * 復元した所属が入る Collection の ID。削除後に同じサイトが別の ID で
+ * 作り直されていればその ID、それ以外は削除前の ID のまま。
+ */
+const restoredCollectionId = (
+  id: string,
+  baseline: PersistenceLogicalSnapshot['savedTabs'],
+  before: PersistenceLogicalSnapshot['savedTabs'],
+): string => {
+  if (before.collections.some((collection) => collection.id === id)) {
+    return id
+  }
+  const definition = baseline.collections.find(
+    (collection) => collection.id === id,
+  )?.definition
+  invariant(definition !== undefined, 'UNDO_BASELINE_COLLECTION')
+  return (
+    before.collections.find(
+      (collection) =>
+        definition.type === 'domain' &&
+        collection.definition.type === 'domain' &&
+        collection.definition.domain === definition.domain,
+    )?.id ?? id
+  )
+}
+
 const undoOperation = async ({
   before,
   model,
@@ -162,16 +188,23 @@ const undoOperation = async ({
   )
   // 保存し直していなければ、失われた記録は全フィールドが元に戻る。
   if (!current) {
+    const baseline = real.undo.savedTabs
     assertRowsKept(
-      real.undo.savedTabs.urls.filter(({ id }) => id === lost.id),
+      baseline.urls.filter(({ id }) => id === lost.id),
       after.urls,
       'UNDO_METADATA',
     )
     assertRowsKept(
-      real.undo.savedTabs.memberships.filter(
-        ({ collectionId, urlId }) =>
-          urlId === lost.id && collectionId === lost.project,
-      ),
+      baseline.memberships
+        .filter(({ urlId }) => urlId === lost.id)
+        .map((membership) => ({
+          ...membership,
+          collectionId: restoredCollectionId(
+            membership.collectionId,
+            baseline,
+            before.savedTabs,
+          ),
+        })),
       after.memberships,
       'UNDO_METADATA',
     )

@@ -212,10 +212,13 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
     const repos = createInMemoryRepositories({ tabGroups: [existing] })
     const useCase = createRestoreOpenedUrlsSnapshotUseCase(repos)
 
-    await useCase({
+    const result = await useCase({
       snapshot: { savedTabs: [toSavedTabsTabGroupDto(restored)] },
     })
 
+    // 画面用の配列は全件、件数は今回の復元対象だけ。
+    expect(result.restoredTabGroups).toHaveLength(2)
+    expect(result.restoredTabGroupCount).toBe(1)
     expect(repos.tabGroups.map((group) => group.id)).toStrictEqual([
       existing.id,
       restored.id,
@@ -295,6 +298,7 @@ describe('RestoreOpenedUrlsSnapshotUseCase', () => {
 
     const result = await useCase({ snapshot: {} })
 
+    expect(result.restoredTabGroupCount).toBe(0)
     expect(result.restoredTabGroups).toStrictEqual([])
     expect(result.restoredUrlRecords).toStrictEqual([])
     expect(result.restoredCustomProjects).toStrictEqual([])

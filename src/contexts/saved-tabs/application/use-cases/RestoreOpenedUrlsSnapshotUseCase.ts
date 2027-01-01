@@ -213,10 +213,11 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
     const restoredUrlRecords = merged.urls.filter(
       ({ id }) => !currentUrlIds.has(id),
     )
+    const restoredTabGroupCount = lost.collections.filter(
+      ({ definition }) => definition.type === 'domain',
+    ).length
 
-    if (
-      lost.collections.some(({ definition }) => definition.type === 'domain')
-    ) {
+    if (restoredTabGroupCount > 0) {
       await deps.tabGroupRepository.saveAll(aggregates.tabGroups)
     }
     if (restoredUrlRecords.length > 0) {
@@ -250,6 +251,7 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
       restoredParentCategories: (
         await deps.parentCategoryRepository.findAll()
       ).map(toSavedTabsParentCategoryDto),
+      restoredTabGroupCount,
       restoredTabGroups: (await deps.tabGroupRepository.findAll()).map(
         toSavedTabsTabGroupDto,
       ),

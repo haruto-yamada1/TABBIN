@@ -372,7 +372,7 @@ export const useSavedTabsController = (
         lastSnapshotRef.current = null
         await refresh()
         return {
-          restoredTabGroupCount: dto.restoredTabGroups.length,
+          restoredTabGroupCount: dto.restoredTabGroupCount,
           restoredUrlRecordCount: dto.restoredUrlRecords.length,
         }
       } catch (error) {
