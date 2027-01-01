@@ -15,7 +15,7 @@ export type SavedTabsUseCasesContextValue = {
   readonly deps: SavedTabsPresentationPorts
   readonly useCases: Pick<
     SavedTabsUseCases,
-    'getSavedTabsPageData' | 'setSavedUrlFavorite' | 'setCategoryKeywords'
+    'getSavedTabsPageData' | 'setSavedUrlFavorite' | 'addCategoryKeyword'
   >
   /** Practice renders actions as buttons, with no native URL navigation or drag. */
   readonly interactionMode?: 'practice'
@@ -42,7 +42,7 @@ export const SavedTabsUseCasesProvider = ({
       useCases: {
         getSavedTabsPageData: useCases.getSavedTabsPageData,
         setSavedUrlFavorite: useCases.setSavedUrlFavorite,
-        setCategoryKeywords: useCases.setCategoryKeywords,
+        addCategoryKeyword: useCases.addCategoryKeyword,
       },
     }),
     [deps, useCases, interactionMode],

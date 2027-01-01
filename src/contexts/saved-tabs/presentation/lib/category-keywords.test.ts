@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
 
-import { handleSaveKeywords } from './category-keywords'
+import { handleSaveKeyword } from './category-keywords'
 
 const createMockUseCases = (): SavedTabsUseCases => {
-  const setCategoryKeywords = vi.fn().mockResolvedValue(undefined)
+  const addCategoryKeyword = vi.fn().mockResolvedValue(undefined)
   return {
-    setCategoryKeywords,
+    addCategoryKeyword,
   } as unknown as SavedTabsUseCases
 }
 
-describe('handleSaveKeywords関数', () => {
+describe('handleSaveKeyword関数', () => {
   let useCases: SavedTabsUseCases
 
   beforeEach(() => {
@@ -22,31 +22,31 @@ describe('handleSaveKeywords関数', () => {
 
   it('カテゴリキーワードを保存して成功ログを出力する', async () => {
     await expect(
-      handleSaveKeywords(useCases, 'group-1', 'Docs', ['guide', 'api']),
+      handleSaveKeyword(useCases, 'group-1', 'Docs', 'guide'),
     ).resolves.toBeUndefined()
 
-    expect(useCases.setCategoryKeywords).toHaveBeenCalledWith({
+    expect(useCases.addCategoryKeyword).toHaveBeenCalledWith({
       tabGroupId: 'group-1',
       categoryName: 'Docs',
-      keywords: ['guide', 'api'],
+      keyword: 'guide',
     })
     expect(console.log).toHaveBeenCalledWith(
       'カテゴリキーワードを保存しました:',
       {
         categoryName: 'Docs',
         groupId: 'group-1',
-        keywords: ['guide', 'api'],
+        keyword: 'guide',
       },
     )
   })
 
-  it('ストレージエラーを握りつぶしてログ出力する', async () => {
+  it('ストレージエラーをログ出力し、呼び出し元へ伝える', async () => {
     const error = new Error('save failed')
-    vi.mocked(useCases.setCategoryKeywords).mockRejectedValueOnce(error)
+    vi.mocked(useCases.addCategoryKeyword).mockRejectedValueOnce(error)
 
     await expect(
-      handleSaveKeywords(useCases, 'group-1', 'Docs', ['guide']),
-    ).resolves.toBeUndefined()
+      handleSaveKeyword(useCases, 'group-1', 'Docs', 'guide'),
+    ).rejects.toBe(error)
 
     expect(console.error).toHaveBeenCalledWith(
       'カテゴリキーワード保存エラー:',

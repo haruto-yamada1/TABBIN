@@ -26,6 +26,10 @@ export type SetCategoryKeywordsUseCase = (
  * 旧 `src/lib/storage/tabs.setCategoryKeywords` の use-case 化。
  * domain / application 層が rich 補助フィールドを持たない設計の
  * ため、port 経由で既存挙動を保全する（issue #501）。
+ *
+ * 一覧全体を置き換えるため、画面が持つ古い一覧を渡すと保存済みの
+ * キーワードが消える。画面からの追加には `addCategoryKeyword` を使う
+ * （issue #1348）。
  */
 export const createSetCategoryKeywordsUseCase = (
   deps: SetCategoryKeywordsUseCaseDeps,

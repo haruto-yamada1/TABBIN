@@ -9,7 +9,7 @@ import {
 } from '@/contexts/saved-tabs/presentation/components/shared/CardGroupActions'
 import { useSavedTabsUseCases } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import { getScopedNounActionLabel } from '@/contexts/saved-tabs/presentation/lib/accessibility'
-import { handleSaveKeywords } from '@/contexts/saved-tabs/presentation/lib/category-keywords'
+import { handleSaveKeyword } from '@/contexts/saved-tabs/presentation/lib/category-keywords'
 import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { redactUrlForLog } from '@/lib/logging/redact-url'
@@ -114,11 +114,11 @@ export const DomainCardActions = () => {
   }, [executeDeleteAll, isReorderMode, group.domain])
 
   const handleModalSave = useCallback(
-    (...args: [string, string, string[]]) => {
+    async (...args: [string, string, string]) => {
       if (!useCases) {
         return
       }
-      void handleSaveKeywords(useCases.useCases, ...args)
+      await handleSaveKeyword(useCases.useCases, ...args)
     },
     [useCases],
   )

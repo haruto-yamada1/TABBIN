@@ -35,6 +35,7 @@ const createNotStubbedUseCases = (): SavedTabsUseCases => ({
   loadTabGroupUrls: notStubbed('loadTabGroupUrls'),
   findUrlRecordByUrl: notStubbed('findUrlRecordByUrl'),
   setCategoryKeywords: notStubbed('setCategoryKeywords'),
+  addCategoryKeyword: notStubbed('addCategoryKeyword'),
   renameParentCategory: notStubbed('renameParentCategory'),
   addDomainToParentCategory: notStubbed('addDomainToParentCategory'),
   removeDomainFromParentCategory: notStubbed('removeDomainFromParentCategory'),

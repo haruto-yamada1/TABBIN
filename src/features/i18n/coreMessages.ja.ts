@@ -750,6 +750,8 @@ const coreMessagesJa = {
   'savedTabs.keywords.activeCategoryLabel':
     '「{{name}}」子カテゴリのキーワード',
   'savedTabs.keywords.addAria': 'キーワードを追加',
+  'savedTabs.keywords.addError':
+    'キーワードを追加できませんでした。もう一度お試しください。',
   'savedTabs.keywords.autoAssignHint':
     'タイトルにキーワードが含まれていると自動的にこの子カテゴリに分類されます',
   'savedTabs.keywords.deleteAria': 'キーワードを削除',

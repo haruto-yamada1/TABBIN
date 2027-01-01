@@ -216,6 +216,10 @@ const createPracticeUseCases = (
     run(async (_session, repositories) =>
       createSavedTabsUseCases(repositories).setCategoryKeywords(...args),
     ),
+  addCategoryKeyword: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).addCategoryKeyword(...args),
+    ),
   renameParentCategory: async (...args) =>
     run(async (_session, repositories) =>
       createSavedTabsUseCases(repositories).renameParentCategory(...args),

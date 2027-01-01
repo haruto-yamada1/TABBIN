@@ -132,7 +132,12 @@ export type CategoryKeywordModalProps = {
   group: TabGroup
   isOpen: boolean
   onClose: () => void
-  onSave: (groupId: string, categoryName: string, keywords: string[]) => void
+  /** 足したキーワード1件を保存する。保存できなければ reject する。 */
+  onSave: (
+    groupId: string,
+    categoryName: string,
+    keyword: string,
+  ) => void | Promise<void>
   onDeleteCategory: (groupId: string, categoryName: string) => void
   parentCategories?: ParentCategory[]
   onCreateParentCategory: (name: string) => Promise<ParentCategory>

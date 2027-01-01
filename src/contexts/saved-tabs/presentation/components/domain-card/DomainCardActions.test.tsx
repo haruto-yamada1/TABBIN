@@ -3,9 +3,9 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { handleSaveKeywordsMock, useDomainCardMock, useSavedTabsUseCasesMock } =
+const { handleSaveKeywordMock, useDomainCardMock, useSavedTabsUseCasesMock } =
   vi.hoisted(() => ({
-    handleSaveKeywordsMock: vi.fn(),
+    handleSaveKeywordMock: vi.fn(),
     useDomainCardMock: vi.fn(),
     useSavedTabsUseCasesMock: vi.fn(),
   }))
@@ -145,10 +145,10 @@ vi.mock(
     CategoryKeywordModal: ({
       onSave,
     }: {
-      onSave: (domain: string, category: string, keywords: string[]) => void
+      onSave: (domain: string, category: string, keyword: string) => void
     }) => (
       <button
-        onClick={() => onSave('example.com', 'Docs', ['guide'])}
+        onClick={() => onSave('example.com', 'Docs', 'guide')}
         type='button'
       >
         save keywords
@@ -158,7 +158,7 @@ vi.mock(
 )
 
 vi.mock('@/contexts/saved-tabs/presentation/lib/category-keywords', () => ({
-  handleSaveKeywords: handleSaveKeywordsMock,
+  handleSaveKeyword: handleSaveKeywordMock,
 }))
 
 vi.mock('./DomainCardContext', () => ({
@@ -472,11 +472,11 @@ describe('DomainCardActions', () => {
     render(<DomainCardActions />)
     await user.click(screen.getByRole('button', { name: 'save keywords' }))
 
-    expect(handleSaveKeywordsMock).toHaveBeenCalledWith(
+    expect(handleSaveKeywordMock).toHaveBeenCalledWith(
       useCases,
       'example.com',
       'Docs',
-      ['guide'],
+      'guide',
     )
   })
 })

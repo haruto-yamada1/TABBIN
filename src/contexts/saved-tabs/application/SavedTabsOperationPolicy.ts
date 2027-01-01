@@ -39,6 +39,7 @@ export const savedTabsOperationPolicy = {
   loadTabGroupUrls: 'query',
   findUrlRecordByUrl: 'query',
   setCategoryKeywords: 'atomic-command',
+  addCategoryKeyword: 'atomic-command',
   renameParentCategory: 'atomic-command',
   addDomainToParentCategory: 'atomic-command',
   removeDomainFromParentCategory: 'atomic-command',
