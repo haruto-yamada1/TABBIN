@@ -53,6 +53,32 @@ describe('background saved tabs use cases', () => {
     ])
   })
 
+  // 空ドメインのコレクションは一覧全体の読み込みを止める (#1269)。
+  it('ドメインのないURLを保存せず、残りのタブだけを保存結果に含める', () => {
+    const state = createState()
+    let id = 0
+    const result = saveTabs(
+      state,
+      [
+        { url: 'file:///tmp/notes.txt' },
+        { url: 'data:text/html,inline' },
+        { url: 'https://example.com/' },
+      ],
+      {
+        idGenerator: () => `id-${String(++id)}`,
+        timestamp: 1,
+        preserveExistingTitle: false,
+      },
+    )
+    expect(result.savedUrls).toEqual(['https://example.com/'])
+    expect(state.urls.map(({ url }) => url)).toEqual(['https://example.com/'])
+    expect(
+      state.collections.flatMap(({ definition }) =>
+        definition.type === 'domain' ? [definition.domain] : [],
+      ),
+    ).toEqual(['example.com'])
+  })
+
   it('invalid URLを保存せず、状態を変更しない', () => {
     const state = createState()
     const result = saveTabs(state, [{ url: 'invalid' }], {

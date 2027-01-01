@@ -190,10 +190,46 @@ describe('capture plan', () => {
     expect(plan.includedTabIds).toEqual([4])
     expect(plan.closeTargetIds).toEqual([4])
     expect(plan.excludedReasons).toEqual([
-      { tabId: 1, reason: 'url-policy' },
+      { tabId: 1, reason: 'not-reopenable' },
       { tabId: 2, reason: 'url-policy' },
       { tabId: 3, reason: 'url-policy' },
     ])
+  })
+
+  it.each<CaptureScope>([
+    'saveCurrentTab',
+    'saveSameDomainTabs',
+    'saveWindowTabs',
+    'saveAllWindowsTabs',
+    'selectedTabs',
+  ])('%s neither saves nor closes tabs that cannot be reopened', (scope) => {
+    const urls = [
+      'file:///tmp/notes.txt',
+      'data:text/html,inline',
+      'blob:https://example.test/0b0e7f0e-0000-4000-8000-000000000000',
+      'view-source:https://example.test/',
+    ]
+    for (const url of urls) {
+      const plan = createCapturePlan(
+        scope,
+        [tab(1, url, { active: true })],
+        policy,
+      )
+      expect(plan.includedTabIds).toEqual([])
+      expect(plan.closeTargetIds).toEqual([])
+      expect(plan.excludedReasons).toEqual([
+        { tabId: 1, reason: 'not-reopenable' },
+      ])
+    }
+  })
+
+  it('reports a matching exclusion pattern before the URL type', () => {
+    const plan = createCapturePlan(
+      'saveWindowTabs',
+      [tab(1, 'file:///tmp/blocked.txt')],
+      policy,
+    )
+    expect(plan.excludedReasons).toEqual([{ tabId: 1, reason: 'url-policy' }])
   })
 
   it('projects reviewed tab titles, domains and reasons in window order', () => {
@@ -260,20 +296,22 @@ describe('capture plan', () => {
   })
 
   it('uses the existing window-capture URL policy in a reviewed plan', () => {
-    const source = tab(1, 'file:///tmp/notes.txt', {
-      title: 'Notes',
-      windowId: 10,
-    })
+    const sources = [
+      tab(1, 'https://example.test/notes', { title: 'Web', windowId: 10 }),
+      tab(2, 'file:///tmp/notes.txt', { title: 'Notes', windowId: 10 }),
+    ]
 
-    const immediate = createCapturePlan('saveWindowTabs', [source], policy)
-    const reviewed = createCapturePlan('saveWindowTabs', [source], policy, {
+    const immediate = createCapturePlan('saveWindowTabs', sources, policy)
+    const reviewed = createCapturePlan('saveWindowTabs', sources, policy, {
       review: true,
     })
 
     expect(reviewed.includedTabs).toEqual(immediate.includedTabs)
     expect(reviewed.closeTargetIds).toEqual(immediate.closeTargetIds)
+    expect(reviewed.includedTabIds).toEqual([1])
     expect(reviewed.reviewRows).toMatchObject([
-      { title: 'Notes', state: 'close' },
+      { title: 'Web', state: 'close' },
+      { title: 'Notes', state: 'not-reopenable' },
     ])
   })
 

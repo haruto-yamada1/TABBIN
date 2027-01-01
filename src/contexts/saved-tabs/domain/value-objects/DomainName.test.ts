@@ -1,11 +1,14 @@
 import { assert, describe, expect, it } from 'vitest'
 
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
+import { isSavableUrl } from '@/lib/url-filter'
+import { toHostname } from '@/utils/domain-normalize'
 
 import {
   createDomainName,
   domainNameToString,
   equalsDomainName,
+  HOSTLESS_DOMAIN_NAME,
   normalizeDomainString,
   tryCreateDomainName,
 } from './DomainName'
@@ -97,5 +100,28 @@ describe('tryCreateDomainName', () => {
     const domain = tryCreateDomainName('https:///path')
     assert(domain !== null)
     expect(domainNameToString(domain)).toBe('path')
+  })
+})
+
+// 保存側の条件が緩むと、読み込み側が一覧全体を拒否する (#1269)。
+describe('保存できる URL と DomainName の整合', () => {
+  it.each([
+    'https://example.com/a',
+    'http://localhost:3000/',
+    'http://127.0.0.1/',
+    'http://[::1]/',
+    'https://日本語.example/',
+    'chrome://settings/',
+  ])('保存できる URL (%s) のドメイン名を受け付ける', (url) => {
+    expect(isSavableUrl(url, [])).toBe(true)
+    expect(() => createDomainName(toHostname(url))).not.toThrow()
+  })
+
+  it('ドメインなしの代替名は受け付けるが、実在する host にはならない', () => {
+    expect(domainNameToString(createDomainName(HOSTLESS_DOMAIN_NAME))).toBe(
+      HOSTLESS_DOMAIN_NAME,
+    )
+    expect(toHostname(`https://${HOSTLESS_DOMAIN_NAME}/`)).toBe('')
+    expect(toHostname(`custom://${HOSTLESS_DOMAIN_NAME}/`)).toBe('')
   })
 })

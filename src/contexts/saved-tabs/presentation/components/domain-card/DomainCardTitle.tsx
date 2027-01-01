@@ -1,6 +1,7 @@
 import { GripVertical } from 'lucide-react'
 
 import { LabeledCountBadge } from '@/contexts/saved-tabs/presentation/components/shared/LabeledCountBadge'
+import { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import { useDomainCard } from './DomainCardContext'
@@ -27,7 +28,7 @@ export const DomainCardTitle = () => {
       </div>
       <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
         <h2 className='max-w-max min-w-0 flex-[1_1_12rem] truncate text-lg font-semibold text-foreground'>
-          {group.domain}
+          {resolveDomainDisplayName(group.domain, t)}
         </h2>
         <div
           className='flex shrink-0 flex-wrap items-center gap-2'

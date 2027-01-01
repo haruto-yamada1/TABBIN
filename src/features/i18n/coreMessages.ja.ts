@@ -714,6 +714,7 @@ const coreMessagesJa = {
     'このドメインのすべてのタブを削除します。この操作は元に戻せません。',
   'savedTabs.domain.emptyManageCategoriesHint':
     'カテゴリを追加するにはカテゴリ管理から行ってください',
+  'savedTabs.domain.hostless': 'ドメインなし（file:// など）',
   'savedTabs.domain.emptyNoTabs': 'このドメインにはタブがありません',
   'savedTabs.domainOrder.canceled': '並び替えをキャンセルしました',
   'savedTabs.domainOrder.updateError': 'ドメイン順序の更新に失敗しました',

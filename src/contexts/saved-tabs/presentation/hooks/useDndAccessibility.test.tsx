@@ -3,7 +3,10 @@ import type { Active, Over } from '@dnd-kit/core'
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { savedTabsUncategorizedProjectId } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
+import {
+  savedTabsHostlessDomainName,
+  savedTabsUncategorizedProjectId,
+} from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import { getMessages } from '@/features/i18n/messages'
 
 import { useDndAccessibility } from './useDndAccessibility'
@@ -51,6 +54,42 @@ const event = {
 }
 
 describe('DnD accessibility', () => {
+  it('announces a group without a domain by its localized name', () => {
+    language.current = 'en'
+    const { result } = renderHook(() => useDndAccessibility())
+    expect(
+      result.current.announcements?.onDragStart?.({
+        ...event,
+        active: {
+          ...active,
+          data: {
+            current: {
+              name: savedTabsHostlessDomainName,
+              type: 'domain-group',
+            },
+          },
+        },
+      }),
+    ).toContain('No domain (such as file://)')
+  })
+
+  it.each([undefined, 'parent-category', 'category-section', 'url'])(
+    'keeps the actual name of a non-domain item (type: %s)',
+    (type) => {
+      language.current = 'en'
+      const { result } = renderHook(() => useDndAccessibility())
+      const announcement = result.current.announcements?.onDragStart?.({
+        ...event,
+        active: {
+          ...active,
+          data: { current: { name: savedTabsHostlessDomainName, type } },
+        },
+      })
+      expect(announcement).toContain(savedTabsHostlessDomainName)
+      expect(announcement).not.toContain('No domain')
+    },
+  )
+
   it.each(['en', 'ja'] as const)(
     'announces the name, one item and position in %s',
     (locale) => {

@@ -20,6 +20,15 @@ export type DomainName = string & { readonly [domainNameBrand]: 'DomainName' }
 const SCHEME_SEPARATOR = '://'
 
 /**
+ * ドメインのない URL をまとめた保存済みコレクションの、読み込み時の代替名。
+ *
+ * #1269 の修正前は `file:///` などを空のドメイン名で保存していた。`DomainName`
+ * は空文字列を許さないため、そのままでは一覧全体を読み込めない。`<` は host に
+ * 使えない文字なので、実在するドメインとは衝突しない。
+ */
+export const HOSTLESS_DOMAIN_NAME = '<hostless>'
+
+/**
  * スキーム付き URL 文字列から hostname を取り出し、
  * `createDomainName` に渡せる形へ正規化する。
  *

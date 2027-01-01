@@ -25,7 +25,7 @@ vi.mock('@dnd-kit/core', () => ({
 }))
 
 vi.mock('@dnd-kit/sortable', () => ({
-  useSortable: () => useSortableMock(),
+  useSortable: (options: unknown) => useSortableMock(options),
 }))
 
 vi.mock('@dnd-kit/utilities', () => ({
@@ -152,6 +152,11 @@ describe('DomainCardRoot', () => {
         getSavedTabsPageDataQuery: query,
       }),
     )
+    // DnD の読み上げは、この種別を見てドメイングループだけ表示名へ変換する。
+    expect(useSortableMock).toHaveBeenCalledWith({
+      data: { name: 'example.com', type: 'domain-group' },
+      id: 'group-1',
+    })
   })
 
   afterEach(() => {

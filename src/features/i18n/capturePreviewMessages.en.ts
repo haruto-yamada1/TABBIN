@@ -17,6 +17,8 @@ export const capturePreviewMessagesEn = {
   'capturePreview.state.pinned': 'Excluded · Pinned',
   'capturePreview.state.extension-page': 'Excluded · Extension page',
   'capturePreview.state.url-policy': 'Excluded · URL not eligible',
+  'capturePreview.state.not-reopenable':
+    'Excluded · TABBIN cannot reopen this URL',
   'capturePreview.state.changing': 'Excluded · Tab changing or unavailable',
   'capturePreview.empty': 'There are no tabs eligible to save.',
   'capturePreview.saveOnly': 'Save only',

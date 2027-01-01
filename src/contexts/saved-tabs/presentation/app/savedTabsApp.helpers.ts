@@ -69,6 +69,8 @@ export {
 
 export { createCategorizedDisplayState } from '@/contexts/saved-tabs/presentation/lib/categorized-display'
 
+export { resolveDomainDisplayName } from '@/contexts/saved-tabs/presentation/lib/domain-display-name'
+
 export { syncStorageChanges } from '@/contexts/saved-tabs/presentation/services/modeSyncService'
 
 /**

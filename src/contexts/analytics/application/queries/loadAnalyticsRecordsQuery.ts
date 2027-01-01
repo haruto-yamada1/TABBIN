@@ -1,5 +1,5 @@
 import type { AnalyticsReadPorts } from '@/contexts/analytics/application/ports/AnalyticsReadPorts'
-import { filterItemsBySavableUrl } from '@/lib/url-filter'
+import { filterItemsByExcludePatterns } from '@/lib/url-filter'
 
 /** 保存済みURLのprojectionと除外設定だけを取得する。 */
 export const createLoadAnalyticsRecordsQuery =
@@ -8,5 +8,5 @@ export const createLoadAnalyticsRecordsQuery =
       ports.readRecords(),
       ports.readSettings(),
     ])
-    return filterItemsBySavableUrl([...records], settings.excludePatterns)
+    return filterItemsByExcludePatterns([...records], settings.excludePatterns)
   }

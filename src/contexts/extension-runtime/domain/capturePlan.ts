@@ -1,4 +1,8 @@
-import { filterItemsBySavableUrl, toSafeSavedUrlHref } from '@/lib/url-filter'
+import {
+  filterItemsByExcludePatterns,
+  isReopenableUrl,
+  toSafeSavedUrlHref,
+} from '@/lib/url-filter'
 import type {
   CaptureExclusionReason,
   CapturePreviewRow,
@@ -102,11 +106,28 @@ const snapshotCapturePolicy = (settings: CapturePolicy): CapturePolicy => {
   })
 }
 
+/** 除外パターンへの一致を先に報告し、URL の種類による理由はその後に判定する。 */
+const getUrlExclusionReason = (
+  tab: CaptureTabSnapshot,
+  passesExcludePatterns: boolean,
+  requiresWebUrl: boolean,
+): CaptureExclusionReason | undefined => {
+  if (!passesExcludePatterns) {
+    return 'url-policy'
+  }
+  if (!isReopenableUrl(tab.url)) {
+    return 'not-reopenable'
+  }
+  return requiresWebUrl && toSafeSavedUrlHref(tab.url) === null
+    ? 'url-policy'
+    : undefined
+}
+
 const getExclusionReason = (
   tab: CaptureTabSnapshot,
   inScope: boolean,
   excludePinnedTabs: boolean,
-  urlAllowed: boolean,
+  urlExclusionReason: CaptureExclusionReason | undefined,
 ): CaptureExclusionReason | undefined => {
   if (!inScope) {
     return 'outside-scope'
@@ -117,7 +138,7 @@ const getExclusionReason = (
   if (excludePinnedTabs && tab.pinned) {
     return 'pinned'
   }
-  return urlAllowed ? undefined : 'url-policy'
+  return urlExclusionReason
 }
 
 const isInCaptureScope = (
@@ -139,26 +160,31 @@ type CaptureTabPolicy = {
   scope: CaptureScope
   hostname: string | undefined
   excludePinnedTabs: boolean
-  savableUrls: ReadonlySet<CaptureTabSnapshot>
+  notExcludedByPatterns: ReadonlySet<CaptureTabSnapshot>
   review: boolean
 }
 
 const classifyCaptureTab = (
   tab: CaptureTabSnapshot,
   index: number,
-  { scope, hostname, excludePinnedTabs, savableUrls, review }: CaptureTabPolicy,
-): CaptureExclusionReason | undefined => {
-  const requiresWebUrl = scope === 'selectedTabs'
-  return (
-    getExclusionReason(
+  {
+    scope,
+    hostname,
+    excludePinnedTabs,
+    notExcludedByPatterns,
+    review,
+  }: CaptureTabPolicy,
+): CaptureExclusionReason | undefined =>
+  getExclusionReason(
+    tab,
+    isInCaptureScope(scope, index, tab.url, hostname),
+    excludePinnedTabs,
+    getUrlExclusionReason(
       tab,
-      isInCaptureScope(scope, index, tab.url, hostname),
-      excludePinnedTabs,
-      savableUrls.has(tab) &&
-        (!requiresWebUrl || toSafeSavedUrlHref(tab.url) !== null),
-    ) ?? (review && isUnstableReviewTab(tab) ? 'changing' : undefined)
-  )
-}
+      notExcludedByPatterns.has(tab),
+      scope === 'selectedTabs',
+    ),
+  ) ?? (review && isUnstableReviewTab(tab) ? 'changing' : undefined)
 
 const projectReviewRow = (
   tab: CaptureTabSnapshot,
@@ -195,8 +221,8 @@ export const createCapturePlan = <T extends CaptureTabSnapshot>(
       scope === 'saveSameDomainTabs'
         ? getHostname((sameDomainAnchor ?? tabs.find((tab) => tab.active))?.url)
         : undefined
-    const savableUrls = new Set(
-      filterItemsBySavableUrl([...tabs], settingsPolicy.excludePatterns),
+    const notExcludedByPatterns = new Set(
+      filterItemsByExcludePatterns([...tabs], settingsPolicy.excludePatterns),
     )
     const includedTabs: CapturedTab<T>[] = []
     const excludedReasons: CapturePlan['excludedReasons'][number][] = []
@@ -205,7 +231,7 @@ export const createCapturePlan = <T extends CaptureTabSnapshot>(
       scope,
       hostname,
       excludePinnedTabs: settingsPolicy.excludePinnedTabs,
-      savableUrls,
+      notExcludedByPatterns,
       review,
     }
 

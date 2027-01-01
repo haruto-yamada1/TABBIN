@@ -300,6 +300,28 @@ describe('SavedTabsCategorizationService.organizeTabGroupsWithCategories', () =>
     expect(result.uncategorized).toHaveLength(0)
   })
 
+  it.each([true, false])(
+    '画面に出すドメインの表示名で検索できる (enableCategories: %s)',
+    (enableCategories) => {
+      const search = (searchQuery: string) =>
+        organizeTabGroupsWithCategories({
+          categoryLookup: lookup,
+          enableCategories,
+          resolveDomainLabel: (domain) =>
+            domain === 'internal-name' ? 'No domain' : domain,
+          searchQuery,
+          tabGroupsWithUrls: [
+            makeGroup({ domain: 'internal-name', id: 'group-hostless' }),
+            makeGroup({ domain: 'misc.example.com', id: 'group-misc' }),
+          ],
+        }).uncategorized.map(({ id }) => id)
+
+      expect(search('no domain')).toStrictEqual(['group-hostless'])
+      expect(search('internal-name')).toStrictEqual([])
+      expect(search('misc.example')).toStrictEqual(['group-misc'])
+    },
+  )
+
   it('空配列を渡しても例外を出さない', () => {
     const result = organizeTabGroupsWithCategories({
       categoryLookup: lookup,

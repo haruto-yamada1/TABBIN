@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  filterItemsBySavableUrl,
+  filterItemsByExcludePatterns,
+  isReopenableUrl,
   isSavableUrl,
   isUrlExcludedByPatterns,
   isValidUrl,
@@ -39,13 +40,15 @@ describe('url-filter', () => {
 
   it('保存可能な URL だけを抽出する', () => {
     expect(isSavableUrl('https://example.com/a', [])).toBe(true)
-    expect(isSavableUrl('file:///tmp/example.txt', [])).toBe(true)
-    expect(isSavableUrl('about:blank', [])).toBe(true)
+    expect(isSavableUrl('file:///tmp/example.txt', [])).toBe(false)
+    expect(isSavableUrl('about:blank', [])).toBe(false)
     expect(isSavableUrl('https://example.com/private', ['private'])).toBe(false)
     expect(isSavableUrl('   ', [])).toBe(false)
+  })
 
+  it('保存済みの記録は開き直せない URL でも除外パターンだけで絞り込む', () => {
     expect(
-      filterItemsBySavableUrl(
+      filterItemsByExcludePatterns(
         [
           { id: 'valid', url: 'https://example.com/a' },
           { id: 'file', url: 'file:///tmp/example.txt' },
@@ -61,6 +64,22 @@ describe('url-filter', () => {
       { id: 'file', url: 'file:///tmp/example.txt' },
       { id: 'about', url: 'about:blank' },
     ])
+  })
+
+  it.each([
+    'file:///tmp/example.txt',
+    'file://server/share/example.txt',
+    'data:text/html,example',
+    'blob:https://example.com/0b0e7f0e-0000-4000-8000-000000000000',
+    'view-source:https://example.com/',
+    'about:blank',
+    'mailto:user@example.com',
+    'not a url',
+    '',
+    undefined,
+  ])('開き直せない URL (%s) は保存対象にしない', (url) => {
+    expect(isReopenableUrl(url)).toBe(false)
+    expect(isSavableUrl(url, [])).toBe(false)
   })
 
   it('anchor navigation向けにはhttp/httpsだけを安全なhrefへ変換する', () => {

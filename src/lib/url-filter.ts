@@ -92,22 +92,42 @@ const toSavableLinkUrl = (
   }
 }
 
-const isSavableUrl = (
-  url: string | null | undefined,
-  excludePatterns: readonly unknown[] | undefined,
-): boolean => {
+/**
+ * 保存後に一覧へ表示でき、TABBIN から開き直せる種類の URL かを判定する。
+ *
+ * - ドメインを持たない URL（`file:///`、`data:`、`blob:`、`view-source:`、
+ *   `about:` など）は、ドメイン単位の一覧に置けない (#1269)。
+ * - `file://server/...` はドメインを持つが、拡張機能からは許可なしに開けない。
+ *
+ * `chrome://` などドメインを持つほかのスキームの扱いは #1034 で決める。
+ */
+const isReopenableUrl = (url: string | null | undefined): boolean => {
   const normalizedUrl = normalizeUrlCandidate(url)
   if (!normalizedUrl) {
     return false
   }
 
-  return (
-    isValidUrl(normalizedUrl) &&
-    !isUrlExcludedByPatterns(normalizedUrl, excludePatterns)
-  )
+  try {
+    const { hostname, protocol } = new URL(normalizedUrl)
+    return hostname !== '' && protocol !== 'file:'
+  } catch {
+    return false
+  }
 }
 
-const filterItemsBySavableUrl = <T extends { url?: string | null | undefined }>(
+const isSavableUrl = (
+  url: string | null | undefined,
+  excludePatterns: readonly unknown[] | undefined,
+): boolean =>
+  isReopenableUrl(url) && !isUrlExcludedByPatterns(url, excludePatterns)
+
+/**
+ * 解釈できる URL を持ち、除外パターンに一致しない項目だけを返す。
+ * 保存済みの記録にも使うため、開き直せるかどうかは判定しない。
+ */
+const filterItemsByExcludePatterns = <
+  T extends { url?: string | null | undefined },
+>(
   items: T[],
   excludePatterns: readonly unknown[] | undefined,
 ): T[] => {
@@ -123,7 +143,8 @@ const filterItemsBySavableUrl = <T extends { url?: string | null | undefined }>(
 }
 
 export {
-  filterItemsBySavableUrl,
+  filterItemsByExcludePatterns,
+  isReopenableUrl,
   isSavableUrl,
   isUrlExcludedByPatterns,
   isValidUrl,

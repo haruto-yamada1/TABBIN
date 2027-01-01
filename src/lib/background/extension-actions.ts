@@ -172,22 +172,30 @@ const noneSavedMessageKeys = {
   'url-policy': 'background.saveTabs.noneSavedUrlPolicy',
 } as const
 
-type SkippedReason = keyof typeof noneSavedMessageKeys
+type SkippedReason = keyof typeof noneSavedMessageKeys | 'not-reopenable'
 
 const skippedReasonPriority: readonly SkippedReason[] = [
+  'not-reopenable',
   'url-policy',
   'pinned',
   'extension-page',
 ]
 
+type SkippedSummary = {
+  count: number
+  /** count のうち、TABBIN から開き直せない URL のため残したタブの件数 (#1269)。 */
+  notReopenableCount: number
+  primaryReason: SkippedReason
+}
+
 /**
- * 保存対象から外れたタブのうち、ユーザーが対処できる理由（ピン留め・
- * 拡張機能ページ・URLポリシー）だけを集計する。スコープ外は仕様どおりの
- * 除外なので通知には含めない。
+ * 保存対象から外れたタブのうち、利用者に伝える理由（ピン留め・拡張機能
+ * ページ・URLポリシー・開き直せない URL）だけを集計する。スコープ外は
+ * 仕様どおりの除外なので通知には含めない。
  */
 const summarizeSkippedTabs = (
   plan: CapturePlan,
-): { count: number; primaryReason: SkippedReason } | undefined => {
+): SkippedSummary | undefined => {
   const counts = new Map<SkippedReason, number>()
   for (const { reason } of plan.excludedReasons) {
     if (reason === 'outside-scope' || reason === 'changing') {
@@ -204,26 +212,48 @@ const summarizeSkippedTabs = (
       (counts.get(reason) ?? 0) > (counts.get(best) ?? 0) ? reason : best,
     'extension-page',
   )
-  return { count, primaryReason }
+  return {
+    count,
+    notReopenableCount: counts.get('not-reopenable') ?? 0,
+    primaryReason,
+  }
 }
+
+const notReopenableSummary = (language: AppLanguage, count: number): string =>
+  getMessage(language, 'background.saveTabs.notReopenableSummary', undefined, {
+    count: String(count),
+  })
 
 const notifyNoneSaved = async (
   language: AppLanguage,
-  messageKey: string,
+  messageKey: string | undefined,
+  notReopenableCount = 0,
 ): Promise<void> => {
+  const lines =
+    messageKey === undefined ? [] : [getMessage(language, messageKey)]
+  if (notReopenableCount > 0) {
+    lines.push(notReopenableSummary(language, notReopenableCount))
+  }
   await showNotification(
     getMessage(language, 'background.saveTabs.noneSavedTitle'),
-    getMessage(language, messageKey),
+    lines.join('\n'),
   )
 }
 
 const notifyEmptyCapture = async (
   language: AppLanguage,
   scope: CaptureScope,
-  skipped: ReturnType<typeof summarizeSkippedTabs>,
+  skipped: SkippedSummary | undefined,
 ): Promise<void> => {
   if (skipped) {
-    await notifyNoneSaved(language, noneSavedMessageKeys[skipped.primaryReason])
+    await notifyNoneSaved(
+      language,
+      // 開き直せないタブの理由は、件数付きの行だけで伝わる。
+      skipped.primaryReason === 'not-reopenable'
+        ? undefined
+        : noneSavedMessageKeys[skipped.primaryReason],
+      skipped.notReopenableCount,
+    )
   } else if (scope === 'selectedTabs') {
     await notifyNoneSaved(language, 'background.saveTabs.noneSelected')
   }
@@ -246,6 +276,35 @@ const notifyUnclosedSelectedTabs = async (
   }
 }
 
+/** 保存しなかったタブの件数を、開いたまま残した理由とその他に分けて返す。 */
+const buildSkippedLines = (
+  language: AppLanguage,
+  scope: CaptureScope,
+  skipped: SkippedSummary | undefined,
+): string[] => {
+  if (!skipped) {
+    return []
+  }
+  const lines: string[] = []
+  const otherCount = skipped.count - skipped.notReopenableCount
+  if (otherCount > 0) {
+    lines.push(
+      getMessage(
+        language,
+        scope === 'selectedTabs'
+          ? 'background.saveTabs.selectedSkippedSummary'
+          : 'background.saveTabs.skippedSummary',
+        undefined,
+        { count: String(otherCount) },
+      ),
+    )
+  }
+  if (skipped.notReopenableCount > 0) {
+    lines.push(notReopenableSummary(language, skipped.notReopenableCount))
+  }
+  return lines
+}
+
 /**
  * 保存完了通知の本文を組み立てる (issue #892 / #923)。
  * 全件が再保存で保存先も変わらない場合はその旨を本文にし、それ以外は
@@ -264,7 +323,7 @@ const buildCaptureSavedMessage = ({
   outcome: CaptureSaveOutcome
   postSaveAction: PostSaveAction
   scope: CaptureScope
-  skipped: ReturnType<typeof summarizeSkippedTabs>
+  skipped: SkippedSummary | undefined
 }): string => {
   const total = outcome.savedTabs.length
   const resavedCount = outcome.resavedRefreshedCount + outcome.resavedMovedCount
@@ -308,18 +367,7 @@ const buildCaptureSavedMessage = ({
       ),
     )
   }
-  if (skipped) {
-    lines.push(
-      getMessage(
-        language,
-        scope === 'selectedTabs'
-          ? 'background.saveTabs.selectedSkippedSummary'
-          : 'background.saveTabs.skippedSummary',
-        undefined,
-        { count: String(skipped.count) },
-      ),
-    )
-  }
+  lines.push(...buildSkippedLines(language, scope, skipped))
   if (postSaveAction === 'saveOnly') {
     lines.push(getMessage(language, 'background.saveTabs.keptOpen'))
   }
@@ -387,14 +435,15 @@ const saveCaptureTabs = async (
  * スキップ件数に含める。保存結果に現れないタブを通知から消さないため。
  */
 const includeUnsavedTabsInSkipped = (
-  skipped: ReturnType<typeof summarizeSkippedTabs>,
+  skipped: SkippedSummary | undefined,
   unsavedCount: number,
-): ReturnType<typeof summarizeSkippedTabs> => {
+): SkippedSummary | undefined => {
   if (unsavedCount === 0) {
     return skipped
   }
   return {
     count: (skipped?.count ?? 0) + unsavedCount,
+    notReopenableCount: skipped?.notReopenableCount ?? 0,
     primaryReason: skipped?.primaryReason ?? 'url-policy',
   }
 }
@@ -453,7 +502,11 @@ const executeImmediateCapture = async (
   const outcome = await saveCaptureTabs(plan)
   const savedTabs = outcome.savedTabs
   if (savedTabs.length === 0) {
-    await notifyNoneSaved(language, 'background.saveTabs.noneSavedUrlPolicy')
+    await notifyNoneSaved(
+      language,
+      'background.saveTabs.noneSavedUrlPolicy',
+      skipped?.notReopenableCount,
+    )
     return []
   }
   const savedTabsPageId = isBulkCaptureScope(scope)
