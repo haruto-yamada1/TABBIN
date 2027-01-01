@@ -145,6 +145,15 @@ const openSettings = {
   removeTabAfterOpen: true,
 }
 
+/** 画面のサイト削除と同じく、プロジェクトからも URL を外す。 */
+const removeFromProjects = async ({
+  removeUrlsFromCustomProject,
+}: Fixture['useCases']) =>
+  removeUrlsFromCustomProject({
+    projectId: 'project',
+    urls: [SITE_URL, PLAIN_URL],
+  })
+
 /** サイトの最後の URL が保存から外れる、利用者から見える全経路。 */
 const removalPaths: readonly {
   readonly name: string
@@ -197,6 +206,21 @@ const removalPaths: readonly {
       }),
   },
   {
+    name: 'サイトごと削除',
+    remove: async ({ useCases }) => {
+      await useCases.deleteTabGroup({ tabGroupId: 'site' })
+      await useCases.deleteTabGroup({ tabGroupId: 'plain' })
+      await removeFromProjects(useCases)
+    },
+  },
+  {
+    name: '複数サイトの一括削除',
+    remove: async ({ useCases }) => {
+      await useCases.deleteTabGroups({ tabGroupIds: ['site', 'plain'] })
+      await removeFromProjects(useCases)
+    },
+  },
+  {
     name: 'プロジェクト表示からの削除',
     remove: async ({ useCases }) =>
       useCases.removeUrlsFromCustomProject({
@@ -218,7 +242,7 @@ const removalPaths: readonly {
   },
 ]
 
-describe('サイトの最後の保存 URL を外したときの設定 (#1347)', () => {
+describe('サイトの最後の保存 URL を外したときの設定 (#1347, #1362)', () => {
   beforeEach(() => {
     vi.stubGlobal('chrome', {
       storage: {
@@ -273,7 +297,7 @@ describe('サイトの最後の保存 URL を外したときの設定 (#1347)', 
     },
   )
 
-  it.each(removalPaths.slice(0, 5))(
+  it.each(removalPaths.slice(0, 7))(
     '$name: 直前の状態を Undo で戻せる',
     async ({ remove }) => {
       const fixture = await createFixture()
@@ -326,6 +350,26 @@ describe('サイトの最後の保存 URL を外したときの設定 (#1347)', 
         removedTabGroupIds: ['plain'],
         removedUrlRecordIds: ['plain-url'],
         snapshot: { savedTabs: [{ id: 'plain' }] },
+      })
+    } finally {
+      fixture.manager.close()
+    }
+  })
+
+  it('サイトごと削除した結果は、設定を残したサイトの記録を削除済みと報告しない (#1362)', async () => {
+    const fixture = await createFixture()
+    try {
+      await expect(
+        fixture.useCases.deleteTabGroup({ tabGroupId: 'site' }),
+      ).resolves.toMatchObject({
+        removedTabGroupId: null,
+        snapshot: { savedTabs: [{ id: 'site' }] },
+      })
+      await expect(
+        fixture.useCases.deleteTabGroups({ tabGroupIds: ['site', 'plain'] }),
+      ).resolves.toMatchObject({
+        removedTabGroupIds: ['plain'],
+        snapshot: { savedTabs: [{ id: 'site' }, { id: 'plain' }] },
       })
     } finally {
       fixture.manager.close()

@@ -9,6 +9,7 @@ import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedT
 import type { CustomProjectRepository } from '@/contexts/saved-tabs/domain/repositories/CustomProjectRepository'
 import type { TabGroupRepository } from '@/contexts/saved-tabs/domain/repositories/TabGroupRepository'
 import type { UrlRecordRepository } from '@/contexts/saved-tabs/domain/repositories/UrlRecordRepository'
+import { replaceTabGroupMemberships } from '@/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy'
 import { filterUnreferencedUrlRecords } from '@/contexts/saved-tabs/domain/services/UrlReferenceService'
 import { createTabGroupId } from '@/contexts/saved-tabs/domain/value-objects/TabGroupId'
 
@@ -42,7 +43,8 @@ export type DeleteTabGroupUseCase = (
  * 2. 削除後にどの `TabGroup` / `CustomProject` からも参照されなくなる
  *    `UrlRecordId` を `filterUnreferencedUrlRecords` で抽出する。
  *    他の集約から参照されている `UrlRecord` は削除しない。
- * 3. 対象 `TabGroup` を `TabGroupRepository.removeByIds` で削除する。
+ * 3. 対象 `TabGroup` を削除する。子カテゴリや親カテゴリへの所属などの設定が
+ *    あれば、記録は URL 0件のまま残す (#1362)。
  * 4. 未参照になった `UrlRecord` を `UrlRecordRepository.removeByIds` で削除する。
  * 5. Undo 用 snapshot を `DeletedTabGroupDto` にまとめて返す。
  *
@@ -81,7 +83,13 @@ export const createDeleteTabGroupUseCase = (
     })
     const removedUrlRecordIds = unreferenced.map((record) => record.id)
 
-    await deps.tabGroupRepository.removeByIds([targetGroup.id])
+    const updatedTabGroups = allTabGroups.flatMap((group) =>
+      group.id === targetGroup.id
+        ? replaceTabGroupMemberships(group, [])
+        : [group],
+    )
+    const isRemoved = updatedTabGroups.length !== allTabGroups.length
+    await deps.tabGroupRepository.saveAll(updatedTabGroups)
     if (removedUrlRecordIds.length > 0) {
       await deps.urlRecordRepository.removeByIds(removedUrlRecordIds)
     }
@@ -92,7 +100,7 @@ export const createDeleteTabGroupUseCase = (
     }
 
     return {
-      removedTabGroupId: targetGroup.id,
+      removedTabGroupId: isRemoved ? targetGroup.id : null,
       removedUrlRecordIds,
       snapshot,
     }

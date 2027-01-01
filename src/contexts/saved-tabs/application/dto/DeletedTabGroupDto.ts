@@ -7,13 +7,14 @@ import type { OpenedUrlsRestoreSnapshot } from '@/contexts/saved-tabs/applicatio
  * presentation 層が `RestoreOpenedUrlsSnapshotUseCase` へそのまま渡せる
  * 形にしてある。
  *
- * `removedTabGroupId` は Undo トーストに件数表示を出すために使う。
+ * `removedTabGroupId` は記録ごと削除した `TabGroup` の ID。子カテゴリなどの
+ * 設定があり、URL 0件の記録を残した場合は `null` (#1362)。
  * `removedUrlRecordIds` は実際に削除された `UrlRecord` の ID 集合で、
  * UI で「他で参照されていなかった URL が N 件削除されました」を
  * 表示する用途を想定。
  */
 export type DeletedTabGroupDto = {
-  readonly removedTabGroupId: string
+  readonly removedTabGroupId: string | null
   /**
    * 削除対象 TabGroup 内に含まれていた URL のうち、削除後に
    * どの TabGroup / CustomProject からも参照されなくなった `UrlRecordId`。

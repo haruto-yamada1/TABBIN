@@ -281,6 +281,11 @@ describe('ドメインの並べ替えで他のドメインを失わない (#1267
     const view = await renderDomainReorder(useCases, '')
     view.drag('foo-a', 'bar-d')
 
+    // 設定のあるサイトは削除しても記録が残るため、先に子カテゴリを消す (#1362)。
+    await useCases.removeSubCategoryFromTabGroups({
+      categoryName: 'Docs',
+      groupId: 'foo-c',
+    })
     await useCases.deleteTabGroup({ tabGroupId: 'foo-c' })
     const beforeConfirm = await read()
     await view.confirm()

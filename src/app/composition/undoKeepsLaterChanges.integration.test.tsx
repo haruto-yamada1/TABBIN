@@ -301,6 +301,93 @@ describe('削除後の変更を残して元に戻す (#1273)', () => {
     ])
   })
 
+  it.each(['handleDeleteGroup', 'handleDeleteGroups'] as const)(
+    '%s でサイトごと削除しても設定が残り、保存し直した URL を以前の設定で分類する (#1362)',
+    async (handler) => {
+      const fixture = await createFixture()
+      await fixture.background.saveTabs([first, other])
+      await addSiteSettings(fixture)
+      const id = await fixture.siteId()
+      const otherId = await fixture.siteId('other.example')
+      const before = await fixture.read()
+
+      const { deletion } = fixture.handlers
+      if (handler === 'handleDeleteGroup') {
+        await deletion.handleDeleteGroup(id)
+        await deletion.handleDeleteGroup(otherId)
+      } else {
+        await deletion.handleDeleteGroups([id, otherId])
+      }
+
+      const deleted = await fixture.read()
+      expect(deleted.urls).toEqual([])
+      expect(deleted.categories).toEqual(before.categories)
+      // 設定のないサイトは、これまでどおり記録ごと消える。
+      expect(await fixture.listed()).toEqual({
+        categories: [{ domains: [SITE], name: 'Work' }],
+        sites: { [SITE]: [] },
+      })
+
+      await fixture.background.saveTabs([{ ...later, title: 'first again' }])
+
+      const { categories, memberships } = await fixture.read()
+      expect(
+        memberships.filter(({ collectionId }) => collectionId === id),
+      ).toMatchObject([{ categoryId: categories[0]?.id }])
+      expect(await fixture.listed()).toEqual({
+        categories: [{ domains: [SITE], name: 'Work' }],
+        sites: { [SITE]: ['first again'] },
+      })
+    },
+  )
+
+  it('サイトごと削除して何も変えていなければ、元に戻すと削除前と同じ内容に戻る (#1362)', async () => {
+    const fixture = await createFixture()
+    await fixture.background.saveTabs([first, second, other])
+    await addSiteSettings(fixture)
+    const before = await overview(fixture)
+    const { memberships } = await fixture.read()
+    await fixture.handlers.deletion.handleDeleteGroups([
+      await fixture.siteId(),
+      await fixture.siteId('other.example'),
+    ])
+
+    await fixture.undo()
+
+    expect(await overview(fixture)).toEqual(before)
+    expect((await fixture.read()).memberships).toEqual(
+      expect.arrayContaining([...memberships]),
+    )
+  })
+
+  it('サイトごと削除したあとに消した子カテゴリと親カテゴリの所属は、元に戻しても復活しない (#1362)', async () => {
+    const fixture = await createFixture()
+    await fixture.background.saveTabs([first])
+    await addSiteSettings(fixture)
+    const id = await fixture.siteId()
+    const [work] = (await fixture.read()).groups
+    assert.isDefined(work)
+    await fixture.handlers.deletion.handleDeleteGroup(id)
+    await fixture.background.saveTabs([later])
+    await fixture.useCases.removeSubCategoryFromTabGroups({
+      categoryName: 'Docs',
+      groupId: id,
+    })
+    await fixture.useCases.removeDomainFromParentCategory({
+      categoryId: work.id,
+      domainId: id,
+      domainName: SITE,
+    })
+
+    await fixture.undo()
+
+    expect((await fixture.read()).categories).toEqual([])
+    expect(await fixture.listed()).toEqual({
+      categories: [{ domains: [], name: 'Work' }],
+      sites: { [SITE]: ['First', 'Later'] },
+    })
+  })
+
   it('続けて2件を削除して1件目だけ元に戻すと、2件目は削除されたまま残る', async () => {
     const fixture = await createFixture()
     await fixture.background.saveTabs([first, second, later])
@@ -329,7 +416,8 @@ describe('削除後の変更を残して元に戻す (#1273)', () => {
 
     await fixture.undo(0)
     expect(await fixture.listed()).toEqual({
-      categories: [{ domains: [], name: 'Work' }],
+      // サイトごと削除しても、親カテゴリへの所属は残る (#1362)。
+      categories: [{ domains: [SITE], name: 'Work' }],
       sites: { [SITE]: ['First'] },
     })
   })
