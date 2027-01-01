@@ -1,5 +1,8 @@
 import { isObjectLike } from './chrome-global'
-import { proveCapturedTitleUnowned } from './prove-unmarked-tab-title'
+import {
+  proveCapturedTitleUnowned,
+  recoverRecordedBaseTitle,
+} from './prove-unmarked-tab-title'
 import type { NativeSavedTabTitleResult } from './saved-tab-title'
 import { NATIVE_SAVED_TAB_TITLE_ACTION } from './saved-tab-title'
 
@@ -114,10 +117,14 @@ export const normalizeSavedTabTitles = async <T extends CapturedTitleTab>(
       }
       const mayContainOwnedMark =
         tab.title === '✓' || tab.title?.startsWith('✓ ') === true
-      if (
-        mayContainOwnedMark &&
-        !(await proveCapturedTitleUnowned(tab).catch(() => false))
-      ) {
+      if (!mayContainOwnedMark) {
+        return tab
+      }
+      const recorded = await recoverRecordedBaseTitle(tab)
+      if (recorded !== undefined) {
+        return { ...tab, title: recorded }
+      }
+      if (!(await proveCapturedTitleUnowned(tab).catch(() => false))) {
         return undefined
       }
       return tab

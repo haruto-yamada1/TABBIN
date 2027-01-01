@@ -15,6 +15,10 @@ import {
   triggerToolbarAction,
 } from './helpers/extension'
 import {
+  allowUnpackedReload,
+  updateExtension,
+} from './helpers/extension-update'
+import {
   createNativeTitleSeed,
   expectNativeTitle,
   nativeTitleUrls,
@@ -235,6 +239,73 @@ test.describe('pregranted optional native title access', () => {
     expect(
       await readInjectedNativeTitle(serviceWorker, nativeTitleUrls.checkmark),
     ).toBeNull()
+  })
+})
+
+test.describe('marked tabs left open across extension updates (#1335)', () => {
+  test.use({ pregrantNativeTitle: true })
+
+  test('keeps one mark, saves the original title and restores on opt-out', async ({
+    extensionArtifact,
+    extensionContext,
+    extensionId,
+    serviceWorker,
+  }) => {
+    await routeNativeTitlePages(extensionContext)
+    await seedSavedTabsFixture(serviceWorker, createNativeTitleSeed())
+    await allowUnpackedReload(extensionContext)
+    await serviceWorker.evaluate(async () =>
+      chrome.storage.local.set({ savedTabTitleIndicatorEnabled: true }),
+    )
+    const article = await extensionContext.newPage()
+    const checkmark = await extensionContext.newPage()
+    await article.goto(nativeTitleUrls.article)
+    await checkmark.goto(nativeTitleUrls.checkmark)
+    await expectNativeTitle(article, serviceWorker, '✓ Article')
+    await expectNativeTitle(checkmark, serviceWorker, '✓ ✓ Site title')
+
+    let worker = serviceWorker
+    for (const version of ['99.0.1', '99.0.2']) {
+      // eslint-disable-next-line eslint/no-await-in-loop -- each update must finish first
+      worker = await updateExtension(
+        extensionContext,
+        extensionArtifact,
+        worker,
+        version,
+      )
+      // The updated build answers only after it has marked the open tab again.
+      const updated = worker
+      // eslint-disable-next-line eslint/no-await-in-loop -- check every update
+      await expect
+        .poll(async () =>
+          readInjectedNativeTitle(updated, nativeTitleUrls.article),
+        )
+        .toEqual({
+          baseTitle: 'Article',
+          displayTitle: '✓ Article',
+          url: nativeTitleUrls.article,
+        })
+      // eslint-disable-next-line eslint/no-await-in-loop -- check every update
+      await expectNativeTitle(checkmark, worker, '✓ ✓ Site title')
+    }
+
+    await article.bringToFront()
+    const closed = article.waitForEvent('close')
+    await triggerToolbarAction(extensionContext, article, extensionId)
+    await closed
+    await expect
+      .poll(
+        async () =>
+          (await readPersistenceV2SavedTabsSnapshot(worker)).urls.find(
+            ({ url }) => url === nativeTitleUrls.article,
+          )?.title,
+      )
+      .toBe('Article')
+
+    await worker.evaluate(async () =>
+      chrome.storage.local.set({ savedTabTitleIndicatorEnabled: false }),
+    )
+    await expectNativeTitle(checkmark, worker, '✓ Site title')
   })
 })
 
