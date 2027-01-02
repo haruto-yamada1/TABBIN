@@ -10,10 +10,13 @@ const read = (file: string): string =>
 
 type WorkflowStep = {
   id?: string
+  run?: string
+  if?: string
   uses?: string
   with?: Record<string, unknown>
 }
 type WorkflowJob = {
+  needs?: string
   concurrency?: Record<string, unknown>
   if?: string
   outputs?: Record<string, string>
@@ -21,7 +24,7 @@ type WorkflowJob = {
   steps: WorkflowStep[]
 }
 type ReleaseWorkflow = {
-  jobs: Record<'publish' | 'release-pr', WorkflowJob>
+  jobs: Record<'candidate' | 'build' | 'publish' | 'release-pr', WorkflowJob>
   on: {
     push: { branches: string[] }
     workflow_dispatch: {
@@ -121,17 +124,69 @@ describe('Release Please contract', () => {
       'cancel-in-progress': false,
       group: 'release-please-publish',
     })
-    for (const job of Object.values(workflow.jobs)) {
+    expect(Object.keys(workflow.jobs).toSorted()).toEqual([
+      'build',
+      'candidate',
+      'publish',
+      'release-pr',
+    ])
+    for (const job of [workflow.jobs['release-pr'], workflow.jobs.publish]) {
       expect(job.permissions).toEqual({
         contents: 'write',
         issues: 'write',
         'pull-requests': 'write',
       })
+    }
+    for (const job of Object.values(workflow.jobs)) {
       for (const step of job.steps.filter((item) => item.uses)) {
         expect(step.uses).toMatch(/@[0-9a-f]{40}$/u)
       }
     }
     expect(workflowText).not.toContain('secrets.')
+  })
+
+  it('requires a successful read-only gate before tagging or attaching', () => {
+    const { candidate, build, publish } = workflow.jobs
+    expect(candidate.permissions).toEqual({
+      contents: 'read',
+      issues: 'read',
+      'pull-requests': 'read',
+    })
+    expect(build.permissions).toEqual({ contents: 'read' })
+    expect(build.needs).toBe('candidate')
+    expect(publish.needs).toBe('build')
+    for (const job of [candidate, publish]) {
+      expect(job.if).toContain("github.repository == 'haruto-yamada1/TABBIN'")
+      expect(job.if).toContain('github.ref_protected')
+      expect(job.if).toContain("github.ref == 'refs/heads/develop'")
+      expect(job.if).toContain("github.event_name == 'workflow_dispatch'")
+      expect(job.if).toContain("inputs.operation == 'publish'")
+    }
+    expect(publish.if).toContain("needs.build.result == 'success'")
+    for (const job of [candidate, build, publish]) {
+      expect(job.steps[0]?.with?.['persist-credentials']).toBe(false)
+    }
+    expect(build.steps[0]?.with?.ref).toContain('needs.candidate.outputs.sha')
+    const sequence = (job: WorkflowJob) =>
+      job.steps.map((step) => step.uses ?? step.run).join('\n')
+    expect(sequence(build)).toMatch(
+      /bun install --frozen-lockfile[\s\S]+bun run release:zip[\s\S]+prepareRelease\.ts[\s\S]+actions\/upload-artifact/u,
+    )
+    expect(sequence(publish)).toMatch(
+      /download-artifact[\s\S]+publishRelease\.ts check[\s\S]+release-please-action[\s\S]+publishRelease\.ts attach/u,
+    )
+    expect(releaseSteps(publish)[0]?.if).toContain(
+      "steps.check.outputs.create == 'true'",
+    )
+    expect(publish.steps[0]?.with?.ref).toContain('needs.build.outputs.sha')
+    expect(
+      publish.steps.find((step) =>
+        step.uses?.startsWith('actions/download-artifact@'),
+      )?.with?.['artifact-ids'],
+    ).toContain('needs.build.outputs.artifact')
+    expect(sequence(publish)).not.toContain('bun install')
+    expect(workflowText).not.toContain('continue-on-error')
+    expect(workflowText).not.toContain('pull_request_target')
   })
 
   it('leaves the generated branch and changelog to Release Please', () => {

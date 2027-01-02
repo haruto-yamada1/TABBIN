@@ -41,39 +41,146 @@ jobs:
           target-branch: develop
           skip-github-release: true
 
+  candidate:
+    name: Identify the merged Release PR
+    if: ${{ github.repository == 'haruto-yamada1/TABBIN' && github.ref_protected && github.ref == 'refs/heads/develop' && github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read # autorelease: pending の検索
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+          no-cache: true
+      - id: pr
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun tools/release/publishRelease.ts candidate
+
+  build:
+    name: Verify release ZIPs and provenance
+    needs: candidate
+    if: ${{ needs.candidate.outputs.sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ needs.candidate.outputs.sha }}
+      digest: ${{ steps.prepare.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.candidate.outputs.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.node-version'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+          no-cache: true
+      - name: Prepare a clean build
+        env:
+          RELEASE_SHA: ${{ needs.candidate.outputs.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test -z "$(git status --porcelain)"
+          test ! -e .output
+          bun install --frozen-lockfile
+          bun run verify:toolchain-versions
+          bunx playwright install --with-deps chromium firefox
+      - name: Install pinned geckodriver
+        run: |
+          archive="$RUNNER_TEMP/geckodriver.tar.gz"
+          curl -fL --retry 2 --output "$archive" \
+            https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz
+          printf '%s  %s\n' e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e "$archive" | sha256sum --check -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+      - name: Run the complete release gate
+        env:
+          GECKODRIVER_PATH: ${{ runner.temp }}/geckodriver
+        run: |
+          FIREFOX_EXECUTABLE_PATH=$(bun -e "import { firefox } from '@playwright/test'; console.log(firefox.executablePath())")
+          export FIREFOX_EXECUTABLE_PATH
+          xvfb-run -a bun run release:zip
+      - id: prepare
+        env:
+          RELEASE_SHA: ${{ needs.candidate.outputs.sha }}
+        run: bun tools/release/prepareRelease.ts
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verified-release-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   publish:
-    name: Publish GitHub Release
+    name: Publish GitHub Release and attach verified assets
+    needs: build
     concurrency:
       group: release-please-publish
       cancel-in-progress: false
-    if: ${{ github.ref == 'refs/heads/develop' && github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' }}
+    if: ${{ github.repository == 'haruto-yamada1/TABBIN' && github.ref_protected && github.ref == 'refs/heads/develop' && github.event_name == 'workflow_dispatch' && inputs.operation == 'publish' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # タグと GitHub Release を作成する
+      contents: write # タグと GitHub Release を作成し、成果物を添付する
       issues: write # Release PR のラベル更新と結果のコメントに使う
       pull-requests: write # マージ済み Release PR を読み取り、ラベルを更新する
-    # GITHUB_TOKEN で作った release は後続 workflow を起動しない。
-    # 後続処理は、この出力を使う同じ workflow 内の job として追加する。
+    env:
+      RELEASE_SHA: ${{ needs.build.outputs.sha }}
+      EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.build.outputs.sha }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+          no-cache: true
+      - name: Require the verified artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact }}
+        run: '[[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/verified-release
+      - id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun tools/release/publishRelease.ts check
       - name: Tag the merged Release PR
         id: release
+        if: ${{ steps.check.outputs.create == 'true' }}
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           target-branch: develop
           skip-github-pull-request: true
-      - name: Report the published release
+      # GITHUB_TOKEN の release イベントには依存せず、同じ job で添付する。
+      - name: Attach verified files without replacing existing assets
         env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CREATE_RELEASE: ${{ steps.check.outputs.create }}
           RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
           TAG_NAME: ${{ steps.release.outputs.tag_name }}
-          RELEASE_SHA: ${{ steps.release.outputs.sha }}
-        run: |
-          if [[ "$RELEASE_CREATED" == true ]]; then
-            printf 'Published %s at %s\n' "$TAG_NAME" "$RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'No merged, untagged Release PR was found. Nothing was published.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          TAG_SHA: ${{ steps.release.outputs.sha }}
+        run: bun tools/release/publishRelease.ts attach
