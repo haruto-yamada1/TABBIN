@@ -1,5 +1,6 @@
 import { DAY_MS, RANGE_IN_DAYS, UNCATEGORIZED_LABEL } from './analyticsDefaults'
 import type {
+  AnalyticsCollectionType,
   AnalyticsDateRange,
   AnalyticsFilters,
   AnalyticsMode,
@@ -9,6 +10,7 @@ import type {
 } from './analyticsModel'
 import type {
   SavedTabsAnalyticsRecord,
+  SavedTabsClassification,
   SavedTabsInsightRecord as AiSavedUrlRecord,
 } from './analyticsRecords'
 
@@ -122,6 +124,44 @@ const arrayMatchesFilters = (
 
   return true
 }
+
+type FilterTargetRecord = AiSavedUrlRecord &
+  Partial<Pick<SavedTabsAnalyticsRecord, 'metric' | 'urlClassification'>>
+
+const getFilterClassification = (
+  record: FilterTargetRecord,
+  collectionType: AnalyticsCollectionType,
+): SavedTabsClassification => {
+  const { urlClassification } = record
+  // AI の保存一覧の行は、自分がすべての分類を持つ。
+  if (!urlClassification) {
+    return record
+  }
+  // 初回保存と最終保存の行は、分類を持たない。
+  if (record.metric !== 'membership-added') {
+    return urlClassification
+  }
+  // 片側の追加だけを数えるときは、もう一方の分類を URL の所属から補う。
+  if (collectionType === 'domain') {
+    const { parentCategories, subCategories } = record
+    return { ...urlClassification, parentCategories, subCategories }
+  }
+  if (collectionType === 'custom') {
+    const { projectCategories, savedInProjects } = record
+    return { ...urlClassification, projectCategories, savedInProjects }
+  }
+  // 両側の追加を数えるときは、追加1件ごとの分類で判定する。
+  return record
+}
+
+/** 絞り込みの判定に使う行を作る。集計とグラフには元の行を使う。 */
+export const toFilterTarget = (
+  record: FilterTargetRecord,
+  collectionType: AnalyticsCollectionType = 'all',
+): AiSavedUrlRecord => ({
+  ...record,
+  ...getFilterClassification(record, collectionType),
+})
 
 export const matchesFilters = (
   record: AiSavedUrlRecord,

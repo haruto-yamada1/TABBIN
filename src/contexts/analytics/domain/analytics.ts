@@ -8,6 +8,7 @@ import {
   matchesFilters,
   matchesMetric,
   matchesMode,
+  toFilterTarget,
 } from './analyticsFilters'
 import { interpolate } from './analyticsLabels'
 import type {
@@ -41,7 +42,7 @@ export const filterAnalyticsRecords = (
         context: options,
       }) &&
       matchesFilters(
-        record,
+        toFilterTarget(record, normalizedQuery.collectionType),
         normalizedQuery.filters,
         messages.uncategorizedLabel,
       ),
