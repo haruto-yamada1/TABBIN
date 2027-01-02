@@ -102,24 +102,25 @@ const getLatestAnalyticsQuery = (
   return null
 }
 
+/**
+ * 末尾の回答がグラフを含む場合だけ返す。会話は毎回全件が通知されるため、
+ * 過去の回答までさかのぼると、手動で変えた条件を古い条件で上書きする。
+ */
 const getLatestAssistantCharts = (
   messages: AnalyticsChatMessage[],
 ): {
   charts: AnalyticsChart[]
   query: AnalyticsQuery | null
 } | null => {
-  for (const message of [...messages].toReversed()) {
-    if (message.role !== 'assistant' || !message.charts?.length) {
-      continue
-    }
-
-    return {
-      charts: message.charts,
-      query: getLatestAnalyticsQuery(message.toolTraces),
-    }
+  const message = messages.at(-1)
+  if (message?.role !== 'assistant' || !message.charts?.length) {
+    return null
   }
 
-  return null
+  return {
+    charts: message.charts,
+    query: getLatestAnalyticsQuery(message.toolTraces),
+  }
 }
 
 const awaitableEmptyRecords: SavedTabsInsightRecord[] = []

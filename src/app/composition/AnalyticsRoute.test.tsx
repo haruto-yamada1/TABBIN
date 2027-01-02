@@ -369,6 +369,63 @@ function emitAnalyticsMessages(
   onMessagesChange?.(messages)
 }
 
+function createChartReply(id: string, title: string, chartType: string) {
+  return {
+    charts: [
+      {
+        data: [{ count: 1, label: title }],
+        series: [
+          { colorToken: 'chart-1', dataKey: 'count', label: 'Saved count' },
+        ],
+        title,
+        type: chartType,
+        xKey: 'label',
+      },
+    ],
+    content: title,
+    id,
+    role: 'assistant',
+    toolTraces: [
+      {
+        input: {},
+        output: {
+          query: { ...getDefaultAnalyticsQuery(), chartType },
+        },
+        state: 'output-available',
+        title: 'Saved analytics',
+        toolCallId: `${id}-tool`,
+        toolName: 'generateSavedTabsAnalytics',
+        type: 'dynamic-tool',
+      },
+    ],
+  }
+}
+
+/** 会話は毎回全件が通知される。先頭は、グラフを含む過去の回答。 */
+function createFollowUpMessages(reply: Record<string, unknown>) {
+  return [
+    createChartReply('assistant-earlier', 'Earlier AI chart', 'bar'),
+    { content: 'follow-up question', id: 'user-follow-up', role: 'user' },
+    reply,
+  ]
+}
+
+const streamingReply = {
+  charts: [],
+  content: '',
+  id: 'assistant-follow-up',
+  isStreaming: true,
+  role: 'assistant',
+}
+
+const textReply = {
+  charts: [],
+  content: 'answer without a chart',
+  id: 'assistant-follow-up',
+  isStreaming: false,
+  role: 'assistant',
+}
+
 vi.mock('@/features/ai-chat/components/LazySavedTabsChatWidget', () => ({
   LazySavedTabsChatWidget: ({
     historyVariant,
@@ -577,6 +634,41 @@ vi.mock('@/features/ai-chat/components/LazySavedTabsChatWidget', () => ({
         type='button'
       >
         emit-invalid-query-chart
+      </button>
+      <button
+        onClick={() =>
+          emitAnalyticsMessages(
+            onMessagesChange,
+            createFollowUpMessages(streamingReply),
+          )
+        }
+        type='button'
+      >
+        emit-follow-up-sent
+      </button>
+      <button
+        onClick={() =>
+          emitAnalyticsMessages(
+            onMessagesChange,
+            createFollowUpMessages(textReply),
+          )
+        }
+        type='button'
+      >
+        emit-follow-up-text-answer
+      </button>
+      <button
+        onClick={() =>
+          emitAnalyticsMessages(
+            onMessagesChange,
+            createFollowUpMessages(
+              createChartReply('assistant-follow-up', 'Newer AI chart', 'line'),
+            ),
+          )
+        }
+        type='button'
+      >
+        emit-follow-up-chart-answer
       </button>
     </div>
   ),
@@ -1109,6 +1201,14 @@ describe('AnalyticsRoute', () => {
       query: null,
     })
     expect(getLatestAssistantCharts([])).toBeNull()
+    // 後に続く発話やグラフのない回答があれば、過去のグラフは新着ではない。
+    for (const followUp of [
+      { role: 'user' as const },
+      { charts: [], role: 'assistant' as const },
+      { role: 'assistant' as const },
+    ]) {
+      expect(getLatestAssistantCharts([...messages, followUp])).toBeNull()
+    }
   })
 
   it('analytics helper がドリルダウン判定と削除 guard を処理する', async () => {
@@ -1989,6 +2089,66 @@ describe('AnalyticsRoute', () => {
     )
 
     expect(await screen.findByText('Invalid query chart')).toBeTruthy()
+  })
+
+  it('手動で条件を変えた後の、グラフのない回答では条件もグラフも戻さない (#1318)', async () => {
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+
+    expect((await screen.findAllByText('Saved count by domain')).length).toBe(1)
+    await user.click(screen.getByRole('button', { name: 'emit-ai-chart' }))
+    expect(await screen.findByText('AI-generated chart')).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText('Chart type'), 'pie')
+
+    const expectManualConditions = () => {
+      expect(screen.getByLabelText('Chart type')).toHaveValue('pie')
+      expect(screen.getByText('Saved count by domain')).toBeTruthy()
+      expect(screen.queryByText('Earlier AI chart')).toBeNull()
+    }
+
+    // 送信直後の通知と、回答が終わった時の通知の両方で保つ。
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-sent' }),
+    )
+    expectManualConditions()
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-text-answer' }),
+    )
+    expectManualConditions()
+  })
+
+  it('画面を開き直して復元された会話でも、過去のグラフの条件を適用しない (#1318)', async () => {
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+
+    expect((await screen.findAllByText('Saved count by domain')).length).toBe(1)
+    await user.selectOptions(screen.getByLabelText('Chart type'), 'pie')
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-sent' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-text-answer' }),
+    )
+
+    expect(screen.getByLabelText('Chart type')).toHaveValue('pie')
+    expect(screen.queryByText('Earlier AI chart')).toBeNull()
+  })
+
+  it('手動で条件を変えた後でも、新しいグラフが届けば適用する (#1318)', async () => {
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+
+    expect((await screen.findAllByText('Saved count by domain')).length).toBe(1)
+    await user.selectOptions(screen.getByLabelText('Chart type'), 'pie')
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-sent' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'emit-follow-up-chart-answer' }),
+    )
+
+    expect(await screen.findByText('Newer AI chart')).toBeTruthy()
+    expect(screen.getByLabelText('Chart type')).toHaveValue('line')
   })
 
   it('チャートクリックで項目に含まれる保存タブを表示する', async () => {
