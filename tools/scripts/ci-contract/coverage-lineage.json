@@ -261,6 +261,7 @@
       "src/contexts/saved-tabs/domain/services/CategoryDomainMoveService.ts",
       "src/contexts/saved-tabs/domain/services/CategoryDomainOrderingService.ts",
       "src/contexts/saved-tabs/domain/services/DeletionUndoMerger.ts",
+      "src/contexts/saved-tabs/domain/services/ProjectDeletionUndoMerger.ts",
       "src/contexts/saved-tabs/domain/services/DomainCollectionRetentionPolicy.ts",
       "src/contexts/saved-tabs/domain/services/ExistingTabSelectionPolicy.ts",
       "src/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService.ts",

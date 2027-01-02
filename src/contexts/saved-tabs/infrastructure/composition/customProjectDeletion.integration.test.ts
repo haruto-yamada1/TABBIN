@@ -2,7 +2,6 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
-import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import { checkPersistenceIntegrity } from '@/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
@@ -835,7 +834,135 @@ describe('custom project deletion (#1314)', () => {
     },
   )
 
-  it('削除後に別の変更があれば、元に戻さず、変更後の記録を残す', async () => {
+  it('削除後に別の保存や変更があっても、それを残して、削除した分だけを元に戻す', async () => {
+    const fixture = await createFixture()
+    try {
+      const { savedTabs: before } =
+        await fixture.reader.readVerifiedSavedTabsSnapshot()
+      const { undo } = await fixture.useCases.deleteCustomProject({
+        projectId: 'source',
+      })
+      assert.isDefined(undo)
+      const { project: later } = await fixture.useCases.createCustomProject({
+        name: 'Later',
+      })
+      await fixture.useCases.addUrlToCustomProject({
+        projectId: later.id,
+        title: 'Later page',
+        url: 'https://example.com/later',
+      })
+      await fixture.useCases.setSavedUrlFavorite({
+        isFavorite: true,
+        url: 'https://example.com/b',
+      })
+      await fixture.useCases.updateCustomProjectName({
+        newName: 'Renamed',
+        projectId: 'other',
+      })
+      const { savedTabs: changed } =
+        await fixture.reader.readVerifiedSavedTabsSnapshot()
+
+      await undo()
+
+      const { savedTabs: restored } = await fixture
+        .reopen()
+        .reader.readVerifiedSavedTabsSnapshot()
+      expect(checkPersistenceIntegrity(restored).issues).toEqual(
+        checkPersistenceIntegrity(before).issues,
+      )
+      const ofSource = <Value extends { readonly collectionId: string }>(
+        records: readonly Value[],
+      ) => records.filter(({ collectionId }) => collectionId === 'source')
+      // 削除で失われた分は、削除前の値に戻る。
+      expect(restored.collections.find(({ id }) => id === 'source')).toEqual(
+        before.collections.find(({ id }) => id === 'source'),
+      )
+      expect(ofSource(restored.categories)).toEqual(ofSource(before.categories))
+      expect(ofSource(restored.memberships)).toEqual(
+        ofSource(before.memberships),
+      )
+      // 削除後の保存と変更は、移動用の未分類を除いて、そのまま残る。
+      const isNotUncategorized = (id: string) => id !== 'custom-uncategorized'
+      expect(restored.urls).toEqual(changed.urls)
+      expect(restored.collections.filter(({ id }) => id !== 'source')).toEqual(
+        changed.collections.filter(({ id }) => isNotUncategorized(id)),
+      )
+      expect(
+        restored.memberships.filter(
+          ({ collectionId }) => collectionId !== 'source',
+        ),
+      ).toEqual(
+        changed.memberships.filter(({ collectionId }) =>
+          isNotUncategorized(collectionId),
+        ),
+      )
+      expect(restored.urls.map(({ url }) => url)).toContain(
+        'https://example.com/later',
+      )
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('同じ名前で作り直していれば、作り直したプロジェクトへ URL とカテゴリを戻す', async () => {
+    const fixture = await createFixture()
+    try {
+      const { undo } = await fixture.useCases.deleteCustomProject({
+        projectId: 'source',
+      })
+      assert.isDefined(undo)
+      const { project: recreated } = await fixture.useCases.createCustomProject(
+        { name: 'source' },
+      )
+      await fixture.useCases.addUrlToCustomProject({
+        projectId: recreated.id,
+        title: 'Later page',
+        url: 'https://example.com/later',
+      })
+      await fixture.useCases.addUrlToCustomProject({
+        projectId: recreated.id,
+        title: 'a',
+        url: 'https://example.com/a',
+      })
+
+      await undo()
+
+      const reopened = fixture.reopen()
+      const { savedTabs } =
+        await reopened.reader.readVerifiedSavedTabsSnapshot()
+      expect(
+        savedTabs.collections
+          .filter(({ definition }) => definition.type === 'custom')
+          .map(({ name }) => name)
+          .toSorted(),
+      ).toEqual(['other', 'source'])
+      const project = (await reopened.useCases.getCustomProjects()).find(
+        ({ id }) => id === recreated.id,
+      )
+      assert.isDefined(project)
+      const urlById = new Map(savedTabs.urls.map(({ id, url }) => [id, url]))
+      expect(
+        project.memberships.map(({ categoryId, notes, urlId }) => [
+          urlById.get(urlId),
+          project.collectionCategories.find(({ id }) => id === categoryId)
+            ?.name,
+          notes,
+        ]),
+      ).toEqual([
+        ['https://example.com/later', undefined, undefined],
+        ['https://example.com/a', 'Docs', 'source-a'],
+        ['https://example.com/b', 'Docs', 'source-b'],
+        ['https://example.com/c', 'Docs', 'source-c'],
+      ])
+      expect(
+        new Set(project.memberships.map(({ sortOrder }) => sortOrder)).size,
+      ).toBe(4)
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('元に戻す保存に失敗したら、削除後の記録を変えない', async () => {
     const fixture = await createFixture()
     try {
       const { undo } = await fixture.useCases.deleteCustomProject({
@@ -844,15 +971,14 @@ describe('custom project deletion (#1314)', () => {
       assert.isDefined(undo)
       await fixture.useCases.createCustomProject({ name: 'Later' })
       const changed = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      const failure = new Error('undo write failed')
+      fixture.failWrites(failure)
 
-      await expect(undo()).rejects.toBeInstanceOf(
-        PersistenceRevisionConflictError,
-      )
+      await expect(undo()).rejects.toBe(failure)
 
-      const after = await fixture
-        .reopen()
-        .reader.readVerifiedSavedTabsSnapshot()
-      expect(after).toEqual(changed)
+      expect(
+        await fixture.reopen().reader.readVerifiedSavedTabsSnapshot(),
+      ).toEqual(changed)
     } finally {
       fixture.close()
     }

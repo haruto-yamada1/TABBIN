@@ -4,12 +4,17 @@ import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
-import { createIndexedDbSavedTabsUseCases } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
+import {
+  createIndexedDbSavedTabsUseCases,
+  createNativeIndexedDbSavedTabsRuntime,
+} from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { useProjectCrudHandlers } from '@/contexts/saved-tabs/presentation/hooks/useProjectCrudHandlers'
 import { toRawStorageCustomProject } from '@/contexts/saved-tabs/presentation/services/savedTabsUndoNotificationService'
+
+import { createBackgroundSavedTabsIndexedDbDataPlane } from './backgroundSavedTabsIndexedDbDataPlane'
 
 vi.mock('sonner', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -172,8 +177,20 @@ const createFixture = async (shared = false) => {
     t: (key) => key,
   }
   const hook = renderHook(() => useProjectCrudHandlers(deps))
+  let nextId = 0
+  const background = createBackgroundSavedTabsIndexedDbDataPlane({
+    idGenerator: () => `captured-${String(++nextId)}`,
+    now: () => 50,
+    readExpiredUrls: async () => reader.readExpiredUrls(),
+    readSnapshot: async () => reader.readVerifiedSavedTabsSnapshot(),
+    session: createNativeIndexedDbSavedTabsRuntime({
+      connectionManager: manager,
+      operationGate: gate,
+    }).session,
+  })
   return {
     ...hook,
+    capture: background.saveTabs,
     errors,
     useCases,
     reader,
@@ -391,6 +408,55 @@ describe('custom deletion Undo at the UI and persistence boundary', () => {
       expect((await fixture.readAfterReopen()).savedTabs).toEqual(
         before.savedTabs,
       )
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('プロジェクト削除後に別のタブを保存しても、保存を残して元に戻せる (#1314)', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      // 拡張機能のアイコンなど、画面の外からの保存。a は保存し直しになる。
+      await fixture.capture([
+        { title: 'Later', url: 'https://later.example/page' },
+        { title: 'a', url: 'https://example.com/a' },
+      ])
+      await clickUndo()
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith(
+          'savedTabs.undo.operationUndone',
+        )
+      })
+
+      expect(toast.error).not.toHaveBeenCalled()
+      const { savedTabs } = await fixture.readAfterReopen()
+      const urlById = new Map(savedTabs.urls.map(({ id, url }) => [id, url]))
+      const urlsIn = (id: string) =>
+        savedTabs.memberships
+          .filter(({ collectionId }) => collectionId === id)
+          .map(({ urlId }) => urlById.get(urlId))
+      expect(urlsIn('first')).toEqual(['https://example.com/a'])
+      expect(urlsIn('second')).toEqual(['https://example.com/b'])
+      expect(urlsIn('custom-uncategorized')).toEqual([
+        'https://later.example/page',
+      ])
+      expect(savedTabs.collections).toContainEqual(
+        before.savedTabs.collections.find(({ id }) => id === 'first'),
+      )
+      // 保存し直した日時は、削除前の値へ戻さない。
+      expect(savedTabs.urls.find(({ id }) => id === 'a')?.lastSavedAt).toBe(50)
+      expect(
+        savedTabs.memberships.find(
+          ({ collectionId, urlId }) =>
+            collectionId === 'first' && urlId === 'a',
+        )?.addedAt,
+      ).toBe(50)
     } finally {
       fixture.close()
     }
