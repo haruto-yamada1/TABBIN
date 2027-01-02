@@ -88,6 +88,7 @@ describe('issue #676: runtime messaging trust boundary guards', () => {
       'tabs',
       'storage',
       'contextMenus',
+      'sidePanel',
       'notifications',
       'unlimitedStorage',
       'http://localhost:11434/*',

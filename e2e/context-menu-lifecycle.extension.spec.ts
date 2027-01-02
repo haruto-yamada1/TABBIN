@@ -11,6 +11,7 @@ test('context menus survive an MV3 worker wake and recover a missing action with
   const ids = [
     'saveLinkToTabbin',
     'openSavedTabs',
+    'openSidePanel',
     'sepOpenSavedTabs',
     'saveCurrentTab',
     'saveAllTabs',

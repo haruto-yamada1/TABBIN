@@ -333,6 +333,7 @@ export type AiChatStreamServerMessage =
  */
 export type ContextMenuId =
   | 'openSavedTabs'
+  | 'openSidePanel'
   | 'sepOpenSavedTabs'
   | 'saveCurrentTab'
   | 'saveAllTabs'

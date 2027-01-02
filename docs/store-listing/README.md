@@ -91,7 +91,8 @@ TABBIN は URL、タイトル、AI チャットの会話を端末内に保存し
 | `tabs`                              | Reads the title, URL, and favicon of tabs the user saves, closes saved tabs, and opens saved URLs.                          |
 | `storage`                           | Stores user settings and interface state on the device.                                                                     |
 | `unlimitedStorage`                  | Protects locally saved tabs from browser storage eviction.                                                                  |
-| `contextMenus`                      | Adds commands for saving tabs to the right-click menu.                                                                      |
+| `contextMenus`                      | Adds right-click commands for saving tabs and opening the side panel.                                                       |
+| `sidePanel` (Chrome)                | Lets users save the current tab, search saved tabs and reopen them alongside the page they are viewing.                     |
 | `alarms`                            | Runs scheduled checks for expired tabs and optional review reminders.                                                       |
 | `notifications`                     | Shows save results, expiry notices, and optional review reminders.                                                          |
 | `localhost` / `127.0.0.1`           | Connects to Ollama on the user's computer when the user uses an AI feature.                                                 |

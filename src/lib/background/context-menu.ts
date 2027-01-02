@@ -4,6 +4,7 @@
 
 import { getBackgroundMessage } from '@/lib/background/i18n'
 import { getChromeGlobal, isObjectLike } from '@/lib/browser/chrome-global'
+import { openSidePanel } from '@/lib/browser/side-panel'
 import { logger } from '@/lib/logging/logger'
 import type { ContextMenuId } from '@/types/background'
 
@@ -37,6 +38,7 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
   const [
     saveLinkToTabbin,
     openSavedTabs,
+    openPanel,
     saveCurrentTab,
     saveAllTabs,
     saveSameDomainTabs,
@@ -50,6 +52,7 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
   ] = await Promise.all([
     getBackgroundMessage('background.contextMenu.saveLinkToTabbin'),
     getBackgroundMessage('background.contextMenu.openSavedTabs'),
+    getBackgroundMessage('background.contextMenu.openSidePanel'),
     getBackgroundMessage('background.contextMenu.saveCurrentTab'),
     getBackgroundMessage('background.contextMenu.saveAllTabs'),
     getBackgroundMessage('background.contextMenu.saveSameDomainTabs'),
@@ -75,6 +78,11 @@ const getMenuItems = async (): Promise<MenuItem[]> => {
       contexts: ['page'],
       id: 'openSavedTabs',
       title: openSavedTabs,
+    },
+    {
+      contexts: [toolbarContext],
+      id: 'openSidePanel',
+      title: openPanel,
     },
     {
       contexts: ['page'],
@@ -289,6 +297,19 @@ const handleMenuClick = (
   info: chrome.contextMenus.OnClickData,
   tab?: chrome.tabs.Tab,
 ): void => {
+  if (info.menuItemId === 'openSidePanel') {
+    // Keep the browser's user gesture and target the tab that owns the menu.
+    void openSidePanel(tab)
+      .then(async (opened) => {
+        if (!opened) {
+          await openSavedTabsPage({ closeDuplicates: false })
+        }
+      })
+      .catch((error: unknown) => {
+        logger.error('background_context_menu_action_failed', error)
+      })
+    return
+  }
   void dispatchMenuClick(info, tab?.windowId)
 }
 

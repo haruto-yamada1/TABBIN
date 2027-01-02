@@ -1,5 +1,6 @@
 const backgroundContextMenuMessagesEn = {
   'background.contextMenu.openSavedTabs': 'Open saved tabs',
+  'background.contextMenu.openSidePanel': 'Open side panel',
   'background.contextMenu.saveAllTabs': 'Review and save tabs in this window…',
   'background.contextMenu.saveAllWindowsTabs':
     'Review and save tabs across all windows…',

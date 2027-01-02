@@ -7,9 +7,9 @@ permission additions.
 
 The typed required and optional permission allowlists live in
 `src/constants/extensionPermissions.ts`; required outbound host permissions live
-in `src/constants/productionNetworkPolicy.ts`. WXT reads these constants in
-`wxt.config.ts`, so the generated Chrome and Firefox manifests are derived from
-a single source of truth. The generated-manifest verifier in
+in `src/constants/productionNetworkPolicy.ts`. WXT reads the shared permissions
+in `wxt.config.ts` and adds Chrome's `sidePanel` permission when it discovers
+the side panel entrypoint. The generated-manifest verifier in
 `tools/scripts/production-network-policy.ts` checks the final artifacts against
 the same allowlists, plus the security invariants in
 [Generated manifest security invariants](#generated-manifest-security-invariants).
@@ -100,11 +100,23 @@ without opening the saved-tabs page.
 
 Primary usage sites:
 
-- `src/lib/background/context-menu.ts` — creates the context menu item and
-  handles clicks by saving the active tab.
+- `src/lib/background/context-menu.ts` registers save actions and the toolbar
+  menu command for opening the side panel.
 
 Review notes: `contextMenus` only adds entries to the browser context menu. It
 does not grant page content or network access.
+
+### `sidePanel` (Chrome MV3)
+
+The toolbar menu opens the local `sidepanel.html` beside the current page.
+Users can save the active tab without closing it, search their existing saved
+tabs and reopen a result. The panel reuses the same local database, settings
+and URL handling as the full page. It adds no site access or network requests.
+The open panel displays saved titles and URLs, including during screen sharing.
+
+`src/lib/browser/side-panel.ts` calls the native API from the user gesture.
+Firefox uses `sidebar_action` with `open_at_install` set to false and requires
+no additional API permission. Neither build changes left-click capture.
 
 ### `notifications`
 
@@ -259,6 +271,9 @@ checks, per manifest:
 
 The `assertChromeFirefoxManifestDelta` verifier checks that Chrome MV3 and
 Firefox MV2 differ only on the expected manifest-version-driven structure.
+Only Chrome includes `sidePanel`. The verifier checks `side_panel` and
+`sidebar_action` against their exact expected declarations, including the
+local panel path and Firefox's manual activation policy.
 `manifest_version`, `permissions`, `host_permissions`, optional permission keys, and
 `content_security_policy` differ by manifest version and are verified per
 manifest. `action` / `browser_action`, `background`, and
