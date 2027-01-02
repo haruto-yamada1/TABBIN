@@ -37,6 +37,7 @@ const ReviewHealthButton = ({
       type='button'
       variant='outline'
       size='sm'
+      className='h-auto min-h-8 max-w-full py-1 text-left wrap-anywhere whitespace-normal'
       onClick={handleClick}
     >
       {label} ({records.length})
@@ -160,7 +161,7 @@ export const AnalyticsHealthPanel = ({
                   key={item.label}
                   className='flex flex-wrap items-center justify-between gap-2'
                 >
-                  <span className='break-all'>
+                  <span className='min-w-0 wrap-anywhere'>
                     {t('analytics.health.domainSuggestion', undefined, {
                       name: item.label,
                       count: String(item.records.length),
@@ -180,7 +181,7 @@ export const AnalyticsHealthPanel = ({
                   key={`${item.kind}:${item.label}`}
                   className='flex flex-wrap items-center justify-between gap-2'
                 >
-                  <span className='break-all'>
+                  <span className='min-w-0 wrap-anywhere'>
                     {t('analytics.health.growthSuggestion', undefined, {
                       mode: t(`analytics.health.mode.${item.kind}`),
                       name: item.label,

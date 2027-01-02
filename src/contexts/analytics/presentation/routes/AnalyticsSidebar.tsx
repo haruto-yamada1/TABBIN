@@ -26,8 +26,10 @@ import type {
 } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { isCollectionScopedGroupBy } from '@/contexts/analytics/presentation/lib/analytics'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { cn } from '@/lib/utils'
 
 import {
+  FIT_SCROLL_CONTENT_CLASS,
   parseChartType,
   parseCollectionType,
   parseGroupBy,
@@ -362,12 +364,14 @@ const SavedViewCard = ({
     <div className='border-b border-border pb-2 last:border-b-0 last:pb-0'>
       <div className='flex items-center justify-between gap-2'>
         <Button
-          className='min-w-0 flex-1 justify-start px-0 text-left hover:bg-transparent'
+          className='h-auto min-h-9 min-w-0 flex-1 justify-start px-0 text-left whitespace-normal hover:bg-transparent'
           onClick={handleApplyView}
           type='button'
           variant='ghost'
         >
-          <span className='truncate text-sm font-medium'>{view.name}</span>
+          <span className='min-w-0 text-sm font-medium wrap-anywhere'>
+            {view.name}
+          </span>
         </Button>
         <Button
           aria-label={t('analytics.deleteViewAria', undefined, {
@@ -447,7 +451,10 @@ export const AnalyticsSidebar = ({
       data-testid='analytics-sidebar-pane-container'
     >
       <ScrollArea
-        className='h-full overflow-y-auto overscroll-contain'
+        className={cn(
+          'h-full overflow-y-auto overscroll-contain',
+          FIT_SCROLL_CONTENT_CLASS,
+        )}
         data-testid='analytics-sidebar-pane'
       >
         <div className='space-y-3 lg:pr-3'>

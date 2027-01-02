@@ -15,6 +15,13 @@ import {
 
 import type { AnalyticsChatMessage } from './AnalyticsRouteProps'
 
+/**
+ * Radix の ScrollArea は中身を `display: table` の要素で包むため、折り返せない長い名前があると
+ * ペインより広がり、右側が切れて横スクロールもできなくなる。中身の幅をペインに固定する。
+ */
+export const FIT_SCROLL_CONTENT_CLASS =
+  '[&>[data-radix-scroll-area-viewport]>div]:!block'
+
 const parseGroupBy = (value: string): AnalyticsQuery['groupBy'] => {
   switch (value) {
     case 'collection':

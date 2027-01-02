@@ -91,14 +91,17 @@ const DrilldownRecordCard = ({
         data-testid={`analytics-card-layout-${record.id}`}
       >
         <div className='min-w-0 flex-1'>
-          <p className='truncate text-sm font-medium'>{record.title}</p>
+          <p className='text-sm font-medium wrap-anywhere'>{record.title}</p>
           <div className='mt-2 flex flex-wrap gap-2 text-xs'>
-            <Badge className='rounded-full' variant='secondary'>
+            <Badge
+              className='max-w-full rounded-full wrap-anywhere'
+              variant='secondary'
+            >
               {record.domain}
             </Badge>
             {record.parentCategories.map((category) => (
               <Badge
-                className='rounded-full'
+                className='max-w-full rounded-full wrap-anywhere'
                 key={`${record.id}-${category}`}
                 variant='secondary'
               >
@@ -107,7 +110,7 @@ const DrilldownRecordCard = ({
             ))}
             {record.savedInProjects.map((project) => (
               <Badge
-                className='rounded-full'
+                className='max-w-full rounded-full wrap-anywhere'
                 key={`${record.id}-${project}`}
                 variant='secondary'
               >
@@ -170,11 +173,11 @@ export const AnalyticsDrilldownPanel = ({
       className='rounded-xl border border-border bg-background p-4'
     >
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div>
+        <div className='min-w-0 flex-1'>
           <h3 className='text-base font-semibold'>
             {t('analytics.drilldownTitle')}
           </h3>
-          <p className='mt-1 text-sm text-muted-foreground'>
+          <p className='mt-1 text-sm wrap-anywhere text-muted-foreground'>
             {drilldownSelection.specTitle} / {drilldownSelection.label} /{' '}
             {t('analytics.drilldownCount', undefined, {
               count: String(drilldownSelection.matchingRecords.length),

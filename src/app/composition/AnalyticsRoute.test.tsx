@@ -1739,6 +1739,34 @@ describe('AnalyticsRoute', () => {
     expect(stickyChartPanel.className.includes('top-0')).toBe(true)
   })
 
+  it('長い名前でペインを広げず、健康欄のボタンは折り返して全文を表示する', async () => {
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue([
+      {
+        ...records[0],
+        subCategories: [],
+        projectCategories: [],
+        parentCategories: [],
+      },
+      records[1],
+    ])
+    render(<AnalyticsRoute />)
+
+    await screen.findByText('Analysis conditions')
+
+    // jsdom はレイアウトしないため、実寸は e2e/analytics-health で確認する。
+    for (const testId of ['analytics-sidebar-pane', 'analytics-canvas-pane']) {
+      expect(screen.getByTestId(testId).className).toContain(
+        '[&>[data-radix-scroll-area-viewport]>div]:!block',
+      )
+    }
+    const reviewButton = await screen.findByRole('button', {
+      name: 'Review uncategorized tabs',
+    })
+    expect(reviewButton.className).toContain('whitespace-normal')
+    expect(reviewButton.className).toContain('wrap-anywhere')
+    expect(reviewButton.className).not.toContain('whitespace-nowrap')
+  })
+
   it('分析条件の操作ボタンを1:1幅の2カラムで表示する', async () => {
     render(<AnalyticsRoute />)
 
