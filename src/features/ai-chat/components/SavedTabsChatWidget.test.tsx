@@ -2071,6 +2071,27 @@ describe('SavedTabsChatWidget', () => {
     ).resolves.not.toHaveLength(0)
   })
 
+  it('hides the saved model name after the model list fails to load', async () => {
+    const user = userEvent.setup()
+    mocked.getUserSettings.mockResolvedValue(buildConfiguredSettings())
+    mocked.sendRuntimeMessage.mockResolvedValue({
+      error: 'Could not connect to Ollama.',
+      status: 'error',
+    })
+    render(<SavedTabsChatWidget />)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Open AI chat' }),
+    )
+    // Radix UI Select does not work with userEvent in jsdom
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
+
+    await expect(
+      screen.findByRole('combobox', { name: 'Select a model' }),
+    ).resolves.toHaveTextContent('Select a model')
+  })
+
   it('sends immediately when a suggestion is clicked and passes history on the second send', async () => {
     const user = userEvent.setup()
     restoreClipboardMock()

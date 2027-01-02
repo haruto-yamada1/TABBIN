@@ -33,7 +33,7 @@ type OllamaModelSelectorProps = {
     isLoading: boolean
     isSaving?: boolean
   }
-  /** `undefined` until the installed model list has been fetched successfully. */
+  /** `undefined` until the installed model list has been requested; `[]` if that failed. */
   models: OllamaModelOption[] | undefined
   onFetchModels: () => void
   onSelectModel: (modelName: string) => Promise<boolean> | boolean
