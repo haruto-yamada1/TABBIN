@@ -455,6 +455,7 @@ const coreMessagesEn = {
   'options.color.primary': 'Primary background',
   'options.color.primaryForeground': 'Primary text',
   'options.color.resetError': 'Failed to reset color settings',
+  'options.color.saveError': 'Failed to save color settings',
   'options.color.resetSuccess': 'Reset color settings',
   'options.color.ring': 'Ring',
   'options.color.secondary': 'Secondary background',

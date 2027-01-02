@@ -55,6 +55,7 @@ export const useColorSettings = (
       return true
     } catch (error) {
       console.error(`カラー ${key} 保存エラー:`, error)
+      toast.error(t('options.color.saveError'))
       return false
     }
   }

@@ -15,18 +15,6 @@ import type { UserSettings } from '@/contexts/settings/public-api'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { OptionsColorPickerRow } from '@/features/options/OptionsColorPickerRow'
 
-const createThemeColorChangeHandler =
-  (
-    key: keyof NonNullable<UserSettings['colors']>,
-    handleColorChange: (
-      key: keyof NonNullable<UserSettings['colors']>,
-      value: string,
-    ) => void,
-  ) =>
-  (event: React.ChangeEvent<HTMLInputElement>) => {
-    handleColorChange(key, event.target.value)
-  }
-
 type PresetButtonProps = {
   isActive: boolean
   onApplyPreset: (preset: ColorPreset) => Promise<boolean>
@@ -159,25 +147,17 @@ export const OptionsColorSettings = ({
           {t('options.color.advancedSettings')}
         </summary>
         <div className='grid min-w-0 grid-cols-1 gap-4 border-t border-border p-4 md:grid-cols-2'>
-          {colorOptions.map(({ key, labelKey }) => {
-            const changeHandler = createThemeColorChangeHandler(
-              key,
-              // eslint-disable-next-line typescript/no-misused-promises
-              onColorChange,
-            )
-
-            return (
-              <OptionsColorPickerRow
-                key={key}
-                colorKey={key}
-                // `||` needed: color could be empty string
-                // eslint-disable-next-line typescript/prefer-nullish-coalescing
-                color={colors?.[key] || getDefaultColor(key)}
-                label={t(labelKey)}
-                onChange={changeHandler}
-              />
-            )
-          })}
+          {colorOptions.map(({ key, labelKey }) => (
+            <OptionsColorPickerRow
+              key={key}
+              colorKey={key}
+              // `||` needed: color could be empty string
+              // eslint-disable-next-line typescript/prefer-nullish-coalescing
+              color={colors?.[key] || getDefaultColor(key)}
+              label={t(labelKey)}
+              onColorChange={onColorChange}
+            />
+          ))}
         </div>
       </details>
     </div>

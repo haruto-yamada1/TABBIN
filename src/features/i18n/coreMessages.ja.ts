@@ -453,6 +453,7 @@ const coreMessagesJa = {
   'options.color.primary': 'プライマリ背景',
   'options.color.primaryForeground': 'プライマリテキスト',
   'options.color.resetError': 'カラー設定のリセットに失敗しました',
+  'options.color.saveError': 'カラー設定の保存に失敗しました',
   'options.color.resetSuccess': 'カラー設定をリセットしました',
   'options.color.ring': 'リング',
   'options.color.secondary': 'セカンダリ背景',
