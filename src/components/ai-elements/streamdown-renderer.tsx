@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react'
 import { Streamdown } from 'streamdown'
 
 import { getSupportedCodeLanguage, highlightCode } from './code-block'
+import { useStreamdownI18nProps } from './use-streamdown-i18n'
 
 export type StreamdownMarkdownProps = Omit<
   ComponentProps<typeof Streamdown>,
@@ -59,7 +60,10 @@ const MermaidStreamdown = lazy(async () => {
 })
 
 export const StreamdownMarkdown = memo(
-  ({ children, ...props }: StreamdownMarkdownProps) => {
+  ({ children, ...callerProps }: StreamdownMarkdownProps) => {
+    const i18nProps = useStreamdownI18nProps()
+    const props = { ...i18nProps, ...callerProps }
+
     if (!hasMermaidBlock(children)) {
       return (
         <Streamdown plugins={baseStreamdownPlugins} {...props}>

@@ -8,6 +8,7 @@ import { capturePreviewMessagesEn } from './capturePreviewMessages.en'
 import { coreMessagesEn } from './coreMessages.en'
 import { dndMessagesEn } from './dndMessages.en'
 import { favoriteMessagesEn } from './favoriteMessages.en'
+import { markdownMessagesEn } from './markdownMessages.en'
 import { navigationMessagesEn } from './navigationMessages.en'
 import { optionsMessagesEn } from './optionsMessages.en'
 import { organizationActionMessagesEn } from './organizationActionMessages.en'
@@ -19,6 +20,7 @@ import { tabOpeningErrorMessagesEn } from './tabOpeningErrorMessages.en'
 const messagesEn = {
   ...aiChatTrustMessagesEn,
   ...aiChatComposerMessagesEn,
+  ...markdownMessagesEn,
   ...navigationMessagesEn,
   ...backupExportMessagesEn,
   ...backupImportMessagesEn,

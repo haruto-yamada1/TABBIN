@@ -56,7 +56,7 @@
         "recharts": "3.10.1",
         "shiki": "^4.8.2",
         "sonner": "^2.0.8",
-        "streamdown": "^2.8.4",
+        "streamdown": "2.8.4",
         "tailwind-merge": "^3.7.3",
         "tokenlens": "^1.3.1",
         "use-stick-to-bottom": "^1.1.6",
@@ -142,6 +142,7 @@
   "patchedDependencies": {
     "@stryker-mutator/vitest-runner@10.0.0": "patches/@stryker-mutator%2Fvitest-runner@10.0.0.patch",
     "domutils@4.1.2": "patches/domutils@4.1.2.patch",
+    "streamdown@2.8.4": "patches/streamdown@2.8.4.patch",
   },
   "overrides": {
     "adm-zip": "0.6.1",

@@ -98,6 +98,8 @@ domutils 4.1.2 は修正済みの探索処理を維持し、web-ext の addons-l
 Cheerio 1.2.0 / cheerio-select 2.1.0 / css-select 5 のため、既存の依存先
 domhandler から isTag だけを再公開する。配布物の integrity と patch の SHA-256 を固定する。
 未適用の状態で実際の依存経路を通した要素検索が成功するようになったら個別審査で撤去する。
+streamdown 2.8.4 は Mermaid の読み込み中の文言を差し替えられないため、`translations` に
+loadingMermaid を足し、既定値を元の英語のままにする。上流が差し替えに対応したら撤去する。
 map と regular file (`100644`) の追加は一対一で検証し、孤立した file/map を拒否する。
 登録済み patch の通常編集・削除と登録の変更は個別 security review の対象。
 
