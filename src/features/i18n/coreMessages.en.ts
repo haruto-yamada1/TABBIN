@@ -346,7 +346,7 @@ const coreMessagesEn = {
   'options.autoDelete.30days': '30 days',
   'options.autoDelete.365days': '1 year',
   'options.autoDelete.7days': '7 days',
-  'options.autoDelete.allWindows': 'Open all tabs including other windows',
+  'options.autoDelete.allWindows': 'Open all tabs in a new window',
   'options.autoDelete.allWindowsDescription':
     'When enabled, the "Open all" button opens tabs in a new window.',
   'options.autoDelete.apply': 'Apply',
