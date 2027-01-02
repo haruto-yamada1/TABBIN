@@ -31,6 +31,8 @@ export type LifecycleHandlerDeps = {
   readonly reconcileContextMenus: (input: {
     reset: boolean
   }) => Promise<void> | void
+  /** 番号が重なった並び順を直す。書き込んだときだけ true を返す。 */
+  readonly repairSavedTabsOrder: () => Promise<boolean>
   readonly requireUserSettingsForStartup: () => Promise<{
     readonly pinStartupPage?: boolean | undefined
     readonly startupPageMode?: string | undefined
@@ -41,6 +43,20 @@ export type LifecycleHandlerDeps = {
 export type LifecycleHandlers = {
   readonly handleInstalled: (details: { reason: string }) => Promise<void>
   readonly handleStartup: () => Promise<void>
+}
+
+/** 修復できなくても更新は続ける。保存内容は変わらず、次の更新でまた試す。 */
+const repairOrderAfterUpdate = async ({
+  logger,
+  repairSavedTabsOrder,
+}: LifecycleHandlerDeps): Promise<void> => {
+  try {
+    if (await repairSavedTabsOrder()) {
+      logger.info('background_saved_tabs_order_repaired')
+    }
+  } catch (error) {
+    logger.error('background_saved_tabs_order_repair_failed', error)
+  }
 }
 
 /** lifecycle handler を依存注入で生成する。 */
@@ -98,6 +114,9 @@ export const createLifecycleHandlers = (
       }
     } catch (error) {
       deps.logger.error('background_install_update_failed', error)
+    }
+    if (details.reason === 'update') {
+      await repairOrderAfterUpdate(deps)
     }
   },
   handleStartup: async () => {

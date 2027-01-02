@@ -8,6 +8,7 @@ import { browser } from 'wxt/browser'
 import { defineBackground } from 'wxt/utils/define-background'
 
 import { getPersistenceBootstrapRuntime } from '@/app/composition/persistenceBootstrap'
+import { repairSavedTabsOrderAfterUpdate } from '@/app/composition/persistenceRepair'
 import { createLifecycleHandlers } from '@/contexts/extension-runtime/public-api'
 import {
   registerExpiredTabsAlarmListener,
@@ -86,6 +87,7 @@ export default defineBackground(() => {
     },
     openSavedTabsPage,
     reconcileContextMenus,
+    repairSavedTabsOrder: repairSavedTabsOrderAfterUpdate,
     requireUserSettingsForStartup,
   })
 

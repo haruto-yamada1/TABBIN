@@ -783,9 +783,20 @@ entry; the notice, export, commit, and re-audit are shared.
 The notice offers repair only when every blocking finding has a step. The repair
 button stays disabled until the recovery export has run. A page cannot detect
 whether the browser finished saving the file, so the user checks the file and
-then starts the repair as a separate action. `repairSavedTabs` commits the difference in one transaction with revision CAS. Repair never runs
+then starts the repair as a separate action. `repairSavedTabs` commits the difference in one transaction with revision CAS. This repair never runs
 without the user's action, and a snapshot that would still be blocked is left
 unchanged.
+
+Equal ranks are not blocking, and one case is repaired without asking. Before Issue
+#1316, reordering while searching in Custom mode could give a visible item the same
+rank as a hidden one. When the extension is updated, `repairSavedTabsOrder` renumbers
+only the Custom project list and the per-project URL lists that contain equal ranks.
+The original order cannot be recovered, so the result keeps the order currently shown:
+rank first, then the stable tie-break ID. Lists without equal ranks, including lists
+with gaps, are not written, so running it again changes nothing. It changes no field
+other than `sortOrder`, leaves `updatedAt` alone because the user edited nothing, and
+recomputes from the latest data if another write commits first. Domain mode ranks are
+not touched.
 
 `ORPHAN_URL` is a warning, so the saved data stays readable and this blocking
 notice does not apply. `HiddenUrlNotice` reports those URLs instead (Issue
