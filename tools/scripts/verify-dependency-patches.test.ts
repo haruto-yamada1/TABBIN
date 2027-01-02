@@ -527,6 +527,32 @@ describe('domutils compatibility for the Firefox linter', () => {
   })
 })
 
+describe('streamdown translation for the Mermaid loading text', () => {
+  it('binds the added translation to the exact patch and distribution', () => {
+    const file = 'patches/streamdown@2.8.4.patch'
+    const bytes = readFileSync(file, 'utf8')
+    const check = (patch: string, resolution: unknown) =>
+      verifyReviewedPatchAdditions(
+        { packages: {} },
+        {
+          packages: { streamdown: resolution },
+          patchedDependencies: { 'streamdown@2.8.4': file },
+        },
+        { [file]: patch },
+      )
+    const actual = z
+      .tuple([z.string(), z.string(), z.unknown(), z.string()])
+      .parse(lockedPackages.streamdown)
+    expect(check(bytes, actual)).toEqual(['streamdown@2.8.4'])
+    expect(() => check(`${bytes} `, actual)).toThrow(
+      'Dependency patch changes require a security review',
+    )
+    expect(() =>
+      check(bytes, [...actual.slice(0, 3), 'sha512-untrusted']),
+    ).toThrow('Dependency patch changes require a security review')
+  })
+})
+
 describe('reviewed dependency patch boundaries', () => {
   it.each(['__proto__', 'constructor', 'toString'])(
     'rejects unknown own-key patch mapping %s',

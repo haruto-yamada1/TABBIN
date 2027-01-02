@@ -10,7 +10,39 @@ import type { AppLanguage } from '@/features/i18n/messages'
 import { MermaidErrorNotice } from './mermaid-error-notice'
 import { MessageResponse } from './message'
 
-afterEach(cleanup)
+// 描画が終わらない Mermaid で、読み込み中の表示のまま止める。
+vi.mock('@streamdown/mermaid', () => ({
+  mermaid: {
+    getMermaid: () => ({
+      initialize: () => {},
+      render: async () => new Promise<never>(() => {}),
+    }),
+    language: 'mermaid',
+    name: 'mermaid',
+    type: 'diagram',
+  },
+}))
+
+// 図は画面に入ってから描画が始まるため、常に表示中として通知する。
+class VisibleIntersectionObserver {
+  private readonly notify: (entries: { isIntersecting: boolean }[]) => void
+  constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+    this.notify = notify
+  }
+  observe() {
+    this.notify([{ isIntersecting: true }])
+  }
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const content = [
   '[link](https://example.com/)',
@@ -117,6 +149,27 @@ describe('AI 回答内の文言の言語', () => {
     await expectAnswerLanguage('ja')
     expect(screen.queryByTitle('Copy Code')).toBeNull()
     await expectDialogLanguage('ja')
+  })
+
+  it('Mermaid の図の読み込み中も、表示言語の文言になり、切り替えに追従する', async () => {
+    vi.stubGlobal('IntersectionObserver', VisibleIntersectionObserver)
+    render(
+      <MemoryI18nProvider initialLanguage='en'>
+        <LanguageSwitch next='ja' />
+        <MessageResponse mode='static'>
+          {['```mermaid', 'graph LR', 'A --> B', '```'].join('\n')}
+        </MessageResponse>
+      </MemoryI18nProvider>,
+    )
+
+    await expect(screen.findByText('Loading diagram...')).resolves.toBeDefined()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'switch' }))
+    })
+
+    await expect(screen.findByText('図を読み込み中...')).resolves.toBeDefined()
+    expect(screen.queryByText('Loading diagram...')).toBeNull()
   })
 
   it('英語の辞書は Streamdown の標準文言をすべて持つ', () => {

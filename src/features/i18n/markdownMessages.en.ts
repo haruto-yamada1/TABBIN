@@ -20,6 +20,7 @@ const markdownMessagesEn = {
   'markdown.exitFullscreen': 'Exit fullscreen',
   'markdown.externalLinkWarning': "You're about to visit an external website.",
   'markdown.imageNotAvailable': 'Image not available',
+  'markdown.loadingMermaid': 'Loading diagram...',
   'markdown.mermaidAriaLabel': 'Mermaid chart',
   'markdown.mermaidFormatMmd': 'MMD',
   'markdown.mermaidFormatPng': 'PNG',

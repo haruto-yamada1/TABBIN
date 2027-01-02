@@ -23,6 +23,7 @@ const markdownMessagesJa = {
   'markdown.externalLinkWarning':
     '外部のウェブサイトに移動しようとしています。',
   'markdown.imageNotAvailable': '画像を表示できません',
+  'markdown.loadingMermaid': '図を読み込み中...',
   'markdown.mermaidAriaLabel': 'Mermaidの図',
   'markdown.mermaidFormatMmd': 'MMD',
   'markdown.mermaidFormatPng': 'PNG',

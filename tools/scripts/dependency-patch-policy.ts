@@ -35,6 +35,13 @@ export const reviewedPatchAdditions = [
     integrity:
       'sha512-SHK2/vfvRUpiz7jXPnQMBnr6zLdm69DK03Mo5mPhaZWcRSygrKUqYsPqWsXsK+5ySHzlMTfCyFK5NQ/X9sJFFw==',
   },
+  {
+    dependency: 'streamdown@2.8.4',
+    path: 'patches/streamdown@2.8.4.patch',
+    sha256: '09ff8912e594104627d4f5033d515fae6d82cf41377bc9cab2d6e1decb21b304',
+    integrity:
+      'sha512-pyccMaAQ3XcB9umxDelJO/tR9C+eq/omc20+G/ufXAtvyV06uVO3VyYTRevEZRpxDuEEMQF/FTTxWg/CdH3YOA==',
+  },
 ] as const
 
 type PatchSnapshot = {

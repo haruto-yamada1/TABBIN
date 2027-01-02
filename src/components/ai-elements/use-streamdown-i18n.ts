@@ -37,6 +37,8 @@ export const useStreamdownI18nProps = (): Pick<
       exitFullscreen: t('markdown.exitFullscreen'),
       externalLinkWarning: t('markdown.externalLinkWarning'),
       imageNotAvailable: t('markdown.imageNotAvailable'),
+      // patches/streamdown@2.8.4.patch で追加した項目。
+      loadingMermaid: t('markdown.loadingMermaid'),
       mermaidAriaLabel: t('markdown.mermaidAriaLabel'),
       mermaidFormatMmd: t('markdown.mermaidFormatMmd'),
       mermaidFormatPng: t('markdown.mermaidFormatPng'),
