@@ -20,6 +20,7 @@ import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import {
   getAnalyticsChartDatumLabels,
   getAnalyticsDateLocale,
@@ -2451,7 +2452,10 @@ describe('AnalyticsRoute', () => {
       await waitFor(() => {
         expect(analyticsRouteMocks.sendMessageMock).toHaveBeenCalledOnce()
       })
-      expect(toast.info).toHaveBeenCalledOnce()
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        expect.objectContaining({ duration: UNDO_TOAST_DURATION_MS }),
+      )
     },
   )
 

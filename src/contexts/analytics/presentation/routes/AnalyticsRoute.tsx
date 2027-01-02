@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Card } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Toaster } from '@/components/ui/sonner'
+import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import type {
   AnalyticsChart,
   SavedTabsInsightRecord,
@@ -572,6 +573,7 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
         }),
         {
           description: t('savedTabs.undo.availabilityNote'),
+          duration: UNDO_TOAST_DURATION_MS,
           action: {
             label: t('common.undo'),
             // eslint-disable-next-line typescript/no-misused-promises
