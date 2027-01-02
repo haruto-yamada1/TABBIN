@@ -23,6 +23,7 @@ import {
   shouldShowAnalyticsGhostPreview,
 } from '@/contexts/analytics/presentation/lib/analyticsSampleData'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import type { TranslateFn } from '@/features/i18n/context/I18nProvider'
 import { cn } from '@/lib/utils'
 
 import { AnalyticsDialogs } from './AnalyticsDialogs'
@@ -404,6 +405,74 @@ const useViewChanges = (
   }
 }
 
+/** ドリルダウンの「すべて開く」。開き方は保存タブと同じ設定に従う (#1342)。 */
+const useOpenAllDrilldown = (
+  {
+    openUrlsInNewWindow,
+    requireUserSettings,
+  }: Pick<AnalyticsRouteProps, 'openUrlsInNewWindow' | 'requireUserSettings'>,
+  drilldownSelection: AnalyticsDrilldownSelection | null,
+  t: TranslateFn,
+) => {
+  const [isOpenAllConfirmOpen, setIsOpenAllConfirmOpen] = useState(false)
+  const openingRef = useRef(false)
+
+  const openAll = useCallback(async () => {
+    const urls = getDrilldownMatchingRecords(drilldownSelection).map(
+      ({ url }) => url,
+    )
+    // 設定を読めないときも、既定の開き方で開けるようにする。
+    const openAllInNewWindow = await requireUserSettings()
+      .then((settings) => settings.openAllInNewWindow)
+      .catch(() => false)
+    if (!openAllInNewWindow) {
+      for (const url of urls) {
+        window.open(url, '_blank', 'noopener,noreferrer')
+      }
+      return
+    }
+    if (!(await openUrlsInNewWindow(urls))) {
+      toast.error(t('savedTabs.tab.openAllError'))
+    }
+  }, [drilldownSelection, openUrlsInNewWindow, requireUserSettings, t])
+
+  const handleOpenAllDrilldownRecords = useCallback(() => {
+    // 開き終わる前の連打で、同じウィンドウを 2 つ作らない。
+    if (openingRef.current) {
+      return
+    }
+    openingRef.current = true
+    void openAll()
+      .catch(() => {
+        toast.error(t('savedTabs.tab.openAllError'))
+      })
+      .finally(() => {
+        openingRef.current = false
+      })
+  }, [openAll, t])
+
+  const handleOpenAllClick = useCallback(() => {
+    const action = getOpenAllAction(
+      getDrilldownMatchingRecords(drilldownSelection).length,
+    )
+    const actions: Record<OpenAllAction, () => void> = {
+      confirm: () => {
+        setIsOpenAllConfirmOpen(true)
+      },
+      open: handleOpenAllDrilldownRecords,
+      skip: noop,
+    }
+    actions[action]()
+  }, [drilldownSelection, handleOpenAllDrilldownRecords])
+
+  return {
+    isOpenAllConfirmOpen,
+    setIsOpenAllConfirmOpen,
+    handleOpenAllDrilldownRecords,
+    handleOpenAllClick,
+  }
+}
+
 const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
   const {
     ChartRenderer,
@@ -438,13 +507,18 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
     clearHealthReview,
     isReviewingHealth,
   } = useAnalyticsHealth(records, loadedAt, chartDrilldownSelection)
+  const {
+    isOpenAllConfirmOpen,
+    setIsOpenAllConfirmOpen,
+    handleOpenAllDrilldownRecords,
+    handleOpenAllClick,
+  } = useOpenAllDrilldown(props, drilldownSelection, t)
   const [deleteTarget, setDeleteTarget] =
     useState<SavedTabsInsightRecord | null>(null)
   const [deletingUrl, setDeletingUrl] = useState<string | null>(null)
   const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false)
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const deleteActionPendingRef = useRef(false)
-  const [isOpenAllConfirmOpen, setIsOpenAllConfirmOpen] = useState(false)
   const [isUsingAiCharts, setIsUsingAiCharts] = useState(false)
   const { analyticsChartTypeOptions, analyticsGroupByOptions, chartMessages } =
     useAnalyticsRouteOptions(t)
@@ -671,27 +745,6 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
     },
     [deletingUrl, isBulkDeleting, performDelete, requireUserSettings, t],
   )
-
-  const handleOpenAllDrilldownRecords = useCallback(() => {
-    const matchingRecords = getDrilldownMatchingRecords(drilldownSelection)
-    for (const record of matchingRecords) {
-      window.open(record.url, '_blank', 'noopener,noreferrer')
-    }
-  }, [drilldownSelection])
-
-  const handleOpenAllClick = useCallback(() => {
-    const action = getOpenAllAction(
-      getDrilldownMatchingRecords(drilldownSelection).length,
-    )
-    const actions: Record<OpenAllAction, () => void> = {
-      confirm: () => {
-        setIsOpenAllConfirmOpen(true)
-      },
-      open: handleOpenAllDrilldownRecords,
-      skip: noop,
-    }
-    actions[action]()
-  }, [drilldownSelection, handleOpenAllDrilldownRecords])
 
   const performBulkDelete = useCallback(async () => {
     const matchingRecords = getDrilldownMatchingRecords(drilldownSelection)

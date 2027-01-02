@@ -87,10 +87,14 @@ type UrlOpeningOutcome = {
   readonly failure?: OpenedUrlsDto['failedUrls'][number]
 }
 
-const openRequestedUrls = async (
-  command: OpenAllSavedUrlsCommand,
-  deps: OpenAllSavedUrlsUseCaseDeps,
-  options: OpenAllSavedUrlsOptions,
+/** URL を開くだけで、保存データには触れない。分析画面の「すべて開く」も使う。 */
+export const openRequestedUrls = async (
+  command: Pick<OpenAllSavedUrlsCommand, 'mode' | 'urls'>,
+  deps: Pick<
+    OpenAllSavedUrlsUseCaseDeps,
+    'browserTabPort' | 'browserWindowPort'
+  >,
+  options: OpenAllSavedUrlsOptions = {},
 ): Promise<OpeningResult> => {
   const outcomes: (UrlOpeningOutcome | undefined)[] = Array.from({
     length: command.urls.length,
