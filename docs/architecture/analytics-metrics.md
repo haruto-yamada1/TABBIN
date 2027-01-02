@@ -18,6 +18,23 @@ that same Membership and Collection join. Re-saving a URL updates only the
 last-saved event. Adding the same URL to another collection creates a separate
 collection-addition event without changing either URL timestamp.
 
+## Classification filters
+
+A saved URL normally belongs to both a Domain collection and a Custom
+collection, and an event row carries at most its own side. The projection
+therefore attaches the URL's current classification to every row
+(`urlClassification`). It is used only to evaluate filters; chart grouping,
+counts, and drilldown labels still come from the row itself.
+
+| Row                                         | Classification used by filters                  |
+| ------------------------------------------- | ----------------------------------------------- |
+| First saved / last saved                    | the URL's current classification                |
+| Addition, restricted to one collection type | own side, plus the other side from the URL      |
+| Addition, both collection types counted     | only the classification of that single addition |
+
+The last row keeps "one event per URL and collection": excluding a project
+removes the addition to that project, not the same URL's Domain addition.
+
 ## Historical timestamp quality
 
 Each historical timestamp carries one of these provenance values:

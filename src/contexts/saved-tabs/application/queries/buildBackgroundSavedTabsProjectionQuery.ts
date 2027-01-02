@@ -92,6 +92,30 @@ export const buildInsightRecords = (
     .toSorted((left, right) => right.savedAt - left.savedAt)
 }
 
+/** 集計の行は自分の分類しか持たないので、絞り込み用の所属を別に添える。 */
+const buildUrlClassifications = (snapshot: PersistenceV2Snapshot) =>
+  new Map(
+    buildInsightRecords(snapshot).map(
+      ({
+        id,
+        parentCategories,
+        projectCategories,
+        savedInProjects,
+        subCategories,
+      }) => [
+        id,
+        {
+          urlClassification: {
+            parentCategories,
+            projectCategories,
+            savedInProjects,
+            subCategories,
+          },
+        },
+      ],
+    ),
+  )
+
 export const buildAnalyticsRecords = (
   snapshot: PersistenceV2Snapshot,
 ): SavedTabsAnalyticsRecord[] => {
@@ -103,6 +127,7 @@ export const buildAnalyticsRecords = (
   )
   const groups = new Map(snapshot.groups.map((group) => [group.id, group]))
   const urls = new Map(snapshot.urls.map((url) => [url.id, url]))
+  const urlClassifications = buildUrlClassifications(snapshot)
   const urlMetrics = snapshot.urls.flatMap(
     (url): SavedTabsAnalyticsRecord[] => {
       const base = {
@@ -114,6 +139,7 @@ export const buildAnalyticsRecords = (
         subCategories: [],
         title: url.title,
         url: url.url,
+        ...urlClassifications.get(url.id),
       }
       return [
         {
@@ -161,6 +187,7 @@ export const buildAnalyticsRecords = (
           timestampAccuracy: membership.addedAtProvenance ?? 'legacy-fallback',
           title: url.title,
           url: url.url,
+          ...urlClassifications.get(url.id),
         },
       ]
     },

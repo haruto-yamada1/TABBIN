@@ -24,6 +24,14 @@ export type SavedTabsAnalyticsRecord = SavedTabsInsightRecord & {
   readonly eventId: string
   readonly metric: SavedTabsAnalyticsMetric
   readonly timestampAccuracy: 'exact' | 'legacy-fallback'
+  /** URL の現在の所属。グラフの分類には使わず、絞り込みの判定にだけ使う。 */
+  readonly urlClassification?: Pick<
+    SavedTabsInsightRecord,
+    | 'parentCategories'
+    | 'projectCategories'
+    | 'savedInProjects'
+    | 'subCategories'
+  >
 }
 
 export type BackgroundSavedTabInput = {
