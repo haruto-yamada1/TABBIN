@@ -464,23 +464,13 @@ const usePromptInputView = ({
 
   const addLocal = useCallback(
     (fileList: File[] | FileList) => {
-      const incoming = [...fileList]
-      const accepted = incoming.filter((f) => matchesAccept(f))
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: 'accept',
-          message: 'No files match the accepted types.',
-        })
-        return
-      }
-      const withinSize = (f: File) =>
-        maxFileSize ? f.size <= maxFileSize : true
-      const sized = accepted.filter(withinSize)
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: 'max_file_size',
-          message: 'All files exceed the maximum size.',
-        })
+      const sized = selectAttachableFiles(
+        fileList,
+        matchesAccept,
+        maxFileSize,
+        onError,
+      )
+      if (sized.length === 0) {
         return
       }
 
@@ -526,23 +516,13 @@ const usePromptInputView = ({
   // Wrapper that validates files before calling provider's add
   const addWithProviderValidation = useCallback(
     (fileList: File[] | FileList) => {
-      const incoming = [...fileList]
-      const accepted = incoming.filter((f) => matchesAccept(f))
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: 'accept',
-          message: 'No files match the accepted types.',
-        })
-        return
-      }
-      const withinSize = (f: File) =>
-        maxFileSize ? f.size <= maxFileSize : true
-      const sized = accepted.filter(withinSize)
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: 'max_file_size',
-          message: 'All files exceed the maximum size.',
-        })
+      const sized = selectAttachableFiles(
+        fileList,
+        matchesAccept,
+        maxFileSize,
+        onError,
+      )
+      if (sized.length === 0) {
         return
       }
 
@@ -824,6 +804,36 @@ const usePromptInputView = ({
 }
 
 export type PromptInputBodyProps = HTMLAttributes<HTMLDivElement>
+
+/**
+ * 形式とサイズで添付できるファイルを選ぶ。一部だけ対象外の場合も、
+ * 黙って捨てずに理由を通知する。
+ */
+const selectAttachableFiles = (
+  fileList: File[] | FileList,
+  matchesAccept: (file: File) => boolean,
+  maxFileSize: PromptInputProps['maxFileSize'],
+  onError: PromptInputProps['onError'],
+): File[] => {
+  const incoming = [...fileList]
+  const accepted = incoming.filter((f) => matchesAccept(f))
+  if (accepted.length < incoming.length) {
+    onError?.({
+      code: 'accept',
+      message: 'No files match the accepted types.',
+    })
+  }
+  const sized = accepted.filter((f) =>
+    maxFileSize ? f.size <= maxFileSize : true,
+  )
+  if (sized.length < accepted.length) {
+    onError?.({
+      code: 'max_file_size',
+      message: 'All files exceed the maximum size.',
+    })
+  }
+  return sized
+}
 
 export const PromptInput = (props: PromptInputProps) =>
   usePromptInputView(props)

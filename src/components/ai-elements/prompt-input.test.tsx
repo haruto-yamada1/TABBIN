@@ -428,4 +428,53 @@ describe('context hooks', () => {
 
     expect(() => render(<Consumer />)).toThrow(/LocalReferencedSourcesContext/)
   })
+
+  it.each([
+    { label: '単体', withProvider: false },
+    { label: 'Provider 利用', withProvider: true },
+  ])(
+    '一部だけ受け付けないときも理由を通知し、残りは添付する ($label)',
+    ({ withProvider }) => {
+      const onError = vi.fn()
+      const createObjectURL = vi
+        .spyOn(URL, 'createObjectURL')
+        .mockReturnValue('blob:accepted')
+      const input = (
+        <PromptInput
+          accept='text/plain'
+          maxFileSize={10}
+          onError={onError}
+          onSubmit={vi.fn()}
+        >
+          <PromptInputBody>
+            <PromptInputTextarea />
+          </PromptInputBody>
+        </PromptInput>
+      )
+      render(
+        withProvider ? (
+          <PromptInputProvider>{input}</PromptInputProvider>
+        ) : (
+          input
+        ),
+      )
+
+      fireEvent.change(screen.getByLabelText('Upload files'), {
+        target: {
+          files: [
+            new File(['ok'], 'ok.txt', { type: 'text/plain' }),
+            new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' }),
+            new File(['x'.repeat(11)], 'big.txt', { type: 'text/plain' }),
+          ],
+        },
+      })
+
+      expect(onError.mock.calls.map(([error]) => error.code)).toEqual([
+        'accept',
+        'max_file_size',
+      ])
+      expect(createObjectURL).toHaveBeenCalledOnce()
+      createObjectURL.mockRestore()
+    },
+  )
 })

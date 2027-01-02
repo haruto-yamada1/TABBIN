@@ -6,6 +6,7 @@ import {
   getExtensionUrl,
   seedStorage,
   test,
+  waitForPersistenceV2Ready,
 } from './helpers/extension'
 
 const textFile = (name: string, size = 10) => ({
@@ -23,13 +24,25 @@ const rejections = [
         name: 'sample.pdf',
       },
     ],
-    message: 'Only text, markdown, JSON, and CSV files can be attached.',
+    message: 'Only text files and image files are supported.',
     title: '対応外の形式',
   },
   {
     files: [textFile('large.txt', 2 * 1024 * 1024 + 1)],
-    message: 'Attachments must be 2MB or smaller.',
+    message: 'Attachments must be 2 MB or smaller.',
     title: '2MB超',
+  },
+  {
+    files: [
+      textFile('ok.txt'),
+      {
+        buffer: Buffer.from('%PDF-1.4'),
+        mimeType: 'application/pdf',
+        name: 'sample.pdf',
+      },
+    ],
+    message: 'Only text files and image files are supported.',
+    title: '対応形式との混在',
   },
   {
     files: Array.from({ length: 6 }, (_, index) => textFile(`${index}.txt`)),
@@ -44,12 +57,16 @@ const attach = async (page: Page, files: ReturnType<typeof textFile>[]) => {
 
 for (const { files, message, title } of rejections) {
   test(`AI チャット専用ページは添付を受け付けない理由を1回だけ表示する (${title})`, async ({
-    context,
     extensionId,
+    page,
     serviceWorker,
   }) => {
-    await seedStorage(serviceWorker, createBaseSeed({ language: 'en' }))
-    const page = await context.newPage()
+    const seed = createBaseSeed()
+    await seedStorage(serviceWorker, {
+      ...seed,
+      userSettings: { ...seed.userSettings, language: 'en' },
+    })
+    await waitForPersistenceV2Ready(serviceWorker)
     await page.goto(getExtensionUrl(extensionId, 'app.html#/ai-chat'))
 
     await attach(page, files)
