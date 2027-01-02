@@ -22,8 +22,7 @@ import type { CustomProjectRawSnapshot } from '@/contexts/saved-tabs/domain/repo
  *   `includeSavedUrls` 指定時だけ取得し、URL 削除を両モードで復元する。
  *
  * カスタム固有フィールドは該当データが無い場合に省略する。
- * `RestoreCustomProjectsSnapshotUseCase` 側で payload 化してから
- * `customProjectRepository.restoreAllRaw` / `saveAll` に渡す。
+ * `RestoreCustomProjectsSnapshotUseCase` が、いまの状態へ統合する。
  */
 export type CustomProjectUndoSnapshot = {
   customProjectOrder?: readonly string[]
@@ -99,7 +98,12 @@ const selectSavedUrlsSnapshot = (
   )
   const domainIds = new Set<string>(savedTabs.map(({ id }) => id))
   const projectIds = new Set<string>(customProjects.map(({ id }) => id))
+  const urlRecords = (snapshot.urlRecords ?? []).filter(({ id }) =>
+    selectedIds.has(id),
+  )
   return {
+    // ドメイン表示の削除と同じく、復元を今回削除する URL に絞る (#1359)。
+    deleted: { urls: urlRecords.map(({ url }) => url) },
     customProjectOrder: (snapshot.customProjectOrder ?? []).filter((id) =>
       projectIds.has(id),
     ),
@@ -111,9 +115,7 @@ const selectSavedUrlsSnapshot = (
       return collections.length > 0 ? [{ ...category, collections }] : []
     }),
     savedTabs,
-    urlRecords: (snapshot.urlRecords ?? []).filter(({ id }) =>
-      selectedIds.has(id),
-    ),
+    urlRecords,
   }
 }
 

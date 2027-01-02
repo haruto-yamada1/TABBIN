@@ -12,9 +12,11 @@ import {
 } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
+import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { useSelectedSavedTabsDeletion } from '@/contexts/saved-tabs/presentation/app/handlers/useSelectedSavedTabsDeletion'
 import { useTabGroupDeletionHandlers } from '@/contexts/saved-tabs/presentation/app/handlers/useTabGroupDeletionHandlers'
 import { useTabOpeningHandlers } from '@/contexts/saved-tabs/presentation/app/handlers/useTabOpeningHandlers'
+import { showCustomProjectDeleteUndoToast } from '@/contexts/saved-tabs/presentation/services/savedTabsUndoNotificationService'
 
 import { createBackgroundSavedTabsIndexedDbDataPlane } from './backgroundSavedTabsIndexedDbDataPlane'
 
@@ -122,10 +124,23 @@ const createFixture = async () => {
     assert.isDefined(site)
     return site.id
   }
+  /** 取り込んだ記録のように、`url` の表記だけを `normalizedUrl` と違うものにする。 */
+  const spellStoredUrl = async (normalizedUrl: string, url: string) => {
+    const record = (await read()).urls.find(
+      (candidate) => candidate.normalizedUrl === normalizedUrl,
+    )
+    assert.isDefined(record)
+    await new IndexedDbPersistenceUnitOfWork(
+      options.connectionManager,
+      options.operationGate,
+    ).commit({ urls: { put: [{ ...record, url }] } })
+    return record.id
+  }
   return {
     background,
     common,
     handlers: result.current,
+    spellStoredUrl,
     listed,
     read,
     siteId,
@@ -500,5 +515,323 @@ describe('削除後の変更を残して元に戻す (#1273)', () => {
     await undo()
 
     expect(await fixture.read()).toEqual(before)
+  })
+})
+
+const UNCATEGORIZED = 'custom-uncategorized'
+
+const projectId = async ({ read }: Fixture, name: string) => {
+  const project = (await read()).collections.find(
+    ({ definition, name: current }) =>
+      definition.type === 'custom' && current === name,
+  )
+  assert.isDefined(project)
+  return project.id
+}
+
+/** 削除する URL を Reading へ、残す URL を Archive へ入れる。空の Temp も作る。 */
+const createProjects = async (fixture: Fixture) => {
+  const { background, useCases } = fixture
+  await background.saveTabs([first, second])
+  for (const name of ['Reading', 'Archive', 'Temp']) {
+    // 作成順を固定するため直列に実行する。
+    // eslint-disable-next-line eslint/no-await-in-loop
+    await useCases.createCustomProject({ name })
+  }
+  const readingId = await projectId(fixture, 'Reading')
+  await useCases.addCategoryToCustomProject({
+    categoryName: 'Later reading',
+    projectId: readingId,
+  })
+  await useCases.moveUrlBetweenCustomProjects({
+    sourceProjectId: UNCATEGORIZED,
+    targetProjectId: readingId,
+    url: first.url,
+  })
+  await useCases.setCustomProjectUrlCategory({
+    category: 'Later reading',
+    projectId: readingId,
+    url: first.url,
+  })
+  await useCases.moveUrlBetweenCustomProjects({
+    sourceProjectId: UNCATEGORIZED,
+    targetProjectId: await projectId(fixture, 'Archive'),
+    url: second.url,
+  })
+}
+
+/** それぞれの画面と同じ手順で First を削除し、「元に戻す」の通知を出す。 */
+const deleteFirst = {
+  ドメイン表示: async ({ handlers, siteId }: Fixture) =>
+    handlers.deletion.handleDeleteUrl(await siteId(), first.url),
+  プロジェクト表示: async (fixture: Fixture) => {
+    const { common, useCases } = fixture
+    const target = {
+      projectId: await projectId(fixture, 'Reading'),
+      urls: [first.url],
+    }
+    const snapshot = await useCases.getCustomProjectUndoSnapshot({
+      includeSavedUrls: true,
+      targets: [target],
+    })
+    await useCases.removeUrlsFromCustomProject(target)
+    showCustomProjectDeleteUndoToast({
+      count: 1,
+      getCustomProjectRawsQuery: useCases.getCustomProjectRaws,
+      restoreCustomProjectsSnapshotUseCase:
+        useCases.restoreCustomProjectsSnapshot,
+      setCustomProjects: common.setCustomProjects,
+      snapshot,
+      t: common.t,
+    })
+  },
+}
+
+/** 利用者に見える内容を、ID を使わずにまとめる。並びは保存順のまま。 */
+const overview = async ({ listed, read }: Fixture) => {
+  const { categories, collections, memberships, urls } = await read()
+  const titleOf = new Map(urls.map(({ id, title }) => [id, title]))
+  return {
+    ...(await listed()),
+    projects: collections
+      .filter(({ definition }) => definition.type === 'custom')
+      .toSorted((left, right) => left.sortOrder - right.sortOrder)
+      .map(({ id, name }) => ({
+        categories: categories
+          .filter(({ collectionId }) => collectionId === id)
+          .map((category) => category.name),
+        name,
+        urls: memberships
+          .filter(({ collectionId }) => collectionId === id)
+          .toSorted((left, right) => left.sortOrder - right.sortOrder)
+          .map(({ categoryId, urlId }) => ({
+            category: categories.find((category) => category.id === categoryId)
+              ?.name,
+            title: titleOf.get(urlId),
+          })),
+      })),
+  }
+}
+
+const project = (
+  name: string,
+  urls: readonly string[] = [],
+  category?: string,
+) => ({
+  categories: category === undefined ? [] : [category],
+  name,
+  urls: urls.map((title) => ({ category, title })),
+})
+const both = { [SITE]: ['First', 'Second'] }
+const reading = project('Reading', ['First'], 'Later reading')
+const archive = project('Archive', ['Second'])
+
+type Scenario = {
+  readonly change: (fixture: Fixture) => Promise<unknown>
+  readonly expected: Awaited<ReturnType<typeof overview>>
+  readonly name: string
+  readonly prepare?: (fixture: Fixture) => Promise<unknown>
+}
+
+const scenarios: readonly Scenario[] = [
+  {
+    change: async () => {},
+    expected: {
+      categories: [],
+      projects: [project('未分類'), reading, archive, project('Temp')],
+      sites: both,
+    },
+    name: '何も変えていなければ、削除前と同じ内容に戻る',
+  },
+  {
+    change: async (fixture) => {
+      const { useCases } = fixture
+      await useCases.createCustomProject({ name: 'New' })
+      await useCases.updateCustomProjectName({
+        newName: 'Renamed',
+        projectId: await projectId(fixture, 'Archive'),
+      })
+      await useCases.deleteCustomProject({
+        projectId: await projectId(fixture, 'Temp'),
+      })
+    },
+    expected: {
+      categories: [],
+      projects: [
+        project('未分類'),
+        reading,
+        project('Renamed', ['Second']),
+        project('New'),
+      ],
+      sites: both,
+    },
+    name: '別のプロジェクトの作成・改名・削除が残る',
+  },
+  {
+    change: async (fixture) =>
+      fixture.useCases.deleteCustomProject({
+        projectId: await projectId(fixture, 'Reading'),
+      }),
+    expected: {
+      categories: [],
+      projects: [project('未分類', ['First']), archive, project('Temp')],
+      sites: both,
+    },
+    name: '元のプロジェクトを消していれば復活させず、URL を未分類へ戻す',
+  },
+  {
+    change: async (fixture) => {
+      const { useCases } = fixture
+      const id = await projectId(fixture, 'Reading')
+      await useCases.updateCustomProjectName({
+        newName: 'Renamed',
+        projectId: id,
+      })
+      await useCases.removeCategoryFromCustomProject({
+        categoryName: 'Later reading',
+        projectId: id,
+      })
+    },
+    expected: {
+      categories: [],
+      projects: [
+        project('未分類'),
+        project('Renamed', ['First']),
+        archive,
+        project('Temp'),
+      ],
+      sites: both,
+    },
+    name: '元のプロジェクトの改名が残り、消した分類は復活しない',
+  },
+  {
+    change: async ({ read, useCases }) => {
+      const [work] = (await read()).groups
+      assert.isDefined(work)
+      await useCases.deleteParentCategory({ categoryId: work.id })
+      await useCases.createParentCategory({ name: 'Created later' })
+    },
+    expected: {
+      categories: [{ domains: [], name: 'Created later' }],
+      projects: [project('未分類'), reading, archive, project('Temp')],
+      sites: both,
+    },
+    name: '消した親カテゴリは復活せず、作った親カテゴリが残る',
+    prepare: addSiteSettings,
+  },
+  {
+    change: async ({ useCases }) =>
+      useCases.saveCustomProjectOrder({
+        newOrder: (await useCases.getCustomProjectOrder()).toReversed(),
+      }),
+    expected: {
+      categories: [],
+      projects: [project('Temp'), archive, reading, project('未分類')],
+      sites: both,
+    },
+    name: 'プロジェクトの並べ替えが残る',
+  },
+  {
+    change: async ({ background, siteId, useCases }) => {
+      await background.saveTabs([later])
+      await useCases.deleteSavedUrl({
+        tabGroupId: await siteId(),
+        url: second.url,
+      })
+    },
+    expected: {
+      categories: [],
+      projects: [
+        project('未分類', ['Later']),
+        reading,
+        project('Archive'),
+        project('Temp'),
+      ],
+      sites: { [SITE]: ['First', 'Later'] },
+    },
+    name: '保存した別の URL が残り、続けて削除した別の URL は復活しない',
+  },
+  {
+    change: async ({ background }) =>
+      background.saveTabs([{ ...first, title: 'Saved again' }]),
+    expected: {
+      categories: [],
+      projects: [
+        project('未分類'),
+        project('Reading', ['Saved again'], 'Later reading'),
+        archive,
+        project('Temp'),
+      ],
+      sites: { [SITE]: ['Saved again', 'Second'] },
+    },
+    name: '保存し直した URL は今の記録を残し、自動で付いた未分類から外す',
+  },
+]
+
+describe('ドメイン表示とプロジェクト表示で「元に戻す」の規則が同じ (#1359)', () => {
+  describe.each(Object.entries(deleteFirst))('%s', (_view, deleteUrl) => {
+    it.each(scenarios)('$name', async ({ change, expected, prepare }) => {
+      const fixture = await createFixture()
+      await createProjects(fixture)
+      await prepare?.(fixture)
+      await deleteUrl(fixture)
+      await change(fixture)
+
+      await fixture.undo()
+
+      expect(await overview(fixture)).toEqual(expected)
+    })
+  })
+})
+
+const imported = `https://${SITE.toUpperCase()}/first`
+
+/** それぞれの画面と同じ手順で、`url` の URL を削除する。 */
+const deleteByView = {
+  ドメイン表示: async ({ handlers, siteId }: Fixture, url: string) =>
+    handlers.deletion.handleDeleteUrl(await siteId(), url),
+  プロジェクト表示: async (
+    { common, useCases }: Fixture,
+    url: string,
+  ): Promise<void> => {
+    const target = { projectId: UNCATEGORIZED, urls: [url] }
+    const snapshot = await useCases.getCustomProjectUndoSnapshot({
+      includeSavedUrls: true,
+      targets: [target],
+    })
+    await useCases.removeUrlsFromCustomProject(target)
+    showCustomProjectDeleteUndoToast({
+      count: 1,
+      getCustomProjectRawsQuery: useCases.getCustomProjectRaws,
+      restoreCustomProjectsSnapshotUseCase:
+        useCases.restoreCustomProjectsSnapshot,
+      setCustomProjects: common.setCustomProjects,
+      snapshot,
+      t: common.t,
+    })
+  },
+}
+
+describe('url と normalizedUrl が違う記録を取り込み直してから元に戻す (#1268)', () => {
+  describe.each(Object.entries(deleteByView))('%s', (_view, deleteUrl) => {
+    it.each([
+      { after: imported, before: imported, name: '同じ表記で取り込み直す' },
+      { after: imported, before: first.url, name: '違う表記で取り込む' },
+    ])('$name と、URL を増やさず今の記録へ戻す', async ({ after, before }) => {
+      const fixture = await createFixture()
+      await fixture.background.saveTabs([first, second])
+      await fixture.spellStoredUrl(first.url, before)
+      await deleteUrl(fixture, before)
+      await fixture.background.saveTabs([first])
+      const currentId = await fixture.spellStoredUrl(first.url, after)
+
+      await fixture.undo()
+
+      const { urls } = await fixture.read()
+      expect(
+        urls.filter(({ normalizedUrl }) => normalizedUrl === first.url),
+      ).toMatchObject([{ id: currentId, url: after }])
+      expect(urls).toHaveLength(2)
+    })
   })
 })

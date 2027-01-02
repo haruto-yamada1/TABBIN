@@ -260,9 +260,8 @@ export type SavedTabsUseCases = {
   readonly saveCustomProjects: SaveCustomProjectsUseCase
   /**
    * undo 復元 use-case (issue #538)。
-   * 旧 `useProjectManagement.showCustomProjectDeleteUndoToast` 内の
-   * `restoreAllRaw` / `saveAll` / `saveOrder` 3 段呼び出しを
-   * 1 つの use-case に統合。
+   * ドメイン表示の Undo と同じ規則で、削除で失われた項目だけを
+   * いまの状態へ統合する (issue #1359)。
    */
   readonly restoreCustomProjectsSnapshot: RestoreCustomProjectsSnapshotUseCase
   readonly getProjectSearchUrls: GetProjectSearchUrlsUseCase

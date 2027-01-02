@@ -33,7 +33,10 @@ import type { DeletionTarget } from '@/contexts/saved-tabs/domain/services/Delet
 export type OpenedUrlsRestoreSnapshot = {
   readonly deleted?: DeletionTarget
   readonly savedTabs?: readonly SavedTabsTabGroupDto[]
-  readonly urlRecords?: readonly SavedTabsUrlRecordDto[]
+  /** `normalizedUrl` が分かっていれば、保存し直した URL の照合に使う。 */
+  readonly urlRecords?: readonly (SavedTabsUrlRecordDto & {
+    readonly normalizedUrl?: string
+  })[]
   readonly customProjects?: readonly SavedTabsCustomProjectDto[]
   readonly customProjectOrder?: readonly string[]
   readonly parentCategories?: readonly SavedTabsParentCategoryDto[]

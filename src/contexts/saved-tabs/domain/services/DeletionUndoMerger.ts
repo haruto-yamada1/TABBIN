@@ -7,7 +7,7 @@ import type {
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { UNCATEGORIZED_PROJECT_ID } from '@/contexts/saved-tabs/domain/entities/UncategorizedProject'
 
-/** 一覧用の記録は `normalizedUrl` を持たないため、`url` で同一性を判定する。 */
+/** 一覧用の snapshot は `normalizedUrl` を持たないことがある。 */
 type UndoUrl = Pick<PersistenceV2Url, 'id' | 'url'> &
   Partial<Pick<PersistenceV2Url, 'normalizedUrl'>>
 
@@ -209,18 +209,22 @@ export const mergeDeletedRecords = <Url extends UndoUrl>(
   groupIds: ReadonlySet<string>,
 ): UndoRecords<Url> => {
   const currentUrlIds = new Set(current.urls.map(({ id }) => id))
-  const currentIdByUrl = new Map(
-    current.urls.map(({ id, normalizedUrl, url }) => [
-      normalizedUrl ?? url,
-      id,
-    ]),
-  )
+  // `normalizedUrl` を持たない記録と照合できるよう、`url` でも引けるようにする。
+  // 同じキーがあれば、後に並べた `normalizedUrl` を優先する。
+  const currentIdByUrl = new Map([
+    ...current.urls.map(({ id, url }) => [url, id] as const),
+    ...current.urls.map(
+      ({ id, normalizedUrl, url }) => [normalizedUrl ?? url, id] as const,
+    ),
+  ])
   const urlIdMap = new Map(
     deleted.urls.map(({ id, normalizedUrl, url }) => [
       id,
       currentUrlIds.has(id)
         ? id
-        : (currentIdByUrl.get(normalizedUrl ?? url) ?? id),
+        : (currentIdByUrl.get(normalizedUrl ?? url) ??
+          currentIdByUrl.get(url) ??
+          id),
     ]),
   )
   const urls = [

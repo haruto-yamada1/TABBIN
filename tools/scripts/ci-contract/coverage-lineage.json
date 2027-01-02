@@ -372,7 +372,6 @@
       "src/contexts/saved-tabs/application/mappers/SavedTabsDtosMapper.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsSnapshotMapper.ts",
-      "src/contexts/saved-tabs/application/mappers/SnapshotUrlIdentityMapper.ts",
       "src/contexts/saved-tabs/application/ports/BrowserTabPort.ts",
       "src/contexts/saved-tabs/application/ports/BrowserWindowPort.ts",
       "src/contexts/saved-tabs/application/ports/CategoriesCommandService.ts",

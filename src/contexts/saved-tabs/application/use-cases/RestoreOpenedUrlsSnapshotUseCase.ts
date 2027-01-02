@@ -186,13 +186,19 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
   deps: RestoreOpenedUrlsSnapshotUseCaseDeps,
 ): RestoreOpenedUrlsSnapshotUseCase => {
   return async ({ snapshot }) => {
-    const [tabGroups, customProjects, urlRecords, parentCategories] =
-      await Promise.all([
-        deps.tabGroupRepository.findAll(),
-        deps.customProjectRepository.findAll(),
-        deps.urlRecordRepository.findAll(),
-        deps.parentCategoryRepository.findAll(),
-      ])
+    const [
+      tabGroups,
+      customProjects,
+      urlRecords,
+      rawUrlRecords,
+      parentCategories,
+    ] = await Promise.all([
+      deps.tabGroupRepository.findAll(),
+      deps.customProjectRepository.findAll(),
+      deps.urlRecordRepository.findAll(),
+      deps.urlRecordRepository.findAllRaw?.(),
+      deps.parentCategoryRepository.findAll(),
+    ])
     const parentCategoryIds = new Set<string>(
       parentCategories.map(({ id }) => id),
     )
@@ -200,8 +206,17 @@ export const createRestoreOpenedUrlsSnapshotUseCase = (
       ({ id }) => !snapshot.deleted && !parentCategoryIds.has(id),
     )
     const lost = toLostRecords(snapshot)
+    const normalizedUrlById = new Map<string, string>(
+      rawUrlRecords?.map(({ id, normalizedUrl }) => [id, normalizedUrl]),
+    )
+    // 取り込んだ記録は `url` と `normalizedUrl` が違うことがある。`url` だけで
+    // 比べると別の URL とみなし、同じ URL が2件になって保存に失敗する (#1268)。
+    const currentUrls = urlRecords.map((record) => ({
+      ...record,
+      normalizedUrl: normalizedUrlById.get(record.id) ?? record.url,
+    }))
     const merged = mergeDeletedRecords(
-      toRecords([...tabGroups, ...customProjects], urlRecords),
+      toRecords([...tabGroups, ...customProjects], currentUrls),
       lost,
       new Set([
         ...parentCategoryIds,
