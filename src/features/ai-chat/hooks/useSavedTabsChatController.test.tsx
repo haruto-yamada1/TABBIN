@@ -334,6 +334,35 @@ describe('useSavedTabsChatController', () => {
     expect(result.current.messages.items.at(-1)?.content).toBe('Done')
   })
 
+  it('keeps a chart-only answer received without a stream port', async () => {
+    const charts = [
+      {
+        data: [{ count: 1, label: 'example.com' }],
+        series: [{ colorToken: 'chart-1', dataKey: 'count', label: 'Count' }],
+        title: 'Domains',
+        type: 'bar',
+      },
+    ]
+    mocked.sendRuntimeMessage.mockResolvedValue({
+      answer: '',
+      charts,
+      recordCount: 1,
+      status: 'ok',
+    })
+    const { result } = renderHook(() => useSavedTabsChatController({}))
+    await waitFor(() => expect(result.current.status.isConfigured).toBe(true))
+
+    act(() => result.current.actions.handleSelectSuggestion('Show a chart'))
+
+    await waitFor(() => expect(result.current.status.isSubmitting).toBe(false))
+    expect(result.current.messages.items.at(-1)).toMatchObject({
+      charts,
+      content: '',
+      isStreaming: false,
+    })
+    expect(result.current.errors.chatMessage).toBe('')
+  })
+
   it('suppresses reset disconnect errors and ignores stale stream completion', async () => {
     let handleDisconnect: (() => void) | undefined
     let handlePortMessage: ((message: unknown) => void) | undefined

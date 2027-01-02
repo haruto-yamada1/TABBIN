@@ -255,6 +255,10 @@ const coreMessagesJa = {
   'analytics.viewName': 'ビュー名',
   'analytics.viewNameDuplicate': 'このビュー名は既に存在しています',
   'analytics.viewNameRequired': 'ビュー名を入力してください',
+  'background.aiChat.emptyAnswer.noText':
+    'AI が回答の文章を返しませんでした。もう一度質問するか、別のモデルでお試しください。',
+  'background.aiChat.emptyAnswer.stepLimit':
+    'AI がツールの実行を上限の{{count}}回まで繰り返し、回答の文章を作れませんでした。期間やサイトを絞って、もう一度質問してください。',
   'background.aiChat.intent.interests': '保存傾向の推定',
   'background.aiChat.intent.list': '保存済みタブの一覧確認',
   'background.aiChat.intent.search': '保存済みタブの検索と要約',

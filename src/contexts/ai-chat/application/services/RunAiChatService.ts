@@ -14,15 +14,59 @@ import {
 import type { AiChartSpec } from '@/contexts/ai-chat/domain/chartSpec'
 import {
   getChartsFromToolTraces,
+  isRenderableChartSpec,
   shouldFallbackToInterestCharts,
 } from '@/contexts/ai-chat/domain/chartSpec'
 import type { SavedUrlRecord } from '@/contexts/ai-chat/domain/savedUrlQuery'
-import type { AiChatToolTraceLike } from '@/contexts/ai-chat/domain/toolTrace'
+import type {
+  AiChatToolTraceLike,
+  ToolExecutionResultLike,
+} from '@/contexts/ai-chat/domain/toolTrace'
 import {
   createToolTraces,
   createToolTracesFromParts,
   mergeToolTraces,
 } from '@/contexts/ai-chat/domain/toolTrace'
+
+/** 利用者に見せるものがない回答になった理由。 */
+export type EmptyAnswerReason = 'no-text' | 'step-limit'
+
+const hasOrganizationProposal = (toolTrace: AiChatToolTraceLike): boolean =>
+  toolTrace.toolName === 'proposeSavedTabsAction' &&
+  toolTrace.state === 'output-available' &&
+  typeof toolTrace.output === 'object' &&
+  toolTrace.output !== null &&
+  'proposal' in toolTrace.output
+
+/**
+ * 回答の本文、グラフ、整理案のどれもない場合に、その理由を返す。
+ * どれかがあれば undefined。
+ */
+const getEmptyAnswerReason = ({
+  answer,
+  charts,
+  maxSteps,
+  steps = [],
+  toolTraces,
+}: {
+  answer: string
+  charts: readonly AiChartSpec[]
+  maxSteps: number
+  steps?: ToolExecutionResultLike['steps']
+  toolTraces: readonly AiChatToolTraceLike[]
+}): EmptyAnswerReason | undefined => {
+  if (
+    answer.trim() !== '' ||
+    charts.some(isRenderableChartSpec) ||
+    toolTraces.some(hasOrganizationProposal)
+  ) {
+    return undefined
+  }
+  // 最後の step がツールを呼んだまま上限に達すると、本文を書く step がない。
+  return steps.length >= maxSteps && (steps.at(-1)?.toolCalls?.length ?? 0) > 0
+    ? 'step-limit'
+    : 'no-text'
+}
 
 /** AI Chat 実行の途中経過。streaming 表示へそのまま渡す。 */
 export type AiChatStepUpdate = {
@@ -57,6 +101,11 @@ export type RunAiChatResult = {
 
 /** AI Chat 実行 UseCase の依存。文言と興味推定は呼び出し側が注入する。 */
 export type RunAiChatDeps = {
+  /** 見せるものがない回答の代わりに表示する、理由と次の操作の案内。 */
+  readonly createEmptyAnswerNotice: (args: {
+    maxSteps: number
+    reason: EmptyAnswerReason
+  }) => string
   readonly createReasoning: (args: {
     prompt: string
     recordCount: number
@@ -111,12 +160,13 @@ export const createRunAiChatService = (deps: RunAiChatDeps) => {
     }
 
     const tools = input.createTools(onToolCallStart)
+    const maxSteps = input.maxSteps ?? MAX_AI_CHAT_STEPS
 
     let result: LlmGenerateResult
     try {
       result = await deps.provider.generate({
         instructions: input.instructions,
-        maxSteps: input.maxSteps ?? MAX_AI_CHAT_STEPS,
+        maxSteps,
         messages: input.messages,
         model: input.model,
         onStep: (step) => {
@@ -153,10 +203,24 @@ export const createRunAiChatService = (deps: RunAiChatDeps) => {
       toolCharts.length === 0 && shouldFallbackToInterestCharts(input.prompt)
         ? deps.inferFallbackCharts(input.records)
         : []
+    const charts = toolCharts.length > 0 ? toolCharts : fallbackCharts
+    const emptyAnswerReason = getEmptyAnswerReason({
+      answer: result.text,
+      charts,
+      maxSteps,
+      steps: result.steps,
+      toolTraces,
+    })
 
     return {
-      answer: result.text,
-      charts: toolCharts.length > 0 ? toolCharts : fallbackCharts,
+      answer:
+        emptyAnswerReason === undefined
+          ? result.text
+          : deps.createEmptyAnswerNotice({
+              maxSteps,
+              reason: emptyAnswerReason,
+            }),
+      charts,
       reasoning: deps.createReasoning({
         prompt: input.prompt,
         recordCount: input.records.length,

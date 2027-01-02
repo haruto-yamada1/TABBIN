@@ -364,7 +364,12 @@ const useChatStreamHandlers = ({
     )
     const shouldHandleResponse = isCurrentRequest(requestGeneration)
 
-    if (shouldHandleResponse && response?.status === 'ok' && response.answer) {
+    // 本文が空でも、グラフや整理案だけの回答は port 経由と同じように表示する。
+    if (
+      shouldHandleResponse &&
+      response?.status === 'ok' &&
+      response.answer !== undefined
+    ) {
       replaceMessage(
         assistantMessageId,
         {

@@ -257,6 +257,10 @@ const coreMessagesEn = {
   'analytics.viewName': 'View name',
   'analytics.viewNameDuplicate': 'A view with this name already exists',
   'analytics.viewNameRequired': 'Enter a view name',
+  'background.aiChat.emptyAnswer.noText':
+    'The AI did not return any answer text. Ask again, or try a different model.',
+  'background.aiChat.emptyAnswer.stepLimit':
+    'The AI reached the limit of {{count}} tool steps before it could write an answer. Narrow down the period or sites and ask again.',
   'background.aiChat.intent.interests': 'Infer saved-tab trends',
   'background.aiChat.intent.list': 'Review the list of saved tabs',
   'background.aiChat.intent.search': 'Search and summarize saved tabs',

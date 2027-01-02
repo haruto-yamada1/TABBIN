@@ -132,6 +132,31 @@ export const isChartSpec = (value: unknown): value is AiChartSpec => {
   )
 }
 
+const hasValidSeries = (spec: AiChartSpec): boolean =>
+  spec.series.length > 0 &&
+  spec.series.every(
+    (item) =>
+      typeof item.colorToken === 'string' &&
+      item.colorToken.length > 0 &&
+      typeof item.dataKey === 'string' &&
+      item.dataKey.length > 0 &&
+      typeof item.label === 'string' &&
+      item.label.length > 0,
+  )
+
+const hasUsableData = (spec: AiChartSpec): boolean =>
+  spec.data.some((datum) =>
+    spec.series.some((series) => Number.isFinite(datum[series.dataKey])),
+  )
+
+/** 画面に描画できるチャートか。データのないチャートは何も表示されない。 */
+export const isRenderableChartSpec = (spec: AiChartSpec): boolean =>
+  typeof spec.title === 'string' &&
+  spec.title.length > 0 &&
+  Array.isArray(spec.data) &&
+  hasValidSeries(spec) &&
+  hasUsableData(spec)
+
 const getChartSpecsFromOutput = (output: unknown): AiChartSpec[] => {
   if (!isRecordLike(output)) {
     return []
