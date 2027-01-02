@@ -6,6 +6,7 @@ import {
   categoryNameToString,
   createCategoryName,
   equalsCategoryName,
+  restoreCategoryName,
 } from './CategoryName'
 
 describe('CategoryName 値オブジェクト', () => {
@@ -27,6 +28,14 @@ describe('CategoryName 値オブジェクト', () => {
   it('200 文字までは許容する', () => {
     const name = createCategoryName('a'.repeat(200))
     expect(categoryNameToString(name)).toHaveLength(200)
+  })
+
+  it('保存済みの名前は 200 文字を超えても切り詰めずに復元する', () => {
+    expect(restoreCategoryName(` ${'a'.repeat(300)} `)).toBe('a'.repeat(300))
+  })
+
+  it('保存済みの名前でも空白だけなら拒否する', () => {
+    expect(() => restoreCategoryName(' ')).toThrow(SavedTabsDomainError)
   })
 
   it('大小文字差は別物として扱う', () => {

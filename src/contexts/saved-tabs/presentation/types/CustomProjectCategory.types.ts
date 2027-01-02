@@ -4,6 +4,13 @@ import type {
   SavedTabsUserSettingsDto as UserSettingsDto,
 } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
+/** 名前を変更する。使えない名前なら保存せず、入力欄に表示する理由を返す。 */
+export type RenameCategoryHandler = (
+  projectId: string,
+  oldCategoryName: string,
+  newCategoryName: string,
+) => Promise<string | undefined>
+
 export type CustomProjectCategoryProps = {
   projectId: string
   category: string
@@ -25,9 +32,5 @@ export type CustomProjectCategoryProps = {
   isDraggingCategory?: boolean
   draggedCategoryName?: string | null
   isCategoryReorder?: boolean
-  handleRenameCategory?: (
-    projectId: string,
-    oldCategoryName: string,
-    newCategoryName: string,
-  ) => void
+  handleRenameCategory?: RenameCategoryHandler
 }

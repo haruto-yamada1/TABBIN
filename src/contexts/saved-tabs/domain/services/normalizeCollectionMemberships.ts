@@ -3,7 +3,7 @@ import type {
   PersistenceV2CollectionMembership,
 } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
 import { SavedTabsDomainError } from '@/contexts/saved-tabs/domain/errors/SavedTabsDomainError'
-import { createCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
+import { restoreCategoryName } from '@/contexts/saved-tabs/domain/value-objects/CategoryName'
 import { createSavedAt } from '@/contexts/saved-tabs/domain/value-objects/SavedAt'
 import { createUrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
 import type { UrlRecordId } from '@/contexts/saved-tabs/domain/value-objects/UrlRecordId'
@@ -102,7 +102,7 @@ export const normalizeCollectionCategories = (
       ...category,
       collectionId: id,
       keywords: [...category.keywords],
-      name: createCategoryName(category.name),
+      name: restoreCategoryName(category.name),
     }
   })
   for (const membership of memberships) {

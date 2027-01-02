@@ -229,6 +229,7 @@ export const createSavedTabsUseCases = (
     customProjectsCommandService: deps.customProjectsCommandService,
   }),
   renameCustomProjectCategory: createRenameCustomProjectCategoryUseCase({
+    customProjectRepository: deps.customProjectRepository,
     customProjectsCommandService: deps.customProjectsCommandService,
   }),
   updateCustomProjectKeywords: createUpdateCustomProjectKeywordsUseCase({

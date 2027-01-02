@@ -870,6 +870,43 @@ describe('useProjectManagement', () => {
     expect(result.current.customProjects[3]).not.toHaveProperty('urls')
   })
 
+  it.each([
+    ['tooLong', 'カテゴリ名は200文字以内で入力してください'],
+    ['duplicate', 'このカテゴリ名は既に存在しています'],
+  ])(
+    'カテゴリ名を変更できない理由 %s を通知して返し、表示を変えない',
+    async (rejection, message) => {
+      projectManagementMocks.getCustomProjects.mockResolvedValue([
+        projectWithCategories,
+      ])
+      projectManagementMocks.renameCategoryInProject.mockResolvedValue(
+        rejection,
+      )
+      const { result } = renderHook(() =>
+        useProjectManagement({
+          initialViewMode: 'custom',
+          useCases: createProjectCapability(),
+        }),
+      )
+      await waitForLoadedProjects(result, [projectWithCategories])
+      const before = result.current.customProjects
+
+      await act(async () => {
+        expect(
+          await result.current.handleRenameCategory(
+            'project-2',
+            'Inbox',
+            'Done',
+          ),
+        ).toBe(message)
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(message)
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(result.current.customProjects).toBe(before)
+    },
+  )
+
   it('プロジェクト順序更新は順序指定のないプロジェクトを末尾に送る', async () => {
     const thirdProject: CustomProject = {
       id: 'project-3',

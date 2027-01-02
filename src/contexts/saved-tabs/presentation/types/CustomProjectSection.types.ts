@@ -1,4 +1,5 @@
 import type { GetProjectUrlsUseCase } from '@/contexts/saved-tabs/application/use-cases/GetProjectUrlsUseCase'
+import type { RenameCategoryHandler } from '@/contexts/saved-tabs/presentation/types/CustomProjectCategory.types'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsProjectKeywordSettingsDto as ProjectKeywordSettings,
@@ -25,11 +26,7 @@ export type CustomProjectSectionProps = {
   ) => void
   handleAddCategory: (projectId: string, categoryName: string) => void
   handleDeleteCategory: (projectId: string, categoryName: string) => void
-  handleRenameCategory?: (
-    projectId: string,
-    oldCategoryName: string,
-    newCategoryName: string,
-  ) => void
+  handleRenameCategory?: RenameCategoryHandler
   handleSetUrlCategory: (
     projectId: string,
     url: string,

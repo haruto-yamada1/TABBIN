@@ -792,6 +792,8 @@ const coreMessagesJa = {
   'savedTabs.projectCategory.deleted': 'カテゴリ「{{name}}」を削除しました',
   'savedTabs.projectCategory.emptyDropHint': 'ここにタブをドラッグして追加',
   'savedTabs.projectCategory.manage': 'カテゴリ管理',
+  'savedTabs.projectCategory.maxLength':
+    'カテゴリ名は200文字以内で入力してください',
   'savedTabs.projectCategory.orderUpdateError':
     'カテゴリの順序更新に失敗しました',
   'savedTabs.projectCategory.orderUpdated': 'カテゴリの順序を変更しました',

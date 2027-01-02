@@ -666,6 +666,52 @@ describe('CustomProjectCategory', () => {
     expect(screen.queryByRole('heading', { name: 'カテゴリ管理' })).toBeNull()
   })
 
+  it('変更できない理由を入力欄に残し、使える名前に直すと消す', async () => {
+    const user = userEvent.setup()
+    const reason = 'このカテゴリ名は既に存在しています'
+    const handleRenameCategory = vi.fn(async (_project, _old, name: string) =>
+      name === 'Done' ? reason : undefined,
+    )
+    render(<CustomProjectCategory {...createProps({ handleRenameCategory })} />)
+    await user.click(screen.getByRole('button', { name: 'カテゴリ管理' }))
+    const input = screen.getByLabelText('カテゴリ名')
+
+    await user.clear(input)
+    await user.type(input, ' Done {Enter}')
+    expect(await screen.findByText(reason)).toBeTruthy()
+    expect(input).toHaveProperty('value', ' Done ')
+    expect(handleRenameCategory).toHaveBeenLastCalledWith(
+      'project-1',
+      'Work',
+      'Done',
+    )
+
+    await user.clear(input)
+    await user.type(input, 'Work{Enter}')
+    await waitFor(() => {
+      expect(screen.queryByText(reason)).toBeNull()
+    })
+    expect(handleRenameCategory).toHaveBeenCalledOnce()
+  })
+
+  it('保存済みの長い名前は、変えずに入力欄を離れてもエラーにしない', async () => {
+    const user = userEvent.setup()
+    const category = '長'.repeat(300)
+    const handleRenameCategory = vi.fn()
+    render(
+      <CustomProjectCategory
+        {...createProps({ category, handleRenameCategory })}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'カテゴリ管理' }))
+    const input = screen.getByLabelText('カテゴリ名')
+    expect(input).toHaveProperty('value', category)
+
+    fireEvent.blur(input)
+
+    expect(handleRenameCategory).not.toHaveBeenCalled()
+  })
+
   it('変換を確定する Enter ではカテゴリ名を変えず、確定後の Enter で変更する', async () => {
     const user = userEvent.setup()
     const handleRenameCategory = vi.fn()
