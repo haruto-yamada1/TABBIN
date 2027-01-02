@@ -95,21 +95,62 @@ describe('scheduled audit failure tracking', () => {
     expect(issues[0]?.body).toContain(since)
   })
 
-  it('records recovery once, leaves the issue open and reuses it next time', async () => {
-    const { issues, comments, audit } = createRepository()
+  it('closes the issue on recovery once and reopens the same one next time', async () => {
+    const { issues, comments, github, audit } = createRepository()
     await audit('failure', 1)
     await audit('success', 2)
     await audit('success', 3)
+    expect(github.rest.issues.update).toHaveBeenCalledTimes(1)
     expect(issues).toHaveLength(1)
     expect(issues[0]).toMatchObject({
-      state: 'open',
+      state: 'closed',
+      state_reason: 'completed',
       title: expect.stringContaining('復旧しました'),
     })
     expect(comments).toEqual([expect.stringContaining('/actions/runs/2')])
     await audit('failure', 4)
     expect(issues).toHaveLength(1)
+    expect(issues[0]?.state).toBe('open')
     expect(issues[0]?.title).toContain('失敗しています')
     expect(comments).toHaveLength(2)
+    await audit('success', 5)
+    expect(issues).toHaveLength(1)
+    expect(issues[0]?.state).toBe('closed')
+    expect(comments).toHaveLength(3)
+  })
+
+  it('leaves an issue open that someone reopened after the recovery', async () => {
+    const { issues, comments, audit } = createRepository()
+    await audit('failure')
+    await audit('success')
+    Object.assign(issues[0] ?? {}, { state: 'open' })
+    await audit('success')
+    expect(issues[0]?.state).toBe('open')
+    expect(comments).toHaveLength(1)
+  })
+
+  it('closes only the tracking issue, not other open bot issues', async () => {
+    const other: Issue = {
+      number: 1,
+      title: 'other',
+      body: 'unrelated',
+      state: 'open',
+      user: { login: 'github-actions[bot]' },
+    }
+    const { issues, audit } = createRepository([other])
+    await audit('failure')
+    await audit('success')
+    expect(issues.map(({ state }) => state)).toEqual(['open', 'closed'])
+  })
+
+  it('retries the close when GitHub rejected it', async () => {
+    const { issues, github, audit } = createRepository()
+    await audit('failure')
+    github.rest.issues.update.mockRejectedValueOnce(new Error('denied'))
+    await expect(audit('success')).rejects.toThrow('denied')
+    expect(issues[0]?.state).toBe('open')
+    await audit('success')
+    expect(issues[0]?.state).toBe('closed')
   })
 
   it.each(['failing', 'recovered'])(

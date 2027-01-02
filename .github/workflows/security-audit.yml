@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      issues: write # 追跡 Issue 1件の作成・更新・コメント・再オープンに使う
+      issues: write # 追跡 Issue 1件の作成・更新・コメント・クローズ・再オープンに使う
     steps:
       # No checkout or execution of repository code in this writable job.
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
@@ -154,7 +154,7 @@ jobs:
               'High / Critical の脆弱性、policy / probe の失敗、監査サービスの障害、準備段階の失敗のどれかは、実行の summary と `security-audit-log` artifact で確認してください。',
               '対応手順: `docs/maintenance/dependency-updates.md` の「定期監査と通知」',
               '',
-              'この Issue は workflow が自動で更新します。次に失敗したときも同じ Issue を使います。',
+              'この Issue は workflow が自動で更新します。復旧すると閉じ、次に失敗したときは同じ Issue を開き直します。',
             ].join('\n');
 
             if (!tracked) {
@@ -170,10 +170,14 @@ jobs:
                 issue_number: tracked.number,
                 body: failing
                   ? `定期の脆弱性検査が失敗しています（結果: ${result}）。\n\n${runUrl}`
-                  : `定期の脆弱性検査が復旧しました。\n\n${runUrl}`,
+                  : `定期の脆弱性検査が復旧したため、この Issue を閉じます。\n\n${runUrl}`,
               });
             }
             await github.rest.issues.update({
-              ...repo, issue_number: tracked.number, title, body, ...(reopening ? { state: 'open' } : {}),
+              ...repo, issue_number: tracked.number, title, body,
+              ...(reopening ? { state: 'open' } : {}),
+              // Only the first success after a failure gets here, so an issue
+              // that someone reopens after a recovery stays open.
+              ...(failing ? {} : { state: 'closed', state_reason: 'completed' }),
             });
             core.notice(`Updated tracking issue #${tracked.number}.`);
