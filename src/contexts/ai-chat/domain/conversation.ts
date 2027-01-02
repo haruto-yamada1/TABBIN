@@ -64,6 +64,22 @@ const normalizeInterruptedMessageContent = (
   return `${trimmedContent}\n\n${interruptedMessage}`
 }
 
+/** 生成中の回答を、中断したとわかる内容に変える。それ以外のmessageは同じ参照を返す。 */
+export const interruptStreamingMessage = <Message extends ConversationMessage>(
+  message: Message,
+  interruptedMessage: string,
+): Message =>
+  message.role === 'assistant' && message.isStreaming === true
+    ? {
+        ...message,
+        content: normalizeInterruptedMessageContent(
+          message.content,
+          interruptedMessage,
+        ),
+        isStreaming: false,
+      }
+    : message
+
 export const normalizeConversationHistory = <
   Message extends ConversationMessage,
 >({
@@ -79,20 +95,9 @@ export const normalizeConversationHistory = <
   let hasChanges = false
 
   const normalizedConversations = conversations.map((conversation) => {
-    const messages = conversation.messages.map((message) => {
-      if (message.role !== 'assistant' || message.isStreaming !== true) {
-        return message
-      }
-
-      return {
-        ...message,
-        content: normalizeInterruptedMessageContent(
-          message.content,
-          interruptedMessage,
-        ),
-        isStreaming: false,
-      }
-    })
+    const messages = conversation.messages.map((message) =>
+      interruptStreamingMessage(message, interruptedMessage),
+    )
     const conversationChanged = messages.some(
       (message, index) => message !== conversation.messages[index],
     )

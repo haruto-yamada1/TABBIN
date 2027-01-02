@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { interruptStreamingMessage } from '@/contexts/ai-chat/public-api'
 import {
   buildConversationTitle,
   createConversationRecord,
@@ -21,6 +22,11 @@ import { handlePromiseSettlement } from '@/utils/handlePromiseSettlement'
 type ConversationHistoryState = {
   activeConversationId: string
   conversations: AiChatConversation[]
+}
+
+type GeneratingMessage = {
+  conversationId: string
+  messageId: string
 }
 
 type ConversationHistoryError = 'load' | 'save'
@@ -113,6 +119,63 @@ const findStreamingMessageId = (
   )?.id
 }
 
+/** この画面が回答を生成している会話の ID。生成が終わっていれば null。 */
+const findGeneratingConversationId = (
+  conversations: readonly AiChatConversation[],
+  generating: GeneratingMessage | null,
+): string | null =>
+  conversations.find(
+    ({ id, messages }) =>
+      id === generating?.conversationId &&
+      messages.some(
+        (message) => message.id === generating.messageId && message.isStreaming,
+      ),
+  )?.id ?? null
+
+/**
+ * 生成中の会話を離れると受信も止まるため、その回答を中断として残す。
+ * 他の画面で生成中の回答は対象にしない。変更がなければ同じ state を返す。
+ */
+const interruptGeneration = (
+  state: ConversationHistoryState,
+  generating: GeneratingMessage | null,
+  interruptedMessage: string,
+): ConversationHistoryState => {
+  const generatingId = findGeneratingConversationId(
+    state.conversations,
+    generating,
+  )
+  if (generatingId === null) {
+    return state
+  }
+  return {
+    ...state,
+    conversations: state.conversations.map((conversation) =>
+      conversation.id === generatingId
+        ? {
+            ...conversation,
+            messages: conversation.messages.map((message) =>
+              message.id === generating?.messageId
+                ? interruptStreamingMessage(message, interruptedMessage)
+                : message,
+            ),
+          }
+        : conversation,
+    ),
+  }
+}
+
+const replaceConversationMessages = (
+  conversation: AiChatConversation,
+  messages: AiChatConversationMessage[],
+  defaultTitle: string,
+): AiChatConversation => ({
+  ...conversation,
+  messages,
+  title: buildConversationTitle(messages, defaultTitle),
+  updatedAt: Date.now(),
+})
+
 const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
   const { t } = useI18n()
   const newConversationTitle = t('aiChat.newConversation')
@@ -138,10 +201,7 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
   const lastKnownRef = useRef(new Map<string, AiChatConversation>())
   // 保存が済むまで残し、失敗した削除を次の保存でやり直す。
   const pendingDeletionsRef = useRef(new Set<string>())
-  const generatingRef = useRef<{
-    conversationId: string
-    messageId: string
-  } | null>(null)
+  const generatingRef = useRef<GeneratingMessage | null>(null)
   const taskQueueRef = useRef<Promise<unknown> | null>(null)
   const latestSaveRef = useRef<Promise<void> | null>(null)
   const isSyncQueuedRef = useRef(false)
@@ -267,19 +327,11 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
         ({ id }) => !pendingDeletionsRef.current.has(id),
       )
       const lastKnown = lastKnownRef.current
-      const generating = generatingRef.current
-      const isGenerating = current.conversations.some(
-        ({ id, messages }) =>
-          id === generating?.conversationId &&
-          messages.some(
-            (message) =>
-              message.id === generating.messageId && message.isStreaming,
-          ),
-      )
       const reconciled = reconcileConversations({
-        generatingConversationId: isGenerating
-          ? (generating?.conversationId ?? null)
-          : null,
+        generatingConversationId: findGeneratingConversationId(
+          current.conversations,
+          generatingRef.current,
+        ),
         lastKnown,
         local: current.conversations,
         stored,
@@ -446,9 +498,27 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
     const conversation = createConversationRecord({
       defaultTitle: newConversationTitle,
     })
+    const current = historyStateRef.current
+    const interrupted =
+      current &&
+      interruptGeneration(
+        current,
+        generatingRef.current,
+        interruptedResponseMessage,
+      )
+    // 新しい会話を開くだけなら保存しない。
+    if (interrupted && interrupted !== current) {
+      persistHistory(() => interrupted)
+    }
     updatePendingConversation(conversation.id)
     activateConversation(conversation.id)
-  }, [newConversationTitle, activateConversation, updatePendingConversation])
+  }, [
+    interruptedResponseMessage,
+    newConversationTitle,
+    activateConversation,
+    persistHistory,
+    updatePendingConversation,
+  ])
 
   const deleteConversation = useCallback(
     (conversationId: string) => {
@@ -508,12 +578,16 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
         }
 
         return {
-          ...current,
+          ...interruptGeneration(
+            current,
+            generatingRef.current,
+            interruptedResponseMessage,
+          ),
           activeConversationId: conversationId,
         }
       })
     },
-    [persistHistory, updatePendingConversation],
+    [interruptedResponseMessage, persistHistory, updatePendingConversation],
   )
 
   const updateMessages = useCallback(
@@ -564,15 +638,11 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
             conversations: existingConversation
               ? current.conversations.map((currentConversation) =>
                   currentConversation.id === pendingConversationId
-                    ? {
-                        ...currentConversation,
+                    ? replaceConversationMessages(
+                        currentConversation,
                         messages,
-                        title: buildConversationTitle(
-                          messages,
-                          newConversationTitle,
-                        ),
-                        updatedAt: Date.now(),
-                      }
+                        newConversationTitle,
+                      )
                     : currentConversation,
                 )
               : [conversation, ...current.conversations],
@@ -585,12 +655,11 @@ const useSharedAiChatHistory = (): UseSharedAiChatHistoryResult => {
         ...current,
         conversations: current.conversations.map((conversation) =>
           conversation.id === activeConversationId
-            ? {
-                ...conversation,
+            ? replaceConversationMessages(
+                conversation,
                 messages,
-                title: buildConversationTitle(messages, newConversationTitle),
-                updatedAt: Date.now(),
-              }
+                newConversationTitle,
+              )
             : conversation,
         ),
       }))

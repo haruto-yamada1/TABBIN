@@ -363,4 +363,100 @@ describe('AI chat history shared by two tabs', () => {
     })
     expect((await readConversations()).get('x')).toEqual(expected)
   })
+
+  describe('leaving a conversation while its answer is being generated', () => {
+    const interrupted = {
+      content: 'aiChat.interruptedResponse',
+      id: 'x-a2',
+      isStreaming: false,
+      role: 'assistant',
+    }
+    const readMessages = async (id: string) => {
+      const { conversations } = await getAiConversationHistoryDataPlane().read()
+      return (conversations as AiChatConversation[]).find(
+        (conversation) => conversation.id === id,
+      )?.messages
+    }
+
+    it.each([
+      {
+        leave: (tab: Tab) => tab.current.selectConversation('y'),
+        name: 'another conversation is opened',
+      },
+      {
+        leave: (tab: Tab) => tab.current.createConversation(),
+        name: 'a new conversation is started',
+      },
+    ])('saves the answer as interrupted when $name', async ({ leave }) => {
+      await seed()
+      const tab = await openTab()
+      send(tab, question('x-q2'), answer('x-a2', '', true))
+
+      act(() => leave(tab))
+
+      expect(tab.current.activeConversation?.id).not.toBe('x')
+      const expected = [
+        ...conversationX.messages,
+        question('x-q2'),
+        interrupted,
+      ]
+      await waitFor(async () =>
+        expect(await readMessages('x')).toEqual(expected),
+      )
+      expect(await readMessages('y')).toEqual(conversationY.messages)
+      expect(tab.current.historyError).toBeNull()
+
+      act(() => tab.current.selectConversation('x'))
+      expect(tab.current.activeConversation?.messages).toEqual(expected)
+    })
+
+    it('marks the first answer of a conversation that was just started', async () => {
+      await seed()
+      const tab = await openTab()
+      act(() => tab.current.createConversation())
+      const startedId = tab.current.activeConversation?.id
+      assert.isDefined(startedId)
+      send(tab, question('z-q1'), answer('x-a2', '', true))
+
+      act(() => tab.current.createConversation())
+
+      await waitFor(async () =>
+        expect(await readMessages(startedId)).toEqual([
+          question('z-q1'),
+          interrupted,
+        ]),
+      )
+    })
+
+    it('keeps a finished answer and the answer another tab is generating', async () => {
+      await seed()
+      const tabA = await openTab()
+      const tabB = await openTab()
+      send(tabB, question('x-q2'), answer('x-a2', '', true))
+      await waitFor(() =>
+        expect(tabA.current.activeConversation?.messages).toHaveLength(4),
+      )
+
+      act(() => tabA.current.selectConversation('y'))
+      act(() => tabA.current.selectConversation('x'))
+      await waitFor(async () =>
+        expect((await readMessages('x'))?.at(-1)?.isStreaming).toBe(true),
+      )
+
+      act(() =>
+        tabB.current.updateMessages([
+          ...conversationX.messages,
+          question('x-q2'),
+          answer('x-a2', 'Finished'),
+        ]),
+      )
+      act(() => tabB.current.selectConversation('y'))
+      await waitFor(() =>
+        expect(tabA.current.activeConversation?.messages.at(-1)?.content).toBe(
+          'Finished',
+        ),
+      )
+      expect((await readMessages('x'))?.at(-1)?.content).toBe('Finished')
+    })
+  })
 })
