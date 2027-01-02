@@ -119,23 +119,24 @@ describe('selectDeletedRecords', () => {
     })
   })
 
-  it('サイトの削除では、設定・子カテゴリ・全 URL とプロジェクトへの所属を選ぶ', () => {
+  it('サイトの削除では、全 URL とプロジェクトへの所属を選び、残る設定と子カテゴリは含めない (#1362)', () => {
     const selected = selectDeletedRecords(before, { tabGroupIds: ['site'] })
 
     expect(selected).toEqual({
       ...before,
-      categories: [before.categories[0]],
+      categories: [],
+      collections: [site('site'), project('project'), project('unrelated')],
     })
   })
 
-  it('URL が0件のサイトの削除でも、サイトの設定を選ぶ', () => {
+  it('URL が0件のサイトの削除でも、サイトの記録だけを選ぶ (#1362)', () => {
     const empty = records({
       categories: [category('docs', 'site')],
       collections: [site('site')],
     })
 
     expect(selectDeletedRecords(empty, { tabGroupIds: ['site'] })).toEqual(
-      empty,
+      records({ collections: [site('site')] }),
     )
   })
 

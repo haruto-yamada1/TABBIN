@@ -99,7 +99,7 @@ export type DeleteTabGroupControllerInput = {
 }
 
 export type DeleteTabGroupControllerResult = {
-  readonly removedTabGroupId: string
+  readonly removedTabGroupId: string | null
   readonly removedUrlRecordIds: readonly string[]
 }
 

@@ -3503,13 +3503,11 @@ describe('SavedTabsApp opening and removing tabs', () => {
     mocked.tabDataState.tabGroupsWithUrls = [group]
 
     // 1 回目の repositoryWriteMock は `tabGroupRepository.saveAll` (DeleteTabGroupUseCase)、
-    // 2 回目は `parentCategoryRepository.saveAll` (removeDomainFromParentCategories)、
-    // 3 回目以降が `RestoreOpenedUrlsSnapshotUseCase` 経由の Undo 復元。Undo
+    // 2 回目以降が `RestoreOpenedUrlsSnapshotUseCase` 経由の Undo 復元。Undo
     // 復元で失敗させて `保存データを復元できませんでした` を toast.error に
-    // 出させるため、3 回目以降を reject する。
+    // 出させるため、2 回目を reject する。
     const repositoryWriteMock = vi
       .fn()
-      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('restore failed'))
     const fixtureApi = repositoryFixtures
@@ -4421,7 +4419,7 @@ describe('SavedTabsApp opening and removing tabs', () => {
     })
   })
 
-  it('一括削除は親カテゴリの domains から削除対象 ID を落とす', async () => {
+  it('一括削除は、削除したサイトの親カテゴリへの所属を外さない (#1362)', async () => {
     const group1: TabGroup = {
       domain: 'a.example.com',
       id: 'group-1',
@@ -4506,27 +4504,16 @@ describe('SavedTabsApp opening and removing tabs', () => {
 
     await domainProps.handleDeleteGroups(['group-1', 'group-2'])
 
-    // 一括削除では `handleDeleteGroups` 内で
-    // `deps.parentCategoryRepository.saveAll` (presentation 層) を直接
-    // 呼び出し、`parentCategories` 配列から `domains: ['group-1', 'group-2']`
-    // を除外して `domains: ['keep']` へフィルタした値が
-    // `injected repository.set` に渡されることを確認する。
-    // `syncCategoryAssignments` use-effect が同じキーを再 set するため、
-    // 最後に見つかった `parentCategories` set 呼び出しを検証する。
-    const parentCategoriesSetCall = [...repositoryWriteMock.mock.calls]
-      .toReversed()
-      .find((call) =>
-        Boolean(
-          (call[0] as { parentCategories?: unknown } | undefined)
-            ?.parentCategories,
-        ),
-      )?.[0] as { parentCategories?: unknown } | undefined
-    expect(parentCategoriesSetCall?.parentCategories).toStrictEqual([
-      expect.objectContaining({
-        collections: [{ domain: 'keep.example.com', id: 'keep' }],
-        id: 'category-1',
-      }),
-    ])
+    const savedParentCategories = repositoryWriteMock.mock.calls.flatMap(
+      ([payload]: { parentCategories?: ParentCategory[] }[]) =>
+        payload?.parentCategories ?? [],
+    )
+    expect(savedParentCategories).not.toHaveLength(0)
+    for (const { collections } of savedParentCategories) {
+      expect(collections.map(({ id }) => id)).toEqual(
+        expect.arrayContaining(['group-1', 'group-2']),
+      )
+    }
   })
 
   it('カテゴリ間 URL 移動ハンドラは現状 no-op として完了する', async () => {

@@ -31,9 +31,9 @@ const withoutSettings = ({
 /**
  * 削除前の記録から、その削除で失われたものだけを取り出す。
  *
- * URL の削除では、設定のあるサイトは残る (#1347)。そのためサイトの設定は、
- * サイトごと削除したときだけ失われたものとして扱う。URL の削除では、
- * 所属を戻す先が分かるように、サイトやプロジェクトの記録だけを含める。
+ * URL を削除しても、サイトごと削除しても、設定のあるサイトは残る
+ * (#1347, #1362)。そのため設定と子カテゴリは失われたものとして扱わない。
+ * サイトやプロジェクトの記録は、所属を戻す先が分かるように含める。
  */
 export const selectDeletedRecords = <Url extends UndoUrl>(
   before: UndoRecords<Url>,
@@ -50,21 +50,15 @@ export const selectDeletedRecords = <Url extends UndoUrl>(
   const memberships = before.memberships.filter(({ urlId }) =>
     urlIds.has(urlId),
   )
-  const collectionIds = new Set(
-    memberships.map(({ collectionId }) => collectionId),
-  )
+  const collectionIds = new Set([
+    ...siteIds,
+    ...memberships.map(({ collectionId }) => collectionId),
+  ])
   return {
-    categories: before.categories.filter(({ collectionId }) =>
-      siteIds.has(collectionId),
-    ),
-    collections: before.collections.flatMap((collection) => {
-      if (siteIds.has(collection.id)) {
-        return [collection]
-      }
-      return collectionIds.has(collection.id)
-        ? [withoutSettings(collection)]
-        : []
-    }),
+    categories: [],
+    collections: before.collections
+      .filter(({ id }) => collectionIds.has(id))
+      .map(withoutSettings),
     memberships,
     urls: before.urls.filter(({ id }) => urlIds.has(id)),
   }

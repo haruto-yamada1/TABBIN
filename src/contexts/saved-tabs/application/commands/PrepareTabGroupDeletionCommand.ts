@@ -17,8 +17,7 @@
  * 1. `PrepareTabGroupDeletionUseCase` (本 use-case)
  * 2. `DeleteTabGroupUseCase`
  * 3. `RemoveUrlsFromCustomProjectsUseCase`
- * 4. `RemoveDomainsFromParentCategoriesUseCase`
- * の順で実行する。
+ * の順で実行する。親カテゴリへの所属は設定として残す (#1362)。
  *
  * @example
  * ```ts
