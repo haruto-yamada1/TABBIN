@@ -55,6 +55,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@/components/ui/hover-card'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import {
   InputGroup,
   InputGroupAddon,
@@ -858,7 +859,7 @@ export const PromptInputTextarea = ({
       }
 
       if (e.key === 'Enter') {
-        if (isComposingRef.current || e.nativeEvent.isComposing) {
+        if (isComposingRef.current || isImeComposing(e)) {
           return
         }
         if (e.shiftKey) {

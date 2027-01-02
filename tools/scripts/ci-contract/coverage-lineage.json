@@ -523,6 +523,7 @@
       "src/contexts/saved-tabs/presentation/components/CategoryManagementModal.tsx",
       "src/contexts/saved-tabs/presentation/components/CategoryManagementModal.types.ts",
       "src/contexts/saved-tabs/presentation/components/CategoryModal.tsx",
+      "src/contexts/saved-tabs/presentation/components/CreateProjectDialogContent.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCard.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCategory.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCategoryBulkConfirmDialogs.tsx",

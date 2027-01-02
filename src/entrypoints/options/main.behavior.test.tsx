@@ -10,6 +10,7 @@ import {
 } from '@/constants/colorPresets'
 import type { UserSettings } from '@/contexts/settings/public-api'
 import { OptionsPage } from '@/features/options/routes/OptionsRoute'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 const mocked = vi.hoisted(() => ({
   addExcludePattern: vi.fn(),
@@ -626,6 +627,18 @@ describe('options route behavior', () => {
       '_blank',
       'noopener,noreferrer',
     )
+  })
+
+  it('変換を確定する Enter では除外パターンを追加せず、確定後の Enter で追加する', async () => {
+    const user = userEvent.setup()
+    render(createElement(OptionsPage))
+    const excludeInput = screen.getByPlaceholderText('e.g. chrome-extension://')
+
+    pressImeConfirmEnter(excludeInput)
+    expect(mocked.addExcludePattern).not.toHaveBeenCalled()
+
+    await user.type(excludeInput, '{Enter}')
+    expect(mocked.addExcludePattern).toHaveBeenCalledOnce()
   })
 
   it('Enter 以外のキー入力では除外パターンを追加しない', async () => {
