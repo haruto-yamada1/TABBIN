@@ -33,7 +33,8 @@ type OllamaModelSelectorProps = {
     isLoading: boolean
     isSaving?: boolean
   }
-  models: OllamaModelOption[]
+  /** `undefined` until the installed model list has been fetched successfully. */
+  models: OllamaModelOption[] | undefined
   onFetchModels: () => void
   onSelectModel: (modelName: string) => Promise<boolean> | boolean
   platform?: OllamaErrorPlatform
@@ -41,6 +42,7 @@ type OllamaModelSelectorProps = {
 }
 
 const EMPTY_MODEL_VALUE = '__empty__'
+const NO_MODELS: OllamaModelOption[] = []
 
 const getTriggerDisabled = ({
   fetchOnOpen,
@@ -54,6 +56,29 @@ const getTriggerDisabled = ({
   selectableModels: OllamaModelOption[]
 }): boolean =>
   isSaving || (!fetchOnOpen && (isLoading || selectableModels.length === 0))
+
+const resolveModelDisplay = (
+  models: OllamaModelOption[] | undefined,
+  selectedModel: string | undefined,
+) => {
+  // Without a fetched list, the saved model cannot be judged as missing.
+  // No option carries its name yet, so the trigger has to render it itself.
+  if (models === undefined) {
+    return {
+      displayedModel: selectedModel,
+      selectableModels: NO_MODELS,
+      unlistedModelName: selectedModel,
+    }
+  }
+
+  return {
+    displayedModel: models.some((model) => model.name === selectedModel)
+      ? selectedModel
+      : undefined,
+    selectableModels: models,
+    unlistedModelName: undefined,
+  }
+}
 
 const FetchModelsButton = ({
   behavior,
@@ -184,6 +209,7 @@ const useModelSelectorOpen = ({
 
 type ModelSelectProps = Parameters<typeof ModelOptions>[0] & {
   selectedModel: string | undefined
+  unlistedModelName: string | undefined
   isOpen: boolean
   handleOpenChange: (open: boolean) => void
   handleValueChange: (value: string) => void
@@ -194,6 +220,7 @@ type ModelSelectProps = Parameters<typeof ModelOptions>[0] & {
 
 const ModelSelect = ({
   selectedModel,
+  unlistedModelName,
   isOpen,
   handleOpenChange,
   handleValueChange,
@@ -218,7 +245,9 @@ const ModelSelect = ({
         !hideFetchButton && !isCompactLayout && 'sm:w-[220px]',
       )}
     >
-      <PromptInputSelectValue placeholder={t('aiChat.ollama.selectModel')} />
+      <PromptInputSelectValue placeholder={t('aiChat.ollama.selectModel')}>
+        {unlistedModelName}
+      </PromptInputSelectValue>
     </PromptInputSelectTrigger>
     <PromptInputSelectContent>
       <ModelOptions
@@ -254,11 +283,8 @@ const OllamaModelSelector = ({
     () => ({ isLoading, isSaving }),
     [isLoading, isSaving],
   )
-  const availableSelectedModel = models.some(
-    (model) => model.name === selectedModel,
-  )
-    ? selectedModel
-    : undefined
+  const { displayedModel, selectableModels, unlistedModelName } =
+    resolveModelDisplay(models, selectedModel)
   const hasError = Boolean(errorMessage || ollamaError) // eslint-disable-line typescript/prefer-nullish-coalescing -- empty error message should fall through
   const { handleOpenChange, isOpen } = useModelSelectorOpen({
     fetchOnOpen,
@@ -269,12 +295,14 @@ const OllamaModelSelector = ({
     fetchOnOpen,
     isLoading,
     isSaving,
-    selectableModels: models,
+    selectableModels,
   })
 
   const handleValueChange = useCallback(
     (nextValue: string) => {
-      if (nextValue === EMPTY_MODEL_VALUE) {
+      // Radix reports '' when the composer form resets after sending a message.
+      // No option carries it, so saving it would only erase the saved model.
+      if (!nextValue || nextValue === EMPTY_MODEL_VALUE) {
         return
       }
 
@@ -300,7 +328,8 @@ const OllamaModelSelector = ({
         />
 
         <ModelSelect
-          selectedModel={availableSelectedModel}
+          selectedModel={displayedModel}
+          unlistedModelName={unlistedModelName}
           isOpen={isOpen}
           handleOpenChange={handleOpenChange}
           handleValueChange={handleValueChange}
@@ -308,7 +337,7 @@ const OllamaModelSelector = ({
           hideFetchButton={hideFetchButton}
           isCompactLayout={isCompactLayout}
           isLoading={isLoading}
-          selectableModels={models}
+          selectableModels={selectableModels}
           t={t}
         />
       </div>

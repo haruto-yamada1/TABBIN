@@ -103,6 +103,14 @@ test.describe('extension Ollama connection settings', () => {
       expect(requests).toContain(`${baseUrl}/api/tags`)
       expect(requests).toContain(`${baseUrl}/api/chat`)
       expect(requests.every((url) => url.startsWith(`${baseUrl}/`))).toBe(true)
+
+      // Sending a message resets the composer form; the saved model must
+      // survive it and be readable before the list is fetched again.
+      await page.reload()
+      await expect(
+        page.getByRole('combobox', { name: 'e2e-model', exact: true }),
+      ).toHaveText('e2e-model')
+      await expect(page.getByLabel('Ask AI')).toBeEnabled()
     })
   }
 

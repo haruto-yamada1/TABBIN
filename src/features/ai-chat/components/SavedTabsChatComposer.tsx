@@ -29,10 +29,12 @@ import type { OllamaErrorDetails } from '@/types/background'
 type SavedTabsChatComposerProps = {
   input: string
   modelName?: string
-  modelOptions: {
-    label: string
-    name: string
-  }[]
+  modelOptions:
+    | {
+        label: string
+        name: string
+      }[]
+    | undefined
   onAttachmentError: NonNullable<PromptInputProps['onError']>
   onFetchModels: () => void
   onInputChange: (value: string) => void

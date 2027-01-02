@@ -76,6 +76,8 @@ describe('useOllamaModelSettings', () => {
       useOllamaModelSettings({ onSettingsSaved: vi.fn(), settings, t }),
     )
 
+    expect(result.current.modelOptions).toBeUndefined()
+
     let requestPromise: Promise<void> = Promise.resolve()
     act(() => {
       requestPromise = result.current.requestModels()
@@ -97,7 +99,7 @@ describe('useOllamaModelSettings', () => {
     expect(result.current.setupErrorMessage).toBe('')
   })
 
-  it('モデル取得失敗時は一覧を消去して API の error と診断詳細を保持する', async () => {
+  it('モデル取得失敗時は一覧を未取得へ戻して API の error と診断詳細を保持する', async () => {
     const ollamaError: OllamaErrorDetails = {
       allowedOrigins: 'chrome-extension://extension-id',
       baseUrl: 'http://localhost:11434',
@@ -127,7 +129,7 @@ describe('useOllamaModelSettings', () => {
       await result.current.requestModels()
     })
 
-    expect(result.current.modelOptions).toEqual([])
+    expect(result.current.modelOptions).toBeUndefined()
     expect(result.current.setupErrorMessage).toBe(
       'Could not connect to Ollama.',
     )
@@ -147,6 +149,20 @@ describe('useOllamaModelSettings', () => {
     expect(result.current.setupErrorMessage).toBe(
       'Could not load the model list',
     )
+    expect(result.current.modelOptions).toBeUndefined()
+  })
+
+  it('取得結果が空のときは、未取得と区別して空の一覧にする', async () => {
+    mocked.requestOllamaModels.mockResolvedValue({ models: [], status: 'ok' })
+    const { result } = renderHook(() =>
+      useOllamaModelSettings({ onSettingsSaved: vi.fn(), settings, t }),
+    )
+
+    await act(async () => {
+      await result.current.requestModels()
+    })
+
+    expect(result.current.modelOptions).toEqual([])
   })
 
   it('保存中を表示し、正規化した次設定を保存して owner へ通知する', async () => {

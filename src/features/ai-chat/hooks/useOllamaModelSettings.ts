@@ -31,7 +31,8 @@ const useOllamaModelSettings = ({
   onSettingsSaved,
   t,
 }: UseOllamaModelSettingsOptions) => {
-  const [modelOptions, setModelOptions] = useState<OllamaModelOption[]>([])
+  // `undefined` means the list is unknown: not fetched yet, or the fetch failed.
+  const [modelOptions, setModelOptions] = useState<OllamaModelOption[]>()
   const [isLoadingModels, setIsLoadingModels] = useState(false)
   const [isSavingModel, setIsSavingModel] = useState(false)
   const [setupErrorMessage, setSetupErrorMessage] = useState('')
@@ -79,7 +80,7 @@ const useOllamaModelSettings = ({
         }
 
         if (response?.status !== 'ok' || !response.models) {
-          setModelOptions([])
+          setModelOptions(undefined)
           setSetupErrorMessage(
             response?.error || t('aiChat.modelListLoadError'), // eslint-disable-line typescript/prefer-nullish-coalescing -- empty error uses the localized fallback
           )
@@ -96,7 +97,7 @@ const useOllamaModelSettings = ({
         setSetupOllamaError(undefined)
       } catch {
         if (isMountedRef.current) {
-          setModelOptions([])
+          setModelOptions(undefined)
           setSetupErrorMessage(t('aiChat.modelListLoadError'))
           setSetupOllamaError(undefined)
         }

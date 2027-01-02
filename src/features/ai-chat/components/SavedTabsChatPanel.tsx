@@ -94,7 +94,7 @@ type SavedTabsChatPanelProps = {
   }
   messages: ChatMessage[]
   modelName?: string
-  modelOptions: { label: string; name: string }[]
+  modelOptions: { label: string; name: string }[] | undefined
   onClose: () => void
   onCopyConversation: () => void
   onDeleteHistoryItem?: (conversationId: string) => void
