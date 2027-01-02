@@ -39,9 +39,10 @@ describe('native Academy proof', () => {
       await expect(
         recordAcademyNativeProof(resultWith(lessons, videos), proofPath),
       ).rejects.toThrow(message)
-      expect(JSON.parse(readFileSync(proofPath, 'utf8'))).toEqual(
-        resultWith(lessons, videos),
-      )
+      expect(JSON.parse(readFileSync(proofPath, 'utf8'))).toEqual({
+        ...resultWith(lessons, videos),
+        status: 'failed',
+      })
     },
   )
 
