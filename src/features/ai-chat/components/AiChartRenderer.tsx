@@ -9,6 +9,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart'
 import type { ChartConfig } from '@/components/ui/chart'
+import { isRenderableChartSpec } from '@/contexts/ai-chat/public-api'
 import type { AiChartSeries, AiChartSpec } from '@/features/ai-chat/types'
 import {
   Area,
@@ -80,30 +81,6 @@ const createChartConfig = (series: AiChartSeries[]): ChartConfig =>
 
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
-
-const hasValidSeries = (spec: AiChartSpec): boolean =>
-  spec.series.length > 0 &&
-  spec.series.every(
-    (item) =>
-      typeof item.colorToken === 'string' &&
-      item.colorToken.length > 0 &&
-      typeof item.dataKey === 'string' &&
-      item.dataKey.length > 0 &&
-      typeof item.label === 'string' &&
-      item.label.length > 0,
-  )
-
-const hasUsableData = (spec: AiChartSpec): boolean =>
-  spec.data.some((datum) =>
-    spec.series.some((series) => isFiniteNumber(datum[series.dataKey])),
-  )
-
-const isRenderableChartSpec = (spec: AiChartSpec): boolean =>
-  typeof spec.title === 'string' &&
-  spec.title.length > 0 &&
-  Array.isArray(spec.data) &&
-  hasValidSeries(spec) &&
-  hasUsableData(spec)
 
 const formatChartValue = (
   value: unknown,

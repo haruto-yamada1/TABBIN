@@ -23,6 +23,7 @@ const record: SavedUrlRecord = {
 
 const createService = (provider: LlmProviderPort) =>
   createRunAiChatService({
+    createEmptyAnswerNotice: ({ maxSteps, reason }) => `${reason}:${maxSteps}`,
     createReasoning: ({ recordCount, toolTraces }) =>
       `records=${recordCount} tools=${toolTraces.length}`,
     inferFallbackCharts: () => [

@@ -72,6 +72,7 @@ export type {
 export {
   getChartsFromToolTraces,
   isChartSpec,
+  isRenderableChartSpec,
   shouldFallbackToInterestCharts,
 } from './domain/chartSpec'
 export type {
@@ -93,6 +94,7 @@ export { validateOrganizationProposal } from './domain/organizationProposal'
 export { createRunAiChatService } from './application/services/RunAiChatService'
 export type {
   AiChatStepUpdate,
+  EmptyAnswerReason,
   RunAiChatDeps,
   RunAiChatInput,
   RunAiChatResult,

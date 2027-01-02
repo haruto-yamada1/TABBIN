@@ -429,6 +429,15 @@ const runAiChatRequest = async (
 
   const provider = createAiChatLlmProvider({ baseUrl })
   const service = createRunAiChatService({
+    createEmptyAnswerNotice: ({ maxSteps, reason }) =>
+      getMessage(
+        language,
+        reason === 'step-limit'
+          ? 'background.aiChat.emptyAnswer.stepLimit'
+          : 'background.aiChat.emptyAnswer.noText',
+        undefined,
+        { count: String(maxSteps) },
+      ),
     createReasoning: ({ prompt: reasonPrompt, recordCount, toolTraces }) =>
       createReasoningSummary({
         language,

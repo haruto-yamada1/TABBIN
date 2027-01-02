@@ -562,6 +562,53 @@ describe('runAiChatRequest', () => {
     },
   )
 
+  it.each([
+    [
+      'ja',
+      'no-text',
+      'AI が回答の文章を返しませんでした。もう一度質問するか、別のモデルでお試しください。',
+    ],
+    [
+      'en',
+      'no-text',
+      'The AI did not return any answer text. Ask again, or try a different model.',
+    ],
+    [
+      'ja',
+      'step-limit',
+      'AI がツールの実行を上限の5回まで繰り返し、回答の文章を作れませんでした。期間やサイトを絞って、もう一度質問してください。',
+    ],
+    [
+      'en',
+      'step-limit',
+      'The AI reached the limit of 5 tool steps before it could write an answer. Narrow down the period or sites and ask again.',
+    ],
+  ])(
+    '%s 設定で本文がない回答（%s）には案内を入れる',
+    async (language, reason, expected) => {
+      mocked.getUserSettings.mockResolvedValueOnce({
+        language,
+        ollamaModel: 'llama3.2',
+      })
+      const toolStep = {
+        toolCalls: [
+          { input: {}, toolCallId: 'call-1', toolName: 'listSavedUrls' },
+        ],
+      }
+      mocked.streamText.mockResolvedValueOnce({
+        steps:
+          reason === 'step-limit'
+            ? Array.from({ length: 5 }, () => toolStep)
+            : [],
+        text: '',
+      })
+
+      const result = await runAiChatRequest({ history: [], prompt: 'hello' })
+
+      expect(result.answer).toBe(expected)
+    },
+  )
+
   it('保存操作の対象catalogを読み、AIには提案だけを返すtoolを渡す', async () => {
     const catalog = {
       memberships: [{ projectId: 'project-1', urlId: 'url-1' }],
