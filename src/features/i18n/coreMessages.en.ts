@@ -572,6 +572,16 @@ const coreMessagesEn = {
   'options.persistenceRecovery.storageUnavailable':
     'Browser storage is currently unavailable.',
   'options.persistenceRecovery.title': 'Storage recovery required',
+  'hiddenUrlNotice.description':
+    'They may have been dropped from the lists by an earlier Undo. They are still saved, and you can put them back in the lists. Their last saved time becomes the time you put them back.',
+  'hiddenUrlNotice.failed': 'The URLs could not be put back. Try again.',
+  'hiddenUrlNotice.label': 'Saved URLs missing from the lists',
+  'hiddenUrlNotice.later': 'Later',
+  'hiddenUrlNotice.moreUrls': 'And {{count}} more',
+  'hiddenUrlNotice.relist': 'Put back in the lists',
+  'hiddenUrlNotice.relisted': 'URLs put back in the lists: {{count}}',
+  'hiddenUrlNotice.showUrls': 'Show URLs',
+  'hiddenUrlNotice.title': 'Saved URLs missing from the lists: {{count}}',
   'persistenceMigrationNotice.dismiss': 'Dismiss migration notice',
   'persistenceMigrationNotice.importExportLink': 'Open Import / Export',
   'persistenceMigrationNotice.title': 'Data storage was updated',

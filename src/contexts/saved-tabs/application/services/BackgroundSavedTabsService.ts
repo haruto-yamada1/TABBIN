@@ -2,6 +2,7 @@ import type { ExpiredUrlRecoveryDto } from '@/contexts/saved-tabs/application/dt
 import type {
   BackgroundSavedTabInput,
   BackgroundSavedTabsDataPlane,
+  HiddenSavedUrl,
 } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'
 import type { NativeSession } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort'
 import type { PersistenceVersionedSavedTabsSnapshot } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
@@ -30,14 +31,19 @@ import {
   saveTabs,
   validUrlIdentityKey,
 } from './BackgroundSavedTabsMutationsService'
+import { findHiddenUrls, relistHiddenUrls } from './HiddenUrlRecoveryService'
 
 export type CreateBackgroundSavedTabsIndexedDbDataPlaneOptions = {
   readonly hasAnySavedUrl?: (urls: ReadonlySet<string>) => Promise<boolean>
+  /** 保存一覧全体を読まずに、隠れた URL の有無だけを調べる。 */
+  readonly hasHiddenUrl?: () => Promise<boolean>
   readonly idGenerator: () => string
   readonly now: () => number
   readonly readExpiredUrls: () => Promise<readonly ExpiredUrlRecoveryRecord[]>
   readonly readSnapshot: () => Promise<PersistenceVersionedSavedTabsSnapshot>
   readonly session: NativeSession
+  /** 画面が保存一覧を読んだときに見つかった、隠れた URL を待つ。 */
+  readonly waitForHiddenUrls?: () => Promise<readonly HiddenSavedUrl[]>
 }
 
 const toExpiredUrlRecoveryDto = (
@@ -78,11 +84,13 @@ const restoreArchivedUrls = (
 
 export const createBackgroundSavedTabsIndexedDbDataPlane = ({
   hasAnySavedUrl,
+  hasHiddenUrl,
   idGenerator,
   now,
   readExpiredUrls,
   readSnapshot,
   session,
+  waitForHiddenUrls,
 }: CreateBackgroundSavedTabsIndexedDbDataPlaneOptions): BackgroundSavedTabsDataPlane => ({
   discardExpiredUrls: async (ids) =>
     session.runWithExpiredUrls((state) => {
@@ -101,6 +109,23 @@ export const createBackgroundSavedTabsIndexedDbDataPlane = ({
       )
       .map(toExpiredUrlRecoveryDto)
   },
+  listHiddenUrls: async ({ waitForPageRead = false } = {}) => {
+    const toDto = ({ id, title, url }: HiddenSavedUrl) => ({ id, title, url })
+    if (waitForPageRead && waitForHiddenUrls) {
+      return (await waitForHiddenUrls()).map(toDto)
+    }
+    if (hasHiddenUrl && !(await hasHiddenUrl())) {
+      return []
+    }
+    return findHiddenUrls((await readSnapshot()).savedTabs).map(toDto)
+  },
+  relistHiddenUrls: async (ids) =>
+    session.run((state) =>
+      relistHiddenUrls(state, new Set(ids), {
+        idGenerator,
+        timestamp: now(),
+      }),
+    ),
   purgeExpiredUrls: async () => {
     const records = await readExpiredUrls()
     const currentTime = now()

@@ -25,11 +25,22 @@ Domain / Custom / Analytics の削除と、開いた後の削除の Undo は、�
 - 続けて削除した別の URL は、先の削除を元に戻しても復活しません。
 - 削除後に消した親カテゴリ、子カテゴリ、プロジェクトは復活しません。プロジェクトを消していた場合、URL は「未分類」へ戻ります。
 
+## 以前の Undo で一覧から見えなくなった URL
+
+[#1273](https://github.com/haruto-yamada1/TABBIN/issues/1273) の修正前の Undo は、削除後に同じサイトへ保存した URL の所属をすべて外し、URL の記録だけを残していました。整合性検査では `ORPHAN_URL`（警告）になり、どの一覧にも表示されません（[#1361](https://github.com/haruto-yamada1/TABBIN/issues/1361)）。
+
+- アプリの画面を開いたときに有無を調べ、見つかれば件数と対象の URL を知らせます。自動では戻しません。
+- 「一覧に戻す」を押すと、表示した URL だけを戻します。元の所属は残っていないため、新しく保存したときと同じ規則でサイト、子カテゴリ、プロジェクトを選びます。
+- 戻した直後に自動削除されないよう、最後の保存日時を戻した時刻にします。最初の保存日時、題名、お気に入りは変えません。
+- 「あとで」を押すと何も変えずに閉じ、次に画面を開いたときにもう一度知らせます。
+- ドメイン表示とプロジェクト表示の片方にだけ出ている URL は対象にしません。
+
 ## 回帰検証
 
 - `IndexedDbSavedTabsSessionService.test.ts` は復元する差分、リビジョン競合、保管期限と期限切れデータの扱いを検証。
 - `DeletionUndoMerger.test.ts` は統合規則を、`undoKeepsLaterChanges.integration.test.tsx` は各削除経路と Analytics で削除後の変更が残ることと、同じ操作のあとの Undo が Domain と Custom で同じ結果になることを検証。
 - `undoResavedUrl.integration.test.ts` と `undo-resaved-url.extension.spec.ts` は、再保存した URL の Undo と、重複済みデータの修復を検証。後者は、削除後に同じサイトへ保存した別 URL が残ることも検証。
+- `hiddenUrlRecovery.integration.test.ts` と `undo-resaved-url.extension.spec.ts` は、一覧から見えなくなった URL の検出と復旧を検証。前者は、正常なデータへ書き込まないことも検証。
 - `cross-mode-deletion.extension.spec.ts` は一括削除から5秒後の Undo と両モードでの再読み込みを検証。
 - Chromium と Firefox のキーボード D&D はプロジェクト間移動の Undo と IndexedDB の所属・メモを検証。
 - `expired-tabs-alarm-lifecycle.extension.spec.ts` は Chromium で一括復元と Undo を実行し、保管一覧へ戻った URL を再度復元できることを検証。

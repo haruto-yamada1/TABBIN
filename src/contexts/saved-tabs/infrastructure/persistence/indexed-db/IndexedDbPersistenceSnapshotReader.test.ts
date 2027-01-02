@@ -164,9 +164,16 @@ describe('IndexedDbPersistenceSnapshotReader', () => {
       manager,
       operationGate,
     )
+    await expect(reader.hasUrlWithoutMembership()).resolves.toBe(true)
+    // 別の reader の読み取りでも、始まる前から待っていれば結果を受け取る。
+    const orphanUrls = new IndexedDbPersistenceSnapshotReader(
+      manager,
+      operationGate,
+    ).waitForOrphanUrls()
     const snapshot = await reader.readVerifiedSavedTabsSnapshot()
     const logicalSnapshot = await reader.readConsistentSnapshot()
 
+    await expect(orphanUrls).resolves.toEqual([url])
     expect(snapshot.savedTabs.urls).toEqual([url])
     expect(logicalSnapshot.savedTabs.urls).toEqual([url])
     expect(checkPersistenceIntegrity(snapshot.savedTabs)).toMatchObject({

@@ -100,11 +100,28 @@ export const ensureUncategorizedCollection = (
   return collection
 }
 
-type SaveTabsContext = {
+type PlacementOptions = {
   readonly idGenerator: () => string
-  readonly preserveExistingTitle: boolean
   readonly timestamp: number
 }
+
+type SaveTabsContext = PlacementOptions & {
+  readonly preserveExistingTitle: boolean
+}
+
+/** 時計が戻っても、保存日時と更新時刻を前の値より過去にしない (#1310)。 */
+export const refreshLastSavedAt = (
+  url: PersistenceV2Url,
+  timestamp: number,
+): PersistenceV2Url => ({
+  ...url,
+  lastSavedAt: Math.max(timestamp, url.lastSavedAt),
+  lastSavedAtProvenance:
+    timestamp >= url.lastSavedAt
+      ? 'exact'
+      : (url.lastSavedAtProvenance ?? 'legacy-fallback'),
+  updatedAt: Math.max(timestamp, url.updatedAt),
+})
 
 const ensureUrl = (
   state: SavedTabsMutableState,
@@ -119,17 +136,10 @@ const ensureUrl = (
   const existing = state.urls.find((url) => url.normalizedUrl === normalizedUrl)
   if (existing) {
     const updated: PersistenceV2Url = {
-      ...existing,
-      // 時計が戻っても、保存日時と更新時刻を前の値より過去にしない (#1310)。
-      lastSavedAt: Math.max(timestamp, existing.lastSavedAt),
-      lastSavedAtProvenance:
-        timestamp >= existing.lastSavedAt
-          ? 'exact'
-          : (existing.lastSavedAtProvenance ?? 'legacy-fallback'),
+      ...refreshLastSavedAt(existing, timestamp),
       title: preserveExistingTitle
         ? existing.title
         : input.title || existing.title,
-      updatedAt: Math.max(timestamp, existing.updatedAt),
       url: normalizedUrl,
     }
     Object.assign(state, {
@@ -240,6 +250,72 @@ const upsertMembership = (
   })
 }
 
+/** サイトへ所属させる。子カテゴリはキーワードで選ぶ。 */
+export const addToDomainCollection = (
+  state: SavedTabsMutableState,
+  url: PersistenceV2Url,
+  { idGenerator, timestamp }: PlacementOptions,
+): void => {
+  const domainCollection = ensureDomainCollection(
+    state,
+    toHostname(url.url),
+    idGenerator,
+    timestamp,
+  )
+  const category = state.categories
+    .filter(({ collectionId }) => collectionId === domainCollection.id)
+    .toSorted(
+      (left, right) =>
+        left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
+    )
+    .find(({ keywords }) => includesKeyword(url.title, keywords))
+  upsertMembership(state, domainCollection, url, {
+    ...(category ? { categoryId: category.id } : {}),
+    timestamp,
+  })
+}
+
+/** キーワードに合うプロジェクトを選ぶ関数を返す。なければ未分類を選ぶ。 */
+export const createProjectSelector = (
+  state: SavedTabsMutableState,
+  timestamp: number,
+): ((url: PersistenceV2Url) => PersistenceV2Collection) => {
+  const uncategorized = ensureUncategorizedCollection(state, timestamp)
+  const customCollections = state.collections
+    .filter(
+      (collection) =>
+        collection.definition.type === 'custom' &&
+        collection.id !== uncategorized.id,
+    )
+    .toSorted(
+      (left, right) =>
+        left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
+    )
+  return (url) =>
+    customCollections.find((collection) =>
+      projectMatches(collection, url.title, url.url, toHostname(url.url)),
+    ) ?? uncategorized
+}
+
+export const addToProject = (
+  state: SavedTabsMutableState,
+  project: PersistenceV2Collection,
+  url: PersistenceV2Url,
+  timestamp: number,
+): void => {
+  upsertMembership(state, project, url, { timestamp })
+  Object.assign(state, {
+    collections: state.collections.map((collection) =>
+      collection.id === project.id
+        ? {
+            ...collection,
+            updatedAt: Math.max(timestamp, collection.updatedAt),
+          }
+        : collection,
+    ),
+  })
+}
+
 type SaveTabsOutcome = {
   readonly savedUrls: string[]
   /** 既存 URL のうち、保存先が変わらず記録を更新した件数 (issue #923)。 */
@@ -253,7 +329,7 @@ export const saveTabs = (
   tabs: readonly BackgroundSavedTabInput[],
   options: SaveTabsContext,
 ): SaveTabsOutcome => {
-  const { idGenerator, timestamp } = options
+  const { timestamp } = options
   const uniqueTabs = new Map<string, Required<BackgroundSavedTabInput>>()
   for (const tab of tabs) {
     const url = validUrlIdentityKey(tab.url ?? '')
@@ -270,38 +346,12 @@ export const saveTabs = (
   )
   let resavedRefreshedCount = 0
   let resavedMovedCount = 0
-  const uncategorized = ensureUncategorizedCollection(state, timestamp)
-  const customCollections = state.collections
-    .filter(
-      (collection) =>
-        collection.definition.type === 'custom' &&
-        collection.id !== uncategorized.id,
-    )
-    .toSorted(
-      (left, right) =>
-        left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
-    )
+  const selectProject = createProjectSelector(state, timestamp)
 
   for (const input of uniqueTabs.values()) {
     const isExisting = existingUrlIdentities.has(input.url)
     const url = ensureUrl(state, input, options)
-    const domainCollection = ensureDomainCollection(
-      state,
-      toHostname(url.url),
-      idGenerator,
-      timestamp,
-    )
-    const category = state.categories
-      .filter(({ collectionId }) => collectionId === domainCollection.id)
-      .toSorted(
-        (left, right) =>
-          left.sortOrder - right.sortOrder || left.id.localeCompare(right.id),
-      )
-      .find(({ keywords }) => includesKeyword(url.title, keywords))
-    upsertMembership(state, domainCollection, url, {
-      ...(category ? { categoryId: category.id } : {}),
-      timestamp,
-    })
+    addToDomainCollection(state, url, options)
 
     // 再保存時の保存先変化を判定するため、付け替え前のプロジェクトを控える。
     const previousProjectId = isExisting
@@ -315,10 +365,7 @@ export const saveTabs = (
           return collection?.definition.type === 'custom'
         })?.collectionId
       : undefined
-    const project =
-      customCollections.find((collection) =>
-        projectMatches(collection, url.title, url.url, toHostname(url.url)),
-      ) ?? uncategorized
+    const project = selectProject(url)
     Object.assign(state, {
       memberships: state.memberships.filter(({ collectionId, urlId }) => {
         const collection = state.collections.find(
@@ -332,17 +379,7 @@ export const saveTabs = (
         )
       }),
     })
-    upsertMembership(state, project, url, { timestamp })
-    Object.assign(state, {
-      collections: state.collections.map((collection) =>
-        collection.id === project.id
-          ? {
-              ...collection,
-              updatedAt: Math.max(timestamp, collection.updatedAt),
-            }
-          : collection,
-      ),
-    })
+    addToProject(state, project, url, timestamp)
     if (isExisting) {
       if (previousProjectId === project.id) {
         resavedRefreshedCount += 1

@@ -16,6 +16,9 @@ const { exportSavedTabsRecoveryData, repairSavedTabsData } = vi.hoisted(() => ({
 }))
 vi.mock('./persistenceRepair', () => ({ repairSavedTabsData }))
 vi.mock('./persistenceRecoveryExport', () => ({ exportSavedTabsRecoveryData }))
+vi.mock('./HiddenUrlNotice', () => ({
+  HiddenUrlNotice: () => <p>hidden URL notice</p>,
+}))
 
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
   useI18n: () => ({
@@ -111,6 +114,16 @@ describe('PersistenceRecoveryNotice', () => {
     render(<PersistenceRecoveryNotice />)
 
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('looks for hidden URLs only while the saved data is readable', async () => {
+    const user = userEvent.setup()
+    render(<PersistenceRecoveryNotice recovery={unavailable()} />)
+    expect(screen.queryByText('hidden URL notice')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('hidden URL notice')).toBeVisible()
   })
 
   it('explains the database failure and provides recovery export, retry and error-code copy', async () => {
