@@ -30,12 +30,17 @@ export type SavedTabsAnalyticsRecord = SavedTabsInsightRecord & {
   readonly urlClassification?: SavedTabsClassification
 }
 
+/** グラフの値、件数の説明、内訳が共通で使う数え方。同じ URL は1件とする。 */
+export const countDistinctUrls = (
+  records: readonly Pick<SavedTabsInsightRecord, 'id'>[],
+): number => new Set(records.map(({ id }) => id)).size
+
 const union = (left: string[], right: string[]): string[] => [
   ...new Set([...left, ...right]),
 ]
 
 /**
- * 所属の追加は1件ごとに行になる。一覧と一括操作は URL を1件と数えるので、
+ * 所属の追加は1件ごとに行になる。グラフ、一覧、一括操作は URL を1件と数えるので、
  * 同じ URL の行は先頭の行へまとめ、所属を足し合わせる。
  */
 export const mergeRecordsByUrl = (

@@ -6,11 +6,11 @@ Domain or Custom event from the URL's current collection arrays.
 
 ## Metric contract
 
-| Metric               | Source timestamp     | Counted identity                 |
-| -------------------- | -------------------- | -------------------------------- |
-| First saved URLs     | `Url.firstSavedAt`   | one event per URL                |
-| Last saved activity  | `Url.lastSavedAt`    | one event per URL                |
-| Collection additions | `Membership.addedAt` | one event per URL and collection |
+| Metric               | Source timestamp     | Projected event rows           |
+| -------------------- | -------------------- | ------------------------------ |
+| First saved URLs     | `Url.firstSavedAt`   | one row per URL                |
+| Last saved activity  | `Url.lastSavedAt`    | one row per URL                |
+| Collection additions | `Membership.addedAt` | one row per URL and collection |
 
 Domain and Custom series are collection-addition events joined with
 `Collection.definition.type`. Collection, category, and group labels come from
@@ -18,10 +18,15 @@ that same Membership and Collection join. Re-saving a URL updates only the
 last-saved event. Adding the same URL to another collection creates a separate
 collection-addition event without changing either URL timestamp.
 
-The chart drilldown lists saved tabs, not events. Rows that share a URL ID are
-merged into one and their collection labels are combined, so the item count and
-the targets of bulk open and delete are distinct URLs. A chart value for
-collection additions can therefore be larger than the drilldown item count.
+Every displayed count is a number of distinct URLs, not of event rows. A chart
+value counts each URL ID once per label (and once per mode series in a mode
+comparison), and the chart description and summary count each URL ID once over
+all matching rows. The drilldown merges rows that share a URL ID into one item,
+keeps the earliest matching timestamp, and combines their collection labels.
+The value of a chart item, its drilldown item count, and the targets of bulk
+open and delete are therefore the same set of URLs. A URL with several labels
+still appears under each of them, so chart values can add up to more than the
+described total.
 
 ## Classification filters
 
@@ -37,7 +42,7 @@ counts, and drilldown labels still come from the row itself.
 | Addition, restricted to one collection type | own side, plus the other side from the URL      |
 | Addition, both collection types counted     | only the classification of that single addition |
 
-The last row keeps "one event per URL and collection": excluding a project
+The last row keeps "one row per URL and collection": excluding a project
 removes the addition to that project, not the same URL's Domain addition.
 
 ## Historical timestamp quality

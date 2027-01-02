@@ -212,8 +212,9 @@ describe('AI 分析の分類による絞り込み (#1317)', () => {
       }),
     ).resolves.toStrictEqual([
       // Research への追加だけが除かれ、同じ URL のドメインへの追加は残る。
+      // 複数の追加が残る URL も、グラフでは1件と数える (#1319)。
       { count: 1, label: DOCS },
-      { count: 2, label: NEWS },
+      { count: 1, label: NEWS },
     ])
   })
 
