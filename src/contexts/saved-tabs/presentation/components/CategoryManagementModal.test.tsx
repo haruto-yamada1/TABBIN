@@ -34,6 +34,7 @@ import type {
   SavedTabsTabGroupDto as TabGroup,
   SavedTabsUserSettingsDto as UserSettingsDto,
 } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 const categoryManagementModalI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
@@ -678,6 +679,53 @@ describe('CategoryManagementModal', () => {
     expect(
       screen.queryByPlaceholderText('例: ビジネスツール、技術情報'),
     ).toBeNull()
+  })
+
+  it('変換を確定する Enter では名前を変えず、確定後の Enter で変更する', async () => {
+    const user = userEvent.setup()
+    const renameParentCategory = vi.fn(
+      async (command: { categoryId: string; newName: string }) =>
+        mockStateRef.current.parentCategories.map((category) =>
+          category.id === command.categoryId
+            ? { ...category, name: command.newName }
+            : category,
+        ),
+    )
+    const { deps, useCases } = setupMocks({
+      useCases: {
+        renameParentCategory:
+          renameParentCategory as unknown as RenameParentCategoryUseCase,
+      },
+    })
+    render(
+      <CategoryManagementModal
+        isOpen
+        onClose={vi.fn()}
+        category={createCategory()}
+        domains={createDomains()}
+        deps={deps}
+        useCases={useCases}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /親カテゴリ名を変更/ }))
+    const input = await screen.findByPlaceholderText(
+      '例: ビジネスツール、技術情報',
+    )
+    await user.clear(input)
+    await user.type(input, '業務')
+
+    pressImeConfirmEnter(input)
+    expect(renameParentCategory).not.toHaveBeenCalled()
+
+    await user.type(input, '{Enter}')
+    await waitFor(() => {
+      expect(renameParentCategory).toHaveBeenCalledWith(
+        expect.objectContaining({ newName: '業務' }),
+      )
+      expect(
+        screen.queryByPlaceholderText('例: ビジネスツール、技術情報'),
+      ).toBeNull()
+    })
   })
 
   it('リネーム失敗時（use-case throw / 確認失敗）に toast.error を出す', async () => {

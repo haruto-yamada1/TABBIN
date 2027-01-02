@@ -119,23 +119,24 @@ describe('selectDeletedRecords', () => {
     })
   })
 
-  it('サイトの削除では、設定・子カテゴリ・全 URL とプロジェクトへの所属を選ぶ', () => {
+  it('サイトの削除では、全 URL とプロジェクトへの所属を選び、残る設定と子カテゴリは含めない (#1362)', () => {
     const selected = selectDeletedRecords(before, { tabGroupIds: ['site'] })
 
     expect(selected).toEqual({
       ...before,
-      categories: [before.categories[0]],
+      categories: [],
+      collections: [site('site'), project('project'), project('unrelated')],
     })
   })
 
-  it('URL が0件のサイトの削除でも、サイトの設定を選ぶ', () => {
+  it('URL が0件のサイトの削除でも、サイトの記録だけを選ぶ (#1362)', () => {
     const empty = records({
       categories: [category('docs', 'site')],
       collections: [site('site')],
     })
 
     expect(selectDeletedRecords(empty, { tabGroupIds: ['site'] })).toEqual(
-      empty,
+      records({ collections: [site('site')] }),
     )
   })
 
@@ -242,6 +243,36 @@ describe('mergeDeletedRecords', () => {
         memberships,
         urls: [url('old', 'a')],
       })
+
+    const spelled = 'https://SITE.example/a'
+    const { normalizedUrl: _, ...listed } = url('old', 'a')
+    type ListedUrl = typeof listed & { readonly normalizedUrl?: string }
+
+    it.each<{ current: PersistenceV2Url; deleted: ListedUrl; name: string }>([
+      {
+        current: url('new', 'a', { url: spelled }),
+        deleted: url('old', 'a', { url: spelled }),
+        name: 'どちらも url の表記が違う',
+      },
+      {
+        current: url('new', 'a', { url: spelled }),
+        deleted: listed,
+        name: '削除した記録が normalizedUrl を持たない',
+      },
+      {
+        current: url('new', 'a', { normalizedUrl: spelled, url: spelled }),
+        deleted: url('old', 'a', { url: spelled }),
+        name: 'url だけが一致する',
+      },
+    ])('$name 記録も、同じ URL とみなす', ({ current, deleted }) => {
+      const merged = mergeDeletedRecords<ListedUrl>(
+        records({ urls: [current] }),
+        { ...records(), urls: [deleted] },
+        noGroups,
+      )
+
+      expect(merged.urls).toEqual([current])
+    })
 
     it('分類・メモ・並び位置を、いまの所属へ補う', () => {
       const merged = mergeDeletedRecords(

@@ -4,19 +4,23 @@ import type { RuntimeStreamPort } from '@/contexts/extension-runtime/application
  * AI Chat 用途の message / stream port handler。
  * Ollama の構造化エラー抽出と応答への error mapping だけを担当し、
  * 実行本体は注入された関数へ委ねる。stream は切断で AbortController を
- * 止める既存契約を維持する。
+ * 止める既存契約を維持し、応答を待つ間は keepalive を送り続ける。
  */
 import type {
   AiChatAttachment,
   AiChatResponse,
   AiChatStreamClientMessage,
   AiChatStreamErrorMessage,
+  AiChatStreamKeepAliveMessage,
   AiChatToolTrace,
   AiChartSpec,
   OllamaErrorDetails,
   OllamaModelListResponse,
 } from '@/types/background'
 import { aiChatStreamRunMessageSchema } from '@/types/background'
+
+/** Chrome が service worker を止める30秒より短い、keepalive の送信間隔。 */
+const KEEP_ALIVE_INTERVAL_MS = 20_000
 
 /** AI Chat 実行へ渡す正規化済み入力。 */
 export type AiChatRequestInput = {
@@ -143,7 +147,12 @@ export const createAiChatMessageHandlers = (
       return
     }
     const controller = new AbortController()
+    const keepAliveMessage: AiChatStreamKeepAliveMessage = { type: 'keepalive' }
+    const keepAliveTimer = setInterval(() => {
+      port.postMessage(keepAliveMessage)
+    }, KEEP_ALIVE_INTERVAL_MS)
     port.onDisconnect.addListener(() => {
+      clearInterval(keepAliveTimer)
       controller.abort()
     })
     deps
@@ -161,6 +170,7 @@ export const createAiChatMessageHandlers = (
         signal: controller.signal,
       })
       .then((result) => {
+        clearInterval(keepAliveTimer)
         if (controller.signal.aborted) {
           return
         }
@@ -174,6 +184,7 @@ export const createAiChatMessageHandlers = (
         })
       })
       .catch((error: unknown) => {
+        clearInterval(keepAliveTimer)
         if (controller.signal.aborted) {
           return
         }

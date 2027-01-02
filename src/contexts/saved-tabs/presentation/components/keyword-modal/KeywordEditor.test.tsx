@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { pressImeConfirmEnter } from '@/test/imeEvents'
+
 const keywordEditorI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
 }))
@@ -136,6 +138,22 @@ describe('KeywordEditor', () => {
 
     await user.type(input, '{Escape}')
     expect(handleAddKeyword).not.toHaveBeenCalled()
+    await user.type(input, '{Enter}')
+    expect(handleAddKeyword).toHaveBeenCalledOnce()
+  })
+
+  it('変換を確定する Enter では追加せず、確定後の Enter で追加する', async () => {
+    const user = userEvent.setup()
+    const handleAddKeyword = vi.fn()
+    useKeywordModalMock.mockReturnValue(
+      createKeywordModalValue({ handleAddKeyword, newKeyword: '仕事' }),
+    )
+    render(<KeywordEditor />)
+    const input = screen.getByRole('textbox')
+
+    pressImeConfirmEnter(input)
+    expect(handleAddKeyword).not.toHaveBeenCalled()
+
     await user.type(input, '{Enter}')
     expect(handleAddKeyword).toHaveBeenCalledOnce()
   })

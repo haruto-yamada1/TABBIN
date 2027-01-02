@@ -9,6 +9,7 @@ import type {
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2SnapshotReaderPort'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import type { PersistenceV2Snapshot } from '@/contexts/saved-tabs/domain/entities/PersistenceModelV2'
+import { selectOrphanUrls } from '@/contexts/saved-tabs/domain/services/OrphanUrlSelector'
 import {
   checkPersistenceIntegrity,
   hasBlockingPersistenceIntegrityIssues,
@@ -58,8 +59,9 @@ const decodeExpiredUrls = (
   )
 
 const readSavedTabsSnapshot = async (
-  database: IDBDatabase,
+  connectionManager: IndexedDbConnectionManager,
 ): Promise<PersistenceVersionedSavedTabsSnapshot> => {
+  const database = await connectionManager.open()
   const transaction = database.transaction(SAVED_TABS_STORE_NAMES, 'readonly')
   const requests = queueSavedTabsRequests(transaction)
   const revision = queueRevisionRequest(transaction)
@@ -67,7 +69,10 @@ const readSavedTabsSnapshot = async (
 
   return {
     revision: decodePersistenceRevision(readIndexedDbRequestResult(revision)),
-    savedTabs: verifySavedTabsSnapshot(materializeSavedTabsSnapshot(requests)),
+    savedTabs: verifySavedTabsSnapshot(
+      materializeSavedTabsSnapshot(requests),
+      connectionManager,
+    ),
   }
 }
 
@@ -84,14 +89,54 @@ export class PersistenceSnapshotIntegrityError extends PersistenceUnavailableErr
   }
 }
 
+type OrphanUrls = readonly PersistenceV2Snapshot['urls'][number][]
+
+type OrphanUrlsState = {
+  latest?: OrphanUrls
+  readonly waiting: Set<(orphanUrls: OrphanUrls) => void>
+}
+
+/**
+ * 同じ接続を使う reader が、直近の検証済み読み取りで見つけた所属のない URL。
+ * 調べるためだけの読み取りを増やさないよう、画面の読み取りの検査結果を使う。
+ */
+const orphanUrlsStates = new WeakMap<
+  IndexedDbConnectionManager,
+  OrphanUrlsState
+>()
+
+const getOrphanUrlsState = (
+  connectionManager: IndexedDbConnectionManager,
+): OrphanUrlsState => {
+  const state = orphanUrlsStates.get(connectionManager) ?? {
+    waiting: new Set(),
+  }
+  orphanUrlsStates.set(connectionManager, state)
+  return state
+}
+
+const publishOrphanUrls = (
+  connectionManager: IndexedDbConnectionManager,
+  orphanUrls: OrphanUrls,
+): void => {
+  const state = getOrphanUrlsState(connectionManager)
+  state.latest = orphanUrls
+  for (const resolve of state.waiting) {
+    resolve(orphanUrls)
+  }
+  state.waiting.clear()
+}
+
 const verifySavedTabsSnapshot = (
   snapshot: PersistenceV2Snapshot,
+  connectionManager: IndexedDbConnectionManager,
 ): PersistenceV2Snapshot => {
   const report = checkPersistenceIntegrity(snapshot)
   if (hasBlockingPersistenceIntegrityIssues(report)) {
     throw new PersistenceSnapshotIntegrityError(report)
   }
 
+  publishOrphanUrls(connectionManager, selectOrphanUrls(snapshot, report))
   return snapshot
 }
 
@@ -128,6 +173,7 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
       await waitForIndexedDbTransaction(transaction)
       const savedTabs = verifySavedTabsSnapshot(
         materializeSavedTabsSnapshot(savedTabsRequests),
+        this.connectionManager,
       )
 
       return {
@@ -244,11 +290,43 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
     })
   }
 
-  async readVerifiedSavedTabsSnapshot(): Promise<PersistenceVersionedSavedTabsSnapshot> {
+  /**
+   * 直近の検証済み読み取りで見つけた、所属のない URL を返す。
+   * 自分では読まず、まだ読み取りがなければ最初の読み取りを待つ。
+   */
+  async waitForOrphanUrls(): Promise<OrphanUrls> {
+    const { latest, waiting } = getOrphanUrlsState(this.connectionManager)
+    return (
+      latest ??
+      new Promise((resolve) => {
+        waiting.add(resolve)
+      })
+    )
+  }
+
+  /** 保存一覧を読まない画面でも調べられるよう、記録を読まずキーだけを照合する。 */
+  async hasUrlWithoutMembership(): Promise<boolean> {
     return this.operationGate.runIndexedDbRead(async () => {
       const database = await this.connectionManager.open()
-      return readSavedTabsSnapshot(database)
+      const { memberships, urls } = PERSISTENCE_STORE_NAMES
+      const transaction = database.transaction([memberships, urls], 'readonly')
+      const urlKeys = transaction.objectStore(urls).getAllKeys()
+      const membershipKeys = transaction.objectStore(memberships).getAllKeys()
+      await waitForIndexedDbTransaction(transaction)
+      // 所属のキーは [collectionId, urlId]。
+      const listedUrlIds = new Set(
+        membershipKeys.result.map((key) =>
+          Array.isArray(key) ? key[1] : undefined,
+        ),
+      )
+      return urlKeys.result.some((urlId) => !listedUrlIds.has(urlId))
     })
+  }
+
+  async readVerifiedSavedTabsSnapshot(): Promise<PersistenceVersionedSavedTabsSnapshot> {
+    return this.operationGate.runIndexedDbRead(async () =>
+      readSavedTabsSnapshot(this.connectionManager),
+    )
   }
 
   async readExpiredUrls(): Promise<readonly ExpiredUrlRecoveryRecord[]> {
@@ -281,6 +359,7 @@ export class IndexedDbPersistenceSnapshotReader implements PersistenceV2Snapshot
         ),
         savedTabs: verifySavedTabsSnapshot(
           materializeSavedTabsSnapshot(savedTabsRequests),
+          this.connectionManager,
         ),
       }
     })

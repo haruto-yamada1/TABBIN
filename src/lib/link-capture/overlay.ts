@@ -5,6 +5,8 @@ import type {
 } from './geometry'
 import type { CaptureMessages } from './messages'
 
+export const CAPTURE_HOST_SELECTOR = '[data-tabbin-link-capture]'
+
 const rectangleStyle = (element: HTMLElement, rectangle: CaptureRectangle) => {
   Object.assign(element.style, {
     left: `${rectangle.left}px`,

@@ -8,6 +8,7 @@ import type {
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 import { getPersistenceRecoveryController } from './createPersistenceRecoveryController'
+import { HiddenUrlNotice } from './HiddenUrlNotice'
 
 export type PersistenceRecoveryNoticeProps = {
   readonly recovery?: PersistenceRecoveryControllerPort
@@ -87,7 +88,7 @@ export const PersistenceRecoveryNotice = ({
   }, [diagnosticText])
 
   if (state.status === 'available') {
-    return null
+    return <HiddenUrlNotice />
   }
 
   return (

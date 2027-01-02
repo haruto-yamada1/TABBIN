@@ -9,20 +9,11 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import type { UseFormRegisterReturn } from 'react-hook-form'
 import { z } from 'zod'
 
-import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Dialog } from '@/components/ui/dialog'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { useDndAccessibility } from '@/contexts/saved-tabs/presentation/hooks/useDndAccessibility'
 import { useSavedTabsSensors } from '@/contexts/saved-tabs/presentation/hooks/useSavedTabsSensors'
 import { resolveCustomProjectDisplayName } from '@/contexts/saved-tabs/presentation/lib/custom-project-display-name'
@@ -35,6 +26,7 @@ import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/save
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 
+import { CreateProjectDialogContent } from './CreateProjectDialogContent'
 import { CustomProjectCard } from './CustomProjectCard'
 import { DragHandlersContext } from './DragHandlersContext'
 import type { ProjectDragHandlers } from './DragHandlersContext'
@@ -359,59 +351,6 @@ const handleDragEndByType = ({
   }
 }
 
-const CreateProjectDialogContent = ({
-  t,
-  handleFormSubmit,
-  nameField,
-  handleNameKeyDown,
-  nameError,
-  closeCreateDialog,
-  handleCreateButtonClick,
-}: {
-  t: (key: string, fallback?: string, values?: Record<string, string>) => string
-  handleFormSubmit: (e: React.SyntheticEvent<HTMLFormElement>) => void
-  nameField: UseFormRegisterReturn<'name'>
-  handleNameKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  nameError: string | null
-  closeCreateDialog: () => void
-  handleCreateButtonClick: () => void
-}) => (
-  <DialogContent>
-    <DialogHeader>
-      <DialogTitle>
-        {t('savedTabs.customProjects.createDialogTitle')}
-      </DialogTitle>
-    </DialogHeader>
-    <form onSubmit={handleFormSubmit}>
-      <div className='grid gap-4 py-4'>
-        <div>
-          <Label htmlFor='name'>
-            {t('savedTabs.customProjects.nameLabel')}
-          </Label>
-          <Input
-            id='name'
-            {...nameField}
-            onKeyDown={handleNameKeyDown}
-            placeholder={t('savedTabs.customProjects.createPlaceholder')}
-            className={`w-full ${nameError ? 'border-destructive' : ''}`}
-          />
-          {nameError && (
-            <p className='mt-1 text-xs text-destructive'>{nameError}</p>
-          )}
-        </div>
-      </div>
-      <DialogFooter>
-        <Button variant='ghost' type='button' onClick={closeCreateDialog}>
-          {t('common.cancel')}
-        </Button>
-        <Button type='button' onClick={handleCreateButtonClick}>
-          {t('savedTabs.customProjects.createAction')}
-        </Button>
-      </DialogFooter>
-    </form>
-  </DialogContent>
-)
-
 const useCustomProjectSectionView = ({
   projects,
   handleOpenUrl,
@@ -552,7 +491,7 @@ const useCustomProjectSectionView = ({
   })
   const handleNameKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Enter') {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
       event.preventDefault()

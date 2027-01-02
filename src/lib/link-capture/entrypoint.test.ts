@@ -29,6 +29,7 @@ const mock = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   readSettings: vi.fn(),
   language: 'en',
+  runtimeId: 'extension' as string | undefined,
 }))
 vi.mock('wxt/utils/define-content-script', () => ({
   defineContentScript: (definition: unknown) => definition,
@@ -36,7 +37,9 @@ vi.mock('wxt/utils/define-content-script', () => ({
 vi.mock('wxt/browser', () => ({
   browser: {
     runtime: {
-      id: 'extension',
+      get id() {
+        return mock.runtimeId
+      },
       sendMessage: mock.sendMessage,
       onMessage: {
         addListener: mock.messageListener,
@@ -62,6 +65,21 @@ vi.mock('@/lib/storage/link-capture-settings', () => ({
 import content from '@/entrypoints/content'
 import { linkCaptureMessageSchema } from '@/types/link-capture'
 
+/**
+ * WXT builds one context per injection, and building it aborts the previous
+ * one through a DOM event, including the one of a replaced build.
+ */
+let latestContext: AbortController | undefined
+const injectedContext = () => {
+  latestContext?.abort()
+  const context = new AbortController()
+  latestContext = context
+  return {
+    onInvalidated: (callback: () => void) => {
+      context.signal.addEventListener('abort', callback)
+    },
+  } as never
+}
 const successResponse = {
   status: 'ok',
   saved: 1,
@@ -169,6 +187,7 @@ describe('link capture content entrypoint', () => {
     mock.settings.enabled = true
     mock.settings.clickEnabled = false
     mock.language = 'en'
+    mock.runtimeId = 'extension'
     mock.settings.shortcut.code = 'KeyZ'
     mock.readSettings
       .mockReset()
@@ -181,10 +200,10 @@ describe('link capture content entrypoint', () => {
   })
 
   it('keeps the live controller and its pending selection across worker reinjection', async () => {
-    await content.main({} as never)
+    await content.main(injectedContext())
     expect(mock.storageListener).toHaveBeenCalledOnce()
     const original = controller()
-    await content.main({} as never)
+    await content.main(injectedContext())
     expect(mock.removeStorage).not.toHaveBeenCalled()
     expect(controller()).toBe(original)
     expect(
@@ -201,7 +220,7 @@ describe('link capture content entrypoint', () => {
     const link = pageLink('/article')
     const icon = document.createElement('span')
     link.append(icon)
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     const click = clickLink(icon)
     expect(click.defaultPrevented).toBe(true)
@@ -224,7 +243,7 @@ describe('link capture content entrypoint', () => {
     host.attachShadow({ mode: 'open' }).append(link)
     const image = document.createElement('img')
     link.append(image)
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     expect(clickLink(image).defaultPrevented).toBe(true)
     await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
@@ -252,7 +271,7 @@ describe('link capture content entrypoint', () => {
           new DOMRect(200, 200, 20, 20),
         ] as unknown as DOMRectList)
       }
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       expect(clickLink(child).defaultPrevented).toBe(true)
       await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
@@ -273,7 +292,7 @@ describe('link capture content entrypoint', () => {
       wrapper.style.cssText = style
       document.body.append(wrapper)
       wrapper.append(link)
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       expect(clickLink(link).defaultPrevented).toBe(true)
       await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
@@ -298,7 +317,7 @@ describe('link capture content entrypoint', () => {
         intercepted = event.defaultPrevented
         event.preventDefault()
       })
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       clickLink(link)
       expect(intercepted).toBe(false)
@@ -314,7 +333,7 @@ describe('link capture content entrypoint', () => {
     })
     const link = pageLink()
     mock.sendMessage.mockRejectedValueOnce(new Error('worker unavailable'))
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     clickLink(link)
     await vi.waitFor(() =>
@@ -379,7 +398,7 @@ describe('link capture content entrypoint', () => {
         intercepted = event.defaultPrevented
         event.preventDefault()
       })
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       clickLink(link)
       expect(intercepted).toBe(false)
@@ -401,7 +420,7 @@ describe('link capture content entrypoint', () => {
           complete = resolve
         }),
     )
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     clickLink(first)
     clickLink(first)
@@ -422,7 +441,7 @@ describe('link capture content entrypoint', () => {
     const first = pageLink()
     const second = pageLink('https://example.com/second')
     mock.sendMessage.mockRejectedValueOnce(new Error('worker unavailable'))
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     clickLink(first)
     clickLink(second)
@@ -466,7 +485,7 @@ describe('link capture content entrypoint', () => {
       clickEnabled: true,
     })
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     expect(clickLink(link, options).defaultPrevented).toBe(false)
     expect(mock.sendMessage).not.toHaveBeenCalled()
@@ -479,7 +498,7 @@ describe('link capture content entrypoint', () => {
     })
     const first = pageLink()
     const second = pageLink('https://example.com/second')
-    await content.main({} as never)
+    await content.main(injectedContext())
     expect(clickLink(first).defaultPrevented).toBe(false)
     key('KeyZ')
     pointer('pointerdown', 20, 20, first)
@@ -501,7 +520,7 @@ describe('link capture content entrypoint', () => {
       clickEnabled: true,
     })
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 20, 20, link)
     pointer('pointermove', 100, 100, link)
@@ -524,7 +543,7 @@ describe('link capture content entrypoint', () => {
       clickEnabled: true,
     })
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 20, 20, link)
     pointer('pointermove', 100, 100, link)
@@ -554,7 +573,7 @@ describe('link capture content entrypoint', () => {
         clickEnabled: true,
       })
       const link = pageLink()
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       pointer('pointerdown', 20, 20, link)
       pointer('pointermove', 100, 100, link)
@@ -572,7 +591,7 @@ describe('link capture content entrypoint', () => {
       clickEnabled: true,
     })
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 20, 20, link)
     pointer('pointermove', 100, 100, link)
@@ -604,7 +623,7 @@ describe('link capture content entrypoint', () => {
         intercepted = event.defaultPrevented
         event.preventDefault()
       })
-      await content.main({} as never)
+      await content.main(injectedContext())
       key('KeyZ')
       clickLink(link)
       expect(intercepted).toBe(false)
@@ -621,7 +640,7 @@ describe('link capture content entrypoint', () => {
     const link = pageLink()
     const editor = document.createElement('input')
     document.body.append(editor)
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     editor.focus()
     expect(clickLink(link).defaultPrevented).toBe(false)
@@ -655,7 +674,7 @@ describe('link capture content entrypoint', () => {
       clickEnabled: true,
     })
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     pageTransition('pagehide')
     pageTransition('pageshow')
     await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
@@ -670,7 +689,7 @@ describe('link capture content entrypoint', () => {
   })
 
   it('accepts disposal only from the owning extension and removes its page UI', async () => {
-    await content.main({} as never)
+    await content.main(injectedContext())
     const listener = mock.messageListener.mock.calls[0]?.[0] as (
       message: unknown,
       sender: { id: string },
@@ -683,7 +702,7 @@ describe('link capture content entrypoint', () => {
   })
 
   it('never captures page-created synthetic key and pointer events', async () => {
-    await content.main({} as never)
+    await content.main(injectedContext())
     window.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ' }),
     )
@@ -717,18 +736,18 @@ describe('link capture content entrypoint', () => {
 
   it('does not add page listeners when disabled or settings cannot be verified', async () => {
     mock.readSettings.mockResolvedValue({ ...mock.settings, enabled: false })
-    await content.main({} as never)
+    await content.main(injectedContext())
     expect(mock.storageListener).not.toHaveBeenCalled()
     expect(document.querySelector('[data-tabbin-link-capture]')).toBeNull()
     mock.readSettings.mockRejectedValueOnce(new Error('storage unavailable'))
-    await content.main({} as never)
+    await content.main(injectedContext())
     expect(mock.storageListener).not.toHaveBeenCalled()
     expect(document.querySelector('[data-tabbin-link-capture]')).toBeNull()
   })
 
   it('saves only a completed trusted drag and leaves click/short movements alone', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 0, 0)
     pointer('pointermove', 3, 3)
@@ -752,7 +771,7 @@ describe('link capture content entrypoint', () => {
 
   it('cancels on key release, blur, escape and composition without persisting a partial selection', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     for (const cancel of [
       () => key('KeyZ', 'keyup'),
       () => window.dispatchEvent(new Event('blur')),
@@ -773,7 +792,7 @@ describe('link capture content entrypoint', () => {
   it('keeps a drag alive when pointerdown moves focus between page links', async () => {
     const first = pageLink()
     const second = pageLink('https://example.com/second')
-    await content.main({} as never)
+    await content.main(injectedContext())
     first.focus()
     key('KeyZ')
     pointer('pointerdown', 0, 0)
@@ -788,7 +807,7 @@ describe('link capture content entrypoint', () => {
     'previews and saves a batch with %i total characters',
     async (total) => {
       batchAtTextLength(total)
-      await content.main({} as never)
+      await content.main(injectedContext())
       drag()
       await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
       const preview = mock.sendMessage.mock.calls[0]?.[0]
@@ -831,7 +850,7 @@ describe('link capture content entrypoint', () => {
           links,
         }).success,
       ).toBe(false)
-      await content.main({} as never)
+      await content.main(injectedContext())
       drag()
       await vi.waitFor(() =>
         expect(
@@ -870,7 +889,7 @@ describe('link capture content entrypoint', () => {
     const link = pageLink()
     const input = document.createElement('input')
     document.body.append(input)
-    await content.main({} as never)
+    await content.main(injectedContext())
     input.focus()
     key('KeyZ', 'keydown', input)
     pointer('pointerdown', 0, 0)
@@ -886,7 +905,7 @@ describe('link capture content entrypoint', () => {
   it('retains a failed batch and retries only on a trusted control click', async () => {
     pageLink()
     mock.sendMessage.mockRejectedValueOnce(new Error('worker stopped'))
-    await content.main({} as never)
+    await content.main(injectedContext())
     drag()
     await vi.waitFor(() =>
       expect(
@@ -910,7 +929,7 @@ describe('link capture content entrypoint', () => {
 
   it('removes active controls and listeners as soon as settings are disabled', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 0, 0)
     pointer('pointermove', 100, 100)
@@ -939,7 +958,7 @@ describe('link capture content entrypoint', () => {
       newCount: 50,
       existing: 1,
     })
-    await content.main({} as never)
+    await content.main(injectedContext())
     drag()
     await vi.waitFor(() =>
       expect(
@@ -981,7 +1000,7 @@ describe('link capture content entrypoint', () => {
           resolveSave = resolve
         }),
     )
-    await content.main({} as never)
+    await content.main(injectedContext())
     drag()
     key('Escape')
     resolveSave?.(successResponse)
@@ -995,7 +1014,7 @@ describe('link capture content entrypoint', () => {
 
   it('keeps the latest shortcut when settings refreshes finish in reverse order', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     const listener = mock.storageListener.mock.calls[0]?.[0] as (
       changes: Record<string, unknown>,
       area: string,
@@ -1031,7 +1050,7 @@ describe('link capture content entrypoint', () => {
 
   it('keeps the completed save notification visible after releasing the shortcut', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     drag()
     await vi.waitFor(() =>
       expect(
@@ -1050,7 +1069,7 @@ describe('link capture content entrypoint', () => {
 
   it('refreshes candidates after link changes during an active gesture', async () => {
     const link = pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 0, 0)
     pointer('pointermove', 100, 100)
@@ -1070,7 +1089,7 @@ describe('link capture content entrypoint', () => {
 
   it('resumes a BFCache-restored document after rechecking its capture settings', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     key('KeyZ')
     pointer('pointerdown', 0, 0)
     pointer('pointermove', 100, 100)
@@ -1095,7 +1114,7 @@ describe('link capture content entrypoint', () => {
       getRandomValues: crypto.getRandomValues.bind(crypto),
     })
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     pageTransition('pagehide')
     pageTransition('pageshow')
     await vi.waitFor(() => expect(mock.readSettings).toHaveBeenCalledTimes(2))
@@ -1118,7 +1137,7 @@ describe('link capture content entrypoint', () => {
 
   it('honors an OFF setting changed while its document was in BFCache', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     pageTransition('pagehide')
     mock.readSettings.mockResolvedValue({ ...mock.settings, enabled: false })
     pageTransition('pageshow')
@@ -1135,7 +1154,7 @@ describe('link capture content entrypoint', () => {
 
   it('stops a BFCache-restored document when the background permission probe is denied', async () => {
     pageLink()
-    await content.main({} as never)
+    await content.main(injectedContext())
     pageTransition('pagehide')
     mock.sendMessage.mockResolvedValueOnce({
       ...successResponse,
@@ -1154,5 +1173,129 @@ describe('link capture content entrypoint', () => {
     })
     drag()
     expect(mock.sendMessage).toHaveBeenCalledOnce()
+  })
+
+  describe('after the extension is updated with the page still open', () => {
+    const hosts = () =>
+      document.querySelectorAll('[data-tabbin-link-capture]').length
+    beforeEach(() => {
+      mock.readSettings.mockResolvedValue({
+        ...mock.settings,
+        clickEnabled: true,
+      })
+    })
+
+    it('disposes the disconnected controller as soon as a newer script starts', async () => {
+      const link = pageLink()
+      await content.main(injectedContext())
+      mock.runtimeId = undefined
+      injectedContext()
+      expect(hosts()).toBe(0)
+      expect(controller()).toBeUndefined()
+      // The removed world must not touch the extension APIs it lost.
+      expect(mock.removeStorage).not.toHaveBeenCalled()
+      expect(mock.removeMessage).not.toHaveBeenCalled()
+      key('KeyZ')
+      expect(clickLink(link).defaultPrevented).toBe(false)
+      expect(mock.sendMessage).not.toHaveBeenCalled()
+    })
+
+    it('still hears the update after a worker wake reinjected the same build', async () => {
+      await content.main(injectedContext())
+      const original = controller()
+      await content.main(injectedContext())
+      await content.main(injectedContext())
+      expect(controller()).toBe(original)
+      mock.runtimeId = undefined
+      injectedContext()
+      expect(hosts()).toBe(0)
+      expect(controller()).toBeUndefined()
+    })
+
+    it('hands a click over to the page when no newer script replaced it', async () => {
+      const link = pageLink()
+      await content.main(injectedContext())
+      key('KeyZ')
+      mock.runtimeId = undefined
+      expect(clickLink(link).defaultPrevented).toBe(false)
+      expect(mock.sendMessage).not.toHaveBeenCalled()
+      expect(hosts()).toBe(0)
+    })
+
+    it('abandons a rectangle whose extension disappears during the drag', async () => {
+      pageLink()
+      await content.main(injectedContext())
+      key('KeyZ')
+      pointer('pointerdown', 0, 0)
+      pointer('pointermove', 100, 100)
+      mock.runtimeId = undefined
+      pointer('pointerup', 100, 100)
+      expect(mock.sendMessage).not.toHaveBeenCalled()
+      expect(hosts()).toBe(0)
+    })
+
+    it('retires a build that only stops on a final pagehide, without a page-visible pagehide', async () => {
+      const link = pageLink()
+      const pageHandler = vi.fn()
+      window.addEventListener('pagehide', pageHandler)
+      // Stand-in for a released build that predates the invalidation handling.
+      const legacy = new AbortController()
+      const legacyHost = document.createElement('div')
+      legacyHost.dataset.tabbinLinkCapture = 'true'
+      document.documentElement.append(legacyHost)
+      const swallow = (event: Event) => {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      for (const type of ['pointermove', 'click']) {
+        window.addEventListener(type, swallow, {
+          capture: true,
+          signal: legacy.signal,
+        })
+      }
+      window.addEventListener(
+        'pagehide',
+        (event) => {
+          if (!event.persisted) {
+            legacy.abort()
+          }
+        },
+        { capture: true, signal: legacy.signal },
+      )
+      try {
+        await content.main(injectedContext())
+        expect(legacy.signal.aborted).toBe(true)
+        expect(legacyHost.isConnected).toBe(false)
+        expect(hosts()).toBe(1)
+        expect(pageHandler).not.toHaveBeenCalled()
+        key('KeyZ')
+        clickLink(link)
+        await vi.waitFor(() => expect(mock.sendMessage).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(
+            document.querySelector<HTMLElement>('[data-tabbin-link-capture]')
+              ?.dataset.captureStatus,
+          ).toContain('Saved: 1'),
+        )
+        drag()
+        await vi.waitFor(() =>
+          expect(mock.sendMessage).toHaveBeenCalledTimes(2),
+        )
+      } finally {
+        legacy.abort()
+        legacyHost.remove()
+        window.removeEventListener('pagehide', pageHandler)
+      }
+    })
+
+    it('removes an overlay left by a world whose listeners are already gone', async () => {
+      await content.main(injectedContext())
+      const abandoned = document.querySelector('[data-tabbin-link-capture]')
+      // A new isolated world shares the DOM but not the previous globals.
+      Reflect.deleteProperty(globalThis, '__tabbinLinkCapture')
+      await content.main(injectedContext())
+      expect(abandoned?.isConnected).toBe(false)
+      expect(hosts()).toBe(1)
+    })
   })
 })

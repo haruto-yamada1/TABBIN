@@ -25,6 +25,7 @@ const createProductionBackgroundSavedTabsDataPlane =
     )
     return createBackgroundSavedTabsIndexedDbDataPlane({
       hasAnySavedUrl: async (urls) => snapshotReader.hasAnySavedUrl(urls),
+      hasHiddenUrl: async () => snapshotReader.hasUrlWithoutMembership(),
       idGenerator: () => crypto.randomUUID(),
       now: () => Date.now(),
       readExpiredUrls: async () => snapshotReader.readExpiredUrls(),
@@ -35,6 +36,7 @@ const createProductionBackgroundSavedTabsDataPlane =
         snapshotReaderPort: snapshotReader,
         unitOfWorkPort: createSavedTabsWriter(runtime),
       }),
+      waitForHiddenUrls: async () => snapshotReader.waitForOrphanUrls(),
     })
   }
 

@@ -312,12 +312,21 @@ export type AiChatStreamErrorMessage = {
   ollamaError?: OllamaErrorDetails
 }
 
+/**
+ * 応答を待つ間に定期的に送る通信。Chrome は30秒間動きのない service worker を
+ * 止めるため、port を使い続けて停止を防ぐ。表示には使わない。
+ */
+export type AiChatStreamKeepAliveMessage = {
+  type: 'keepalive'
+}
+
 export type AiChatStreamClientMessage = RunAiChatStreamPortMessage
 
 export type AiChatStreamServerMessage =
   | AiChatStreamStepMessage
   | AiChatStreamCompleteMessage
   | AiChatStreamErrorMessage
+  | AiChatStreamKeepAliveMessage
 
 /**
  * コンテキストメニューID型

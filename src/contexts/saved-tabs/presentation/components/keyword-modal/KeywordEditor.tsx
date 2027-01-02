@@ -3,6 +3,7 @@ import { useCallback } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
@@ -64,7 +65,7 @@ export const KeywordEditor = () => {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !isImeComposing(e)) {
         e.preventDefault()
         keywordsState.handleAddKeyword()
       }

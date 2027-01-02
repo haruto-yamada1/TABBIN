@@ -191,7 +191,8 @@ describe('空ドメインで保存済みのコレクション (#1269)', () => {
     const { snapshot } = await useCases.deleteTabGroup({
       tabGroupId: 'hostless',
     })
-    expect(await listed()).toEqual([webGroup])
+    // 親カテゴリに所属しているため、URL 0件の記録が残る (#1362)。
+    expect(await listed()).toEqual([webGroup, { ...hostlessGroup, urls: [] }])
 
     await useCases.restoreOpenedUrlsSnapshot({ snapshot })
     expect(await listed()).toEqual([

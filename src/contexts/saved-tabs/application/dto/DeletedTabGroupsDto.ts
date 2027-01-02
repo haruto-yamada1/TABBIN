@@ -11,7 +11,8 @@ import type { SavedTabsTabGroupDto } from './SavedTabsPresentationDto'
  *
  * `removedTabGroupIds` は実際に削除された TabGroup の ID 配列。
  * 入力で指定した `tabGroupIds` のうち、storage 上に存在しなかったものは
- * 含まれない（filter 結果）。
+ * 含まれない（filter 結果）。子カテゴリなどの設定があり、URL 0件の記録を
+ * 残した TabGroup も含まれない (#1362)。
  *
  * `removedUrlRecordIds` は削除された TabGroup に属していた `UrlRecord` の
  * うち、削除後にどの TabGroup / CustomProject からも参照されなくなった

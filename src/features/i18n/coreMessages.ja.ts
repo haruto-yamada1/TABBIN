@@ -14,6 +14,8 @@ const coreMessagesJa = {
     '{{filename}} は現在の AI チャットで扱えません ({{mediaType}})。',
   'aiChat.chatTitle': 'チャット',
   'aiChat.close': 'AIチャットを閉じる',
+  'aiChat.connectionTimedOut':
+    'AI の応答を待つ間に時間切れになり、接続が切れました。もう一度送信してください。続く場合は、より小さいモデルをお試しください。',
   'aiChat.copy.assistant': 'AI:',
   'aiChat.copy.attachments': '添付:',
   'aiChat.copy.user': 'ユーザー:',
@@ -568,6 +570,17 @@ const coreMessagesJa = {
   'options.persistenceRecovery.storageUnavailable':
     'ブラウザの保存領域を現在利用できません。',
   'options.persistenceRecovery.title': '保存領域の復旧が必要です',
+  'hiddenUrlNotice.description':
+    '以前の「元に戻す」の影響で、一覧から外れた可能性があります。保存データは残っており、一覧に戻せます。戻すと、最後の保存日時は戻した時刻になります。',
+  'hiddenUrlNotice.failed': '一覧に戻せませんでした。もう一度お試しください。',
+  'hiddenUrlNotice.label': '一覧に表示されていない保存済み URL',
+  'hiddenUrlNotice.later': 'あとで',
+  'hiddenUrlNotice.moreUrls': 'ほか {{count}} 件',
+  'hiddenUrlNotice.relist': '一覧に戻す',
+  'hiddenUrlNotice.relisted': '{{count}} 件の URL を一覧に戻しました。',
+  'hiddenUrlNotice.showUrls': '対象の URL を表示',
+  'hiddenUrlNotice.title':
+    '一覧に表示されていない保存済みの URL が {{count}} 件あります',
   'persistenceMigrationNotice.dismiss': '移行に関するお知らせを閉じる',
   'persistenceMigrationNotice.importExportLink': 'Import / Export を開く',
   'persistenceMigrationNotice.title': 'データの保存方式を更新しました。',

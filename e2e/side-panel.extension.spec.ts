@@ -1,5 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 
+import type { Page } from '@playwright/test'
+
 import { assertNoAxeViolations } from './helpers/axe'
 import {
   expect,
@@ -11,6 +13,27 @@ import {
 import { createSearchFixture } from './helpers/search-performance'
 import { createSidePanelFixture } from './helpers/side-panel'
 import { currentWorker, stopWorker } from './helpers/worker-lifecycle'
+
+// Chromium exposes the panel view before the document body is ready.
+const readPanelText = async (page: Page, panelUrl: string) =>
+  page.evaluate((url) => {
+    const panel = chrome.extension
+      .getViews()
+      .find((view) => view.location.href === url)
+    return panel ? (panel.document.body?.textContent ?? '') : undefined
+  }, panelUrl)
+
+const saveFromPanel = async (page: Page, panelUrl: string) =>
+  page.evaluate((url) => {
+    const button = chrome.extension
+      .getViews()
+      .find((view) => view.location.href === url)
+      ?.document.querySelector<HTMLButtonElement>('.panel-save:enabled')
+    if (!button) {
+      throw new Error('Panel save is not available')
+    }
+    button.click()
+  }, panelUrl)
 
 test('Chrome registers a global side panel without opening it on install', async ({
   serviceWorker,
@@ -31,37 +54,63 @@ test('Chrome registers a global side panel without opening it on install', async
 })
 
 test('toolbar menu dispatch opens the panel beside the clicked tab without saving', async ({
+  extensionContext,
   extensionId,
   page,
   serviceWorker,
 }) => {
   await seedSavedTabsFixture(serviceWorker, createSidePanelFixture())
   await page.goto(getExtensionUrl(extensionId, 'app.html#/saved-tabs'))
-  await page.bringToFront()
-  const tab = await page.evaluate(async () => chrome.tabs.getCurrent())
-  expect(tab?.id).toBeDefined()
-  const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
-  // Playwright cannot click browser chrome. Relay a real click from this
-  // isolated extension page so Chromium supplies the required user gesture.
-  await serviceWorker.evaluate((tabId) => {
-    const event = chrome.contextMenus.onClicked as unknown as {
-      dispatch: (
-        info: chrome.contextMenus.OnClickData,
-        tab?: chrome.tabs.Tab,
-      ) => void
-    }
-    chrome.runtime.onMessage.addListener(
-      (message: unknown, sender, respond) => {
-        if (message === 'test-panel-menu-click' && sender.tab?.id === tabId) {
-          event.dispatch(
-            { editable: false, menuItemId: 'openSidePanel' },
-            sender.tab,
-          )
-          respond(true)
-        }
-      },
+  const destination = 'https://panel.test/menu'
+  await extensionContext.route(destination, async (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<title>Menu target</title>',
+    }),
+  )
+  const active = await extensionContext.newPage()
+  await active.goto(destination)
+  await active.bringToFront()
+  const currentTab = async () =>
+    serviceWorker.evaluate(async () =>
+      (await chrome.tabs.query({ active: true, currentWindow: true })).at(0),
     )
-  }, tab?.id)
+  const tab = await currentTab()
+  expect(tab?.id).toBeDefined()
+  expect(tab?.url).toBe(destination)
+  const relayId = await page.evaluate(
+    async () => (await chrome.tabs.getCurrent())?.id,
+  )
+  expect(relayId).toBeDefined()
+  const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
+  expect(before.urls.map(({ url }) => url)).not.toContain(destination)
+  // Playwright cannot click browser chrome. Relay a real click from this
+  // extension page, but target the active HTTPS tab rather than the relay.
+  await serviceWorker.evaluate(
+    ({ relayId, tab }) => {
+      const event = chrome.contextMenus.onClicked as unknown as {
+        dispatch: (
+          info: chrome.contextMenus.OnClickData,
+          tab?: chrome.tabs.Tab,
+        ) => void
+      }
+      chrome.runtime.onMessage.addListener(
+        (message: unknown, sender, respond) => {
+          if (
+            message === 'test-panel-menu-click' &&
+            sender.tab?.id === relayId
+          ) {
+            event.dispatch(
+              { editable: false, menuItemId: 'openSidePanel' },
+              tab,
+            )
+            respond(true)
+          }
+        },
+      )
+    },
+    { relayId, tab },
+  )
   await page.evaluate(() => {
     const button = document.createElement('button')
     button.type = 'button'
@@ -76,20 +125,26 @@ test('toolbar menu dispatch opens the panel beside the clicked tab without savin
     document.body.prepend(button)
   })
   await page.getByRole('button', { name: 'Test toolbar menu' }).click()
+  const panelUrl = getExtensionUrl(extensionId, 'sidepanel.html')
   await expect
-    .poll(async () =>
-      page.evaluate(
-        () =>
-          chrome.extension
-            .getViews()
-            .find((view) => view.location.pathname === '/sidepanel.html')
-            ?.document.body.textContent,
-      ),
-    )
+    .poll(async () => readPanelText(page, panelUrl))
     .toContain('Example Home')
+  expect((await currentTab())?.id).toBe(tab?.id)
+  await expect(active).toHaveURL(destination)
   expect(await readPersistenceV2SavedTabsSnapshot(serviceWorker)).toEqual(
     before,
   )
+
+  // Prove this exact tab is eligible for capture with the same settings.
+  await saveFromPanel(page, panelUrl)
+  await expect
+    .poll(async () =>
+      (await readPersistenceV2SavedTabsSnapshot(serviceWorker)).urls.map(
+        ({ url }) => url,
+      ),
+    )
+    .toContain(destination)
+  await expect(active).toHaveURL(destination)
 })
 
 test('a moved launcher opens the panel only in its new window', async ({
@@ -145,13 +200,7 @@ test('the launcher opens a native panel and saves the active tab without closing
     )
     .toContain('SIDE_PANEL')
   // Chromium exposes the panel as an extension view, not a Playwright tab.
-  const panelText = async () =>
-    page.evaluate(
-      (url) =>
-        chrome.extension.getViews().find((view) => view.location.href === url)
-          ?.document.body.textContent,
-      panelUrl,
-    )
+  const panelText = async () => readPanelText(page, panelUrl)
   await expect.poll(panelText).toContain('Example Home')
   await page.goto(
     getExtensionUrl(extensionId, 'app.html#/saved-tabs?mode=domain'),
@@ -166,22 +215,11 @@ test('the launcher opens a native panel and saves the active tab without closing
   const active = await extensionContext.newPage()
   await active.goto(destination)
   await active.bringToFront()
-  const save = async () =>
-    page.evaluate((url) => {
-      const button = chrome.extension
-        .getViews()
-        .find((view) => view.location.href === url)
-        ?.document.querySelector<HTMLButtonElement>('.panel-save:enabled')
-      if (!button) {
-        throw new Error('Panel save is not available')
-      }
-      button.click()
-    }, panelUrl)
-  await save()
+  await saveFromPanel(page, panelUrl)
   await expect.poll(panelText).toContain('閲覧中の資料')
   await expect(page.getByText('閲覧中の資料', { exact: true })).toBeVisible()
   await expect(active).toHaveURL(destination)
-  await save()
+  await saveFromPanel(page, panelUrl)
   await expect
     .poll(async () =>
       page.evaluate(

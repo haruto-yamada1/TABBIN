@@ -542,6 +542,16 @@ jobs:
         env:
           FIREFOX_EXECUTABLE_PATH: ${{ steps.firefox-executable.outputs.path }}
           GECKODRIVER_PATH: ${{ runner.temp }}/geckodriver
+          ACADEMY_NATIVE_PROOF_PATH: test-results/academy-firefox/academy-native-proof.json
+
+      - name: Retain native Academy evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: academy-firefox-evidence
+          path: test-results/academy-firefox
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Run native Firefox link capture smoke on the same build
         run: bun tools/scripts/firefox-link-capture-smoke.ts

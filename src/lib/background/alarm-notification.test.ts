@@ -4,11 +4,15 @@ const mocked = vi.hoisted(() => ({
   ready: vi.fn(async () => {}),
   checkAndRemoveExpiredTabs: vi.fn(async () => {}),
   purge: vi.fn(async () => {}),
+  purgeSnapshots: vi.fn(async () => {}),
   requireUserSettings: vi.fn(),
   logger: { error: vi.fn(), warn: vi.fn() },
 }))
 vi.mock('@/app/composition/expiredUrlRecovery', () => ({
   getExpiredUrlRecovery: () => ({ purge: mocked.purge }),
+}))
+vi.mock('@/app/composition/expiredRecoverySnapshots', () => ({
+  purgeExpiredImportRecoverySnapshots: mocked.purgeSnapshots,
 }))
 vi.mock('./expired-tabs', () => ({
   checkAndRemoveExpiredTabs: mocked.checkAndRemoveExpiredTabs,
@@ -572,11 +576,44 @@ describe('alarm-notification モジュール', () => {
       { periodInMinutes: 60 },
     )
     expect(mocked.purge).toHaveBeenCalledTimes(1)
+    expect(mocked.purgeSnapshots).toHaveBeenCalledTimes(1)
     harness.fire('purgeExpiredUrlRecovery', { periodInMinutes: 60 })
     await flush()
     expect(mocked.purge).toHaveBeenCalledTimes(2)
+    expect(mocked.purgeSnapshots).toHaveBeenCalledTimes(2)
     expect(mocked.checkAndRemoveExpiredTabs).not.toHaveBeenCalled()
   })
+
+  it.each([
+    {
+      event: 'background_expired_url_recovery_purge_failed',
+      failing: mocked.purge,
+      other: mocked.purgeSnapshots,
+    },
+    {
+      event: 'background_recovery_snapshot_purge_failed',
+      failing: mocked.purgeSnapshots,
+      other: mocked.purge,
+    },
+  ])(
+    '一方の消去に失敗しても、もう一方を消去して次回も続ける: $event',
+    async ({ event, failing, other }) => {
+      const harness = createAlarmChromeMock()
+      const error = new Error('purge failed')
+      failing.mockRejectedValueOnce(error)
+      const alarm = await loadAlarm()
+      alarm.registerExpiredTabsAlarmListener()
+      await alarm.setupExpiredUrlRecoveryPurgeAlarm()
+
+      expect(other).toHaveBeenCalledTimes(1)
+      expect(mocked.logger.error).toHaveBeenCalledExactlyOnceWith(event, error)
+
+      harness.fire('purgeExpiredUrlRecovery', { periodInMinutes: 60 })
+      await flush()
+      expect(failing).toHaveBeenCalledTimes(2)
+      expect(other).toHaveBeenCalledTimes(2)
+    },
+  )
 
   it('拡張機能アイコン URL 付きの通知を表示する', async () => {
     const harness = createAlarmChromeMock()

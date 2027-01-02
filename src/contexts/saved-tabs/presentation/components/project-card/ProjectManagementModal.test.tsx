@@ -18,6 +18,7 @@ import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SavedTabsResponsiveLayoutProvider } from '@/contexts/saved-tabs/presentation/components/SavedTabsResponsiveLayoutContext'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 const projectManagementModalI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
@@ -489,6 +490,73 @@ describe('ProjectManagementModal', () => {
         'プロジェクトの削除に失敗しました:',
         expect.any(Error),
       )
+    })
+  })
+
+  it.each([
+    ['タイトルキーワード', 'titleKeywords'],
+    ['URLキーワード', 'urlKeywords'],
+    ['ドメインキーワード', 'domainKeywords'],
+  ])(
+    '%s は変換を確定する Enter では追加せず、確定後の Enter で追加する',
+    async (label, field) => {
+      const onUpdateProjectKeywords = vi.fn().mockResolvedValue(undefined)
+      render(
+        <ProjectManagementModal
+          isOpen
+          onClose={vi.fn()}
+          project={project}
+          onUpdateProjectKeywords={onUpdateProjectKeywords}
+        />,
+      )
+      const input = screen.getByLabelText(label)
+      // Radix Dialog focus trap prevents userEvent from focusing inputs
+      // eslint-disable-next-line testing-library/prefer-user-event
+      fireEvent.change(input, { target: { value: '仕事' } })
+
+      pressImeConfirmEnter(input)
+      expect(input).toHaveValue('仕事')
+      expect(onUpdateProjectKeywords).not.toHaveBeenCalled()
+
+      // Radix Dialog focus trap prevents userEvent from focusing inputs
+      // eslint-disable-next-line testing-library/prefer-user-event
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => {
+        expect(onUpdateProjectKeywords).toHaveBeenCalledWith(
+          'project-1',
+          expect.objectContaining({
+            [field]: expect.arrayContaining(['仕事']),
+          }),
+        )
+      })
+    },
+  )
+
+  it('変換を確定する Enter ではプロジェクト名を変えず、確定後の Enter で変更する', async () => {
+    const user = userEvent.setup()
+    const onRenameProject = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ProjectManagementModal
+        isOpen
+        onClose={vi.fn()}
+        project={project}
+        onRenameProject={onRenameProject}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: '名前を変更' }))
+    const input = screen.getByPlaceholderText('例: ウェブサイトリニューアル')
+    // Radix Dialog focus trap prevents userEvent from focusing inputs
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.change(input, { target: { value: '仕事' } })
+
+    pressImeConfirmEnter(input)
+    expect(onRenameProject).not.toHaveBeenCalled()
+
+    // Radix Dialog focus trap prevents userEvent from focusing inputs
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => {
+      expect(onRenameProject).toHaveBeenCalledWith('project-1', '仕事')
     })
   })
 

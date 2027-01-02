@@ -8,6 +8,7 @@ import {
   PromptInputTextarea,
 } from '@/components/ai-elements/prompt-input'
 import type { PromptInputProps } from '@/components/ai-elements/prompt-input'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import {
   AI_CHAT_MAX_ATTACHMENTS,
   AI_CHAT_MAX_ATTACHMENT_SIZE_BYTES,
@@ -87,7 +88,7 @@ const SavedTabsChatComposer = ({
     !isConfigured || isSubmitting || isSavingModel || input.trim().length === 0
   const handleTextareaKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-      if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
 

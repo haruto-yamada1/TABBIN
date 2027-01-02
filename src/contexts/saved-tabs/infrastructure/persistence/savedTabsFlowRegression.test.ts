@@ -289,12 +289,16 @@ describe('saved-tabs native IndexedDB flow regressions', () => {
     const result = await bundle.useCases.deleteTabGroup({
       tabGroupId: 'group-example',
     })
-    expect(result.removedTabGroupId).toBe('group-example')
+    // 子カテゴリと親カテゴリへの所属があるため、URL 0件の記録が残る (#1362)。
+    expect(result.removedTabGroupId).toBeNull()
     expect(result.removedUrlRecordIds).toEqual(['url-example-only'])
     const after = await bundle.reload().read()
-    expect(after.savedTabs.collections.map(({ id }) => id)).not.toContain(
+    expect(after.savedTabs.collections.map(({ id }) => id)).toContain(
       'group-example',
     )
+    expect(
+      after.savedTabs.memberships.map(({ collectionId }) => collectionId),
+    ).not.toContain('group-example')
     expect(after.savedTabs.urls.map(({ id }) => id)).toContain('url-shared')
     expect(after.savedTabs.memberships).toContainEqual(
       expect.objectContaining({

@@ -31,7 +31,8 @@ without keeping the service worker alive manually.
 Primary usage sites:
 
 - `src/lib/background/alarm-notification.ts` — registers and clears alarms for
-  expiration and auto-delete timing.
+  expiration and auto-delete timing, and for the hourly purge of expired recovery
+  data.
 - `src/lib/background/message-handler.ts` — reads alarm status in response to
   `getAlarmStatus` messages.
 

@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser'
+import type { ContentScriptContext } from 'wxt/utils/content-script-context'
 
 import {
   LINK_CAPTURE_MAX_BATCH_TEXT_LENGTH,
@@ -19,7 +20,7 @@ import {
 import type { CaptureCandidate, CaptureLink } from './geometry'
 import { captureMessages } from './messages'
 import type { CaptureMessages } from './messages'
-import { createCaptureOverlay } from './overlay'
+import { CAPTURE_HOST_SELECTOR, createCaptureOverlay } from './overlay'
 import { createCaptureRequestId } from './request-id'
 
 const STATE_KEY = '__tabbinLinkCapture'
@@ -86,6 +87,20 @@ const editableFocus = (): boolean => {
 const editableEvent = (event: Event): boolean =>
   event.composedPath().some(isCaptureEditable) || editableFocus()
 
+/**
+ * An update, disable or uninstall leaves this script's listeners on the page
+ * but clears `runtime.id`. Nothing it takes over after that can be saved.
+ */
+const isExtensionConnected = (): boolean => {
+  const runtime: unknown = Reflect.get(browser, 'runtime')
+  return (
+    typeof runtime === 'object' &&
+    runtime !== null &&
+    'id' in runtime &&
+    Boolean(runtime.id)
+  )
+}
+
 class LinkCaptureController {
   private settings: LinkCaptureSettings | undefined
   private refreshRevision = 0
@@ -124,18 +139,38 @@ class LinkCaptureController {
       return
     }
     const options = { capture: true, signal: this.events.signal }
-    window.addEventListener('keydown', this.keydown, options)
-    window.addEventListener('keyup', this.keyup, options)
-    window.addEventListener('pointerdown', this.pointerdown, options)
-    window.addEventListener('pointermove', this.pointermove, options)
-    window.addEventListener('pointerup', this.pointerup, options)
+    window.addEventListener(
+      'keydown',
+      this.whenConnected(this.keydown),
+      options,
+    )
+    window.addEventListener('keyup', this.whenConnected(this.keyup), options)
+    window.addEventListener(
+      'pointerdown',
+      this.whenConnected(this.pointerdown),
+      options,
+    )
+    window.addEventListener(
+      'pointermove',
+      this.whenConnected(this.pointermove),
+      options,
+    )
+    window.addEventListener(
+      'pointerup',
+      this.whenConnected(this.pointerup),
+      options,
+    )
     window.addEventListener('pointercancel', this.cancelGesture, options)
     window.addEventListener('blur', this.cancelGesture, {
       ...options,
       capture: false,
     })
     window.addEventListener('pagehide', this.pagehide, options)
-    window.addEventListener('pageshow', this.pageshow, options)
+    window.addEventListener(
+      'pageshow',
+      this.whenConnected(this.pageshow),
+      options,
+    )
     window.addEventListener('popstate', this.cancel, options)
     window.addEventListener('hashchange', this.cancel, options)
     document.addEventListener('visibilitychange', this.cancelGesture, options)
@@ -145,9 +180,17 @@ class LinkCaptureController {
       options,
     )
     document.addEventListener('compositionend', this.compositionEnd, options)
-    document.addEventListener('dragstart', this.preventNativeDrag, options)
-    document.addEventListener('selectstart', this.preventNativeDrag, options)
-    document.addEventListener('click', this.click, options)
+    document.addEventListener(
+      'dragstart',
+      this.whenConnected(this.preventNativeDrag),
+      options,
+    )
+    document.addEventListener(
+      'selectstart',
+      this.whenConnected(this.preventNativeDrag),
+      options,
+    )
+    document.addEventListener('click', this.whenConnected(this.click), options)
     window.addEventListener('scroll', this.schedule, {
       ...options,
       passive: true,
@@ -163,6 +206,16 @@ class LinkCaptureController {
     })
   }
 
+  private readonly whenConnected =
+    <E extends Event>(listener: (event: E) => void) =>
+    (event: E) => {
+      if (isExtensionConnected()) {
+        listener(event)
+      } else {
+        // Leave the event alone so the page or an updated build can handle it.
+        this.dispose()
+      }
+    }
   private readonly refresh = async (probe = false) => {
     const revision = ++this.refreshRevision
     this.cancel()
@@ -789,30 +842,61 @@ class LinkCaptureController {
     this.cancel()
     this.events.abort()
     this.observer.disconnect()
-    browser.storage.onChanged.removeListener(this.storageChanged)
-    browser.runtime.onMessage.removeListener(this.message)
     this.overlay.remove()
     Reflect.deleteProperty(globalThis, STATE_KEY)
+    if (isExtensionConnected()) {
+      browser.storage.onChanged.removeListener(this.storageChanged)
+      browser.runtime.onMessage.removeListener(this.message)
+    }
   }
 }
 
-export const startLinkCapture = async (): Promise<void> => {
+const isDisposable = (value: unknown): value is { dispose: () => void } =>
+  typeof value === 'object' &&
+  value !== null &&
+  'dispose' in value &&
+  typeof value.dispose === 'function'
+
+const activeController = (): { dispose: () => void } | undefined => {
+  const active: unknown = Reflect.get(globalThis, STATE_KEY)
+  return isDisposable(active) ? active : undefined
+}
+
+/**
+ * An update injects into a new isolated world, which shares only the DOM with
+ * the previous one. Builds without the invalidation handling below still own
+ * an overlay host here; the one untrusted event that disposes them is a final
+ * `pagehide`. Sent from their host without bubbling, it reaches only capture
+ * listeners, not the page's ordinary `pagehide` handlers.
+ */
+const retireLeftoverCaptures = () => {
+  for (const host of document.querySelectorAll(CAPTURE_HOST_SELECTOR)) {
+    host.dispatchEvent(new Event('pagehide'))
+    host.remove()
+  }
+}
+
+export const startLinkCapture = async (
+  ctx: Pick<ContentScriptContext, 'onInvalidated'>,
+): Promise<void> => {
   if (
     window.top !== window ||
     !['http:', 'https:'].includes(location.protocol)
   ) {
     return
   }
-  const previous: unknown = Reflect.get(globalThis, STATE_KEY)
-  if (
-    previous &&
-    typeof previous === 'object' &&
-    'dispose' in previous &&
-    typeof previous.dispose === 'function'
-  ) {
+  // Every injection invalidates the previous context, so each one must listen
+  // for the next update even when it keeps the existing controller.
+  ctx.onInvalidated(() => {
+    if (!isExtensionConnected()) {
+      activeController()?.dispose()
+    }
+  })
+  if (activeController()) {
     // A worker wake reinjects into open pages; keep any in-flight batch alive.
     return
   }
+  retireLeftoverCaptures()
   const controller = new LinkCaptureController()
   Reflect.set(globalThis, STATE_KEY, controller)
   await controller.initialize()

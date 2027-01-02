@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react'
 import { ModeToggle } from '@/components/ModeToggle'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { Label } from '@/components/ui/label'
 import { LoadingState } from '@/components/ui/loading-state'
 import { Toaster } from '@/components/ui/sonner'
@@ -248,7 +249,7 @@ const useOptionsRouteView = () => {
 
   const handleExcludePatternKeyDown = useCallback(
     async (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Enter') {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
 
@@ -298,7 +299,7 @@ const useOptionsRouteView = () => {
 
   const handleKeyDownFontSizeInput = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key !== 'Enter') {
+      if (event.key !== 'Enter' || isImeComposing(event)) {
         return
       }
 

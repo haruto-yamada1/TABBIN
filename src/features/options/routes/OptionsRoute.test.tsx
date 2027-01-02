@@ -18,6 +18,7 @@ import {
   HIGH_CONTRAST_COLORS,
 } from '@/constants/colorPresets'
 import type { UserSettings } from '@/contexts/settings/public-api'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 import { OptionsRoute } from './OptionsRoute'
 import {
@@ -465,6 +466,23 @@ describe('OptionsRoute', () => {
 
     await user.type(input, '{Enter}')
     expect((input as HTMLInputElement).value).toBe('100')
+  })
+
+  it('変換を確定する Enter ではフォントサイズを保存せず、確定後の Enter で保存する', async () => {
+    const user = userEvent.setup()
+    render(<OptionsRoute />)
+    const input = screen.getByLabelText('options.fontSize.inputLabel')
+    await user.clear(input)
+    await user.type(input, '120')
+
+    pressImeConfirmEnter(input)
+    expect(optionsRouteMocks.updateSetting).not.toHaveBeenCalled()
+
+    await user.type(input, '{Enter}')
+    expect(optionsRouteMocks.updateSetting).toHaveBeenCalledWith(
+      'fontSizePercent',
+      120,
+    )
   })
 
   it('updates behavior, color, reset, exclude removal, and external links', async () => {

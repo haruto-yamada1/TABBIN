@@ -262,6 +262,7 @@
       "src/contexts/saved-tabs/domain/services/ExistingTabSelectionPolicy.ts",
       "src/contexts/saved-tabs/domain/services/ExpiredUrlRecoveryService.ts",
       "src/contexts/saved-tabs/domain/services/OpenedUrlRemovalPolicy.ts",
+      "src/contexts/saved-tabs/domain/services/OrphanUrlSelector.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceIntegrityChecker.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceRepairPlanner.ts",
       "src/contexts/saved-tabs/domain/services/PersistenceSnapshotRepairer.ts",
@@ -372,7 +373,6 @@
       "src/contexts/saved-tabs/application/mappers/SavedTabsDtosMapper.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper.ts",
       "src/contexts/saved-tabs/application/mappers/SavedTabsSnapshotMapper.ts",
-      "src/contexts/saved-tabs/application/mappers/SnapshotUrlIdentityMapper.ts",
       "src/contexts/saved-tabs/application/ports/BrowserTabPort.ts",
       "src/contexts/saved-tabs/application/ports/BrowserWindowPort.ts",
       "src/contexts/saved-tabs/application/ports/CategoriesCommandService.ts",
@@ -484,7 +484,8 @@
       "src/contexts/saved-tabs/application/ports/BackgroundSavedTabsSessionPort.ts",
       "src/contexts/saved-tabs/application/queries/buildBackgroundSavedTabsProjectionQuery.ts",
       "src/contexts/saved-tabs/application/services/BackgroundSavedTabsMutationsService.ts",
-      "src/contexts/saved-tabs/application/services/BackgroundSavedTabsService.ts"
+      "src/contexts/saved-tabs/application/services/BackgroundSavedTabsService.ts",
+      "src/contexts/saved-tabs/application/services/HiddenUrlRecoveryService.ts"
     ],
     "saved-tabs-persistence": [
       "src/contexts/saved-tabs/infrastructure/persistence/chrome-storage/ChromeUserSettingsRepository.ts",
@@ -504,7 +505,8 @@
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/PersistenceRevision.ts",
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/benchmarkIndexedDbPersistence.ts",
       "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceBenchmarkFixtures.ts",
-      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema.ts"
+      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/persistenceDatabaseSchema.ts",
+      "src/contexts/saved-tabs/infrastructure/persistence/indexed-db/purgeExpiredRecoverySnapshots.ts"
     ],
     "saved-tabs-presentation": [
       "src/contexts/saved-tabs/presentation/app/SavedTabsApp.tsx",
@@ -522,6 +524,7 @@
       "src/contexts/saved-tabs/presentation/components/CategoryManagementModal.tsx",
       "src/contexts/saved-tabs/presentation/components/CategoryManagementModal.types.ts",
       "src/contexts/saved-tabs/presentation/components/CategoryModal.tsx",
+      "src/contexts/saved-tabs/presentation/components/CreateProjectDialogContent.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCard.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCategory.tsx",
       "src/contexts/saved-tabs/presentation/components/CustomProjectCategoryBulkConfirmDialogs.tsx",

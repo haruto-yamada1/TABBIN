@@ -12,7 +12,6 @@ import {
 } from '@/contexts/saved-tabs/presentation/app/savedTabsApp.helpers'
 import type { OpenedUrlsStorageSnapshot } from '@/contexts/saved-tabs/presentation/app/savedTabsApp.helpers'
 import { toTabGroupFromViewModel } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsCompatibilityViewModelMapper'
-import { toStorageParentCategory } from '@/contexts/saved-tabs/presentation/mappers/SavedTabsSnapshotViewMapper'
 import type {
   SavedTabsCustomProjectDto as CustomProject,
   SavedTabsParentCategoryDto as ParentCategory,
@@ -103,9 +102,8 @@ export const useTabGroupDeletionHandlers = ({
           tabGroups: [toTabGroupFromViewModel(groupToDelete)],
         })
 
-        // 以降は従来通りの処理
-        const updatedGroups = savedTabs.filter((group) => group.id !== id)
-        await refreshTabGroupsWithUrls(updatedGroups)
+        // 設定のあるサイトは記録が残るため、保存内容を読み直す (#1362)。
+        await refreshTabGroupsWithUrls()
 
         // 並び替えモード中の削除処理：一時的な順序からも削除
         if (isUncategorizedReorderMode) {
@@ -117,18 +115,6 @@ export const useTabGroupDeletionHandlers = ({
           )
         }
 
-        // 親カテゴリからはドメインIDのみを削除（ドメイン名は保持）。
-        // 旧 `removeDomainFromParentCategories` ヘルパーを
-        // `removeDomainsFromParentCategories` use-case 経由へ置換 (issue #523)。
-        // domainNames は変更しない挙動を維持し、storage 書戻しは
-        // use-case 内の `parentCategoryRepository.saveAll` に委譲する。
-        // setCategories には storage 形 `ParentCategory[]` が必要なため、
-        // 共通 mapper (issue #511) で widening する。
-        const updatedDomainCategories =
-          await savedTabsUseCases.removeDomainsFromParentCategories({
-            domainIds: [id],
-          })
-        setCategories(updatedDomainCategories.map(toStorageParentCategory))
         showOpenedUrlsUndoToast({
           count: countTabGroupUrls(groupToDelete),
           messageKey: 'savedTabs.undo.deletedTabs',
@@ -228,8 +214,8 @@ export const useTabGroupDeletionHandlers = ({
         })
 
         const idSet = new Set(ids)
-        const updatedGroups = savedTabs.filter((group) => !idSet.has(group.id))
-        await refreshTabGroupsWithUrls(updatedGroups)
+        // 設定のあるサイトは記録が残るため、保存内容を読み直す (#1362)。
+        await refreshTabGroupsWithUrls()
 
         if (isUncategorizedReorderMode) {
           setTempUncategorizedOrder(
@@ -237,18 +223,6 @@ export const useTabGroupDeletionHandlers = ({
           )
         }
 
-        // 親カテゴリからは削除 ID を一括で取り除く。旧
-        // `deps.parentCategoryRepository.saveAll` 直叩きを
-        // `removeDomainsFromParentCategories` use-case 経由へ
-        // 置換する (issue #523)。domainNames は変更しない挙動を維持し、
-        // storage 書戻しは use-case 内の `parentCategoryRepository.saveAll`
-        // に委譲する。setCategories には storage 形 `ParentCategory[]` が
-        // 必要なので、共通 mapper (issue #511) で widening する。
-        const updatedDomainCategories =
-          await savedTabsUseCases.removeDomainsFromParentCategories({
-            domainIds: ids,
-          })
-        setCategories(updatedDomainCategories.map(toStorageParentCategory))
         showOpenedUrlsUndoToast({
           count: groupsToDelete.reduce(
             (total, group) => total + countTabGroupUrls(group),

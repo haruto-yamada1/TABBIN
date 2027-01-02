@@ -5,6 +5,7 @@ import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CustomProjectSectionProps } from '@/contexts/saved-tabs/presentation/types/CustomProjectSection.types'
 import type { SavedTabsUserSettingsDto as UserSettings } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 const customProjectSectionI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
@@ -350,6 +351,30 @@ describe('CustomProjectSection', () => {
 
     await waitFor(() => {
       expect(handleCreateProject).toHaveBeenCalledWith('Enter Created Project')
+    })
+  })
+
+  it('変換を確定する Enter では作成せず、確定後の Enter で作成する', async () => {
+    const user = userEvent.setup()
+    const handleCreateProject = vi.fn()
+    render(<CustomProjectSection {...createProps({ handleCreateProject })} />)
+
+    await user.click(screen.getByRole('button', { name: 'dialog-open' }))
+    const input = screen.getByLabelText('プロジェクト名 *')
+    await user.type(input, '仕事')
+
+    pressImeConfirmEnter(input)
+    // 送信時の検証は非同期なので、終わるまで待ってから確認する。
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0)
+      })
+    })
+    expect(handleCreateProject).not.toHaveBeenCalled()
+
+    await user.type(input, '{Enter}')
+    await waitFor(() => {
+      expect(handleCreateProject).toHaveBeenCalledWith('仕事')
     })
   })
 

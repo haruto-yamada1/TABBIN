@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 
+import { isImeComposing } from '@/components/ui/ime-composition'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
@@ -15,7 +16,7 @@ export const SubCategoryAddSection = () => {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !isImeComposing(e)) {
         e.preventDefault()
         void subcategory.handleAddSubCategory()
       }

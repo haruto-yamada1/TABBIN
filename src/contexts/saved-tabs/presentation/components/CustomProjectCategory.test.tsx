@@ -16,6 +16,7 @@ import {
 import { SavedTabsUseCasesProvider } from '@/contexts/saved-tabs/presentation/controllers/SavedTabsUseCasesContext'
 import type { CustomProjectCategoryProps } from '@/contexts/saved-tabs/presentation/types/CustomProjectCategory.types'
 import type { SavedTabsUserSettingsDto as UserSettings } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
+import { pressImeConfirmEnter } from '@/test/imeEvents'
 
 const customProjectCategoryI18nState = vi.hoisted(() => ({
   language: 'ja' as 'en' | 'ja',
@@ -663,6 +664,26 @@ describe('CustomProjectCategory', () => {
     await user.click(screen.getByRole('button', { name: '削除' }))
     expect(handleDeleteCategory).toHaveBeenCalledWith('project-1', 'Work')
     expect(screen.queryByRole('heading', { name: 'カテゴリ管理' })).toBeNull()
+  })
+
+  it('変換を確定する Enter ではカテゴリ名を変えず、確定後の Enter で変更する', async () => {
+    const user = userEvent.setup()
+    const handleRenameCategory = vi.fn()
+    render(<CustomProjectCategory {...createProps({ handleRenameCategory })} />)
+    await user.click(screen.getByRole('button', { name: 'カテゴリ管理' }))
+    const input = screen.getByLabelText('カテゴリ名')
+    await user.clear(input)
+    await user.type(input, '仕事')
+
+    pressImeConfirmEnter(input)
+    expect(handleRenameCategory).not.toHaveBeenCalled()
+
+    await user.type(input, '{Enter}')
+    expect(handleRenameCategory).toHaveBeenCalledWith(
+      'project-1',
+      'Work',
+      '仕事',
+    )
   })
 
   it('空カテゴリ時のメッセージ・ハイライト・並び替えターゲット表示を切り替える', () => {
