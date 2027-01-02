@@ -157,6 +157,47 @@ describe('CategoryGroupActions', () => {
     expect(handleDeleteGroups).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { disabled: true, isReorderMode: true, searchQuery: 'docs' },
+    { disabled: false, isReorderMode: false, searchQuery: 'docs' },
+    { disabled: false, isReorderMode: true, searchQuery: '' },
+    { disabled: false, isReorderMode: true, searchQuery: '  ' },
+  ])(
+    'すべて削除は、検索中で並び替えが未確定の間だけ押せない: 検索「$searchQuery」・並び替え中 $isReorderMode (#1277)',
+    ({ disabled, isReorderMode, searchQuery }) => {
+      const domains = [
+        {
+          id: 'group-1',
+          domain: 'example.com',
+          urls: [{ url: 'https://example.com/docs', title: 'Docs' }],
+        },
+      ]
+      useCategoryGroupMock.mockReturnValue({
+        state: {
+          modal: { setIsModalOpen: vi.fn() },
+          reorder: {
+            isReorderMode,
+            tempDomainOrder: isReorderMode ? domains : [],
+          },
+        },
+        category: { id: 'category-1', name: 'Work' },
+        domains,
+        settings: { confirmDeleteAll: false },
+        searchQuery,
+        handlers: { handleDeleteVisibleUrls, handleOpenAllTabs: vi.fn() },
+      })
+
+      render(<CategoryGroupActions />)
+
+      expect(cardGroupActionsSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isDeleteAllDisabled: disabled,
+          onDeleteAll: expect.any(Function),
+        }),
+      )
+    },
+  )
+
   it('未検索時のすべて削除は既存の group 削除を使う', async () => {
     const user = userEvent.setup()
     const handleDeleteUrls = vi.fn().mockResolvedValue(undefined)

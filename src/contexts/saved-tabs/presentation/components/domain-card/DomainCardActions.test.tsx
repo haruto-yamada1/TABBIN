@@ -233,6 +233,28 @@ describe('DomainCardActions', () => {
     expect(handleDeleteGroup).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { disabled: true, isReorderMode: true, searchQuery: 'docs' },
+    { disabled: false, isReorderMode: false, searchQuery: 'docs' },
+    { disabled: false, isReorderMode: true, searchQuery: '' },
+    { disabled: false, isReorderMode: true, searchQuery: '  ' },
+  ])(
+    'サイトのすべて削除は、検索中で並び替えが未確定の間だけ押せない: 検索「$searchQuery」・並び替え中 $isReorderMode (#1277)',
+    ({ disabled, isReorderMode, searchQuery }) => {
+      useDomainCardMock.mockReturnValue(
+        createContext({
+          isReorderMode,
+          searchQuery,
+          urls: [{ title: 'Docs', url: 'https://example.com/docs' }],
+        }),
+      )
+
+      render(<DomainCardActions />)
+
+      expect(getDeleteAllButton().hasAttribute('disabled')).toBe(disabled)
+    },
+  )
+
   it('未検索時のすべて削除は group 削除を使う', async () => {
     const user = userEvent.setup()
     const handleDeleteUrls = vi.fn().mockResolvedValue(undefined)

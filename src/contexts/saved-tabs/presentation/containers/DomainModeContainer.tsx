@@ -374,6 +374,10 @@ const UncategorizedDomainSection = ({
                 onOpenAll={handleOpenAll}
                 // eslint-disable-next-line typescript/no-misused-promises
                 onDeleteAll={handleDeleteAll}
+                // 並び替えが確定するまで、検索結果の一括削除はできない (#1277)。
+                isDeleteAllDisabled={
+                  isReorderMode && searchQuery.trim().length > 0
+                }
                 openAllAriaLabel={getScopedNounActionLabel(
                   t,
                   targetName,

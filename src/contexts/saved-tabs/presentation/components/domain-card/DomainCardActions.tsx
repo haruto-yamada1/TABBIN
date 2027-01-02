@@ -147,6 +147,8 @@ export const DomainCardActions = () => {
         />
         <DeleteAllAction
           onDeleteAll={handleDeleteAll}
+          // サイトの並び替えが確定するまで、検索結果の一括削除はできない (#1277)。
+          isDeleteAllDisabled={hasSearchQuery && isReorderMode}
           deleteAllAriaLabel={deleteAllTabsLabel}
           deleteAllTooltip={deleteAllTabsLabel}
           // eslint-disable-next-line react/jsx-handler-names

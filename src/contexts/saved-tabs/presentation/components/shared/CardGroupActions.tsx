@@ -25,6 +25,7 @@ type CardGroupActionsProps = {
   deleteAllAriaLabel?: string
   deleteAllTooltip?: string
   deleteAllConfirmDescription?: string
+  isDeleteAllDisabled?: boolean
 }
 
 export const ManageAction = ({
@@ -105,6 +106,7 @@ export const DeleteAllAction = ({
   deleteAllAriaLabel,
   deleteAllTooltip,
   deleteAllConfirmDescription,
+  isDeleteAllDisabled = false,
 }: CardGroupActionsProps & { onDeleteAll: () => void }) => {
   const { t } = useI18n()
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
@@ -128,6 +130,7 @@ export const DeleteAllAction = ({
         label={t('savedTabs.deleteAll')}
         accessibleLabel={deleteAllAriaLabel ?? t('savedTabs.deleteAll')}
         tooltip={deleteAllTooltip ?? t('savedTabs.deleteAll')}
+        disabled={isDeleteAllDisabled}
         onClick={handleClick}
       />
       <ActionConfirmDialog

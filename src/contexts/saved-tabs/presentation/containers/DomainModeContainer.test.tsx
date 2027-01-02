@@ -742,6 +742,40 @@ describe('DomainModeContainer', () => {
     })
   })
 
+  it.each([
+    { disabled: true, isReorderMode: true, searchQuery: 'example' },
+    { disabled: false, isReorderMode: false, searchQuery: 'example' },
+    { disabled: false, isReorderMode: true, searchQuery: '' },
+    { disabled: false, isReorderMode: true, searchQuery: '  ' },
+  ])(
+    '未分類のすべて削除は、検索中で並び替えが未確定の間だけ押せない: 検索「$searchQuery」・並び替え中 $isReorderMode (#1277)',
+    ({ disabled, isReorderMode, searchQuery }) => {
+      const props = createProps()
+      render(
+        <DomainModeContainer
+          {...props}
+          state={{
+            ...props.state,
+            isUncategorizedReorderMode: isReorderMode,
+            shouldShowUncategorizedList: true,
+            shouldShowUncategorizedSectionHeader: true,
+          }}
+          searchQuery={searchQuery}
+          uncategorizedForDisplay={uncategorizedGroups}
+          hasContentTabGroupsCount={uncategorizedGroups.length}
+        />,
+      )
+
+      expect(
+        screen
+          .getByRole('button', {
+            name: '「未分類のドメイン」のすべてのタブを削除',
+          })
+          .hasAttribute('disabled'),
+      ).toBe(disabled)
+    },
+  )
+
   it('検索中の未分類ヘッダーのすべて削除は表示中URLだけを1回でまとめて削除する (#1277)', async () => {
     const user = userEvent.setup()
     const handleDeleteVisibleUrls = vi.fn().mockResolvedValue(undefined)

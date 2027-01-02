@@ -120,6 +120,30 @@ describe('CardGroupActions', () => {
     ).toContain('bg-secondary')
   })
 
+  it.each([false, true])(
+    '無効にした一括削除は押しても実行も確認もしない: 確認設定 %s (#1277)',
+    async (onConfirmDeleteAll) => {
+      const user = userEvent.setup()
+      const onDeleteAll = vi.fn()
+      const props = { onConfirmDeleteAll, onDeleteAll, onOpenAll: vi.fn() }
+      const { rerender } = render(
+        <CardGroupActions {...props} isDeleteAllDisabled />,
+      )
+      const deleteAll = screen.getByRole('button', { name: 'すべて削除' })
+
+      expect(deleteAll).toBeDisabled()
+      expect(
+        screen.getByRole('button', { name: 'すべてのタブを開く' }),
+      ).toBeEnabled()
+      await user.click(deleteAll)
+      expect(onDeleteAll).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('alert-dialog')).toBeNull()
+
+      rerender(<CardGroupActions {...props} isDeleteAllDisabled={false} />)
+      expect(deleteAll).toBeEnabled()
+    },
+  )
+
   it('確認が必要な場合はダイアログを開いてから実行する', async () => {
     const user = userEvent.setup()
     const onOpenAll = vi.fn()

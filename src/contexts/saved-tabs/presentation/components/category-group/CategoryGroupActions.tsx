@@ -92,6 +92,9 @@ export const CategoryGroupActions = () => {
         t('savedTabs.openAllTabs'),
       )}
       {...(domainsToUse.length > 0 ? { onDeleteAll: handleDeleteAll } : {})}
+      // 並び替え中の一覧は開始時点の写しなので、検索結果の削除には使わない。
+      // 確定かキャンセルで並び替えが終われば、また押せる (#1277)。
+      isDeleteAllDisabled={hasSearchQuery && reorder.isReorderMode}
       deleteAllAriaLabel={getScopedNounActionLabel(
         t,
         targetName,
