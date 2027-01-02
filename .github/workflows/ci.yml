@@ -190,6 +190,10 @@ jobs:
       - name: Upgrade from the pinned Chrome Web Store artifact
         run: bun run test:production-artifact-upgrade
 
+      - name: Verify capture failures preserve tabs on pull requests
+        if: github.event_name == 'pull_request'
+        run: bun run e2e --project=extension e2e/capture-safety.extension.spec.ts --reporter=line
+
   # Preserve the required Ruleset context and fail when either prerequisite
   # fails or is skipped.
   verify-build:
@@ -647,6 +651,82 @@ jobs:
             test-results/visual-report.json
           if-no-files-found: error
           retention-days: 14
+
+  full-e2e:
+    name: Full E2E (${{ matrix.shard }}/4)
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      E2E_SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.node-version'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+      - run: bun run verify:toolchain-versions
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Run all Playwright projects by shard
+        run: bun run e2e --shard="$E2E_SHARD/4" --reporter=line,./tools/testing/full-e2e-reporter.ts
+      - name: Save completed test identities
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: full-e2e-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  full-e2e-coverage:
+    name: Check full E2E coverage
+    needs: full-e2e
+    if: ${{ !cancelled() && needs.full-e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.node-version'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: '.bun-version'
+      - run: bun run verify:toolchain-versions
+      - run: bun install --frozen-lockfile
+      - name: Discover all tests without shard or filter
+        env:
+          E2E_LIST_ONLY: 'true'
+        run: bun run e2e --list --reporter=./tools/testing/full-e2e-reporter.ts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: full-e2e-*
+          path: completed
+          merge-multiple: true
+      - name: Require every test exactly once
+        run: |
+          test -s expected.txt
+          for shard in 1 2 3 4; do test -s "completed/shard-$shard.txt"; done
+          LC_ALL=C sort expected.txt > expected.sorted
+          LC_ALL=C sort completed/shard-*.txt > completed.sorted
+          diff -u expected.sorted completed.sorted
+          wc -l completed.sorted
+      - name: Report full E2E failure
+        if: ${{ failure() || needs.full-e2e.result != 'success' }}
+        run: |
+          echo "::error::Full E2E failed or did not cover every Playwright test. Check the shards and the inventory diff."
+          exit 1
 
   flake-diagnostics:
     name: Flaky Test Diagnostics

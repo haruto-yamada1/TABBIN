@@ -234,7 +234,8 @@ test.describe('extension saved-tabs', () => {
       const targetTitle = page.getByRole('button').filter({
         has: page.getByRole('heading', { name: 'second.example', exact: true }),
       })
-      await sourceTitle.dragTo(targetTitle)
+      // dnd-kit のドラッグ開始後にも移動イベントを送り、移動先を認識させる。
+      await sourceTitle.dragTo(targetTitle, { steps: 15 })
       await expect(headings).toHaveText(domains.toReversed())
       await confirmAfterPointerDrag(
         page.getByRole('button', {

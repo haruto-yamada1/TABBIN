@@ -254,6 +254,9 @@ for (const { mode, collectionId, rowTestId, filterName } of [
         .map((membership: { urlId: string }) => membership.urlId)
     const pointerMove = async (source: string, destination: string) => {
       const sourceHandle = handle(source)
+      // 前のドロップで行が移動中だと、別のタブの座標を拾ってしまう。
+      await row(destination).hover({ trial: true })
+      await sourceHandle.hover({ trial: true })
       const sourceBox = await sourceHandle.boundingBox()
       const destinationBox = await row(destination).boundingBox()
       assert.ok(sourceBox)
