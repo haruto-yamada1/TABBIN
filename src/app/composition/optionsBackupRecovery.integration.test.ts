@@ -131,14 +131,18 @@ const createSelectionSnapshot = (label: string): PersistenceLogicalSnapshot => {
       { id: `view-${label}`, updatedAt: 1, value: { title: label } },
     ],
     conversations: [
-      { id: `conversation-${label}`, updatedAt: 1, value: { title: label } },
+      {
+        id: `conversation-${label}`,
+        updatedAt: 1,
+        value: { createdAt: 1, title: label },
+      },
     ],
     messages: [
       {
         conversationId: `conversation-${label}`,
         createdAt: 1,
         id: `message-${label}`,
-        value: { content: label },
+        value: { content: label, id: `message-${label}`, role: 'user' },
       },
     ],
     revision: 0,

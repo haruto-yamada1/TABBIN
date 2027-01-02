@@ -103,7 +103,11 @@ const createHealthyBackup = () => {
     data: {
       analyticsViews: [],
       conversations: [
-        { id: 'conversation', updatedAt: 1, value: { title: 'Imported' } },
+        {
+          id: 'conversation',
+          updatedAt: 1,
+          value: { createdAt: 1, title: 'Imported' },
+        },
       ],
       messages: [],
       savedTabs: {

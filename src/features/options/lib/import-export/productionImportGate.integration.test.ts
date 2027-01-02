@@ -6,6 +6,8 @@ vi.mock('@/app/composition/optionsBackupRecovery', () => ({
 }))
 
 import { importBackupV2WithRecovery } from '@/app/composition/optionsBackupRecovery'
+import { getMessage } from '@/features/i18n/lib/language'
+import { createUrlFixture } from '@/test/fixtures/persistenceBrowserFixtures'
 
 import { getImportPreview, importSettings } from './flows'
 
@@ -100,6 +102,44 @@ describe('current Backup V2 production import boundary', () => {
         diagnostic: { errorCode: code, stage: 'format-detection' },
         success: false,
       })
+      expect(importBackupV2WithRecovery).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [
+      'https:// のない URL',
+      {
+        savedTabs: {
+          ...currentV2.data.savedTabs,
+          urls: [
+            createUrlFixture('url', 'example.com/page', 'スキームなし', 1),
+          ],
+        },
+      },
+    ],
+    [
+      '決まった形ではない会話',
+      { conversations: [{ id: 'chat', updatedAt: 1, value: { title: '' } }] },
+    ],
+  ])(
+    '%s を含むファイルは、プレビューでも取り込みでも形式の誤りとして伝える (#1351)',
+    async (_label, data) => {
+      const input = JSON.stringify({
+        ...currentV2,
+        data: { ...currentV2.data, ...data },
+      })
+      const translate = (key: string) => getMessage('ja', key)
+      const failure = {
+        diagnostic: { errorCode: 'INVALID_BACKUP', stage: 'format-detection' },
+        message: 'インポートされたデータの形式が正しくありません',
+        success: false,
+      }
+
+      expect(getImportPreview(input, translate)).toMatchObject(failure)
+      await expect(importSettings(input, translate)).resolves.toMatchObject(
+        failure,
+      )
       expect(importBackupV2WithRecovery).not.toHaveBeenCalled()
     },
   )

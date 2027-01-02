@@ -29,14 +29,18 @@ const createBackup = (): BackupEnvelopeV2 =>
         { id: 'view', updatedAt: 1, value: { title: 'private analysis' } },
       ],
       conversations: [
-        { id: 'chat', updatedAt: 1, value: { title: 'private conversation' } },
+        {
+          id: 'chat',
+          updatedAt: 1,
+          value: { createdAt: 1, title: 'private conversation' },
+        },
       ],
       messages: [
         {
           conversationId: 'chat',
           createdAt: 1,
           id: 'message',
-          value: { content: 'private message' },
+          value: { content: 'private message', id: 'message', role: 'user' },
         },
       ],
       savedTabs: {

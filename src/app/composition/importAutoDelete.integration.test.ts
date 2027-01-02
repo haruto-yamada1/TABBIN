@@ -62,9 +62,9 @@ const createSnapshot = (
     collections: [
       {
         createdAt: savedAt,
-        definition: { domain: 'https://example.com', type: 'domain' },
+        definition: { domain: 'example.com', type: 'domain' },
         id: 'domain',
-        name: 'https://example.com',
+        name: 'example.com',
         sortOrder: 1024,
         updatedAt: savedAt,
       },
