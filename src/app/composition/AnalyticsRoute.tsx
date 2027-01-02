@@ -16,7 +16,7 @@ import {
   removeUrlRecordsFromStorage,
 } from './analyticsDrilldown'
 import { loadAnalyticsRecords } from './loadAnalyticsRecords'
-import { openUrlsInNewWindow } from './openUrlsInNewWindow'
+import { openAnalyticsUrls } from './openAnalyticsUrls'
 import { subscribePersistenceScope } from './subscribePersistenceScope'
 
 const subscribeViews = (reload: () => void) =>
@@ -36,7 +36,7 @@ export const AnalyticsRoute = () => (
     deleteSavedAnalyticsView={deleteSavedAnalyticsView}
     subscribeViews={subscribeViews}
     requireUserSettings={requireUserSettings}
-    openUrlsInNewWindow={openUrlsInNewWindow}
+    openUrls={openAnalyticsUrls}
     prepareDeleteUndo={prepareDeleteUndo}
     removeUrlFromStorage={removeUrlFromStorage}
     removeUrlRecordsFromStorage={removeUrlRecordsFromStorage}

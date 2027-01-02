@@ -243,6 +243,7 @@ const coreMessagesJa = {
   'analytics.metricLabel': '指標',
   'analytics.open': '開く',
   'analytics.openAllAria': 'この項目のタブをすべて開く',
+  'analytics.openingAll': '{{count}}件のURLを開いています…',
   'analytics.openAria': '{{title}} を開く',
   'analytics.saveView': '保存する',
   'analytics.savedViewsDescription':

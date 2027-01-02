@@ -54,6 +54,7 @@ import {
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,
   selectDrilldownRecords,
+  shouldConfirmBulkOpen,
 } from './analyticsRoute.helpers'
 import type {
   AnalyticsChartSelection,
@@ -407,48 +408,80 @@ const useViewChanges = (
 /** ドリルダウンの「すべて開く」。開き方は保存タブと同じ設定に従う (#1342)。 */
 const useOpenAllDrilldown = (
   {
-    openUrlsInNewWindow,
+    openUrls,
     requireUserSettings,
-  }: Pick<AnalyticsRouteProps, 'openUrlsInNewWindow' | 'requireUserSettings'>,
+  }: Pick<AnalyticsRouteProps, 'openUrls' | 'requireUserSettings'>,
   drilldownSelection: AnalyticsDrilldownSelection | null,
   t: TranslateFn,
 ) => {
   const [isOpenAllConfirmOpen, setIsOpenAllConfirmOpen] = useState(false)
-  const openingRef = useRef(false)
+  const queueRef = useRef<Promise<void> | null>(null)
+  const pendingRef = useRef<Set<string> | null>(null)
 
-  const openAll = useCallback(async () => {
+  const openAll = useCallback(
+    async (urls: readonly string[]) => {
+      // 設定を読めないときも、既定の開き方で開けるようにする。
+      const { openAllInNewWindow, openUrlInBackground } =
+        await requireUserSettings().catch(() => ({
+          openAllInNewWindow: false,
+          openUrlInBackground: true,
+        }))
+      const controller = new AbortController()
+      // 確認が要る件数では、開き終わるまで途中で止める操作を出す。
+      const runningToastId = shouldConfirmBulkOpen(urls.length)
+        ? toast.loading(
+            t('analytics.openingAll', undefined, {
+              count: String(urls.length),
+            }),
+            {
+              cancel: {
+                label: t('common.cancel'),
+                onClick: () => {
+                  controller.abort()
+                },
+              },
+            },
+          )
+        : undefined
+      try {
+        const openedAll = await openUrls(urls, {
+          openInBackground: openUrlInBackground,
+          openInNewWindow: openAllInNewWindow,
+          signal: controller.signal,
+        })
+        if (!openedAll) {
+          toast.error(t('savedTabs.tab.openAllError'))
+        }
+      } finally {
+        if (runningToastId !== undefined) {
+          toast.dismiss(runningToastId)
+        }
+      }
+    },
+    [openUrls, requireUserSettings, t],
+  )
+
+  const handleOpenAllDrilldownRecords = useCallback(() => {
     const urls = getDrilldownMatchingRecords(drilldownSelection).map(
       ({ url }) => url,
     )
-    // 設定を読めないときも、既定の開き方で開けるようにする。
-    const openAllInNewWindow = await requireUserSettings()
-      .then((settings) => settings.openAllInNewWindow)
-      .catch(() => false)
-    if (!openAllInNewWindow) {
-      for (const url of urls) {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
+    // 保存タブと同じく、同じ操作の連打は重ねず、別の操作は順番に開く。
+    const key = JSON.stringify(urls)
+    pendingRef.current ??= new Set<string>()
+    const pending = pendingRef.current
+    if (pending.has(key)) {
       return
     }
-    if (!(await openUrlsInNewWindow(urls))) {
-      toast.error(t('savedTabs.tab.openAllError'))
-    }
-  }, [drilldownSelection, openUrlsInNewWindow, requireUserSettings, t])
-
-  const handleOpenAllDrilldownRecords = useCallback(() => {
-    // 開き終わる前の連打で、同じウィンドウを 2 つ作らない。
-    if (openingRef.current) {
-      return
-    }
-    openingRef.current = true
-    void openAll()
+    pending.add(key)
+    queueRef.current = (queueRef.current ?? Promise.resolve())
+      .then(async () => openAll(urls))
       .catch(() => {
         toast.error(t('savedTabs.tab.openAllError'))
       })
       .finally(() => {
-        openingRef.current = false
+        pending.delete(key)
       })
-  }, [openAll, t])
+  }, [drilldownSelection, openAll, t])
 
   const handleOpenAllClick = useCallback(() => {
     const action = getOpenAllAction(
@@ -919,6 +952,7 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
 
       <AnalyticsDialogs
         deleteTarget={deleteTarget}
+        drilldownSelection={drilldownSelection}
         isBulkDeleteConfirmOpen={isBulkDeleteConfirmOpen}
         isOpenAllConfirmOpen={isOpenAllConfirmOpen}
         onBulkDeleteConfirmOpenChange={handleBulkDeleteConfirmOpenChange}

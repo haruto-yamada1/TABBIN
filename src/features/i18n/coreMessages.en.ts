@@ -246,6 +246,7 @@ const coreMessagesEn = {
   'analytics.metricLabel': 'Metric',
   'analytics.open': 'Open',
   'analytics.openAllAria': 'Open all tabs in this item',
+  'analytics.openingAll': 'Opening {{count}} URLs…',
   'analytics.openAria': 'Open {{title}}',
   'analytics.saveView': 'Save',
   'analytics.savedViewsDescription':
