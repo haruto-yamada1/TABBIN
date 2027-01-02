@@ -21,6 +21,7 @@ import type * as FirefoxDragSmoke from '../../e2e/support/firefox-url-drag-ident
 import type { FirefoxUrlOpeningSmokeResult } from '../../e2e/support/firefox-url-opening-harness'
 // eslint-disable-next-line import/no-relative-parent-imports -- opt-in native measurement shares its browser result contract
 import type { StagedOpeningMeasurement } from '../../e2e/support/staged-url-opening-measurements'
+import { recordAcademyNativeProof } from './firefoxAcademyNativeProof'
 import { runFirefoxAcademyUiSmoke } from './firefoxAcademyUiSmoke'
 import {
   createFirefoxSmokeProcessEnvironment,
@@ -803,39 +804,38 @@ const run = async (): Promise<void> => {
       restored: true,
     })
 
-    console.log(
-      JSON.stringify(
-        {
-          firefoxVersion,
-          academyUI,
-          ...(openingMeasurements ? { openingMeasurements } : {}),
-          fresh: {
-            ...fresh.projection,
-            storageIndependent: fresh.storageIndependent,
-          },
-          restart: {
-            failedOperationCalls: verified.failedOperationCalls,
-            indexedDbFailureName: verified.indexedDbFailureName,
-            obsoleteMetadataIgnored: true,
-            recoveryAfterRetry: verified.recoveryAfterRetry,
-            projection: verified.projection,
-            savedTabsReadCount: verified.savedTabsReadCount,
-          },
-          schemaVersion: verified.backup.schemaVersion,
-          savedTabsPage: fresh.savedTabsPage,
-          settingsSafety: fresh.settingsSafety,
-          captureSafety: fresh.captureSafety,
-          expiredTabsAlarm: alarmResult.expiredTabsAlarm,
-          urlOpening: fresh.urlOpening,
-          urlDragIdentity: fresh.urlDragIdentity,
-          urlDragBackground: dragBackground.urlDragBackground,
-          urlOpeningAfterRestart: verified.urlOpeningAfterRestart,
-          status: 'passed',
-        },
-        null,
-        2,
-      ),
+    const result = {
+      firefoxVersion,
+      academyUI,
+      ...(openingMeasurements ? { openingMeasurements } : {}),
+      fresh: {
+        ...fresh.projection,
+        storageIndependent: fresh.storageIndependent,
+      },
+      restart: {
+        failedOperationCalls: verified.failedOperationCalls,
+        indexedDbFailureName: verified.indexedDbFailureName,
+        obsoleteMetadataIgnored: true,
+        recoveryAfterRetry: verified.recoveryAfterRetry,
+        projection: verified.projection,
+        savedTabsReadCount: verified.savedTabsReadCount,
+      },
+      schemaVersion: verified.backup.schemaVersion,
+      savedTabsPage: fresh.savedTabsPage,
+      settingsSafety: fresh.settingsSafety,
+      captureSafety: fresh.captureSafety,
+      expiredTabsAlarm: alarmResult.expiredTabsAlarm,
+      urlOpening: fresh.urlOpening,
+      urlDragIdentity: fresh.urlDragIdentity,
+      urlDragBackground: dragBackground.urlDragBackground,
+      urlOpeningAfterRestart: verified.urlOpeningAfterRestart,
+      status: 'passed',
+    }
+    await recordAcademyNativeProof(
+      result,
+      process.env.ACADEMY_NATIVE_PROOF_PATH,
     )
+    console.log(JSON.stringify(result, null, 2))
   } catch (error) {
     if (driverLogs.length > 0) {
       console.error(driverLogs.join('').trim())

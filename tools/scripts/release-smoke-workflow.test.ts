@@ -17,6 +17,8 @@ type Job = {
   readonly 'continue-on-error'?: boolean
   readonly steps: readonly (Step & {
     readonly env?: Readonly<Record<string, string>>
+    readonly uses?: string
+    readonly with?: Readonly<Record<string, unknown>>
   })[]
 }
 
@@ -99,5 +101,33 @@ describe('required release smoke workflow', () => {
     expect(
       requireStep(job, 'bun tools/scripts/firefox-link-capture-smoke.ts'),
     ).toBeGreaterThan(persistence)
+  })
+
+  // The removed weekly rehearsal kept this evidence. The PR job keeps it now,
+  // from the one native run it already makes.
+  it('keeps the native Academy proof for 14 days, also after a failed run', () => {
+    const job = workflow.jobs['firefox-native-release']
+    const smoke = requireStep(job, 'bun run test:firefox:indexeddb-smoke')
+    expect(job?.steps[smoke]?.env?.ACADEMY_NATIVE_PROOF_PATH).toBe(
+      'test-results/academy-firefox/academy-native-proof.json',
+    )
+    const upload =
+      job?.steps.findIndex(
+        (step) => step.with?.name === 'academy-firefox-evidence',
+      ) ?? -1
+    expect(upload).toBeGreaterThan(smoke)
+    const step = job?.steps[upload]
+    expect(step?.uses).toMatch(/^actions\/upload-artifact@[0-9a-f]{40}$/u)
+    expect(step?.if).toBe(`\${{ !cancelled() }}`)
+    expect(step?.with).toMatchObject({
+      path: 'test-results/academy-firefox',
+      'retention-days': 14,
+    })
+    // One native Academy run per PR is enough.
+    expect(
+      job?.steps.filter(({ run }) =>
+        /indexeddb-smoke|firefox\.extension\.academy/u.test(run ?? ''),
+      ),
+    ).toHaveLength(1)
   })
 })
