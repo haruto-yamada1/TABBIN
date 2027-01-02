@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -39,6 +40,24 @@ describe('isolated practice page', () => {
     expect(await screen.findByText('0 / 4')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Retry step' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+  })
+
+  it('places exactly one toaster because practice.html does not use AppLayout', async () => {
+    render(
+      <MemoryI18nProvider initialLanguage='en'>
+        <TooltipProvider>
+          <PracticePage lessonId='parent-categories' />
+        </TooltipProvider>
+      </MemoryI18nProvider>,
+    )
+    act(() => {
+      toast.info('practice notice')
+    })
+
+    expect(await screen.findAllByText('practice notice')).toHaveLength(1)
+    act(() => {
+      toast.dismiss()
+    })
   })
 
   it.each([

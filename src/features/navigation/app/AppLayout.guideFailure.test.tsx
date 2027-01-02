@@ -20,6 +20,10 @@ vi.mock('@/features/navigation/components/ExtensionPageShell', () => ({
 vi.mock('@/features/i18n/context/I18nProvider', () => ({
   useI18n: () => ({ language: 'en' }),
 }))
+// jsdom には matchMedia が無い。通知表示は AppLayout.toaster.test.tsx で検証する。
+vi.mock('@/components/ui/sonner', () => ({
+  Toaster: () => null,
+}))
 vi.mock('@/app/composition/AcademyScreenGuide', () => {
   throw new Error('Guide chunk unavailable')
 })

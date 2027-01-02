@@ -7,7 +7,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { isImeComposing } from '@/components/ui/ime-composition'
 import { Label } from '@/components/ui/label'
 import { LoadingState } from '@/components/ui/loading-state'
-import { Toaster } from '@/components/ui/sonner'
 import {
   DEFAULT_FONT_SIZE_PERCENT,
   FONT_SIZE_PERCENT_STEP,
@@ -357,8 +356,6 @@ const useOptionsRouteView = () => {
   return (
     <div className='flex h-screen items-stretch overflow-hidden p-3 sm:p-4'>
       <div className='min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain'>
-        <Toaster position='top-right' />
-
         <header className='mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3'>
           <h1 className='min-w-0 text-2xl font-semibold break-words text-foreground sm:text-3xl'>
             {t('options.title')}

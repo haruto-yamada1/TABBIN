@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Toaster } from '@/components/ui/sonner'
 import { canPracticeWithSamples } from '@/contexts/academy/application/services/AcademyPracticeService'
 import { ACADEMY_LESSONS } from '@/contexts/academy/domain/academyCatalog'
 import { PracticeLessonGuide } from '@/contexts/academy/presentation/PracticeLessonGuide'
@@ -154,6 +155,8 @@ const PracticeSession = ({
         progress={progressUseCases}
         onRewind={remount}
       />
+      {/* practice.html は AppLayout を通らないため、ここに置く。 */}
+      <Toaster />
       <RenderErrorBoundary key={`ui-${revision}`}>
         <PracticeSavedTabs composition={composition} />
       </RenderErrorBoundary>
