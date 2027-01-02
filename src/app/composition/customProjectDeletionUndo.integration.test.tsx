@@ -1,14 +1,20 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
 import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { PersistenceOperationGatePort } from '@/contexts/saved-tabs/application/ports/PersistenceBootstrapPort'
-import { createIndexedDbSavedTabsUseCases } from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
+import {
+  createIndexedDbSavedTabsUseCases,
+  createNativeIndexedDbSavedTabsRuntime,
+} from '@/contexts/saved-tabs/infrastructure/composition/createIndexedDbSavedTabsUseCases'
 import { IndexedDbConnectionManager } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbConnectionManager'
 import { IndexedDbPersistenceSnapshotReader } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceSnapshotReader'
 import { IndexedDbPersistenceUnitOfWork } from '@/contexts/saved-tabs/infrastructure/persistence/indexed-db/IndexedDbPersistenceUnitOfWork'
 import { useProjectCrudHandlers } from '@/contexts/saved-tabs/presentation/hooks/useProjectCrudHandlers'
+import { toRawStorageCustomProject } from '@/contexts/saved-tabs/presentation/services/savedTabsUndoNotificationService'
+
+import { createBackgroundSavedTabsIndexedDbDataPlane } from './backgroundSavedTabsIndexedDbDataPlane'
 
 vi.mock('sonner', () => ({
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -171,8 +177,20 @@ const createFixture = async (shared = false) => {
     t: (key) => key,
   }
   const hook = renderHook(() => useProjectCrudHandlers(deps))
+  let nextId = 0
+  const background = createBackgroundSavedTabsIndexedDbDataPlane({
+    idGenerator: () => `captured-${String(++nextId)}`,
+    now: () => 50,
+    readExpiredUrls: async () => reader.readExpiredUrls(),
+    readSnapshot: async () => reader.readVerifiedSavedTabsSnapshot(),
+    session: createNativeIndexedDbSavedTabsRuntime({
+      connectionManager: manager,
+      operationGate: gate,
+    }).session,
+  })
   return {
     ...hook,
+    capture: background.saveTabs,
     errors,
     useCases,
     reader,
@@ -302,4 +320,145 @@ describe('custom deletion Undo at the UI and persistence boundary', () => {
       }
     },
   )
+
+  it('カテゴリのあるプロジェクトを削除しても URL は未分類に表示され、元に戻すとカテゴリも戻る (#1314)', async () => {
+    const fixture = await createFixture()
+    try {
+      const url = 'https://example.com/a'
+      await fixture.useCases.addCategoryToCustomProject({
+        categoryName: 'Docs',
+        projectId: 'first',
+      })
+      await fixture.useCases.setCustomProjectUrlCategory({
+        category: 'Docs',
+        projectId: 'first',
+        url,
+      })
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      const shown = () => {
+        const next = vi.mocked(fixture.deps.setCustomProjects).mock
+          .lastCall?.[0]
+        return Array.isArray(next)
+          ? next.map(({ id, memberships = [] }) => ({
+              id,
+              urls: memberships.map(({ category, urlId }) => [urlId, category]),
+            }))
+          : undefined
+      }
+      const second = {
+        id: 'second',
+        urls: [['b', undefined]],
+      }
+
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(shown()).toHaveLength(2)
+      expect(shown()).toEqual(
+        expect.arrayContaining([
+          second,
+          {
+            id: 'custom-uncategorized',
+            urls: [['a', undefined]],
+          },
+        ]),
+      )
+
+      await clickUndo()
+      await waitFor(() => {
+        expect(shown()).toEqual([
+          { id: 'first', urls: [['a', 'Docs']] },
+          second,
+        ])
+      })
+      expect(toast.success).toHaveBeenCalledWith(
+        'savedTabs.undo.operationUndone',
+      )
+      expect((await fixture.readAfterReopen()).savedTabs).toEqual(
+        before.savedTabs,
+      )
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('プロジェクト削除後の再読み込みに失敗しても、削除の失敗とは通知せず、元に戻せる', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      fixture.getRaws.mockRejectedValueOnce(new Error('list read failed'))
+
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'savedTabs.projects.refreshError',
+      )
+      await clickUndo()
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith(
+          'savedTabs.undo.operationUndone',
+        )
+      })
+      expect((await fixture.readAfterReopen()).savedTabs).toEqual(
+        before.savedTabs,
+      )
+    } finally {
+      fixture.close()
+    }
+  })
+
+  it('プロジェクト削除後に別のタブを保存しても、保存を残して元に戻せる (#1314)', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.reader.readVerifiedSavedTabsSnapshot()
+      fixture.deps.customProjectsRef.current = (
+        await fixture.useCases.getCustomProjectRaws()
+      ).map(toRawStorageCustomProject)
+      await act(async () => fixture.result.current.handleDeleteProject('first'))
+
+      // 拡張機能のアイコンなど、画面の外からの保存。a は保存し直しになる。
+      await fixture.capture([
+        { title: 'Later', url: 'https://later.example/page' },
+        { title: 'a', url: 'https://example.com/a' },
+      ])
+      await clickUndo()
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledWith(
+          'savedTabs.undo.operationUndone',
+        )
+      })
+
+      expect(toast.error).not.toHaveBeenCalled()
+      const { savedTabs } = await fixture.readAfterReopen()
+      const urlById = new Map(savedTabs.urls.map(({ id, url }) => [id, url]))
+      const urlsIn = (id: string) =>
+        savedTabs.memberships
+          .filter(({ collectionId }) => collectionId === id)
+          .map(({ urlId }) => urlById.get(urlId))
+      expect(urlsIn('first')).toEqual(['https://example.com/a'])
+      expect(urlsIn('second')).toEqual(['https://example.com/b'])
+      expect(urlsIn('custom-uncategorized')).toEqual([
+        'https://later.example/page',
+      ])
+      expect(savedTabs.collections).toContainEqual(
+        before.savedTabs.collections.find(({ id }) => id === 'first'),
+      )
+      // 保存し直した日時は、削除前の値へ戻さない。
+      expect(savedTabs.urls.find(({ id }) => id === 'a')?.lastSavedAt).toBe(50)
+      expect(
+        savedTabs.memberships.find(
+          ({ collectionId, urlId }) =>
+            collectionId === 'first' && urlId === 'a',
+        )?.addedAt,
+      ).toBe(50)
+    } finally {
+      fixture.close()
+    }
+  })
 })

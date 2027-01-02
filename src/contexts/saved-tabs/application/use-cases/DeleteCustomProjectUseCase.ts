@@ -12,6 +12,11 @@ export type DeleteCustomProjectCommand = {
 
 export type DeleteCustomProjectResult = {
   readonly all: readonly SavedTabsCustomProjectDto[]
+  /**
+   * 削除前の記録へ戻す。削除後に別の保存や変更があれば、それを残したまま、
+   * 削除で失われた分だけを戻す。
+   */
+  readonly undo?: () => Promise<void>
 }
 
 export type DeleteCustomProjectUseCase = (
@@ -39,8 +44,10 @@ const mergeIntoUncategorized = (
       continue
     }
     existingUrlIds.add(membership.urlId)
+    // カテゴリは元のプロジェクトと一緒に消えるため、参照を未分類へ持ち込まない。
+    const { categoryId: _categoryId, ...uncategorizedMembership } = membership
     memberships.push({
-      ...membership,
+      ...uncategorizedMembership,
       collectionId: uncategorized.id,
       sortOrder: memberships.length,
     })

@@ -338,7 +338,7 @@ describe('useProjectManagement', () => {
       category: projectSnapshot[0],
       project: projectSnapshot[0],
     })
-    projectManagementMocks.deleteCustomProject.mockResolvedValue(undefined)
+    projectManagementMocks.deleteCustomProject.mockResolvedValue({ all: [] })
     projectManagementMocks.updateCustomProjectName.mockResolvedValue({
       all: [projectSnapshot[0]],
       project: projectSnapshot[0],
@@ -688,6 +688,9 @@ describe('useProjectManagement', () => {
     })
 
     expect(projectManagementMocks.deleteCustomProject).not.toHaveBeenCalled()
+    projectManagementMocks.getCustomProjects.mockResolvedValue([
+      untouchedProject,
+    ])
 
     await act(async () => {
       await result.current.handleDeleteProject('project-1')

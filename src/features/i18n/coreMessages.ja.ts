@@ -848,6 +848,8 @@ const coreMessagesJa = {
     'キーワード設定の更新に失敗しました',
   'savedTabs.projects.keywordsUpdated': 'キーワード設定を更新しました',
   'savedTabs.projects.orderUpdateError': 'プロジェクト順序の更新に失敗しました',
+  'savedTabs.projects.refreshError':
+    '最新の一覧を表示するにはページを再読み込みしてください。',
   'savedTabs.projects.orderUpdated': 'プロジェクトの順序を変更しました',
   'savedTabs.projectsCount': 'プロジェクト:{{count}}',
   'savedTabs.projectsCountFiltered': 'プロジェクト: 全{{total}}件中{{count}}件',

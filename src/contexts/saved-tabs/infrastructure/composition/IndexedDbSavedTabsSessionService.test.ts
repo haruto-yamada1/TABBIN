@@ -616,5 +616,8 @@ describe('saved tabs operation policy', () => {
     expect(savedTabsOperationPolicy.moveUrlBetweenCustomProjects).toBe(
       'undoable-command',
     )
+    expect(savedTabsOperationPolicy.deleteCustomProject).toBe(
+      'undoable-command',
+    )
   })
 })

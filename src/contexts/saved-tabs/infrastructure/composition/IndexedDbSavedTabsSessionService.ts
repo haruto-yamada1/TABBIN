@@ -7,6 +7,7 @@ import type {
   PersistenceV2MembershipKey,
   SavedTabsUnitOfWork,
 } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
+import { PersistenceRevisionConflictError } from '@/contexts/saved-tabs/application/ports/PersistenceV2UnitOfWorkPort'
 import type { ExpiredUrlRecoveryRecord } from '@/contexts/saved-tabs/domain/entities/ExpiredUrlRecovery'
 import type {
   PersistenceV2Collection,
@@ -55,7 +56,15 @@ type SessionResult<Result> = {
   readonly undo?: () => Promise<void>
 }
 
+/** 操作後に別の更新があったときに、いまの記録へ統合した結果を返す。 */
+type MergeUndo = (records: {
+  readonly after: PersistenceV2Snapshot
+  readonly before: PersistenceV2Snapshot
+  readonly current: PersistenceV2Snapshot
+}) => Partial<PersistenceV2Snapshot>
+
 type SessionOptions<Result> = {
+  readonly mergeUndo?: MergeUndo | undefined
   /** 投影前の保存値。書き込み時に代替名を元へ戻すために使う。 */
   readonly storedCollections: readonly PersistenceV2Collection[]
   readonly assertCanCommit?: () => void
@@ -234,12 +243,17 @@ export class IndexedDbSavedTabsSessionService {
     return result
   }
 
+  /**
+   * `mergeUndo` を渡すと、操作後に別の更新があっても元に戻せる。省略すると、
+   * 別の更新があれば何も変えずに失敗する。
+   */
   async runUndoable<Result>(
     operation: (
       state: IndexedDbSavedTabsMutableState,
     ) => Promise<Result> | Result,
+    mergeUndo?: MergeUndo,
   ): Promise<SessionResult<Result>> {
-    return this.runSavedTabs(operation, { undo: true })
+    return this.runSavedTabs(operation, { mergeUndo, undo: true })
   }
 
   async runWithExpiredUrls<Result>(
@@ -359,11 +373,28 @@ export class IndexedDbSavedTabsSessionService {
     return {
       result,
       undo: async () => {
-        await this.commit(
-          toStoredPlan(inverse, storedCollections),
-          committedRevision,
-          assertCanCommit,
-        )
+        try {
+          await this.commit(
+            toStoredPlan(inverse, storedCollections),
+            committedRevision,
+            assertCanCommit,
+          )
+        } catch (error) {
+          const { mergeUndo } = options
+          if (
+            !mergeUndo ||
+            !(error instanceof PersistenceRevisionConflictError)
+          ) {
+            throw error
+          }
+          // 逆向きの差分は操作直後の記録にしか使えない。読み直して統合する。
+          await this.run((current) => {
+            Object.assign(
+              current,
+              mergeUndo({ after: state, before: source, current }),
+            )
+          })
+        }
       },
     }
   }

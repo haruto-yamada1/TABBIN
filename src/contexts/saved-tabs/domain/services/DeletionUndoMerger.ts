@@ -190,6 +190,30 @@ const isMovedAfterSaving = (
       sortOrder > saved.sortOrder,
   )
 
+/** 削除前の URL の ID から、同じ URL のいまの ID を引く。いまは無い URL は含めない。 */
+export const mapToCurrentUrlIds = (
+  current: readonly UndoUrl[],
+  deleted: readonly UndoUrl[],
+): ReadonlyMap<string, string> => {
+  const currentIds = new Set(current.map(({ id }) => id))
+  // `normalizedUrl` を持たない記録と照合できるよう、`url` でも引けるようにする。
+  // 同じキーがあれば、後に並べた `normalizedUrl` を優先する。
+  const currentIdByUrl = new Map([
+    ...current.map(({ id, url }) => [url, id] as const),
+    ...current.map(
+      ({ id, normalizedUrl, url }) => [normalizedUrl ?? url, id] as const,
+    ),
+  ])
+  return new Map(
+    deleted.flatMap(({ id, normalizedUrl, url }) => {
+      const currentId = currentIds.has(id)
+        ? id
+        : (currentIdByUrl.get(normalizedUrl ?? url) ?? currentIdByUrl.get(url))
+      return currentId === undefined ? [] : [[id, currentId] as const]
+    }),
+  )
+}
+
 /**
  * 削除で失われた記録を、いまの記録へ統合する (#1273)。
  *
@@ -202,30 +226,10 @@ export const mergeDeletedRecords = <Url extends UndoUrl>(
   deleted: UndoRecords<Url>,
   groupIds: ReadonlySet<string>,
 ): UndoRecords<Url> => {
-  const currentUrlIds = new Set(current.urls.map(({ id }) => id))
-  // `normalizedUrl` を持たない記録と照合できるよう、`url` でも引けるようにする。
-  // 同じキーがあれば、後に並べた `normalizedUrl` を優先する。
-  const currentIdByUrl = new Map([
-    ...current.urls.map(({ id, url }) => [url, id] as const),
-    ...current.urls.map(
-      ({ id, normalizedUrl, url }) => [normalizedUrl ?? url, id] as const,
-    ),
-  ])
-  const urlIdMap = new Map(
-    deleted.urls.map(({ id, normalizedUrl, url }) => [
-      id,
-      currentUrlIds.has(id)
-        ? id
-        : (currentIdByUrl.get(normalizedUrl ?? url) ??
-          currentIdByUrl.get(url) ??
-          id),
-    ]),
-  )
+  const urlIdMap = mapToCurrentUrlIds(current.urls, deleted.urls)
   const urls = [
     ...current.urls,
-    ...deleted.urls.filter(
-      ({ id }) => urlIdMap.get(id) === id && !currentUrlIds.has(id),
-    ),
+    ...deleted.urls.filter(({ id }) => !urlIdMap.has(id)),
   ]
   const { collections, idMap: collectionIdMap } = mergeCollections(
     current.collections,

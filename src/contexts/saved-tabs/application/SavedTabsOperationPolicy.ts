@@ -50,7 +50,7 @@ export const savedTabsOperationPolicy = {
   deleteParentCategory: 'atomic-command',
   assignDomainToCategory: 'atomic-command',
   createCustomProject: 'atomic-command',
-  deleteCustomProject: 'atomic-command',
+  deleteCustomProject: 'undoable-command',
   updateCustomProjectName: 'atomic-command',
   addUrlToCustomProject: 'atomic-command',
   removeUrlFromCustomProject: 'atomic-command',
