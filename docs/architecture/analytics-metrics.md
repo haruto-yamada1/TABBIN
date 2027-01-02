@@ -18,6 +18,11 @@ that same Membership and Collection join. Re-saving a URL updates only the
 last-saved event. Adding the same URL to another collection creates a separate
 collection-addition event without changing either URL timestamp.
 
+The chart drilldown lists saved tabs, not events. Rows that share a URL ID are
+merged into one and their collection labels are combined, so the item count and
+the targets of bulk open and delete are distinct URLs. A chart value for
+collection additions can therefore be larger than the drilldown item count.
+
 ## Classification filters
 
 A saved URL normally belongs to both a Domain collection and a Custom

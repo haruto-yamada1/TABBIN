@@ -4,6 +4,7 @@ import type {
   AnalyticsQuery,
   SavedAnalyticsView,
 } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
+import { mergeRecordsByUrl } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import {
   filterAnalyticsRecords,
   generateAnalyticsResult,
@@ -421,6 +422,17 @@ const matchesDrilldownLabel = ({
   ).some((value) => value.toLowerCase() === normalizedLabel)
 }
 
+/** 内訳に出す保存タブ。URL ごとに1件なので、件数と一括操作の対象が一致する。 */
+const selectDrilldownRecords = ({
+  records,
+  ...match
+}: Omit<Parameters<typeof matchesDrilldownLabel>[0], 'record'> & {
+  records: readonly SavedTabsInsightRecord[]
+}): SavedTabsInsightRecord[] =>
+  mergeRecordsByUrl(
+    records.filter((record) => matchesDrilldownLabel({ ...match, record })),
+  )
+
 const rebuildAnalyticsDrilldownSelection = ({
   chartMessages,
   currentSelection,
@@ -440,22 +452,20 @@ const rebuildAnalyticsDrilldownSelection = ({
 
   return {
     ...currentSelection,
-    matchingRecords: filterAnalyticsRecords(
-      nextRecords,
+    matchingRecords: selectDrilldownRecords({
+      chartMessages,
+      label: currentSelection.label,
       query,
-      chartMessages !== undefined ? { messages: chartMessages } : {},
-    ).filter((record) =>
-      matchesDrilldownLabel({
-        chartMessages,
-        label: currentSelection.label,
+      records: filterAnalyticsRecords(
+        nextRecords,
         query,
-        record,
-        ...(currentSelection.seriesKey !== undefined
-          ? { seriesKey: currentSelection.seriesKey }
-          : {}),
-        uncategorizedLabel,
-      }),
-    ),
+        chartMessages !== undefined ? { messages: chartMessages } : {},
+      ),
+      ...(currentSelection.seriesKey !== undefined
+        ? { seriesKey: currentSelection.seriesKey }
+        : {}),
+      uncategorizedLabel,
+    }),
   }
 }
 
@@ -522,6 +532,7 @@ export {
   runBulkDeleteWhenAllowed,
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,
+  selectDrilldownRecords,
   shouldConfirmBulkOpen,
   shouldIgnoreBulkDeleteDialogClose,
   shouldIgnoreSingleDeleteDialogClose,

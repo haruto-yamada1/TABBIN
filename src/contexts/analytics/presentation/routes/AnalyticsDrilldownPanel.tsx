@@ -22,11 +22,6 @@ const deferredDrilldownCardStyle: CSSProperties = {
   contentVisibility: 'auto',
 }
 
-const getRecordEventKey = (record: SavedTabsInsightRecord): string =>
-  'eventId' in record && typeof record.eventId === 'string'
-    ? record.eventId
-    : record.id
-
 const DrilldownToolbar = ({
   isDeleteActionDisabled,
   onDeleteAllClick,
@@ -86,7 +81,6 @@ const DrilldownRecordCard = ({
   onDeleteClick: (record: SavedTabsInsightRecord) => void
   record: SavedTabsInsightRecord
 }) => {
-  const recordKey = getRecordEventKey(record)
   return (
     <div
       className='border-b border-border pb-3 last:border-b-0 last:pb-0'
@@ -94,7 +88,7 @@ const DrilldownRecordCard = ({
     >
       <div
         className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start'
-        data-testid={`analytics-card-layout-${recordKey}`}
+        data-testid={`analytics-card-layout-${record.id}`}
       >
         <div className='min-w-0 flex-1'>
           <p className='truncate text-sm font-medium'>{record.title}</p>
@@ -105,7 +99,7 @@ const DrilldownRecordCard = ({
             {record.parentCategories.map((category) => (
               <Badge
                 className='rounded-full'
-                key={`${recordKey}-${category}`}
+                key={`${record.id}-${category}`}
                 variant='secondary'
               >
                 {category}
@@ -114,7 +108,7 @@ const DrilldownRecordCard = ({
             {record.savedInProjects.map((project) => (
               <Badge
                 className='rounded-full'
-                key={`${recordKey}-${project}`}
+                key={`${record.id}-${project}`}
                 variant='secondary'
               >
                 {project}
@@ -124,7 +118,7 @@ const DrilldownRecordCard = ({
         </div>
         <div
           className='flex shrink-0 flex-col gap-2 sm:items-end'
-          data-testid={`analytics-action-column-${recordKey}`}
+          data-testid={`analytics-action-column-${record.id}`}
         >
           <time className='text-xs text-muted-foreground'>
             {formatLocaleDateTime(
@@ -206,7 +200,7 @@ export const AnalyticsDrilldownPanel = ({
             <DrilldownRecordCard
               deletingUrl={deletingUrl}
               isDeleteActionDisabled={isDeleteActionDisabled}
-              key={getRecordEventKey(record)}
+              key={record.id}
               language={language}
               onDeleteClick={onDeleteClick}
               record={record}

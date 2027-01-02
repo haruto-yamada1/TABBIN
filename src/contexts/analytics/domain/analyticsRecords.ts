@@ -29,3 +29,46 @@ export type SavedTabsAnalyticsRecord = SavedTabsInsightRecord & {
   /** URL の現在の所属。グラフの分類には使わず、絞り込みの判定にだけ使う。 */
   readonly urlClassification?: SavedTabsClassification
 }
+
+const union = (left: string[], right: string[]): string[] => [
+  ...new Set([...left, ...right]),
+]
+
+/**
+ * 所属の追加は1件ごとに行になる。一覧と一括操作は URL を1件と数えるので、
+ * 同じ URL の行は先頭の行へまとめ、所属を足し合わせる。
+ */
+export const mergeRecordsByUrl = (
+  records: readonly SavedTabsInsightRecord[],
+): SavedTabsInsightRecord[] => {
+  const merged = new Map<string, SavedTabsInsightRecord>()
+  for (const record of records) {
+    const first = merged.get(record.id)
+    merged.set(
+      record.id,
+      first
+        ? {
+            ...first,
+            parentCategories: union(
+              first.parentCategories,
+              record.parentCategories,
+            ),
+            projectCategories: union(
+              first.projectCategories,
+              record.projectCategories,
+            ),
+            savedInProjects: union(
+              first.savedInProjects,
+              record.savedInProjects,
+            ),
+            savedInTabGroups: union(
+              first.savedInTabGroups,
+              record.savedInTabGroups,
+            ),
+            subCategories: union(first.subCategories, record.subCategories),
+          }
+        : record,
+    )
+  }
+  return [...merged.values()]
+}
