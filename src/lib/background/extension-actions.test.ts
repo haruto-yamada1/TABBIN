@@ -1426,6 +1426,126 @@ describe('extension-actions モジュール', () => {
     })
   })
 
+  describe('最後のウィンドウの全タブを閉じる保存 (#1336)', () => {
+    const source = (
+      id: number,
+      properties: Partial<chrome.tabs.Tab> = {},
+    ): chrome.tabs.Tab => ({
+      ...tab({ id, url: `https://example.test/${id}`, active: id === 10 }),
+      highlighted: true,
+      windowId: 1,
+      ...properties,
+    })
+    const other = source(20, { url: 'https://other.test/', highlighted: false })
+    const narrowCaptures = [
+      ['current', handleSaveCurrentTab, [source(10)]],
+      ['domain', handleSaveSameDomainTabs, [source(10), source(11)]],
+      [
+        'selected',
+        async () => handleSaveSelectedTabs(1),
+        [source(10), source(11)],
+      ],
+    ] as const
+
+    /** 保存対象の取得では sources、閉じる直前の確認では live を返す。 */
+    const setup = (
+      sources: readonly chrome.tabs.Tab[],
+      live: readonly chrome.tabs.Tab[] = sources,
+    ) => {
+      const chromeTabs = createChromeTabsHarness()
+      chromeTabs.setTabs([...live])
+      chromeTabs.query.mockResolvedValueOnce([...sources])
+      return chromeTabs
+    }
+
+    it.each(narrowCaptures)(
+      '%s: 保存一覧を開き終えてから閉じる',
+      async (_name, save, sources) => {
+        const chromeTabs = setup(sources)
+        const opening = Promise.withResolvers<number | null>()
+        mocked.openSavedTabsPage.mockReturnValueOnce(opening.promise)
+
+        const saving = save()
+        await vi.waitFor(() =>
+          expect(mocked.openSavedTabsPage).toHaveBeenCalledExactlyOnceWith({
+            closeDuplicates: false,
+          }),
+        )
+        expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledOnce()
+        expect(chromeTabs.remove).not.toHaveBeenCalled()
+
+        opening.resolve(9999)
+        await expect(saving).resolves.toHaveLength(sources.length)
+        expect(chromeTabs.remove.mock.calls.flat()).toEqual(
+          sources.map(({ id }) => id),
+        )
+      },
+    )
+
+    it.each(narrowCaptures)(
+      '%s: 保存一覧を開けなければ、保存結果を返してタブを残す',
+      async (_name, save, sources) => {
+        const chromeTabs = setup(sources)
+        mocked.openSavedTabsPage.mockResolvedValueOnce(null)
+
+        await expect(save()).resolves.toHaveLength(sources.length)
+        expect(chromeTabs.remove).not.toHaveBeenCalled()
+      },
+    )
+
+    it('選択したタブの保存で一覧を開けなければ、閉じなかった件数を通知する', async () => {
+      setup([source(10), source(11)])
+      mocked.openSavedTabsPage.mockResolvedValueOnce(null)
+
+      await handleSaveSelectedTabs(1)
+      expect(mocked.showNotification).toHaveBeenLastCalledWith(
+        'タブ保存',
+        '保存したタブのうち2個を閉じられませんでした。',
+      )
+    })
+
+    it.each([
+      ['同じウィンドウの別タブ', other],
+      ['別ウィンドウのタブ', { ...other, windowId: 2 }],
+      ['同じサイトの固定タブ', source(20, { pinned: true })],
+    ])('%sが残る場合は保存一覧を開かない', async (_name, remaining) => {
+      const sources = [source(10), source(11)]
+      const chromeTabs = setup(sources, [...sources, remaining])
+
+      await handleSaveSameDomainTabs()
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+      expect(chromeTabs.remove.mock.calls).toEqual([[10], [11]])
+    })
+
+    it('保存中に移動して閉じられないタブが残る場合は保存一覧を開かない', async () => {
+      const chromeTabs = setup(
+        [source(10), source(11)],
+        [source(10), source(11, { url: 'https://example.test/moved' })],
+      )
+
+      await handleSaveSameDomainTabs()
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+      expect(chromeTabs.remove).toHaveBeenCalledExactlyOnceWith(10)
+    })
+
+    it('残るタブを確認できない場合は、保存一覧を開いてから閉じる', async () => {
+      const chromeTabs = setup([source(10)])
+      chromeTabs.query.mockRejectedValueOnce(new Error('query unavailable'))
+
+      await handleSaveSameDomainTabs()
+      expect(mocked.openSavedTabsPage).toHaveBeenCalledOnce()
+      expect(chromeTabs.remove).toHaveBeenCalledExactlyOnceWith(10)
+    })
+
+    it('保存のみでは保存一覧を開かない', async () => {
+      const chromeTabs = setup([source(10)])
+
+      await handleSaveSameDomainTabsOnly()
+      expect(mocked.openSavedTabsPage).not.toHaveBeenCalled()
+      expect(chromeTabs.remove).not.toHaveBeenCalled()
+    })
+  })
+
   it.each(['empty', 'unavailable'] as const)(
     'all windows keeps the initial candidate boundary when windows are %s',
     async (state) => {

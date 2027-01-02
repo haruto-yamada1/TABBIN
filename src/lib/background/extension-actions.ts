@@ -491,6 +491,53 @@ const includeUnsavedTabsInSkipped = (
   }
 }
 
+/** 保存中に移動・固定・再読み込みされたタブは、保存済みとみなさず閉じない。 */
+const isUnchangedSavedTab = (
+  current: chrome.tabs.Tab,
+  { id, url, windowId }: CaptureSavedTab,
+): boolean =>
+  current.id === id &&
+  current.windowId === windowId &&
+  !current.pinned &&
+  current.status !== 'loading' &&
+  current.url === url &&
+  (current.pendingUrl === undefined || current.pendingUrl === url)
+
+/** 保存できたタブのうち、保存後に閉じる対象だけをタブIDで引けるようにする。 */
+const indexClosingTabs = (
+  targetIds: readonly number[],
+  savedTabs: readonly CaptureSavedTab[],
+): ReadonlyMap<number, CaptureSavedTab> => {
+  const targets = new Set(targetIds)
+  return new Map(
+    savedTabs.flatMap((tab) =>
+      tab.id !== undefined && targets.has(tab.id) ? [[tab.id, tab]] : [],
+    ),
+  )
+}
+
+/**
+ * 閉じるタブのほかに何も開いていないかを返す (#1336)。そのまま閉じると
+ * 最後のウィンドウごと消えるため、先に保存一覧を開く必要がある。
+ */
+const closesEveryOpenTab = async (
+  closingTabs: ReadonlyMap<number, CaptureSavedTab>,
+): Promise<boolean> => {
+  if (closingTabs.size === 0) {
+    return false
+  }
+  try {
+    return (await browser.tabs.query({})).every((current) => {
+      const saved =
+        current.id === undefined ? undefined : closingTabs.get(current.id)
+      return saved !== undefined && isUnchangedSavedTab(current, saved)
+    })
+  } catch {
+    // 残るタブを確認できないときは、ウィンドウが消えない側に倒す。
+    return true
+  }
+}
+
 const closeCaptureTabs = async (
   targetIds: readonly number[],
   savedTabs: CaptureSavedTab[],
@@ -498,7 +545,8 @@ const closeCaptureTabs = async (
 ): Promise<number> => {
   const closeTargetIds = new Set(targetIds)
   const failures = await Promise.all(
-    savedTabs.map(async ({ id, url, windowId }) => {
+    savedTabs.map(async (savedTab) => {
+      const { id } = savedTab
       if (
         id === undefined ||
         id === savedTabsPageId ||
@@ -508,14 +556,7 @@ const closeCaptureTabs = async (
       }
       // A source tab can disappear, navigate, or be pinned while saving.
       const current = await browser.tabs.get(id).catch(() => undefined)
-      if (
-        current?.id !== id ||
-        current.windowId !== windowId ||
-        current.pinned ||
-        current.status === 'loading' ||
-        current.url !== url ||
-        (current.pendingUrl !== undefined && current.pendingUrl !== url)
-      ) {
+      if (!current || !isUnchangedSavedTab(current, savedTab)) {
         return true
       }
       try {
@@ -553,7 +594,10 @@ const executeImmediateCapture = async (
     )
     return []
   }
-  const savedTabsPageId = isBulkCaptureScope(scope)
+  const closingTabs = indexClosingTabs(plan.closeTargetIds, savedTabs)
+  const needsSavedTabsPage =
+    isBulkCaptureScope(scope) || (await closesEveryOpenTab(closingTabs))
+  const savedTabsPageId = needsSavedTabsPage
     ? await openSavedTabsPage({ closeDuplicates: false })
     : undefined
   const effectiveSkipped = includeUnsavedTabsInSkipped(
@@ -571,15 +615,13 @@ const executeImmediateCapture = async (
       skipped: effectiveSkipped,
     }),
   )
-  if (savedTabsPageId !== null) {
-    const unclosedCount = await closeCaptureTabs(
-      plan.closeTargetIds,
-      savedTabs,
-      savedTabsPageId,
-    )
-    if (scope === 'selectedTabs') {
-      await notifyUnclosedSelectedTabs(language, unclosedCount)
-    }
+  // 保存一覧を開けなかったときは、ウィンドウを失わないよう1枚も閉じない。
+  const unclosedCount =
+    savedTabsPageId === null
+      ? closingTabs.size
+      : await closeCaptureTabs(plan.closeTargetIds, savedTabs, savedTabsPageId)
+  if (scope === 'selectedTabs') {
+    await notifyUnclosedSelectedTabs(language, unclosedCount)
   }
   return savedTabs.map(({ title, url }) => ({
     title: title ?? '',
