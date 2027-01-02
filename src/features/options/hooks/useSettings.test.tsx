@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { MemoryI18nProvider } from '@/features/i18n/context/MemoryI18nProvider'
+
 import { useSettings } from './useSettings'
+
+const JapaneseProvider = ({ children }: { children: ReactNode }) => (
+  <MemoryI18nProvider initialLanguage='ja'>{children}</MemoryI18nProvider>
+)
 
 vi.mock('@/lib/storage/settings', () => {
   const defaultSettings = {
@@ -101,7 +107,9 @@ describe('useSettingsフック', () => {
     }
     vi.mocked(getUserSettings).mockResolvedValue(loadedSettings)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -117,7 +125,9 @@ describe('useSettingsフック', () => {
       .mockImplementation(() => undefined)
     vi.mocked(getUserSettings).mockRejectedValue(new Error('load failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -135,7 +145,9 @@ describe('useSettingsフック', () => {
       Promise.withResolvers<Awaited<ReturnType<typeof getUserSettings>>>()
     vi.mocked(getUserSettings).mockReturnValue(pending.promise)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     act(() => {
       result.current.setSettings({ ...defaultSettings, showSavedTime: true })
@@ -159,7 +171,9 @@ describe('useSettingsフック', () => {
       status: 'invalid',
     })
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.loadError).toBe('invalid')
     act(() => result.current.setExcludePatternInput('example.com'))
@@ -188,7 +202,9 @@ describe('useSettingsフック', () => {
       status: 'invalid',
     })
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
     await waitFor(() => expect(result.current.loadError).toBe('invalid'))
     await act(async () => result.current.resetInvalidSettings())
     expect(resetInvalidUserSettings).toHaveBeenCalledTimes(1)
@@ -199,7 +215,9 @@ describe('useSettingsフック', () => {
     vi.mocked(readUserSettingsStrict).mockResolvedValueOnce({
       status: 'unavailable',
     })
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
     await waitFor(() => expect(result.current.loadError).toBe('unavailable'))
     await act(async () => result.current.resetInvalidSettings())
     expect(resetInvalidUserSettings).toHaveBeenCalledTimes(0)
@@ -209,7 +227,9 @@ describe('useSettingsフック', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -236,7 +256,9 @@ describe('useSettingsフック', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValue(new Error('persist failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -260,7 +282,9 @@ describe('useSettingsフック', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -290,7 +314,9 @@ describe('useSettingsフック', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -317,7 +343,9 @@ describe('useSettingsフック', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -354,7 +382,9 @@ describe('useSettingsフック', () => {
 
   it('保存値nullへの変更通知を未保存と混同せず復旧状態にする', async () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     vi.mocked(readUserSettingsStrict).mockResolvedValueOnce({
       status: 'invalid',
@@ -376,7 +406,9 @@ describe('useSettingsフック', () => {
   it('chrome.storage.onChanged イベントから状態を更新する', async () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderHook(() => useSettings(), {
+      wrapper: JapaneseProvider,
+    })
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)

@@ -13,6 +13,8 @@ const optionsMessagesEn = {
   'background.settings.readErrorTitle': 'Settings could not be verified',
   'background.settings.readErrorMessage':
     'The operation was stopped to protect your data. Reload or recover your settings in Options, then try again.',
+  'options.settingsSave.error': 'Failed to save settings',
+  'options.settingsSave.retry': 'Retry',
   'options.settingsRead.title': 'Settings could not be loaded',
   'options.settingsRead.unavailable':
     'Settings could not be read. Editing is paused to protect your saved preferences. Try loading them again.',

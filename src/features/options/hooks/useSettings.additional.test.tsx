@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
 import { toast } from 'sonner'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { MemoryI18nProvider } from '@/features/i18n/context/MemoryI18nProvider'
 
 import { useSettings } from './useSettings'
 
@@ -83,6 +85,15 @@ const createChromeMock = () =>
     },
   }) as unknown as typeof chrome
 
+const renderSettingsHook = (language: 'ja' | 'en' = 'ja') =>
+  renderHook(() => useSettings(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <MemoryI18nProvider initialLanguage={language}>
+        {children}
+      </MemoryI18nProvider>
+    ),
+  })
+
 describe('useSettings の追加分岐', () => {
   beforeEach(() => {
     listeners.length = 0
@@ -94,7 +105,7 @@ describe('useSettings の追加分岐', () => {
   it('アンマウント時にストレージリスナーを解除する', async () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
 
-    const { result, unmount } = renderHook(() => useSettings())
+    const { result, unmount } = renderSettingsHook()
 
     const addListener = vi.mocked(chrome.storage.onChanged.addListener)
 
@@ -123,7 +134,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValue(new Error('persist failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -159,6 +170,45 @@ describe('useSettings の追加分岐', () => {
     )
   })
 
+  it.each([
+    ['ja', '設定の保存に失敗しました', '再試行'],
+    ['en', 'Failed to save settings', 'Retry'],
+  ] as const)(
+    '表示言語が %s のとき、初回と再試行失敗の通知がその言語になる',
+    async (language, message, retryLabel) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
+      vi.mocked(saveUserSettings).mockRejectedValue(new Error('persist failed'))
+
+      const { result } = renderSettingsHook(language)
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false)
+      })
+
+      await act(async () => {
+        await result.current.updateSetting('showSavedTime', true)
+      })
+
+      const retryToast = vi.mocked(toast.error).mock.calls.at(-1)?.[1] as
+        | RetryToastOptions
+        | undefined
+
+      await act(async () => {
+        await retryToast?.action?.onClick()
+      })
+
+      expect(vi.mocked(toast.error).mock.calls).toStrictEqual(
+        Array.from({ length: 2 }, () => [
+          message,
+          {
+            action: { label: retryLabel, onClick: expect.any(Function) },
+          },
+        ]),
+      )
+    },
+  )
+
   it('再試行も失敗したときはロールバック状態を保って再通知する', async () => {
     const consoleErrorSpy = vi
       .spyOn(console, 'error')
@@ -166,7 +216,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValue(new Error('persist failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -199,7 +249,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValue(new Error('save failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -232,7 +282,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -257,7 +307,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -289,7 +339,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValueOnce(new Error('add failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -339,7 +389,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockResolvedValue(undefined)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -366,7 +416,7 @@ describe('useSettings の追加分岐', () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
     vi.mocked(saveUserSettings).mockRejectedValue(new Error('remove failed'))
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -394,7 +444,7 @@ describe('useSettings の追加分岐', () => {
   it('local 以外の領域からのストレージ更新を無視する', async () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -422,7 +472,7 @@ describe('useSettings の追加分岐', () => {
   it('userSettings キーがない local storage 変更を無視する', async () => {
     vi.mocked(getUserSettings).mockResolvedValue(defaultSettings)
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
@@ -452,7 +502,7 @@ describe('useSettings の追加分岐', () => {
     ;(globalThis as unknown as { chrome: typeof chrome }).chrome =
       {} as typeof chrome
 
-    const { result } = renderHook(() => useSettings())
+    const { result } = renderSettingsHook()
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false)
