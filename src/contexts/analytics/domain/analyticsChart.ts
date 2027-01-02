@@ -15,6 +15,7 @@ import type {
   AnalyticsSort,
   CalendarContext,
 } from './analyticsModel'
+import { countDistinctUrls } from './analyticsRecords'
 import type { SavedTabsInsightRecord as AiSavedUrlRecord } from './analyticsRecords'
 
 const sortEntries = (
@@ -86,7 +87,8 @@ export const createSingleSeriesChart = (
   messages: AnalyticsMessages,
   context: CalendarContext,
 ): AiChartSpec => {
-  const bucketMap = new Map<string, number>()
+  // 内訳と同じく、棒ごとに同じ URL を1件と数える。
+  const bucketMap = new Map<string, Set<string>>()
   const timeGroupBy = getTimeGroupByVariant(query.groupBy)
   const isTimeSeries = timeGroupBy !== null
 
@@ -101,12 +103,14 @@ export const createSingleSeriesChart = (
         )
 
     for (const label of labels) {
-      bucketMap.set(label, (bucketMap.get(label) ?? 0) + 1)
+      const urlIds = bucketMap.get(label) ?? new Set()
+      urlIds.add(record.id)
+      bucketMap.set(label, urlIds)
     }
   }
 
-  const entries = [...bucketMap.entries()].map(([label, count]) => ({
-    count,
+  const entries = [...bucketMap.entries()].map(([label, urlIds]) => ({
+    count: urlIds.size,
     label,
   }))
   const limitedEntries = isTimeSeries
@@ -127,7 +131,7 @@ export const createSingleSeriesChart = (
     categoryKey: 'label',
     data,
     description: interpolate(messages.chartDescriptionAggregated, {
-      count: String(filteredRecords.length),
+      count: String(countDistinctUrls(filteredRecords)),
     }),
     series: [
       {
@@ -162,8 +166,8 @@ export const createModeComparisonChart = (
   const buckets = new Map<
     string,
     {
-      custom: number
-      domain: number
+      custom: Set<string>
+      domain: Set<string>
     }
   >()
 
@@ -172,24 +176,24 @@ export const createModeComparisonChart = (
       ? getTimeBucketLabel(record.savedAt, query.timeBucket, context)
       : record.domain
     const current = buckets.get(label) ?? {
-      custom: 0,
-      domain: 0,
+      custom: new Set(),
+      domain: new Set(),
     }
 
     if (record.savedInTabGroups.length > 0) {
-      current.domain += 1
+      current.domain.add(record.id)
     }
 
     if (record.savedInProjects.length > 0) {
-      current.custom += 1
+      current.custom.add(record.id)
     }
 
     buckets.set(label, current)
   }
 
-  const entries = [...buckets.entries()].map(([label, counts]) => ({
-    count: counts.custom + counts.domain,
-    counts,
+  const entries = [...buckets.entries()].map(([label, { custom, domain }]) => ({
+    count: custom.size + domain.size,
+    counts: { custom: custom.size, domain: domain.size },
     label,
   }))
   const limitedEntries = isTimeSeries
@@ -216,7 +220,7 @@ export const createModeComparisonChart = (
   return {
     data,
     description: interpolate(messages.chartDescriptionCompareMode, {
-      count: String(filteredRecords.length),
+      count: String(countDistinctUrls(filteredRecords)),
     }),
     series: [
       {

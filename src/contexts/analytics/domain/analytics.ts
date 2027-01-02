@@ -17,6 +17,7 @@ import type {
   GenerateAnalyticsResultOptions,
 } from './analyticsModel'
 import { normalizeAnalyticsQuery } from './analyticsQuery'
+import { countDistinctUrls } from './analyticsRecords'
 import type { SavedTabsInsightRecord as AiSavedUrlRecord } from './analyticsRecords'
 
 export const filterAnalyticsRecords = (
@@ -65,6 +66,8 @@ export const generateAnalyticsResult = (
     now,
   })
 
+  const urlCount = countDistinctUrls(filteredRecords)
+
   const chartSpec =
     normalizedQuery.compareBy === 'mode'
       ? createModeComparisonChart(
@@ -82,7 +85,7 @@ export const generateAnalyticsResult = (
 
   return {
     chartSpecs: [chartSpec],
-    filteredRecordCount: filteredRecords.length,
+    filteredRecordCount: urlCount,
     historicalDataQuality: filteredRecords.some(
       (record) =>
         !('timestampAccuracy' in record) ||
@@ -92,7 +95,7 @@ export const generateAnalyticsResult = (
       : 'exact',
     query: normalizedQuery,
     summary: interpolate(messages.chartSummary, {
-      count: String(filteredRecords.length),
+      count: String(urlCount),
       title: chartSpec.title,
     }),
   }

@@ -24,6 +24,7 @@ export {
   parseAnalyticsQuery,
 } from '@/contexts/analytics/domain/analytics'
 export { calculateAnalyticsHealth } from '@/contexts/analytics/domain/analyticsHealth'
+export { mergeRecordsByUrl } from '@/contexts/analytics/domain/analyticsRecords'
 
 /** 集計と絞り込みで同じ基準時刻、タイムゾーンを使う。 */
 export const createAnalyticsPresentationQuery = (

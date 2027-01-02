@@ -47,13 +47,13 @@ import {
   getNextDeleteTargetAfterDialogOpenChange,
   getOpenAllAction,
   getViewNameValidationError,
-  matchesDrilldownLabel,
   noop,
   normalizeAnalyticsRouteQuery,
   rebuildAnalyticsDrilldownSelection,
   runBulkDeleteWhenAllowed,
   runConfirmedDelete,
   runSingleDeleteWhenAllowed,
+  selectDrilldownRecords,
 } from './analyticsRoute.helpers'
 import type {
   AnalyticsChartSelection,
@@ -596,16 +596,14 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
   const handleChartPointClick = useCallback(
     ({ label, seriesKey, spec }: AnalyticsChartSelection) => {
       clearHealthReview()
-      const matchingRecords = filteredRecords.filter((record) =>
-        matchesDrilldownLabel({
-          chartMessages,
-          label,
-          query,
-          record,
-          ...(seriesKey !== undefined ? { seriesKey } : {}),
-          uncategorizedLabel: t('analytics.uncategorized'),
-        }),
-      )
+      const matchingRecords = selectDrilldownRecords({
+        chartMessages,
+        label,
+        query,
+        records: filteredRecords,
+        ...(seriesKey !== undefined ? { seriesKey } : {}),
+        uncategorizedLabel: t('analytics.uncategorized'),
+      })
 
       setChartDrilldownSelection({
         label,

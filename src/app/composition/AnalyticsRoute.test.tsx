@@ -50,6 +50,7 @@ import {
 } from '@/contexts/analytics/presentation/routes/analyticsRoute.helpers'
 import type { AnalyticsQuery } from '@/contexts/analytics/public-api'
 import { getDefaultAnalyticsQuery } from '@/contexts/analytics/public-api'
+import type { SavedTabsAnalyticsRecord } from '@/contexts/saved-tabs/application/ports/BackgroundSavedTabsDataPlanePort'
 import type { AiChartSpec, AiSavedUrlRecord } from '@/features/ai-chat/types'
 import type { SavedAnalyticsView } from '@/lib/storage/analytics'
 import { defaultSettings } from '@/lib/storage/settings'
@@ -764,6 +765,56 @@ const bulkDeleteRecords: AiSavedUrlRecord[] = [
   },
   records[1],
 ]
+
+/** 実際の集計の行と同じく、URL がコレクションへ追加された回数だけ並ぶ。 */
+const membershipRecords: SavedTabsAnalyticsRecord[] = [
+  {
+    ...records[0],
+    collectionType: 'domain',
+    eventId: 'domain-docs:1',
+    metric: 'membership-added',
+    parentCategories: ['Work'],
+    projectCategories: [],
+    savedAt: Date.UTC(2026, 2, 12),
+    savedInProjects: [],
+    savedInTabGroups: ['docs.example.com'],
+    subCategories: ['Docs'],
+    timestampAccuracy: 'exact',
+  },
+  {
+    ...records[0],
+    collectionType: 'custom',
+    eventId: 'custom-reading:1',
+    metric: 'membership-added',
+    parentCategories: [],
+    projectCategories: ['Reading'],
+    savedAt: Date.UTC(2026, 2, 13),
+    savedInProjects: ['Research'],
+    savedInTabGroups: [],
+    subCategories: [],
+    timestampAccuracy: 'exact',
+  },
+]
+
+const membershipView: SavedAnalyticsView = {
+  createdAt: 1,
+  id: 'view-membership-added',
+  name: 'Membership View',
+  query: { ...getDefaultAnalyticsQuery(), metric: 'membership-added' },
+  updatedAt: 1,
+}
+
+const openMembershipDrilldown = async (
+  user: ReturnType<typeof userEvent.setup>,
+) => {
+  analyticsRouteMocks.loadViewsMock.mockResolvedValue([membershipView])
+  render(<AnalyticsRoute />)
+  await user.click(
+    await screen.findByRole('button', { name: membershipView.name }),
+  )
+  await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
+  return screen.findByTestId('analytics-drilldown-panel')
+}
 
 const analyticsChartMessages: Parameters<
   typeof getDrilldownLabelsForRecord
@@ -3351,5 +3402,106 @@ describe('ドリルダウンのすべて開くと「新しいウィンドウで�
 
     expect(openSpy).toHaveBeenCalledOnce()
     expect(analyticsRouteMocks.openUrlsInNewWindowMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('AnalyticsRoute の内訳は URL ごとに1件 (#1319)', () => {
+  it('複数のコレクションに入る URL は内訳で1行にまとめる', async () => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(membershipRecords)
+
+    const panel = await openMembershipDrilldown(user)
+
+    expect(within(panel).getAllByText('Example Docs')).toHaveLength(1)
+    expect(panel).toHaveTextContent('/ 1 items')
+    expect(within(panel).getByText('Work')).toBeInTheDocument()
+    expect(within(panel).getByText('Research')).toBeInTheDocument()
+  })
+
+  it('複数のコレクションに入る URL はすべて開くで1回だけ開く', async () => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(membershipRecords)
+    const openSpy = vi
+      .spyOn(window, 'open')
+      .mockImplementation(vi.fn() as never)
+    await openMembershipDrilldown(user)
+    openSpy.mockClear()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open all tabs in this item' }),
+    )
+
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledExactlyOnceWith(
+        'https://docs.example.com/a',
+        '_blank',
+        'noopener,noreferrer',
+      )
+    })
+  })
+
+  it('重複した所属は一括で開く確認の件数に数えない', async () => {
+    const user = userEvent.setup()
+    const manyRecords = Array.from({ length: 5 }, (_, index) =>
+      membershipRecords.map((record) => ({
+        ...record,
+        eventId: `${record.eventId}-${index}`,
+        id: `docs-${index}`,
+        url: `https://docs.example.com/${index}`,
+      })),
+    ).flat()
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(manyRecords)
+    const openSpy = vi
+      .spyOn(window, 'open')
+      .mockImplementation(vi.fn() as never)
+    await openMembershipDrilldown(user)
+    openSpy.mockClear()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open all tabs in this item' }),
+    )
+
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(5)
+    })
+    expect(screen.queryByText('Open all tabs?')).toBeNull()
+  })
+
+  it('複数のコレクションに入る URL の一括削除は実際に消える件数を通知する', async () => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.loadRecordsMock
+      .mockResolvedValueOnce(membershipRecords)
+      .mockResolvedValueOnce([])
+    await openMembershipDrilldown(user)
+
+    await user.click(screen.getByRole('button', { name: deleteAllTabsName }))
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledWith(
+        'You can restore 1 deleted tabs to saved data',
+        expect.anything(),
+      )
+    })
+    expect(analyticsRouteMocks.sendMessageMock).toHaveBeenCalledExactlyOnceWith(
+      { action: 'removeUrlRecordsFromStorage', urlIds: ['1'] },
+      expect.any(Function),
+    )
+
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValueOnce(membershipRecords)
+    const undoOptions = vi.mocked(toast.info).mock.calls.at(-1)?.[1] as
+      | { action?: { onClick?: () => Promise<void> } }
+      | undefined
+    await act(async () => {
+      await undoOptions?.action?.onClick?.()
+    })
+
+    expect(analyticsRouteMocks.restoreDeletedUrlsMock).toHaveBeenCalledWith(
+      expect.anything(),
+      ['https://docs.example.com/a'],
+    )
+    // 元に戻した後の内訳も、1行のまま。
+    const panel = screen.getByTestId('analytics-drilldown-panel')
+    expect(within(panel).getAllByText('Example Docs')).toHaveLength(1)
+    expect(panel).toHaveTextContent('/ 1 items')
   })
 })
