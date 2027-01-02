@@ -120,6 +120,8 @@ export type GenerateAnalyticsResultOptions = CalendarContext & {
 
 export type AnalyticsMessages = {
   chartDescriptionAggregated: string
+  chartDescriptionCompareCustomOnly: string
+  chartDescriptionCompareDomainOnly: string
   chartDescriptionCompareMode: string
   chartMonthlySavedTrend: string
   chartSavedCountByCollection: string

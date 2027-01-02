@@ -9,6 +9,7 @@ import {
   interpolate,
 } from './analyticsLabels'
 import type {
+  AnalyticsCollectionType,
   AnalyticsGroupBy,
   AnalyticsMessages,
   AnalyticsQuery,
@@ -81,6 +82,44 @@ const getLimitedTimeEntries = <T extends { count: number; label: string }>(
   return limitedEntries
 }
 
+const getChartTitle = (
+  query: AnalyticsQuery,
+  messages: AnalyticsMessages,
+): string => {
+  if (query.title !== undefined) {
+    return query.title
+  }
+  return getTimeGroupByVariant(query.groupBy) === null
+    ? getSingleSeriesTitle(query.groupBy, messages, query.collectionType)
+    : getTimeTitle(query.timeBucket, messages)
+}
+
+type ComparisonSide = Exclude<AnalyticsCollectionType, 'all'>
+
+/** 片側だけを数える条件では、もう片側を0件にする。 */
+const getCountedSides = (
+  record: AiSavedUrlRecord,
+  collectionType: AnalyticsCollectionType = 'all',
+): ComparisonSide[] => {
+  const memberships: Record<ComparisonSide, string[]> = {
+    custom: record.savedInProjects,
+    domain: record.savedInTabGroups,
+  }
+  const sides: ComparisonSide[] =
+    collectionType === 'all' ? ['domain', 'custom'] : [collectionType]
+  return sides.filter((side) => memberships[side].length > 0)
+}
+
+const getComparisonDescription = (
+  messages: AnalyticsMessages,
+  collectionType: AnalyticsCollectionType = 'all',
+): string =>
+  ({
+    all: messages.chartDescriptionCompareMode,
+    custom: messages.chartDescriptionCompareCustomOnly,
+    domain: messages.chartDescriptionCompareDomainOnly,
+  })[collectionType]
+
 export const createSingleSeriesChart = (
   filteredRecords: AiSavedUrlRecord[],
   query: AnalyticsQuery,
@@ -144,11 +183,7 @@ export const createSingleSeriesChart = (
     ],
     showLegend: query.chartType !== 'pie',
     stacked: query.stacked,
-    title:
-      query.title ??
-      (isTimeSeries
-        ? getTimeTitle(query.timeBucket, messages)
-        : getSingleSeriesTitle(query.groupBy, messages, query.collectionType)),
+    title: getChartTitle(query, messages),
     type: query.chartType,
     valueFormat: query.normalize ? 'percent' : 'count',
     ...(query.chartType !== 'pie' ? { xKey: 'label' } : {}),
@@ -172,23 +207,26 @@ export const createModeComparisonChart = (
   >()
 
   for (const record of filteredRecords) {
-    const label = isTimeSeries
-      ? getTimeBucketLabel(record.savedAt, query.timeBucket, context)
-      : record.domain
-    const current = buckets.get(label) ?? {
-      custom: new Set(),
-      domain: new Set(),
-    }
+    for (const side of getCountedSides(record, query.collectionType)) {
+      // 分類はモードごとに別なので、数える側の分類だけを使う。
+      const labels = isTimeSeries
+        ? [getTimeBucketLabel(record.savedAt, query.timeBucket, context)]
+        : getLabelsForGroup(context)(
+            record,
+            query.groupBy,
+            messages.uncategorizedLabel,
+            side,
+          )
 
-    if (record.savedInTabGroups.length > 0) {
-      current.domain.add(record.id)
+      for (const label of labels) {
+        const current = buckets.get(label) ?? {
+          custom: new Set(),
+          domain: new Set(),
+        }
+        current[side].add(record.id)
+        buckets.set(label, current)
+      }
     }
-
-    if (record.savedInProjects.length > 0) {
-      current.custom.add(record.id)
-    }
-
-    buckets.set(label, current)
   }
 
   const entries = [...buckets.entries()].map(([label, { custom, domain }]) => ({
@@ -219,9 +257,10 @@ export const createModeComparisonChart = (
 
   return {
     data,
-    description: interpolate(messages.chartDescriptionCompareMode, {
-      count: String(countDistinctUrls(filteredRecords)),
-    }),
+    description: interpolate(
+      getComparisonDescription(messages, query.collectionType),
+      { count: String(countDistinctUrls(filteredRecords)) },
+    ),
     series: [
       {
         colorToken: CHART_COLORS[0],
@@ -235,7 +274,7 @@ export const createModeComparisonChart = (
       },
     ],
     stacked: query.stacked,
-    title: query.title ?? getTimeTitle(query.timeBucket, messages),
+    title: getChartTitle(query, messages),
     type: query.chartType,
     valueFormat: query.normalize ? 'percent' : 'count',
     ...(query.chartType !== 'pie' ? { xKey: 'label' } : {}),

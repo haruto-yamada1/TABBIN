@@ -23,6 +23,14 @@ const createAnalyticsMessages = (language: AppLanguage) => ({
     language,
     'analytics.chart.descriptionAggregated',
   ),
+  chartDescriptionCompareCustomOnly: getMessage(
+    language,
+    'analytics.chart.descriptionCompareCustomOnly',
+  ),
+  chartDescriptionCompareDomainOnly: getMessage(
+    language,
+    'analytics.chart.descriptionCompareDomainOnly',
+  ),
   chartDescriptionCompareMode: getMessage(
     language,
     'analytics.chart.descriptionCompareMode',
@@ -30,6 +38,14 @@ const createAnalyticsMessages = (language: AppLanguage) => ({
   chartMonthlySavedTrend: getMessage(
     language,
     'analytics.chart.monthlySavedTrend',
+  ),
+  chartSavedCountByCollection: getMessage(
+    language,
+    'analytics.chart.savedCountByCollection',
+  ),
+  chartSavedCountByCollectionCategory: getMessage(
+    language,
+    'analytics.chart.savedCountByCollectionCategory',
   ),
   chartSavedCountByDomain: getMessage(
     language,

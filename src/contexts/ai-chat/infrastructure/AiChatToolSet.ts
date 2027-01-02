@@ -138,6 +138,8 @@ const createAnalyticsInput = (defaultFilters: z.output<typeof filtersSchema>) =>
     filters: filtersSchema.default(defaultFilters),
     groupBy: z
       .enum([
+        'collection',
+        'collectionCategory',
         'domain',
         'parentCategory',
         'project',
@@ -147,7 +149,10 @@ const createAnalyticsInput = (defaultFilters: z.output<typeof filtersSchema>) =>
         'timeRecent',
         'timeTop',
       ])
-      .default('domain'),
+      .default('domain')
+      .describe(
+        'collection and collectionCategory cover both Domain and Custom modes; use them with compareBy=mode to compare the modes by collection or by category. project and projectCategory count Custom mode only; parentCategory and subCategory count Domain mode only.',
+      ),
     limit: z
       .number()
       .int()
