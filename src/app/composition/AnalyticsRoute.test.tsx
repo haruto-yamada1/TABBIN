@@ -18,7 +18,7 @@ import userEvent from '@testing-library/user-event'
 import { Children, isValidElement } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import {
@@ -62,14 +62,24 @@ import {
 } from './analyticsDrilldown'
 import { AnalyticsRoute } from './AnalyticsRoute'
 
+type OpeningResult = { hasFailure: boolean; openedUrls: readonly string[] }
+
 const analyticsRouteMocks = vi.hoisted(() => ({
   deleteViewMock: vi.fn(),
   language: 'en' as 'en' | 'ja',
   loadRecordsMock: vi.fn<() => Promise<AiSavedUrlRecord[]>>(),
   loadSettingsMock: vi.fn(),
   requireSettingsMock: vi.fn(),
-  openUrlsInNewWindowMock:
-    vi.fn<(urls: readonly string[]) => Promise<boolean>>(),
+  openUrlsMock: vi.fn<
+    (
+      urls: readonly string[],
+      options: {
+        openInBackground: boolean
+        openInNewWindow: boolean
+        signal: AbortSignal
+      },
+    ) => Promise<OpeningResult>
+  >(),
   loadViewsMock: vi.fn<() => Promise<SavedAnalyticsView[]>>(),
   readUndoSnapshotMock: vi.fn(),
   restoreDeletedUrlsMock: vi.fn(),
@@ -89,8 +99,10 @@ vi.mock('@/app/composition/backgroundSavedTabsDataPlane', () => ({
 
 vi.mock('sonner', () => ({
   toast: {
+    dismiss: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),
+    loading: vi.fn(() => 'running-toast'),
     success: vi.fn(),
   },
 }))
@@ -110,8 +122,8 @@ vi.mock('@/features/i18n/context/I18nProvider', async () => {
   }
 })
 
-vi.mock('@/app/composition/openUrlsInNewWindow', () => ({
-  openUrlsInNewWindow: analyticsRouteMocks.openUrlsInNewWindowMock,
+vi.mock('@/app/composition/openAnalyticsUrls', () => ({
+  openAnalyticsUrls: analyticsRouteMocks.openUrlsMock,
 }))
 
 vi.mock('@/app/composition/loadAnalyticsRecords', () => ({
@@ -253,6 +265,19 @@ vi.mock('@/features/ai-chat/components/AiChartRenderer', () => ({
         type='button'
       >
         emit-chart-click
+      </button>
+      <button
+        onClick={() => {
+          onChartPointClick?.({
+            label: 'other.example.com',
+            seriesKey: 'count',
+            spec: charts[0] ?? { title: '' },
+            value: 1,
+          })
+        }}
+        type='button'
+      >
+        emit-other-click
       </button>
       <button
         onClick={() => {
@@ -804,6 +829,11 @@ const membershipView: SavedAnalyticsView = {
   updatedAt: 1,
 }
 
+const openedAll = (urls: readonly string[] = []): OpeningResult => ({
+  hasFailure: false,
+  openedUrls: urls,
+})
+
 const openMembershipDrilldown = async (
   user: ReturnType<typeof userEvent.setup>,
 ) => {
@@ -883,8 +913,10 @@ beforeEach(() => {
   analyticsRouteMocks.loadRecordsMock.mockReset()
   analyticsRouteMocks.loadSettingsMock.mockReset()
   analyticsRouteMocks.requireSettingsMock.mockReset()
-  analyticsRouteMocks.openUrlsInNewWindowMock.mockReset()
-  analyticsRouteMocks.openUrlsInNewWindowMock.mockResolvedValue(true)
+  analyticsRouteMocks.openUrlsMock.mockReset()
+  analyticsRouteMocks.openUrlsMock.mockImplementation(async (urls) =>
+    openedAll(urls),
+  )
   analyticsRouteMocks.loadViewsMock.mockReset()
   analyticsRouteMocks.readUndoSnapshotMock.mockReset()
   analyticsRouteMocks.restoreDeletedUrlsMock.mockReset()
@@ -947,6 +979,8 @@ beforeEach(() => {
   vi.mocked(toast.error).mockClear()
   vi.mocked(toast.info).mockClear()
   vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.loading).mockClear()
+  vi.mocked(toast.dismiss).mockClear()
 
   const chromeGlobal = globalThis as unknown as { chrome: typeof chrome }
   chromeGlobal.chrome = {
@@ -2506,26 +2540,22 @@ describe('AnalyticsRoute', () => {
 
   it('ドリルダウンのすべて開くで対象URLを一括で開く', async () => {
     const user = userEvent.setup()
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(vi.fn() as never)
 
     render(<AnalyticsRoute />)
 
     expect((await screen.findAllByText('Saved count by domain')).length).toBe(1)
     await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
-    openSpy.mockClear()
     await user.click(
       await screen.findByRole('button', { name: 'Open all tabs in this item' }),
     )
 
-    expect(openSpy).toHaveBeenCalledTimes(1)
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://docs.example.com/a',
-      '_blank',
-      'noopener,noreferrer',
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledExactlyOnceWith(
+      ['https://docs.example.com/a'],
+      expect.objectContaining({
+        openInBackground: true,
+        openInNewWindow: false,
+      }),
     )
-    expect(analyticsRouteMocks.openUrlsInNewWindowMock).not.toHaveBeenCalled()
   })
 
   it('ドリルダウンのすべて開くは10件以上で確認ダイアログを経由する', async () => {
@@ -2537,9 +2567,6 @@ describe('AnalyticsRoute', () => {
       url: `https://docs.example.com/${index}`,
     }))
     analyticsRouteMocks.loadRecordsMock.mockResolvedValue(manyRecords)
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(vi.fn() as never)
 
     render(<AnalyticsRoute />)
 
@@ -2549,17 +2576,18 @@ describe('AnalyticsRoute', () => {
       ),
     ).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
-    openSpy.mockClear()
     await user.click(
       await screen.findByRole('button', { name: 'Open all tabs in this item' }),
     )
 
     expect(await screen.findByText('Open all tabs?')).toBeTruthy()
-    expect(openSpy).not.toHaveBeenCalled()
+    expect(analyticsRouteMocks.openUrlsMock).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Open' }))
 
-    expect(openSpy).toHaveBeenCalledTimes(10)
+    expect(
+      analyticsRouteMocks.openUrlsMock.mock.calls.map(([urls]) => urls.length),
+    ).toEqual([10])
   })
 
   it.each(['single', 'bulk'] as const)(
@@ -3297,17 +3325,13 @@ describe('Analytics saved views across windows', () => {
 describe('ドリルダウンのすべて開くと「新しいウィンドウで開く」設定 (#1342)', () => {
   const openDrilldown = async () => {
     const user = userEvent.setup()
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(vi.fn() as never)
     render(<AnalyticsRoute />)
     await screen.findAllByText('Saved count by domain')
     await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
     const openAll = await screen.findByRole('button', {
       name: 'Open all tabs in this item',
     })
-    openSpy.mockClear()
-    return { openAll, openSpy, user }
+    return { openAll, user }
   }
 
   it('設定がオンなら、1 つの新しいウィンドウでまとめて開く', async () => {
@@ -3319,32 +3343,38 @@ describe('ドリルダウンのすべて開くと「新しいウィンドウで�
       ...defaultSettings,
       openAllInNewWindow: true,
     })
-    const { openAll, openSpy, user } = await openDrilldown()
+    const { openAll, user } = await openDrilldown()
 
     await user.click(openAll)
 
     expect(
-      analyticsRouteMocks.openUrlsInNewWindowMock.mock.calls.map(([urls]) =>
+      analyticsRouteMocks.openUrlsMock.mock.calls.map(([urls, options]) => [
         urls.toSorted((left, right) => left.localeCompare(right)),
-      ),
-    ).toEqual([['https://docs.example.com/2', 'https://docs.example.com/a']])
-    expect(openSpy).not.toHaveBeenCalled()
+        options.openInNewWindow,
+      ]),
+    ).toEqual([
+      [['https://docs.example.com/2', 'https://docs.example.com/a'], true],
+    ])
     expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('画面を開いた後に設定を変えても、押した時点の設定に従う', async () => {
-    const { openAll, openSpy, user } = await openDrilldown()
+    const { openAll, user } = await openDrilldown()
     analyticsRouteMocks.requireSettingsMock.mockResolvedValue({
       ...defaultSettings,
       openAllInNewWindow: true,
+      openUrlInBackground: false,
     })
 
     await user.click(openAll)
 
-    expect(
-      analyticsRouteMocks.openUrlsInNewWindowMock,
-    ).toHaveBeenCalledExactlyOnceWith(['https://docs.example.com/a'])
-    expect(openSpy).not.toHaveBeenCalled()
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledExactlyOnceWith(
+      ['https://docs.example.com/a'],
+      expect.objectContaining({
+        openInBackground: false,
+        openInNewWindow: true,
+      }),
+    )
   })
 
   it('開き終わる前にもう一度押しても、ウィンドウを 2 つ作らない', async () => {
@@ -3352,24 +3382,24 @@ describe('ドリルダウンのすべて開くと「新しいウィンドウで�
       ...defaultSettings,
       openAllInNewWindow: true,
     })
-    const pending = Promise.withResolvers<boolean>()
-    analyticsRouteMocks.openUrlsInNewWindowMock.mockReturnValue(pending.promise)
+    const pending = Promise.withResolvers<OpeningResult>()
+    analyticsRouteMocks.openUrlsMock.mockReturnValue(pending.promise)
     const { openAll, user } = await openDrilldown()
 
     await user.click(openAll)
     await user.click(openAll)
-    expect(analyticsRouteMocks.openUrlsInNewWindowMock).toHaveBeenCalledOnce()
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledOnce()
 
     await act(async () => {
-      pending.resolve(true)
+      pending.resolve(openedAll())
       await pending.promise
     })
     await user.click(openAll)
-    expect(analyticsRouteMocks.openUrlsInNewWindowMock).toHaveBeenCalledTimes(2)
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledTimes(2)
   })
 
   it.each([
-    ['一部を開けない', async () => false],
+    ['一部を開けない', async () => ({ hasFailure: true, openedUrls: [] })],
     [
       'ウィンドウを作れない',
       async () => {
@@ -3381,27 +3411,408 @@ describe('ドリルダウンのすべて開くと「新しいウィンドウで�
       ...defaultSettings,
       openAllInNewWindow: true,
     })
-    analyticsRouteMocks.openUrlsInNewWindowMock.mockImplementation(open)
-    const { openAll, openSpy, user } = await openDrilldown()
+    analyticsRouteMocks.openUrlsMock.mockImplementation(open)
+    const { openAll, user } = await openDrilldown()
 
     await user.click(openAll)
 
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       'Some URLs could not be opened. They remain saved.',
     )
-    expect(openSpy).not.toHaveBeenCalled()
   })
 
-  it('設定を読めないときは、オフと同じ開き方にする', async () => {
-    const { openAll, openSpy, user } = await openDrilldown()
+  it('設定を読めないときは、既定の開き方にする', async () => {
+    const { openAll, user } = await openDrilldown()
     analyticsRouteMocks.requireSettingsMock.mockRejectedValue(
       new Error('User settings unavailable'),
     )
 
     await user.click(openAll)
 
-    expect(openSpy).toHaveBeenCalledOnce()
-    expect(analyticsRouteMocks.openUrlsInNewWindowMock).not.toHaveBeenCalled()
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledExactlyOnceWith(
+      ['https://docs.example.com/a'],
+      expect.objectContaining({
+        openInBackground: true,
+        openInNewWindow: false,
+      }),
+    )
+  })
+})
+
+describe('ドリルダウンのすべて開くの段階実行 (#1279)', () => {
+  const recordsOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...records[0],
+      id: `docs-${index}`,
+      url: `https://docs.example.com/${index}`,
+    }))
+
+  const startOpenAll = async (count: number) => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(recordsOf(count))
+    render(<AnalyticsRoute />)
+    await screen.findAllByText('Saved count by domain')
+    await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
+    const openAll = await screen.findByRole('button', {
+      name: 'Open all tabs in this item',
+    })
+    await user.click(openAll)
+    return { openAll, user }
+  }
+
+  const confirmOpen = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(await screen.findByRole('button', { name: 'Open' }))
+
+  it.each([
+    [
+      'en' as const,
+      'Open 12 tabs for "docs.example.com". Continue?',
+      'Open all tabs in this item',
+    ],
+    [
+      'ja' as const,
+      '「docs.example.com」のタブ12件を開きます。続行しますか？',
+      'この項目のタブをすべて開く',
+    ],
+  ])('%s の確認文は実際の件数を表示する', async (language, text, name) => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.language = language
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(recordsOf(12))
+    render(<AnalyticsRoute />)
+    await user.click(
+      await screen.findByRole('button', { name: 'emit-chart-click' }),
+    )
+
+    await user.click(await screen.findByRole('button', { name }))
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(text)
+  })
+
+  it('開き終わるまで中止の操作を出し、押すと中止を伝える', async () => {
+    const pending = Promise.withResolvers<OpeningResult>()
+    analyticsRouteMocks.openUrlsMock.mockReturnValue(pending.promise)
+    const { user } = await startOpenAll(10)
+    await confirmOpen(user)
+
+    await waitFor(() => {
+      expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledOnce()
+    })
+    expect(toast.loading).toHaveBeenCalledExactlyOnceWith('Opening 10 URLs…', {
+      cancel: { label: 'Cancel', onClick: expect.any(Function) },
+    })
+    const signal = analyticsRouteMocks.openUrlsMock.mock.calls[0]?.[1].signal
+    expect(signal?.aborted).toBe(false)
+    const toastOptions = vi.mocked(toast.loading).mock
+      .calls[0]?.[1] as unknown as { cancel: { onClick: () => void } }
+    toastOptions.cancel.onClick()
+    expect(signal?.aborted).toBe(true)
+    expect(toast.dismiss).not.toHaveBeenCalled()
+
+    await act(async () => {
+      pending.resolve(openedAll())
+      await pending.promise
+    })
+    await waitFor(() => {
+      expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith('running-toast')
+    })
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('開く処理が失敗しても、中止の通知を閉じて失敗を伝える', async () => {
+    analyticsRouteMocks.openUrlsMock.mockRejectedValue(new Error('no window'))
+    const { user } = await startOpenAll(10)
+    await confirmOpen(user)
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Some URLs could not be opened. They remain saved.',
+      )
+    })
+    expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith('running-toast')
+  })
+
+  it('確認の要らない件数では中止の通知を出さない', async () => {
+    await startOpenAll(9)
+
+    await waitFor(() => {
+      expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledOnce()
+    })
+    expect(toast.loading).not.toHaveBeenCalled()
+    expect(toast.dismiss).not.toHaveBeenCalled()
+  })
+
+  it('開いている途中の別の項目は、終わってから順番に開く', async () => {
+    const first = Promise.withResolvers<OpeningResult>()
+    analyticsRouteMocks.openUrlsMock.mockReturnValueOnce(first.promise)
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue([
+      records[0],
+      {
+        ...records[0],
+        id: 'other-1',
+        domain: 'other.example.com',
+        url: 'https://other.example.com/1',
+      },
+    ])
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+    await screen.findAllByText('Saved count by domain')
+    await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Open all tabs in this item' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'emit-other-click' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Open all tabs in this item' }),
+    )
+    expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      first.resolve(openedAll())
+      await first.promise
+    })
+
+    await waitFor(() => {
+      expect(
+        analyticsRouteMocks.openUrlsMock.mock.calls.map(([urls]) => urls),
+      ).toEqual([
+        ['https://docs.example.com/a'],
+        ['https://other.example.com/1'],
+      ])
+    })
+  })
+})
+
+describe('ドリルダウンのすべて開くと「開いたら削除」設定 (#1279)', () => {
+  const urlOf = (id: string) => `https://docs.example.com/${id}`
+  const recordsOf = (ids: readonly string[]) =>
+    ids.map((id) => ({ ...records[0], id, title: id, url: urlOf(id) }))
+
+  const openAllWith = async ({
+    favorites = [],
+    ids = ['a', 'b'],
+    settings = {},
+  }: {
+    favorites?: readonly string[]
+    ids?: readonly string[]
+    settings?: Partial<typeof defaultSettings>
+  } = {}) => {
+    const user = userEvent.setup()
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(recordsOf(ids))
+    analyticsRouteMocks.loadSettingsMock.mockResolvedValue({
+      ...defaultSettings,
+      removeTabAfterOpen: true,
+      ...settings,
+    })
+    analyticsRouteMocks.readUndoSnapshotMock.mockResolvedValue({
+      revision: 1,
+      savedTabs: {
+        categories: [],
+        collections: [],
+        groups: [],
+        memberships: [],
+        urls: ids.map((id) => ({
+          id,
+          isFavorite: favorites.includes(id),
+          url: urlOf(id),
+        })),
+      },
+    })
+    render(<AnalyticsRoute />)
+    await user.click(
+      await screen.findByRole('button', { name: 'emit-chart-click' }),
+    )
+    const click = async () =>
+      user.click(
+        await screen.findByRole('button', {
+          name: 'Open all tabs in this item',
+        }),
+      )
+    return { click, user }
+  }
+
+  const removedIds = () =>
+    analyticsRouteMocks.sendMessageMock.mock.calls.map(
+      ([message]) => message as unknown,
+    )
+
+  it('開けた URL だけを削除し、開けなかった URL は残して、元に戻せる', async () => {
+    const { click } = await openAllWith()
+    analyticsRouteMocks.openUrlsMock.mockResolvedValue({
+      hasFailure: true,
+      openedUrls: [urlOf('a')],
+    })
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(recordsOf(['b']))
+
+    await click()
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+        'Removed 1 opened tab from saved data',
+        expect.anything(),
+      )
+    })
+    expect(removedIds()).toEqual([
+      { action: 'removeUrlRecordsFromStorage', urlIds: ['a'] },
+    ])
+    const panel = screen.getByTestId('analytics-drilldown-panel')
+    expect(panel).toHaveTextContent('/ 1 items')
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Some URLs could not be opened. They remain saved.',
+      )
+    })
+
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue(recordsOf(['a', 'b']))
+    const undoOptions = vi.mocked(toast.info).mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => Promise<void> }
+    }
+    await act(async () => undoOptions.action.onClick())
+    expect(
+      analyticsRouteMocks.restoreDeletedUrlsMock,
+    ).toHaveBeenCalledExactlyOnceWith(expect.anything(), [urlOf('a')])
+    expect(panel).toHaveTextContent('/ 2 items')
+  })
+
+  it('途中で止めたら、開いた分だけを削除する', async () => {
+    const { click, user } = await openAllWith({
+      ids: Array.from({ length: 10 }, (_, index) => `tab-${index}`),
+    })
+    analyticsRouteMocks.openUrlsMock.mockResolvedValue(
+      openedAll(['tab-0', 'tab-1'].map(urlOf)),
+    )
+
+    await click()
+    await user.click(await screen.findByRole('button', { name: 'Open' }))
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledExactlyOnceWith(
+        'Removed 2 opened tabs from saved data',
+        expect.anything(),
+      )
+    })
+    expect(removedIds()).toEqual([
+      { action: 'removeUrlRecordsFromStorage', urlIds: ['tab-0', 'tab-1'] },
+    ])
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [true, ['b']],
+    [false, ['a', 'b']],
+  ])(
+    'お気に入りの保護が %s なら、%j を削除する',
+    async (protectFavoriteFromAutoRemoval, urlIds) => {
+      const { click } = await openAllWith({
+        favorites: ['a'],
+        settings: { protectFavoriteFromAutoRemoval },
+      })
+
+      await click()
+
+      await waitFor(() => {
+        expect(removedIds()).toEqual([
+          { action: 'removeUrlRecordsFromStorage', urlIds },
+        ])
+      })
+    },
+  )
+
+  it('開いた URL がすべて保護されたお気に入りなら、何も削除しない', async () => {
+    const { click } = await openAllWith({
+      favorites: ['a', 'b'],
+      settings: { protectFavoriteFromAutoRemoval: true },
+    })
+
+    await click()
+
+    await waitFor(() => {
+      expect(analyticsRouteMocks.readUndoSnapshotMock).toHaveBeenCalledOnce()
+    })
+    expect(removedIds()).toEqual([])
+    expect(toast.info).not.toHaveBeenCalled()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it.each(['設定がオフ', '設定を読めない'])(
+    '%sなら、開くだけで削除しない',
+    async (reason) => {
+      const { click } = await openAllWith({
+        settings: { removeTabAfterOpen: false },
+      })
+      if (reason === '設定を読めない') {
+        analyticsRouteMocks.requireSettingsMock.mockRejectedValue(
+          new Error('User settings unavailable'),
+        )
+      }
+
+      await click()
+
+      await waitFor(() => {
+        expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledOnce()
+      })
+      expect(analyticsRouteMocks.readUndoSnapshotMock).not.toHaveBeenCalled()
+      expect(removedIds()).toEqual([])
+      expect(toast.info).not.toHaveBeenCalled()
+    },
+  )
+
+  it('削除に失敗したら、開けなかった場合とは別の通知を出す', async () => {
+    const { click } = await openAllWith()
+    analyticsRouteMocks.sendMessageMock.mockImplementation(
+      (_message: unknown, callback?: (response: { error: string }) => void) => {
+        callback?.({ error: 'quota' })
+      },
+    )
+
+    await click()
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'URLs were opened, but saved data or the list could not be updated. Reload before continuing.',
+      )
+    })
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('開いている間に分析条件を変えたら、変えた後の条件で一覧を作り直す', async () => {
+    const pending = Promise.withResolvers<OpeningResult>()
+    const view: SavedAnalyticsView = {
+      ...membershipView,
+      name: 'Work only',
+      query: {
+        ...getDefaultAnalyticsQuery(),
+        filters: {
+          ...getDefaultAnalyticsQuery().filters,
+          includedParentCategories: ['Work'],
+        },
+        groupBy: 'domain',
+      },
+    }
+    analyticsRouteMocks.loadViewsMock.mockResolvedValue([view])
+    const { click, user } = await openAllWith({ ids: ['a'] })
+    analyticsRouteMocks.openUrlsMock.mockReturnValue(pending.promise)
+    await click()
+    await user.click(screen.getByRole('button', { name: view.name }))
+    await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
+    const [inside, outside] = recordsOf(['inside', 'outside'])
+    assert.isDefined(inside)
+    assert.isDefined(outside)
+    analyticsRouteMocks.loadRecordsMock.mockResolvedValue([
+      { ...inside, parentCategories: ['Work'] },
+      { ...outside, parentCategories: [] },
+    ])
+
+    await act(async () => {
+      pending.resolve(openedAll([urlOf('a')]))
+      await pending.promise
+    })
+
+    await waitFor(() => {
+      expect(toast.info).toHaveBeenCalledOnce()
+    })
+    const panel = screen.getByTestId('analytics-drilldown-panel')
+    expect(within(panel).getByText('inside')).toBeInTheDocument()
+    expect(within(panel).queryByText('outside')).toBeNull()
   })
 })
 
@@ -3421,21 +3832,16 @@ describe('AnalyticsRoute の内訳は URL ごとに1件 (#1319)', () => {
   it('複数のコレクションに入る URL はすべて開くで1回だけ開く', async () => {
     const user = userEvent.setup()
     analyticsRouteMocks.loadRecordsMock.mockResolvedValue(membershipRecords)
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(vi.fn() as never)
     await openMembershipDrilldown(user)
-    openSpy.mockClear()
 
     await user.click(
       screen.getByRole('button', { name: 'Open all tabs in this item' }),
     )
 
     await waitFor(() => {
-      expect(openSpy).toHaveBeenCalledExactlyOnceWith(
-        'https://docs.example.com/a',
-        '_blank',
-        'noopener,noreferrer',
+      expect(analyticsRouteMocks.openUrlsMock).toHaveBeenCalledExactlyOnceWith(
+        ['https://docs.example.com/a'],
+        expect.anything(),
       )
     })
   })
@@ -3451,18 +3857,18 @@ describe('AnalyticsRoute の内訳は URL ごとに1件 (#1319)', () => {
       })),
     ).flat()
     analyticsRouteMocks.loadRecordsMock.mockResolvedValue(manyRecords)
-    const openSpy = vi
-      .spyOn(window, 'open')
-      .mockImplementation(vi.fn() as never)
     await openMembershipDrilldown(user)
-    openSpy.mockClear()
 
     await user.click(
       screen.getByRole('button', { name: 'Open all tabs in this item' }),
     )
 
     await waitFor(() => {
-      expect(openSpy).toHaveBeenCalledTimes(5)
+      expect(
+        analyticsRouteMocks.openUrlsMock.mock.calls.map(
+          ([urls]) => urls.length,
+        ),
+      ).toEqual([5])
     })
     expect(screen.queryByText('Open all tabs?')).toBeNull()
   })

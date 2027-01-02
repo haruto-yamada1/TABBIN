@@ -13,10 +13,14 @@ import {
 import type { SavedTabsInsightRecord } from '@/contexts/analytics/application/queries/analyticsPresentationQuery'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
 
+import { getDrilldownMatchingRecords } from './analyticsRoute.helpers'
+import type { AnalyticsDrilldownSelection } from './analyticsRoute.helpers'
+
 type AnalyticsDialogsProps = {
   isBulkDeleteConfirmOpen: boolean
   isOpenAllConfirmOpen: boolean
   deleteTarget: SavedTabsInsightRecord | null
+  drilldownSelection: AnalyticsDrilldownSelection | null
   onBulkDeleteConfirmOpenChange: (isOpen: boolean) => void
   onPerformBulkDelete: () => void
   onOpenAllConfirmOpenChange: (isOpen: boolean) => void
@@ -29,6 +33,7 @@ export const AnalyticsDialogs = ({
   isBulkDeleteConfirmOpen,
   isOpenAllConfirmOpen,
   deleteTarget,
+  drilldownSelection,
   onBulkDeleteConfirmOpenChange,
   onPerformBulkDelete,
   onOpenAllConfirmOpenChange,
@@ -92,8 +97,11 @@ export const AnalyticsDialogs = ({
               {t('savedTabs.openAllConfirmTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('savedTabs.openAllConfirmDescription', undefined, {
-                count: '10',
+              {t('savedTabs.openAllConfirmDescriptionWithName', undefined, {
+                count: String(
+                  getDrilldownMatchingRecords(drilldownSelection).length,
+                ),
+                name: drilldownSelection?.label ?? '',
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>
