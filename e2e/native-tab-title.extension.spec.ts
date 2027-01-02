@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { ServerResponse } from 'node:http'
 
 import type { BrowserContext, Page, Worker } from '@playwright/test'
+
+import {
+  createMembershipFixture,
+  createUrlFixture,
+} from '@/test/fixtures/persistenceBrowserFixtures'
 
 import { exportFullBackup } from './helpers/backup-export'
 import { openPreviewPage, requestMenuPreview } from './helpers/capture-preview'
@@ -306,6 +313,97 @@ test.describe('marked tabs left open across extension updates (#1335)', () => {
       chrome.storage.local.set({ savedTabTitleIndicatorEnabled: false }),
     )
     await expectNativeTitle(checkmark, worker, '✓ Site title')
+  })
+})
+
+/** 応答を `finish` まで閉じないページ。読み込みが終わらない状態を作る。 */
+const startUnfinishedPage = async () => {
+  let response: ServerResponse | undefined
+  const server = createServer((_request, incoming) => {
+    response = incoming
+    incoming.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    // 題名を解析させるため、本文の途中まで送る。
+    incoming.write(
+      `<!doctype html><title>Loading article</title><body>${' '.repeat(4096)}`,
+    )
+  })
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = server.address()
+  assert.ok(address !== null && typeof address === 'object', 'No server port')
+  return {
+    url: `http://127.0.0.1:${address.port}/loading`,
+    finish: () => response?.end('</body>'),
+    close: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}
+
+test.describe('saved marks with a page that never finishes loading (#1340)', () => {
+  test.use({ pregrantNativeTitle: true })
+
+  test('marks and restores other tabs, then marks the page once it finishes', async ({
+    extensionContext,
+    extensionId,
+    page,
+    serviceWorker,
+  }) => {
+    const unfinished = await startUnfinishedPage()
+    try {
+      await routeNativeTitlePages(extensionContext)
+      const seed = createNativeTitleSeed()
+      const now = Date.now()
+      await seedSavedTabsFixture(serviceWorker, {
+        ...seed,
+        persistence: {
+          ...seed.persistence,
+          memberships: [
+            ...seed.persistence.memberships,
+            createMembershipFixture('native-project', 'native-loading', now, 2),
+          ],
+          urls: [
+            ...seed.persistence.urls,
+            createUrlFixture(
+              'native-loading',
+              unfinished.url,
+              'Loading article',
+              now,
+            ),
+          ],
+        },
+      })
+      const loading = await extensionContext.newPage()
+      await loading.goto(unfinished.url, { waitUntil: 'commit' })
+      await expect(loading).toHaveTitle('Loading article')
+      const article = await extensionContext.newPage()
+      await article.goto(nativeTitleUrls.article)
+      await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+      const setting = page.locator('#saved-tab-title-indicator')
+      await setting.click()
+      await expectNativeTitle(article, serviceWorker, '✓ Article')
+
+      // A tab opened while the other page is still loading is marked too.
+      const checkmark = await extensionContext.newPage()
+      await checkmark.goto(nativeTitleUrls.checkmark)
+      await expectNativeTitle(checkmark, serviceWorker, '✓ ✓ Site title')
+
+      await setting.click()
+      await expectNativeTitle(article, serviceWorker, 'Article')
+      await expectNativeTitle(checkmark, serviceWorker, '✓ Site title')
+      await setting.click()
+      await expectNativeTitle(article, serviceWorker, '✓ Article')
+      await expectNativeTitle(checkmark, serviceWorker, '✓ ✓ Site title')
+
+      // `toHaveTitle` waits for no load event, so the page is still unfinished.
+      await expect(loading).toHaveTitle('Loading article')
+      unfinished.finish()
+      await expectNativeTitle(loading, serviceWorker, '✓ Loading article')
+    } finally {
+      unfinished.close()
+    }
   })
 })
 

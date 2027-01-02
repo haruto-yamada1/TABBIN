@@ -93,8 +93,9 @@ export const createSavedTabTitleState = (deps: NativeTitleStateDeps) => {
           // eslint-disable-next-line eslint/no-await-in-loop -- query after the matching projection read
           const tabs = await deps.queryTabs()
           if (current === requested) {
-            // eslint-disable-next-line eslint/no-await-in-loop -- finish writes before the next coalesced revision
-            await Promise.all(tabs.map(updateNow))
+            // 読み込み中のページへの注入は、読み込みが終わるまで解決しない。
+            // 書き込みの完了は待たず (#1340)、順序はタブごとの直列化で保つ。
+            void Promise.all(tabs.map(updateNow))
           }
         } catch {
           enabled = false
