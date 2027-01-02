@@ -820,7 +820,7 @@ describe('SavedTabsChatWidget', () => {
     expect(screen.getByRole('combobox', { name: 'Default' })).toBeTruthy()
 
     // eslint-disable-next-line testing-library/prefer-user-event
-    fireEvent.click(screen.getByRole('combobox', { name: 'Select a model' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
     await screen.findByRole('option', { name: 'Qwen 3' })
     await user.keyboard('{Escape}')
 
@@ -2057,7 +2057,7 @@ describe('SavedTabsChatWidget', () => {
 
     // Radix UI Select does not work with userEvent in jsdom
     // eslint-disable-next-line testing-library/prefer-user-event
-    fireEvent.click(screen.getByRole('combobox', { name: 'Select a model' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
 
     await waitFor(() => {
       expect(mocked.sendRuntimeMessage).toHaveBeenCalledWith({
@@ -2069,6 +2069,27 @@ describe('SavedTabsChatWidget', () => {
     await expect(
       screen.findAllByText('llama3.2 (8B)'),
     ).resolves.not.toHaveLength(0)
+  })
+
+  it('hides the saved model name after the model list fails to load', async () => {
+    const user = userEvent.setup()
+    mocked.getUserSettings.mockResolvedValue(buildConfiguredSettings())
+    mocked.sendRuntimeMessage.mockResolvedValue({
+      error: 'Could not connect to Ollama.',
+      status: 'error',
+    })
+    render(<SavedTabsChatWidget />)
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Open AI chat' }),
+    )
+    // Radix UI Select does not work with userEvent in jsdom
+    // eslint-disable-next-line testing-library/prefer-user-event
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
+
+    await expect(
+      screen.findByRole('combobox', { name: 'Select a model' }),
+    ).resolves.toHaveTextContent('Select a model')
   })
 
   it('sends immediately when a suggestion is clicked and passes history on the second send', async () => {
@@ -2521,7 +2542,7 @@ describe('SavedTabsChatWidget', () => {
     await user.type(await screen.findByLabelText('Ask AI'), 'Keep this draft')
     // Radix UI Select does not work with userEvent in jsdom
     // eslint-disable-next-line testing-library/prefer-user-event
-    fireEvent.click(screen.getByRole('combobox', { name: 'Select a model' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
     // eslint-disable-next-line testing-library/prefer-user-event
     fireEvent.click(await screen.findByRole('option', { name: 'Qwen 3' }))
 
@@ -2564,7 +2585,7 @@ describe('SavedTabsChatWidget', () => {
 
     // Radix UI Select does not work with userEvent in jsdom
     // eslint-disable-next-line testing-library/prefer-user-event
-    fireEvent.click(screen.getByRole('combobox', { name: 'Select a model' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'llama3.2' }))
 
     await waitFor(() => {
       expect(mocked.sendRuntimeMessage).toHaveBeenCalledWith({

@@ -76,6 +76,8 @@ describe('useOllamaModelSettings', () => {
       useOllamaModelSettings({ onSettingsSaved: vi.fn(), settings, t }),
     )
 
+    expect(result.current.modelOptions).toBeUndefined()
+
     let requestPromise: Promise<void> = Promise.resolve()
     act(() => {
       requestPromise = result.current.requestModels()
@@ -97,7 +99,7 @@ describe('useOllamaModelSettings', () => {
     expect(result.current.setupErrorMessage).toBe('')
   })
 
-  it('モデル取得失敗時は一覧を消去して API の error と診断詳細を保持する', async () => {
+  it('モデル取得失敗時は一覧を空にして API の error と診断詳細を保持する', async () => {
     const ollamaError: OllamaErrorDetails = {
       allowedOrigins: 'chrome-extension://extension-id',
       baseUrl: 'http://localhost:11434',
@@ -147,6 +149,45 @@ describe('useOllamaModelSettings', () => {
     expect(result.current.setupErrorMessage).toBe(
       'Could not load the model list',
     )
+    expect(result.current.modelOptions).toEqual([])
+  })
+
+  it('モデル取得が例外で失敗した場合も空の一覧にし、再取得できたら一覧を戻す', async () => {
+    const models = [{ label: 'Llama 3.2', name: 'llama3.2' }]
+    mocked.requestOllamaModels
+      .mockRejectedValueOnce(new Error('disconnected'))
+      .mockResolvedValueOnce({ models, status: 'ok' })
+    const { result } = renderHook(() =>
+      useOllamaModelSettings({ onSettingsSaved: vi.fn(), settings, t }),
+    )
+    expect(result.current.modelOptions).toBeUndefined()
+
+    await act(async () => {
+      await result.current.requestModels()
+    })
+    expect(result.current.modelOptions).toEqual([])
+    expect(result.current.setupErrorMessage).toBe(
+      'Could not load the model list',
+    )
+
+    await act(async () => {
+      await result.current.requestModels()
+    })
+    expect(result.current.modelOptions).toEqual(models)
+    expect(result.current.setupErrorMessage).toBe('')
+  })
+
+  it('取得結果が空のときは、未取得と区別して空の一覧にする', async () => {
+    mocked.requestOllamaModels.mockResolvedValue({ models: [], status: 'ok' })
+    const { result } = renderHook(() =>
+      useOllamaModelSettings({ onSettingsSaved: vi.fn(), settings, t }),
+    )
+
+    await act(async () => {
+      await result.current.requestModels()
+    })
+
+    expect(result.current.modelOptions).toEqual([])
   })
 
   it('保存中を表示し、正規化した次設定を保存して owner へ通知する', async () => {

@@ -31,7 +31,9 @@ const useOllamaModelSettings = ({
   onSettingsSaved,
   t,
 }: UseOllamaModelSettingsOptions) => {
-  const [modelOptions, setModelOptions] = useState<OllamaModelOption[]>([])
+  // `undefined` means the list has not been fetched yet. A failed fetch leaves an
+  // empty list, so the saved model is no longer presented as available.
+  const [modelOptions, setModelOptions] = useState<OllamaModelOption[]>()
   const [isLoadingModels, setIsLoadingModels] = useState(false)
   const [isSavingModel, setIsSavingModel] = useState(false)
   const [setupErrorMessage, setSetupErrorMessage] = useState('')

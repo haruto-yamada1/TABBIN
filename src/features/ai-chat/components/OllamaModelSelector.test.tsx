@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -185,5 +185,118 @@ describe('OllamaModelSelector', () => {
       screen.getByRole('option', { name: 'No models found' }),
     ).toHaveAttribute('aria-disabled', 'true')
     expect(screen.queryByText('deleted-model:latest')).toBeNull()
+  })
+
+  it('shows the saved model before the model list has been fetched', () => {
+    render(
+      <OllamaModelSelector
+        behavior={{ fetchOnOpen: true, hideFetchButton: true }}
+        models={undefined}
+        onFetchModels={vi.fn()}
+        onSelectModel={vi.fn()}
+        selectedModel='llama3.2:latest'
+        status={{ isLoading: false }}
+      />,
+    )
+
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('llama3.2:latest')
+    expect(screen.getByRole('combobox')).toHaveTextContent('llama3.2:latest')
+  })
+
+  it('keeps asking for a model before the fetch when none is saved', () => {
+    render(
+      <OllamaModelSelector
+        behavior={{ fetchOnOpen: true, hideFetchButton: true }}
+        models={undefined}
+        onFetchModels={vi.fn()}
+        onSelectModel={vi.fn()}
+        selectedModel=''
+        status={{ isLoading: false }}
+      />,
+    )
+
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('Select a model')
+    expect(screen.getByRole('combobox')).toHaveTextContent('Select a model')
+  })
+
+  it.each([
+    {
+      expected: 'Llama 3.2',
+      models: [{ label: 'Llama 3.2', name: 'llama3.2' }],
+    },
+    {
+      expected: 'Select a model',
+      models: [{ label: 'Qwen (0.8B)', name: 'qwen3.5:0.8b' }],
+    },
+    { expected: 'Select a model', models: [] },
+  ])(
+    'settles on "$expected" once the list arrives, without saving anything',
+    ({ expected, models }) => {
+      const onSelectModel = vi.fn()
+      const props = {
+        behavior: { fetchOnOpen: true, hideFetchButton: true },
+        onFetchModels: vi.fn(),
+        onSelectModel,
+        status: { isLoading: false },
+      }
+      // The composer renders the selector inside a form, where Radix mirrors
+      // the value into a native select that can report changes back.
+      const { rerender } = render(
+        <form>
+          <OllamaModelSelector {...props} models={undefined} selectedModel='' />
+        </form>,
+      )
+      rerender(
+        <form>
+          <OllamaModelSelector
+            {...props}
+            models={undefined}
+            selectedModel='llama3.2'
+          />
+        </form>,
+      )
+      expect(screen.getByRole('combobox')).toHaveTextContent('llama3.2')
+
+      rerender(
+        <form>
+          <OllamaModelSelector
+            {...props}
+            models={models}
+            selectedModel='llama3.2'
+          />
+        </form>,
+      )
+
+      expect(screen.getByRole('combobox').textContent).toBe(expected)
+      expect(onSelectModel).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not clear the saved model when the surrounding form is reset', async () => {
+    const onSelectModel = vi.fn()
+    const props = {
+      behavior: { fetchOnOpen: true, hideFetchButton: true },
+      models: undefined,
+      onFetchModels: vi.fn(),
+      onSelectModel,
+      status: { isLoading: false },
+    }
+    // Settings load after mount, so Radix remembers the empty initial value
+    // and restores it when sending a message resets the composer form.
+    const { rerender } = render(
+      <form aria-label='composer'>
+        <OllamaModelSelector {...props} selectedModel='' />
+      </form>,
+    )
+    rerender(
+      <form aria-label='composer'>
+        <OllamaModelSelector {...props} selectedModel='llama3.2' />
+      </form>,
+    )
+
+    fireEvent.reset(screen.getByRole('form', { name: 'composer' }))
+
+    expect(onSelectModel).not.toHaveBeenCalled()
+    expect(screen.getByRole('combobox')).toHaveTextContent('llama3.2')
   })
 })
