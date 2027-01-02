@@ -38,6 +38,7 @@ import type {
   ViewNameValidationError,
 } from './analyticsRoute.helpers'
 import {
+  FIT_SCROLL_CONTENT_CLASS,
   awaitableEmptyRecords,
   getDeleteAllAction,
   getDeleteClickAction,
@@ -125,11 +126,13 @@ const CanvasPane = ({
         <AnalyticsHealthPanel health={health} onReview={onReviewHealth} />
       ) : null}
       <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div>
+        <div className='min-w-0'>
           <h2 className='text-lg font-semibold'>
             {t('analytics.canvasTitle')}
           </h2>
-          <p className='mt-1 text-sm text-muted-foreground'>{summary}</p>
+          <p className='mt-1 text-sm wrap-anywhere text-muted-foreground'>
+            {summary}
+          </p>
         </div>
       </div>
       <div
@@ -165,7 +168,10 @@ const CanvasPane = ({
   )
   return (
     <ScrollArea
-      className='min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain'
+      className={cn(
+        'min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain',
+        FIT_SCROLL_CONTENT_CLASS,
+      )}
       data-testid='analytics-canvas-pane'
     >
       {/* 右下に固定した AI チャットのボタンが、最後の行の操作を覆わない余白。 */}

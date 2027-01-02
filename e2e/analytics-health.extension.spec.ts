@@ -364,3 +364,97 @@ test('many uncategorized health candidates leave review actions uncovered', asyn
     path: '/tmp/issue-362-analytics-health-large-list.png',
   })
 })
+
+const LONG_NAME = 'LongCategoryNameWithoutAnyBreakOpportunity'.repeat(2)
+const LONG_HOST = `${'very-long-subdomain-label-'.repeat(3)}x.example`
+
+const createLongNameSeed = () => {
+  const now = Date.now()
+  const urls = Array.from({ length: 4 }, (_, index) =>
+    createUrlFixture(
+      `long-${index}`,
+      `https://${LONG_HOST}/${index}`,
+      `${LONG_NAME} ${index}`,
+      now,
+    ),
+  )
+  return {
+    storage: createBaseSeed(),
+    persistence: {
+      categories: [
+        {
+          collectionId: 'long-custom',
+          createdAt: now,
+          id: 'long-category',
+          keywords: [],
+          name: LONG_NAME,
+          sortOrder: 0,
+          updatedAt: now,
+        },
+      ],
+      collections: [
+        createDomainCollectionFixture('long-domain', LONG_HOST, now),
+        createCustomCollectionFixture('long-custom', LONG_NAME, now, 1024),
+      ],
+      groups: [],
+      memberships: [
+        ...urls.slice(0, 3).map(({ id }, index) => ({
+          ...createMembershipFixture('long-custom', id, now, index * 1024),
+          categoryId: 'long-category',
+        })),
+        ...urls.map(({ id }, index) =>
+          createMembershipFixture('long-domain', id, now, index * 1024),
+        ),
+      ],
+      urls,
+    },
+  }
+}
+
+for (const width of [400, 1280]) {
+  test(`long names stay inside the analytics panes at ${width}px`, async ({
+    extensionId,
+    page,
+    serviceWorker,
+  }) => {
+    await seedSavedTabsFixture(serviceWorker, createLongNameSeed())
+    await page.setViewportSize({ height: 900, width })
+    await page.goto(getExtensionUrl(extensionId, 'app.html#/analytics'))
+    const health = page.getByRole('region', { name: 'Saved-tab health' })
+    await expect(health).toBeVisible()
+    await page.getByRole('textbox', { name: 'View name' }).fill(LONG_NAME)
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(
+      page.getByRole('button', { name: LONG_NAME, exact: true }),
+    ).toBeVisible()
+    await health
+      .getByRole('button', { name: /^Review largest category/ })
+      .click()
+    const drilldown = page.getByTestId('analytics-drilldown-panel')
+    await expect(
+      drilldown.getByText(`${LONG_NAME} 0`, { exact: true }),
+    ).toBeVisible()
+
+    // ペインの右端を越える要素があれば、その文言を返す。
+    const overflowing = await Promise.all(
+      ['analytics-sidebar-pane', 'analytics-canvas-pane'].map(async (testId) =>
+        page.getByTestId(testId).evaluate((pane) => {
+          const { right } = pane.getBoundingClientRect()
+          return [
+            ...pane.querySelectorAll('button, input, output, p, span, li'),
+          ]
+            .filter((element) => !element.closest('.recharts-wrapper'))
+            .filter(
+              (element) => element.getBoundingClientRect().right > right + 1,
+            )
+            .map((element) => element.textContent)
+        }),
+      ),
+    )
+    expect(overflowing).toEqual([[], []])
+    // 内訳まで移動しているため、スコアへ戻してから全体が見えることを確かめる。
+    const score = health.getByLabel('Health score')
+    await score.scrollIntoViewIfNeeded()
+    await expect(score).toBeInViewport({ ratio: 1 })
+  })
+}
