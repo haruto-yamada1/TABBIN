@@ -15,6 +15,10 @@ export const UNCATEGORIZED_LABEL = 'Uncategorized'
 export const DEFAULT_ANALYTICS_MESSAGES: AnalyticsMessages = {
   chartDailySavedTrend: 'Daily saved trend',
   chartDescriptionAggregated: '{{count}} saved records aggregated',
+  chartDescriptionCompareCustomOnly:
+    '{{count}} saved records aggregated. Only Custom mode is counted with this grouping and these filters; Domain mode is not included.',
+  chartDescriptionCompareDomainOnly:
+    '{{count}} saved records aggregated. Only Domain mode is counted with this grouping and these filters; Custom mode is not included.',
   chartDescriptionCompareMode: '{{count}} saved records compared by mode',
   chartMonthlySavedTrend: 'Monthly saved trend',
   chartSavedCountByCollection: 'Saved count by collection',

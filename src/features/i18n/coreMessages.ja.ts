@@ -192,6 +192,10 @@ const coreMessagesJa = {
   'analytics.canvasTitle': '分析キャンバス',
   'analytics.chart.dailySavedTrend': '日別の保存推移',
   'analytics.chart.descriptionAggregated': '{{count}} 件の保存データを集計',
+  'analytics.chart.descriptionCompareCustomOnly':
+    '{{count}} 件の保存データを集計。この分類と条件で数えるのはカスタム保存だけで、ドメイン保存は含みません',
+  'analytics.chart.descriptionCompareDomainOnly':
+    '{{count}} 件の保存データを集計。この分類と条件で数えるのはドメイン保存だけで、カスタム保存は含みません',
   'analytics.chart.descriptionCompareMode':
     '{{count}} 件の保存データをモード別に比較',
   'analytics.chart.monthlySavedTrend': '月別の保存推移',

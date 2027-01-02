@@ -23,6 +23,14 @@ const createAnalyticsMessages = (language: AppLanguage) => ({
     language,
     'analytics.chart.descriptionAggregated',
   ),
+  chartDescriptionCompareCustomOnly: getMessage(
+    language,
+    'analytics.chart.descriptionCompareCustomOnly',
+  ),
+  chartDescriptionCompareDomainOnly: getMessage(
+    language,
+    'analytics.chart.descriptionCompareDomainOnly',
+  ),
   chartDescriptionCompareMode: getMessage(
     language,
     'analytics.chart.descriptionCompareMode',
