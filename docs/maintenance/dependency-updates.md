@@ -179,7 +179,7 @@ Bun 本体の更新は `bun.lock` の解決を伴わないため、この手順�
 
 breaking change に伴う application migration と実動作確認は人間または coding agent が
 担当する。Renovate branch の rebase は Renovate だけが担当し、
-`update-pr-branches.yml` は Renovate PR を更新しない。
+他の workflow から PR ブランチを更新しない。
 
 ## Review checklist
 

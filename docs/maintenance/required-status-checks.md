@@ -21,9 +21,9 @@ Chromium のリリース E2E、Chrome Web Store 公開版からの更新を検�
 `Firefox Native Release Smoke` は Firefox 実機で IndexedDB、Academy、リンクキャプチャを検証する。
 どちらかが失敗または未実行の場合、`Verify Build` も失敗する。
 
-`main` は最新 base での再検証が必須。`develop` は最新 base との同期を必須にせず、
-[Update PR Branches](../../.github/workflows/update-pr-branches.yml) が同一リポジトリの対象 PR を更新する。
-Renovate、Release Please、fork、draft は自動更新の対象外。両 Ruleset は active で、PR 経由の変更、レビュー会話の解決、
+`main` は最新 base での再検証が必須。`develop` は最新 base との同期を必須にしない。
+PR ブランチを自動更新するワークフローは置かない（#1287）。最新の `develop` を取り込んで再検証する場合と、
+スタックした PR を rebase する場合は手動で行う。競合の検出は GitHub が PR ごとに行う。両 Ruleset は active で、PR 経由の変更、レビュー会話の解決、
 削除・force push の禁止を適用する。2026-11-23 の Ruleset に bypass actor の登録はない。
 
 ## 結果が返らないとき
@@ -38,10 +38,8 @@ Renovate、Release Please、fork、draft は自動更新の対象外。両 Rules
   workflow が起動しなかった場合は、対象 base に向けた新しい head 更新で実行を確認する。
 - fork は `contents: read`、追加 secret なし、checkout credential の保存なしで同じジョブを実行する。
   現行の Actions 設定 `first_time_contributors` で承認待ちになったら、差分を確認した書き込み権限者が
-  PR 画面の **Approve workflows to run** を使う。自動ブランチ更新後も `GITHUB_TOKEN` 由来の
-  workflow が承認待ちになる場合は、同じ画面で承認する。
-  [fork の実行承認](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)、
-  [自動更新後の実行承認](https://docs.github.com/en/actions/concepts/security/github_token)
+  PR 画面の **Approve workflows to run** を使う。
+  [fork の実行承認](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
 - GitHub は workflow 全体が未実行ならチェックを待ち続け、job の `skipped` / `neutral` は合格扱いにする。
   必須 job に PR 種別やパスによる除外を設けず、上流ジョブで拒否した場合はその失敗を伝える。
   必須名は workflow 間で一意にし、workflow や検査スクリプトの変更時は同じ名前で検査が完走することを
