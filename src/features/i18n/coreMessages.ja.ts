@@ -213,6 +213,8 @@ const coreMessagesJa = {
   'analytics.chart.seriesSavedCount': '保存数',
   'analytics.chart.seriesShare': '割合',
   'analytics.chart.weeklySavedTrend': '週別の保存推移',
+  'analytics.chartPoints.listAria': '{{title}}の項目',
+  'analytics.chartPoints.summary': '項目を一覧から開く',
   'analytics.chartType.area': '面グラフ',
   'analytics.chartType.bar': '棒グラフ',
   'analytics.chartType.line': '折れ線',

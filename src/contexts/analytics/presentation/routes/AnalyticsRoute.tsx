@@ -40,6 +40,7 @@ import type {
 import {
   FIT_SCROLL_CONTENT_CLASS,
   awaitableEmptyRecords,
+  focusAnalyticsDrilldownHeading,
   getDeleteAllAction,
   getDeleteClickAction,
   getDrilldownMatchingRecords,
@@ -76,7 +77,7 @@ const CanvasPane = ({
   ChartRenderer,
   ghostPreview,
   health,
-  isReviewingHealth,
+  isChartPinned,
   onReviewHealth,
   aiChartSpecs,
   deletingUrl,
@@ -95,7 +96,7 @@ const CanvasPane = ({
   ChartRenderer: AnalyticsRouteProps['ChartRenderer']
   ghostPreview: AnalyticsGhostPreviewData | null
   health: AnalyticsHealth | null
-  isReviewingHealth: boolean
+  isChartPinned: boolean
   onReviewHealth: (records: SavedTabsInsightRecord[], label: string) => void
   aiChartSpecs: AnalyticsChart[]
   deletingUrl: string | null
@@ -138,7 +139,7 @@ const CanvasPane = ({
       <div
         className={cn(
           'min-w-0 py-3',
-          !isReviewingHealth &&
+          isChartPinned &&
             'sticky top-0 z-10 bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/80',
         )}
         data-testid='analytics-sticky-chart-panel'
@@ -639,7 +640,12 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
   )
 
   const handleChartPointClick = useCallback(
-    ({ label, seriesKey, spec }: AnalyticsChartSelection) => {
+    ({
+      label,
+      seriesKey,
+      shouldFocusDetail,
+      spec,
+    }: AnalyticsChartSelection) => {
       clearHealthReview()
       const matchingRecords = selectDrilldownRecords({
         chartMessages,
@@ -655,7 +661,11 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
         matchingRecords,
         ...(seriesKey !== undefined ? { seriesKey } : {}),
         specTitle: spec.title,
+        ...(shouldFocusDetail ? { shouldFocusDetail } : {}),
       })
+      if (shouldFocusDetail) {
+        focusAnalyticsDrilldownHeading()
+      }
     },
     [filteredRecords, chartMessages, query, t, clearHealthReview],
   )
@@ -937,7 +947,10 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
               ChartRenderer={ChartRenderer}
               ghostPreview={ghostPreview}
               health={health}
-              isReviewingHealth={isReviewingHealth}
+              // 詳細を見ている間は固定を外し、見出しや操作がグラフに隠れないようにする。
+              isChartPinned={
+                !isReviewingHealth && !drilldownSelection?.shouldFocusDetail
+              }
               onReviewHealth={handleReviewHealth}
               aiChartSpecs={aiChartSpecs}
               deletingUrl={deletingUrl}

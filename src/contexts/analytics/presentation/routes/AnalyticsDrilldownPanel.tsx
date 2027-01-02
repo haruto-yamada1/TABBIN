@@ -15,7 +15,10 @@ import { formatLocaleDateTime } from '@/utils/localDateTime'
 
 import { AnalyticsRecordActionButtons } from './AnalyticsRecordActionButtons'
 import type { AnalyticsDrilldownSelection } from './analyticsRoute.helpers'
-import { getAnalyticsDateLocale } from './analyticsRoute.helpers'
+import {
+  ANALYTICS_DRILLDOWN_HEADING_ID,
+  getAnalyticsDateLocale,
+} from './analyticsRoute.helpers'
 
 const deferredDrilldownCardStyle: CSSProperties = {
   containIntrinsicSize: '96px',
@@ -168,16 +171,25 @@ export const AnalyticsDrilldownPanel = ({
 
   return (
     <section
+      aria-labelledby={ANALYTICS_DRILLDOWN_HEADING_ID}
       id='analytics-drilldown-panel'
       data-testid='analytics-drilldown-panel'
       className='rounded-xl border border-border bg-background p-4'
     >
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='min-w-0 flex-1'>
-          <h3 className='text-base font-semibold'>
+          <h3
+            aria-describedby='analytics-drilldown-description'
+            className='w-fit rounded-sm text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+            id={ANALYTICS_DRILLDOWN_HEADING_ID}
+            tabIndex={-1}
+          >
             {t('analytics.drilldownTitle')}
           </h3>
-          <p className='mt-1 text-sm wrap-anywhere text-muted-foreground'>
+          <p
+            className='mt-1 text-sm wrap-anywhere text-muted-foreground'
+            id='analytics-drilldown-description'
+          >
             {drilldownSelection.specTitle} / {drilldownSelection.label} /{' '}
             {t('analytics.drilldownCount', undefined, {
               count: String(drilldownSelection.matchingRecords.length),

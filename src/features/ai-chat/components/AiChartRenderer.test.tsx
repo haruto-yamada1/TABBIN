@@ -1,7 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AiChartSpec } from '@/features/ai-chat/types'
+import { MemoryI18nProvider } from '@/features/i18n/context/MemoryI18nProvider'
 
 const mocked = vi.hoisted(() => ({
   barProps: [] as Record<string, unknown>[],
@@ -239,6 +241,7 @@ describe('AiChartRenderer', () => {
         charts={[barSpec]}
         onChartPointClick={handleChartPointClick}
       />,
+      { wrapper: MemoryI18nProvider },
     )
 
     await waitFor(() => {
@@ -286,6 +289,7 @@ describe('AiChartRenderer', () => {
         charts={[barSpec]}
         onChartPointClick={handleChartPointClick}
       />,
+      { wrapper: MemoryI18nProvider },
     )
 
     const onClick = mocked.barChartProps[0]?.onClick as
@@ -306,6 +310,72 @@ describe('AiChartRenderer', () => {
       seriesKey: 'count',
       spec: barSpec,
       value: 4,
+    })
+  })
+
+  it('クリックを受け取らないグラフには、項目の一覧を出さない', async () => {
+    render(<AiChartRenderer charts={[PIE_SPEC]} />)
+    await screen.findByTestId('pie')
+
+    expect(screen.queryByRole('group')).toBeNull()
+    // 名前もキー操作も持たない扇のまとまりは、Tab の移動先にしない。
+    expect(mocked.pieProps[0]?.rootTabIndex).toBe(-1)
+  })
+
+  it('項目の一覧から選ぶと、詳細へ移る指定を付けて通知する (#1282)', async () => {
+    const handleChartPointClick = vi.fn()
+    render(
+      <AiChartRenderer
+        charts={[PIE_SPEC]}
+        onChartPointClick={handleChartPointClick}
+      />,
+      { wrapper: MemoryI18nProvider },
+    )
+    await screen.findByTestId('pie')
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'AI: 1' }))
+
+    expect(handleChartPointClick).toHaveBeenCalledWith({
+      label: 'AI',
+      seriesKey: 'count',
+      shouldFocusDetail: true,
+      spec: PIE_SPEC,
+      value: 1,
+    })
+  })
+
+  it('一覧はグラフが描く系列にそろえる（円グラフは先頭の系列だけ）', async () => {
+    const comparison: AiChartSpec = {
+      data: [{ custom: 2, domain: 3, label: 'docs' }],
+      series: [
+        { colorToken: 'chart-1', dataKey: 'domain', label: 'Domain mode' },
+        { colorToken: 'chart-2', dataKey: 'custom', label: 'Custom mode' },
+      ],
+      title: 'モード比較',
+      type: 'line',
+      xKey: 'label',
+    }
+    const { rerender } = render(
+      <AiChartRenderer charts={[comparison]} onChartPointClick={vi.fn()} />,
+      { wrapper: MemoryI18nProvider },
+    )
+    const list = await screen.findByRole('list', {
+      name: 'Items in モード比較',
+    })
+    expect(list.textContent).toBe('docs / Domain mode: 3docs / Custom mode: 2')
+
+    const { xKey: _xKey, ...withoutAxis } = comparison
+    rerender(
+      <AiChartRenderer
+        charts={[{ ...withoutAxis, type: 'pie' }]}
+        onChartPointClick={vi.fn()}
+      />,
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByRole('list', { name: 'Items in モード比較' }).textContent,
+      ).toBe('docs: 3')
     })
   })
 })

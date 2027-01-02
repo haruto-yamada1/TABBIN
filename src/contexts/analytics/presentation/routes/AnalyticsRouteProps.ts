@@ -9,6 +9,8 @@ import type {
 
 export type AnalyticsChartSelection = {
   label: string
+  /** 項目の一覧から開いたときは true。開いた詳細へフォーカスを移す。 */
+  shouldFocusDetail?: boolean
   seriesKey?: string
   spec: AnalyticsChart
 }

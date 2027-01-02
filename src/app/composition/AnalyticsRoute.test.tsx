@@ -240,6 +240,7 @@ vi.mock('@/features/ai-chat/components/AiChartRenderer', () => ({
     onChartPointClick?: (point: {
       label: string
       seriesKey?: string
+      shouldFocusDetail?: boolean
       spec: { title: string }
       value?: number
     }) => void
@@ -263,6 +264,20 @@ vi.mock('@/features/ai-chat/components/AiChartRenderer', () => ({
         type='button'
       >
         emit-chart-click
+      </button>
+      <button
+        onClick={() => {
+          onChartPointClick?.({
+            label: 'docs.example.com',
+            seriesKey: 'count',
+            shouldFocusDetail: true,
+            spec: charts[0] ?? { title: '' },
+            value: 1,
+          })
+        }}
+        type='button'
+      >
+        emit-list-click
       </button>
       <button
         onClick={() => {
@@ -3694,5 +3709,36 @@ describe('AnalyticsRoute の内訳は URL ごとに1件 (#1319)', () => {
     const panel = screen.getByTestId('analytics-drilldown-panel')
     expect(within(panel).getAllByText('Example Docs')).toHaveLength(1)
     expect(panel).toHaveTextContent('/ 1 items')
+  })
+})
+
+describe('AnalyticsRoute のキーボード操作', () => {
+  it('項目の一覧から開くと見出しへフォーカスを移し、グラフの固定を外す (#1282)', async () => {
+    const user = userEvent.setup()
+    render(<AnalyticsRoute />)
+    expect((await screen.findAllByText('Saved count by domain')).length).toBe(1)
+    const chartPanel = screen.getByTestId('analytics-sticky-chart-panel')
+
+    await user.click(screen.getByRole('button', { name: 'emit-list-click' }))
+
+    const heading = await screen.findByRole('heading', {
+      name: 'Saved tabs in this item',
+    })
+    await waitFor(() => {
+      expect(heading).toHaveFocus()
+    })
+    expect(heading).toHaveAccessibleDescription(
+      'Saved count by domain / docs.example.com / 1 items',
+    )
+    expect(
+      screen.getByRole('region', { name: 'Saved tabs in this item' }),
+    ).toBeTruthy()
+    expect(chartPanel).not.toHaveClass('sticky')
+
+    // グラフを直接クリックした場合は、これまでどおりフォーカスを移さず固定する。
+    await user.click(screen.getByRole('button', { name: 'emit-chart-click' }))
+
+    expect(heading).not.toHaveFocus()
+    expect(chartPanel).toHaveClass('sticky')
   })
 })
