@@ -190,6 +190,7 @@ describe('Renovate dependency update policy', () => {
     expect(procedure).toContain('bun run deps:security-lock -- --advisory')
     expect(procedure).toContain('深刻度が High / Critical の勧告だけ')
     expect(procedure).toContain('別のブランチや PR は作らない')
+    expect(procedure).toContain('この手順を使うのに、毎回の承認は不要')
   })
 
   it('runs a blocking high-severity Bun audit in CI', () => {
