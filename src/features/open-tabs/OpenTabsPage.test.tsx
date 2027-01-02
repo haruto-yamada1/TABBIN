@@ -99,10 +99,18 @@ describe('OpenTabsPage', () => {
     expect(submit).toBeDisabled()
     expect(all).toBeDisabled()
     await act(async () => {
-      pending.resolve({ saved: 0, failed: 1, closed: 0, skipped: 0 })
+      pending.resolve({
+        saved: 0,
+        failed: 1,
+        unverifiedTitle: 1,
+        closed: 0,
+        skipped: 0,
+      })
       await pending.promise
     })
-    expect(screen.getByRole('status')).toHaveTextContent('Failed: 1')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saved: 0 · Failed: 1 · Skipped: 0 · Closed: 0 Not saved and left open: 1. TABBIN could not confirm the original titles',
+    )
     expect(all).toBeChecked()
     expect(submit).toBeEnabled()
   })

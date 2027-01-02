@@ -195,6 +195,7 @@ describe('extension-actions モジュール', () => {
         saved: 1,
         skipped: 0,
         failed: 0,
+        unverifiedTitle: 0,
         closed: 0,
       })
       expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledWith([
@@ -230,7 +231,13 @@ describe('extension-actions モジュール', () => {
         })),
         true,
       )
-      expect(result).toEqual({ saved: 2, skipped: 4, failed: 1, closed: 1 })
+      expect(result).toEqual({
+        saved: 2,
+        skipped: 4,
+        failed: 1,
+        unverifiedTitle: 0,
+        closed: 1,
+      })
       expect(harness.remove).toHaveBeenCalledExactlyOnceWith(1)
     })
 
@@ -316,7 +323,13 @@ describe('extension-actions モジュール', () => {
 
     expect(approved).toEqual({
       status: 'done',
-      result: { saved: 2, failed: 1, skipped: 0, closed: 1 },
+      result: {
+        saved: 2,
+        failed: 1,
+        unverifiedTitle: 0,
+        skipped: 0,
+        closed: 1,
+      },
     })
     expect(duplicate).toEqual({ status: 'unavailable' })
     expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledOnce()
@@ -1330,10 +1343,74 @@ describe('extension-actions モジュール', () => {
 
       expect(await handleCapturePreview('saveAndClose', 9998)).toEqual({
         status: 'done',
-        result: { saved: 2, failed: 1, skipped: 0, closed: 2 },
+        result: {
+          saved: 2,
+          failed: 1,
+          unverifiedTitle: 1,
+          skipped: 0,
+          closed: 2,
+        },
       })
       expect(harness.remove.mock.calls.flat()).toEqual([1, 3])
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        `保存 2 件 · 失敗 1 件 · 未処理 0 件 · 閉鎖 2 件\n${summary(1)}`,
+      )
     })
+
+    it('確認画面から1件も保存できない場合も、確認できない件数を返して理由を通知する', async () => {
+      const { harness, sources } = setup([2])
+      harness.setTabs(sources.filter(({ id }) => id === 2))
+      await handleSaveWindowTabs({ windowId: 10, preview: 'always' })
+
+      expect(await handleCapturePreview('saveAndClose', 9998)).toEqual({
+        status: 'done',
+        result: {
+          saved: 0,
+          failed: 1,
+          unverifiedTitle: 1,
+          skipped: 0,
+          closed: 0,
+        },
+      })
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(harness.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        `保存 0 件 · 失敗 1 件 · 未処理 0 件 · 閉鎖 0 件\n${summary(1)}`,
+      )
+    })
+
+    it.each([
+      [
+        'ja',
+        'タブを保存できませんでした',
+        '対象のタブは休止中のため、元のタイトルを確認できません。保存せず、開いたままにしました。タブを表示してから、もう一度保存してください。',
+      ],
+      [
+        'en',
+        'Tabs were not saved',
+        'The tab is inactive, so TABBIN could not confirm its original title. It was not saved and was left open. Open the tab, then save again.',
+      ],
+    ] as const)(
+      '休止中の1件だけを保存できないときは、休止中であることと次の操作を通知する: %s',
+      async (language, title, message) => {
+        mocked.getUserSettings.mockResolvedValue(buildSettings({ language }))
+        const { harness, sources } = setup([2])
+        harness.setTabs(sources.filter(({ id }) => id === 2))
+
+        await expect(handleSaveSelectedTabs(10)).rejects.toThrow(
+          'Retry saving the tab',
+        )
+
+        expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+        expect(harness.remove).not.toHaveBeenCalled()
+        expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+          title,
+          message,
+        )
+      },
+    )
 
     it('開いているタブ画面からの保存でも、確認できないタブだけ残す', async () => {
       const { harness, sources } = setup([2])
@@ -1341,6 +1418,7 @@ describe('extension-actions モジュール', () => {
       expect(await saveOpenTabs(sources, true)).toEqual({
         saved: 2,
         failed: 1,
+        unverifiedTitle: 1,
         skipped: 0,
         closed: 2,
       })

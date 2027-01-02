@@ -24,6 +24,8 @@ export type CaptureTabSnapshot = {
   readonly pinned: boolean
   readonly incognito: boolean
   readonly active: boolean
+  /** ブラウザがメモリ節約のために休止したタブ。 */
+  readonly discarded?: boolean | undefined
   readonly status?: string | undefined
   readonly title?: string | undefined
 }

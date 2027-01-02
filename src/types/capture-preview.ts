@@ -35,6 +35,8 @@ export type CapturePreview = z.infer<typeof capturePreviewSchema>
 const capturePreviewResultSchema = z.object({
   saved: z.number(),
   failed: z.number(),
+  /** failed のうち、元のタイトルを確認できず開いたまま残したタブの件数 (#1276)。 */
+  unverifiedTitle: z.number(),
   skipped: z.number(),
   closed: z.number(),
 })

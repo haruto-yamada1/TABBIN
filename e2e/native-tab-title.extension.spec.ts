@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
+import type { BrowserContext, Page, Worker } from '@playwright/test'
+
 import { exportFullBackup } from './helpers/backup-export'
+import { openPreviewPage, requestMenuPreview } from './helpers/capture-preview'
 import {
   defaultUserSettings,
   expect,
@@ -235,6 +238,51 @@ test.describe('pregranted optional native title access', () => {
   })
 })
 
+/** 保存済みマークの付いたタブを休止させ、まだ保存していないタブと並べる。 */
+const openDiscardedMarkedTab = async (
+  context: BrowserContext,
+  extensionId: string,
+  page: Page,
+  worker: Worker,
+) => {
+  await routeNativeTitlePages(context)
+  const seed = createNativeTitleSeed()
+  await seedSavedTabsFixture(worker, {
+    ...seed,
+    storage: {
+      ...seed.storage,
+      userSettings: { ...defaultUserSettings, clickBehavior: 'saveWindowTabs' },
+    },
+  })
+  await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
+  await page.locator('#saved-tab-title-indicator').click()
+  const article = await context.newPage()
+  await article.goto(nativeTitleUrls.article)
+  await expectNativeTitle(article, worker, '✓ Article')
+  const unsaved = await context.newPage()
+  await unsaved.goto(nativeTitleUrls.unsaved)
+  await unsaved.bringToFront()
+
+  const findArticleTab = async () =>
+    worker.evaluate(async (url) => {
+      const tabs = await chrome.tabs.query({})
+      const found = tabs.find((tab) => tab.url === url)
+      return found && { discarded: found.discarded, title: found.title }
+    }, nativeTitleUrls.article)
+  await worker.evaluate(async (url) => {
+    const tabs = await chrome.tabs.query({})
+    const target = tabs.find((tab) => tab.url === url)
+    if (target?.id === undefined) {
+      throw new Error('The marked tab is unavailable.')
+    }
+    await chrome.tabs.discard(target.id)
+  }, nativeTitleUrls.article)
+  await expect
+    .poll(findArticleTab)
+    .toEqual({ discarded: true, title: '✓ Article' })
+  return { findArticleTab, unsaved }
+}
+
 test.describe('bulk capture with a sleeping marked tab (#1276)', () => {
   test.use({ pregrantNativeTitle: true })
 
@@ -244,44 +292,12 @@ test.describe('bulk capture with a sleeping marked tab (#1276)', () => {
     page,
     serviceWorker,
   }) => {
-    await routeNativeTitlePages(extensionContext)
-    const seed = createNativeTitleSeed()
-    await seedSavedTabsFixture(serviceWorker, {
-      ...seed,
-      storage: {
-        ...seed.storage,
-        userSettings: {
-          ...defaultUserSettings,
-          clickBehavior: 'saveWindowTabs',
-        },
-      },
-    })
-    await page.goto(getExtensionUrl(extensionId, 'app.html#/options'))
-    await page.locator('#saved-tab-title-indicator').click()
-    const article = await extensionContext.newPage()
-    await article.goto(nativeTitleUrls.article)
-    await expectNativeTitle(article, serviceWorker, '✓ Article')
-    const unsaved = await extensionContext.newPage()
-    await unsaved.goto(nativeTitleUrls.unsaved)
-    await unsaved.bringToFront()
-
-    const findArticleTab = async () =>
-      serviceWorker.evaluate(async (url) => {
-        const tabs = await chrome.tabs.query({})
-        const found = tabs.find((tab) => tab.url === url)
-        return found && { discarded: found.discarded, title: found.title }
-      }, nativeTitleUrls.article)
-    await serviceWorker.evaluate(async (url) => {
-      const tabs = await chrome.tabs.query({})
-      const target = tabs.find((tab) => tab.url === url)
-      if (target?.id === undefined) {
-        throw new Error('The marked tab is unavailable.')
-      }
-      await chrome.tabs.discard(target.id)
-    }, nativeTitleUrls.article)
-    await expect
-      .poll(findArticleTab)
-      .toEqual({ discarded: true, title: '✓ Article' })
+    const { findArticleTab, unsaved } = await openDiscardedMarkedTab(
+      extensionContext,
+      extensionId,
+      page,
+      serviceWorker,
+    )
 
     const notifications = await serviceWorker.evaluateHandle(() => {
       const messages: string[] = []
@@ -309,6 +325,35 @@ test.describe('bulk capture with a sleeping marked tab (#1276)', () => {
     const titles = new Map(urls.map(({ title, url }) => [url, title]))
     expect(titles.get(nativeTitleUrls.unsaved)).toBe('Unsaved article')
     expect(titles.get(nativeTitleUrls.article)).toBe('Article')
+  })
+
+  test('the review screen explains why the discarded tab was not saved', async ({
+    extensionContext,
+    extensionId,
+    page,
+    serviceWorker,
+  }) => {
+    const { findArticleTab, unsaved } = await openDiscardedMarkedTab(
+      extensionContext,
+      extensionId,
+      page,
+      serviceWorker,
+    )
+
+    await requestMenuPreview(serviceWorker, unsaved.url(), 'saveAllTabs')
+    const preview = await openPreviewPage(extensionContext)
+    const closed = unsaved.waitForEvent('close')
+    await preview.getByRole('button', { name: 'Save and close tabs' }).click()
+    await closed
+
+    await expect(preview.getByRole('status')).toContainText('Failed: 1')
+    await expect(preview.getByRole('status')).toContainText(
+      'Not saved and left open: 1. TABBIN could not confirm the original titles, for example because the tabs are inactive.',
+    )
+    expect(await findArticleTab()).toEqual({
+      discarded: true,
+      title: '✓ Article',
+    })
   })
 })
 

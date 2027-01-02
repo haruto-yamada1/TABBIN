@@ -8,6 +8,7 @@ type CapturedTitleTab = {
   readonly url?: string | undefined
   readonly title?: string | undefined
   readonly incognito?: boolean | undefined
+  readonly discarded?: boolean | undefined
 }
 
 type TabMessagingApi = {
@@ -71,11 +72,14 @@ const isTitleResult = (value: unknown): value is NativeSavedTabTitleResult => {
 export class NativeSavedTabTitleCaptureError extends Error {
   readonly code = 'NATIVE_SAVED_TAB_TITLE_CAPTURE_UNAVAILABLE'
   public readonly unverifiedCount: number
+  /** 確認できなかったタブが、どれも休止中だったか。 */
+  public readonly allDiscarded: boolean
 
-  public constructor(unverifiedCount: number) {
+  public constructor(tabs: readonly Pick<CapturedTitleTab, 'discarded'>[]) {
     super('Native saved-tab title could not be verified. Retry saving the tab.')
     this.name = 'NativeSavedTabTitleCaptureError'
-    this.unverifiedCount = unverifiedCount
+    this.unverifiedCount = tabs.length
+    this.allDiscarded = tabs.every(({ discarded }) => discarded === true)
   }
 }
 
@@ -121,7 +125,7 @@ export const normalizeSavedTabTitles = async <T extends CapturedTitleTab>(
   )
   const verified = normalized.filter((tab) => tab !== undefined)
   if (tabs.length > 0 && verified.length === 0) {
-    throw new NativeSavedTabTitleCaptureError(tabs.length)
+    throw new NativeSavedTabTitleCaptureError(tabs)
   }
   return verified.length === tabs.length &&
     verified.every((tab, index) => tab === tabs[index])
