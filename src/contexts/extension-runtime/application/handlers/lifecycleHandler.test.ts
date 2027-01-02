@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { RuntimeLogger } from '@/contexts/extension-runtime/application/ports/RuntimeLoggerPort'
 
@@ -46,12 +46,17 @@ const createHandlers = (
     openChangelogPage: vi.fn(async () => {}),
     openSavedTabsPage: vi.fn(async () => 1),
     reconcileContextMenus: vi.fn(async () => {}),
+    repairSavedTabsOrder: vi.fn(async () => false),
     requireUserSettingsForStartup: vi.fn(async () => startupSettings),
   }
   return { deps, handlers: createLifecycleHandlers(deps), storageSet }
 }
 
 describe('lifecycleHandler', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
   it('install時は初期設定・保存済みタブ表示・既読記録を行う', async () => {
     const { deps, handlers, storageSet } = createHandlers()
     await handlers.handleInstalled({ reason: 'install' })
@@ -91,6 +96,47 @@ describe('lifecycleHandler', () => {
     })
     await handlers2.handleInstalled({ reason: 'update' })
     expect(deps2.openChangelogPage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { calls: 1, reason: 'update' },
+    { calls: 0, reason: 'install' },
+    { calls: 0, reason: 'chrome_update' },
+  ])(
+    '$reason では並び順の修復を $calls 回呼ぶ (#1316)',
+    async ({ calls, reason }) => {
+      const { deps, handlers } = createHandlers()
+      await handlers.handleInstalled({ reason })
+      await handlers.handleStartup()
+      expect(deps.repairSavedTabsOrder).toHaveBeenCalledTimes(calls)
+    },
+  )
+
+  it('update時は変更履歴を開けなくても並び順を直し、直したときだけ記録する', async () => {
+    const { deps, handlers } = createHandlers({ seenVersion: '1.0.0' })
+    await handlers.handleInstalled({ reason: 'update' })
+    expect(logger.info).not.toHaveBeenCalled()
+
+    deps.openChangelogPage.mockRejectedValueOnce(new Error('no window'))
+    deps.repairSavedTabsOrder.mockResolvedValueOnce(true)
+    await handlers.handleInstalled({ reason: 'update' })
+    expect(logger.info).toHaveBeenCalledExactlyOnceWith(
+      'background_saved_tabs_order_repaired',
+    )
+  })
+
+  it('並び順を直せなくても更新の処理は終わり、失敗を記録する', async () => {
+    const { deps, handlers, storageSet } = createHandlers()
+    const error = new Error('database unavailable')
+    deps.repairSavedTabsOrder.mockRejectedValueOnce(error)
+    await expect(
+      handlers.handleInstalled({ reason: 'update' }),
+    ).resolves.toBeUndefined()
+    expect(storageSet).toHaveBeenCalled()
+    expect(logger.error).toHaveBeenCalledWith(
+      'background_saved_tabs_order_repair_failed',
+      error,
+    )
   })
 
   it('install / update 以外では storage へ触れない', async () => {

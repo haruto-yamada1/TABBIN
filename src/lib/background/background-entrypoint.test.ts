@@ -10,6 +10,7 @@ const mocked = vi.hoisted(() => ({
   registerSavedTabTitleIndicator: vi.fn(),
   registerLinkCaptureLifecycle: vi.fn(),
   reconcileReviewReminderAlarm: vi.fn(async () => {}),
+  repairSavedTabsOrderAfterUpdate: vi.fn(async () => false),
   registerContextMenuClickListener: vi.fn(),
   registerContextMenuSettingsListener: vi.fn(),
   reconcileContextMenus: vi.fn(async () => {}),
@@ -32,6 +33,9 @@ vi.mock(
     }),
   }),
 )
+vi.mock('@/app/composition/persistenceRepair', () => ({
+  repairSavedTabsOrderAfterUpdate: mocked.repairSavedTabsOrderAfterUpdate,
+}))
 vi.mock('wxt/browser', () => ({
   get browser() {
     return globalThis.chrome
@@ -381,6 +385,7 @@ describe('バックグラウンドのライフサイクル時の自動オープ�
       seenVersion: '9.9.9',
       changelogShown: true,
     })
+    expect(mocked.repairSavedTabsOrderAfterUpdate).toHaveBeenCalledOnce()
   })
 
   it.each([

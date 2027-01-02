@@ -32,6 +32,7 @@ import type {
   CustomCollection,
   DomainCollection,
 } from '@/contexts/saved-tabs/domain/services/SavedTabsAggregateReader'
+import { mergeVisibleOrder } from '@/contexts/saved-tabs/domain/services/VisibleOrderMerger'
 
 import type { IndexedDbSavedTabsMutableState } from './IndexedDbSavedTabsSessionService'
 import { preserveCategoryProjectionMetadata } from './preserveCategoryProjectionMetadata'
@@ -84,6 +85,23 @@ const membershipsFor = (
   state.memberships
     .filter((membership) => membership.collectionId === collectionId)
     .toSorted((left, right) => left.sortOrder - right.sortOrder)
+
+/**
+ * 渡された ID の順番を現在の全体の並びへ反映し、全件の番号を振り直す。
+ *
+ * 画面は検索で絞り込んだ一部だけを渡すことがある。渡された分だけに
+ * 0 から番号を付けると、隠れている項目の番号と重なる (#1316)。
+ */
+const mergeSortOrders = (
+  currentIds: readonly string[],
+  visibleIds: readonly string[],
+): ReadonlyMap<string, number> =>
+  new Map(
+    mergeVisibleOrder(
+      currentIds.map((id) => ({ id })),
+      visibleIds,
+    ).map(({ id }, sortOrder) => [id, sortOrder]),
+  )
 
 const replaceCollectionAggregates = (
   state: IndexedDbSavedTabsMutableState,
@@ -186,14 +204,18 @@ const createCustomProjectRepository = (
       )
     },
     saveOrder: async (order) => {
-      const indexById = new Map<string, number>(
-        order.map((id, index) => [String(id), index]),
+      const sortOrderById = mergeSortOrders(
+        customCollections(state)
+          .toSorted((left, right) => left.sortOrder - right.sortOrder)
+          .map(({ id }) => id),
+        order,
       )
-      state.collections = state.collections.map((collection) =>
-        collection.definition.type === 'custom' && indexById.has(collection.id)
-          ? { ...collection, sortOrder: indexById.get(collection.id) ?? 0 }
-          : collection,
-      )
+      state.collections = state.collections.map((collection) => {
+        const sortOrder = sortOrderById.get(collection.id)
+        return sortOrder === undefined
+          ? collection
+          : { ...collection, sortOrder }
+      })
     },
   }
 }
@@ -573,21 +595,23 @@ const createCustomProjectsCommandService = (
         | undefined,
     ) => {
       const idsByUrl = new Map(state.urls.map(({ id, url }) => [url, id]))
-      const order = new Map<string, number>(
-        (urls ?? []).flatMap((url, index) => {
-          const id = url.id ?? idsByUrl.get(url.url)
-          return id ? [[id, index] as const] : []
-        }),
+      const sortOrderByUrlId = mergeSortOrders(
+        membershipsFor(state, projectId).map(({ urlId }) => urlId),
+        (urls ?? []).flatMap(({ id, url }) => id ?? idsByUrl.get(url) ?? []),
       )
-      state.memberships = state.memberships.map((membership) =>
-        membership.collectionId === projectId && order.has(membership.urlId)
-          ? {
+      state.memberships = state.memberships.map((membership) => {
+        const sortOrder =
+          membership.collectionId === projectId
+            ? sortOrderByUrlId.get(membership.urlId)
+            : undefined
+        return sortOrder === undefined || sortOrder === membership.sortOrder
+          ? membership
+          : {
               ...membership,
-              sortOrder: order.get(membership.urlId) ?? 0,
+              sortOrder,
               updatedAt: Math.max(now(), membership.updatedAt),
             }
-          : membership,
-      )
+      })
       touch(projectId)
     },
     setUrlCategory: async (projectId, url, categoryName) => {

@@ -56,8 +56,8 @@ export type CustomProjectsCommandService = {
   updateCategoryOrder: (projectId: string, newOrder: string[]) => Promise<void>
 
   /**
-   * 旧 `reorderProjectUrls` の port 版。`urlIds` 順序を引数の `urls`
-   * 配列に揃える。
+   * 旧 `reorderProjectUrls` の port 版。渡された `urls` の順番を反映する。
+   * `urls` に無い URL は、現在の並びでの位置に残す (#1316)。
    */
   reorderProjectUrls: (
     projectId: string,

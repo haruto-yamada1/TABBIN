@@ -14,6 +14,9 @@ import { createTabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { TabGroup } from '@/contexts/saved-tabs/domain/entities/TabGroup'
 import type { UrlRecord } from '@/contexts/saved-tabs/domain/entities/UrlRecord'
 
+// 画面の一覧にも、保存側と同じ規則で並び順を反映する (#1316)。
+export { mergeVisibleOrder } from '@/contexts/saved-tabs/domain/services/VisibleOrderMerger'
+
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] }
 
 export const toSavedTabsUserSettingsDto = (

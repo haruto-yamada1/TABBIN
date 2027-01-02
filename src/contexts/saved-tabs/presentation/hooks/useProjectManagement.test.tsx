@@ -910,7 +910,7 @@ describe('useProjectManagement', () => {
     },
   )
 
-  it('プロジェクト順序更新は順序指定のないプロジェクトを末尾に送る', async () => {
+  it('プロジェクト順序更新は順序指定のないプロジェクトを元の位置に残す (#1316)', async () => {
     const thirdProject: CustomProject = {
       id: 'project-3',
       name: 'Project C',
@@ -938,12 +938,12 @@ describe('useProjectManagement', () => {
     ])
 
     await act(async () => {
-      await result.current.handleReorderProjects(['project-2'])
+      await result.current.handleReorderProjects(['project-3', 'project-1'])
     })
 
     expect(
       result.current.customProjects.map((project) => project.id),
-    ).toStrictEqual(['project-2', 'project-1', 'project-3'])
+    ).toStrictEqual(['project-3', 'project-2', 'project-1'])
   })
 
   it('各操作の失敗をエラートーストで通知する', async () => {

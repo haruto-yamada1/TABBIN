@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { toast } from 'sonner'
 
+import { mergeVisibleOrder } from '@/contexts/saved-tabs/application/mappers/SavedTabsPresentationMapper'
 import type { CategoryRenameRejection } from '@/contexts/saved-tabs/application/use-cases/RenameCustomProjectCategoryUseCase'
 import type { SavedTabsCustomProjectDto as CustomProject } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 
@@ -22,30 +23,37 @@ type ProjectCategoryHandlerDeps = {
 type CustomProjectUrl = NonNullable<CustomProject['urls']>[number]
 type ResolvedCustomProjectUrl = CustomProjectUrl & { readonly id: string }
 
-const reorderProjectMemberships = (
-  memberships: CustomProject['memberships'],
+/**
+ * 渡された URL の順番をプロジェクトへ反映する。
+ *
+ * 検索中は一部の URL だけが渡る。隠れている URL は元の位置に残し、
+ * 渡された URL を全件とみなして `urls` へ入れない (#1316)。
+ */
+const reorderProjectUrls = (
+  project: CustomProject,
   urls: readonly ResolvedCustomProjectUrl[],
-): CustomProject['memberships'] => {
-  if (!memberships) {
-    return undefined
-  }
-  const orderByUrlId = new Map(
-    urls.map(({ id }, index) => [id, index] as const),
+): CustomProject => {
+  const { urls: _currentUrls, ...projectWithoutUrls } = project
+  const urlIds = urls.map(({ id }) => id)
+  const visibleUrlIds = new Set(urlIds)
+  const memberships =
+    project.memberships &&
+    mergeVisibleOrder(
+      project.memberships.map((membership) => ({
+        id: membership.urlId,
+        membership,
+      })),
+      urlIds,
+    ).map(({ membership }) => membership)
+  const coversAllUrls = (memberships ?? []).every(({ urlId }) =>
+    visibleUrlIds.has(urlId),
   )
-  return memberships.toSorted((left, right) => {
-    const leftIndex = orderByUrlId.get(left.urlId)
-    const rightIndex = orderByUrlId.get(right.urlId)
-    if (leftIndex === undefined && rightIndex === undefined) {
-      return 0
-    }
-    if (leftIndex === undefined) {
-      return 1
-    }
-    if (rightIndex === undefined) {
-      return -1
-    }
-    return leftIndex - rightIndex
-  })
+  return {
+    ...projectWithoutUrls,
+    ...(memberships ? { memberships } : {}),
+    ...(coversAllUrls ? { urls: [...urls] } : {}),
+    updatedAt: Math.max(Date.now(), project.updatedAt),
+  }
 }
 
 const renameUrlCategory = (
@@ -245,22 +253,11 @@ const useProjectCategoryHandlers = ({
           urls: resolvedUrls,
         })
         setCustomProjects((prev) =>
-          prev.map((project) => {
-            if (project.id !== projectId) {
-              return project
-            }
-            const { urls: _currentUrls, ...projectWithoutUrls } = project
-            const memberships = reorderProjectMemberships(
-              project.memberships,
-              resolvedUrls,
-            )
-            return {
-              ...projectWithoutUrls,
-              ...(memberships !== undefined ? { memberships } : {}),
-              updatedAt: Math.max(Date.now(), project.updatedAt),
-              ...(urls !== undefined ? { urls } : {}),
-            }
-          }),
+          prev.map((project) =>
+            project.id === projectId
+              ? reorderProjectUrls(project, resolvedUrls)
+              : project,
+          ),
         )
       } catch (error) {
         console.error('URL順序更新エラー:', error)
@@ -276,19 +273,7 @@ const useProjectCategoryHandlers = ({
       try {
         console.log('プロジェクト順序を更新:', newOrder)
         await refs.saveCustomProjectOrderUseCaseRef.current({ newOrder })
-        setCustomProjects((prev) =>
-          prev.toSorted((a, b) => {
-            const indexA = newOrder.indexOf(a.id)
-            const indexB = newOrder.indexOf(b.id)
-            if (indexA === -1) {
-              return 1
-            }
-            if (indexB === -1) {
-              return -1
-            }
-            return indexA - indexB
-          }),
-        )
+        setCustomProjects((prev) => mergeVisibleOrder(prev, newOrder))
         toast.success(t('savedTabs.projects.orderUpdated'))
       } catch (error) {
         console.error('プロジェクト順序更新エラー:', error)
