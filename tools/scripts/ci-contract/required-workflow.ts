@@ -35,6 +35,16 @@ const approvedJobs: readonly JobContract[] = [
       },
       {
         run: 'bun run security:audit',
+        if: `\${{ github.event_name != 'pull_request' }}`,
+      },
+      {
+        run: "git rev-parse --verify --quiet 'HEAD^2' > /dev/null\ngit show 'HEAD^1:bun.lock' > \"$RUNNER_TEMP/base-bun.lock\"\n",
+        if: `\${{ github.event_name == 'pull_request' }}`,
+      },
+      {
+        run: 'bun run security:audit:pr',
+        if: `\${{ github.event_name == 'pull_request' }}`,
+        env: { BASE_LOCK: `\${{ runner.temp }}/base-bun.lock` },
       },
       {
         run: 'bun run verify:firefox-source',

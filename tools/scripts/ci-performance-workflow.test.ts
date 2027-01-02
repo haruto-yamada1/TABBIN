@@ -61,6 +61,7 @@ describe('CI performance quality and scheduling contract', () => {
       'format:check',
       'lint',
       'security:audit',
+      'security:audit:pr',
       'arch:check',
       'secretlint',
     ]) {
@@ -69,6 +70,25 @@ describe('CI performance quality and scheduling contract', () => {
       ).toHaveLength(1)
     }
     expect(commands).not.toContain('bun run check')
+  })
+
+  it.each([
+    ['pull_request', 'bun run security:audit:pr'],
+    ['push', 'bun run security:audit'],
+    ['workflow_dispatch', 'bun run security:audit'],
+  ])('runs exactly one dependency audit for %s', (event_name, expected) => {
+    const steps = workflow.jobs['lint-typecheck'].steps as {
+      if?: string
+      run?: string
+    }[]
+    const audits = steps.filter((step) =>
+      step.run?.startsWith('bun run security:audit'),
+    )
+    expect(
+      audits
+        .filter((step) => step.if && evaluate(step.if, { event_name }))
+        .map((step) => step.run),
+    ).toEqual([expected])
   })
 
   it('runs each local quality stage through the existing required checks', () => {

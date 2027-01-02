@@ -25,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          fetch-depth: 2 # Read the base lockfile from the merge parent.
           persist-credentials: false
 
       - name: Set up Node.js
@@ -44,7 +45,22 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Audit dependencies
+        if: ${{ github.event_name != 'pull_request' }}
         run: bun run security:audit
+
+      # The PR checkout is GitHub's test merge, so its first parent is the exact
+      # base tip. Fail if it is not a merge instead of comparing the PR to itself.
+      - name: Read base lockfile
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git rev-parse --verify --quiet 'HEAD^2' > /dev/null
+          git show 'HEAD^1:bun.lock' > "$RUNNER_TEMP/base-bun.lock"
+
+      - name: Audit vulnerabilities introduced by the PR
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_LOCK: ${{ runner.temp }}/base-bun.lock
+        run: bun run security:audit:pr
 
       - name: Verify Firefox source contract
         run: bun run verify:firefox-source

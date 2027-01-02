@@ -150,6 +150,7 @@ bun run release:check
 
 `release:check` は build 前に毎回 `security:audit` を実行します。
 `release:zip` もこの gate を経由するため、失敗すると ZIP 生成へ進みません。
+PR の CI だけは新しく持ち込んだ脆弱性に絞りますが（`security:audit:pr`）、リリース時は既存分も止めます。
 過去の CI 成功、Renovate の更新 PR、定期監査は直前の監査の代わりになりません。
 
 - `verify:security-audit-policy` が node-forge の固定 Git snapshot と lockfile の全解決・
