@@ -229,15 +229,16 @@ const computeRemovalPlan = ({
   const previousCustomProjects = customProjects
   const previousUrlRecords = urlRecords
 
+  const unchangedPlan: RemovalPlan = {
+    previousCustomProjects,
+    previousTabGroups,
+    removedUrlRecords: [],
+    updatedCustomProjects: [...previousCustomProjects],
+    updatedTabGroups: [...previousTabGroups],
+    urlRecordIdsToDelete: [],
+  }
   if (!removeTabAfterOpen) {
-    return {
-      previousCustomProjects,
-      previousTabGroups,
-      removedUrlRecords: [],
-      updatedCustomProjects: [...previousCustomProjects],
-      updatedTabGroups: [...previousTabGroups],
-      urlRecordIdsToDelete: [],
-    }
+    return unchangedPlan
   }
 
   // 開いた URL 文字列 → UrlRecordId への逆引き。UrlRecord に存在しない
@@ -255,14 +256,7 @@ const computeRemovalPlan = ({
       ? effectiveIds
       : new Set([...effectiveIds].filter((id) => !favoriteIds.has(id)))
   if (idsToRemove.size === 0) {
-    return {
-      previousCustomProjects,
-      previousTabGroups,
-      removedUrlRecords: [],
-      updatedCustomProjects: [...previousCustomProjects],
-      updatedTabGroups: [...previousTabGroups],
-      urlRecordIdsToDelete: [],
-    }
+    return unchangedPlan
   }
 
   const updatedTabGroups = removeUrlRecordIdsFromTabGroups({
