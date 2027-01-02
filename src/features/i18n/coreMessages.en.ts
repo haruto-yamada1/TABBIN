@@ -1,6 +1,8 @@
 const coreMessagesEn = {
   'aiChat.attachments.add': 'Attach files',
   'aiChat.attachments.contextTitle': 'Attachment contents:',
+  'aiChat.attachments.decodeError':
+    'Could not read {{filename}} because its text encoding was not recognized. Save it as UTF-8 text, then attach it again.',
   'aiChat.attachments.defaultName': 'attachment',
   'aiChat.attachments.deleteAria': 'Delete {{filename}}',
   'aiChat.attachments.maxFileSize': 'Attachments must be 2 MB or smaller.',

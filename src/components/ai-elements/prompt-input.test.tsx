@@ -226,6 +226,33 @@ describe('PromptInput', () => {
     )
   })
 
+  it('accept に拡張子があれば MIME type が違っても受け付ける', () => {
+    const onError = vi.fn()
+    render(
+      <PromptInput accept='text/*,.csv' onError={onError} onSubmit={vi.fn()}>
+        <PromptInputBody>
+          <PromptInputTextarea />
+        </PromptInputBody>
+      </PromptInput>,
+    )
+    const fileInput = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    const excelType = { type: 'application/vnd.ms-excel' }
+
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['a,b'], 'DATA.CSV', excelType)] },
+    })
+    expect(onError).not.toHaveBeenCalled()
+
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['a,b'], 'book.xls', excelType)] },
+    })
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'accept' }),
+    )
+  })
+
   it('maxFileSize を超えるファイルは onError で通知する', () => {
     const onError = vi.fn()
     const onSubmit = vi.fn()
