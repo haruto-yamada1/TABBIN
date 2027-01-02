@@ -443,6 +443,7 @@
       "src/contexts/saved-tabs/application/use-cases/DeleteSavedUrlUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/DeleteSavedUrlsUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/DeleteSelectedSavedUrlsUseCase.ts",
+      "src/contexts/saved-tabs/application/use-cases/DeleteSitesUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/DeleteTabGroupUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/DeleteTabGroupsUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/FindUrlRecordByUrlUseCase.ts",

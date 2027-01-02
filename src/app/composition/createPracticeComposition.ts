@@ -116,6 +116,14 @@ const createPracticeUseCases = (
     run(async (_session, repositories) =>
       createSavedTabsUseCases(repositories).setSavedUrlFavorite(...args),
     ),
+  deleteSite: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteSite(...args),
+    ),
+  deleteSites: async (...args) =>
+    run(async (_session, repositories) =>
+      createSavedTabsUseCases(repositories).deleteSites(...args),
+    ),
   deleteTabGroup: async (...args) =>
     run(async (_session, repositories) =>
       createSavedTabsUseCases(repositories).deleteTabGroup(...args),

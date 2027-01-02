@@ -221,6 +221,18 @@ const removalPaths: readonly {
     },
   },
   {
+    name: '画面からのサイト削除',
+    remove: async ({ useCases }) => {
+      await useCases.deleteSite({ tabGroupId: 'site' })
+      await useCases.deleteSite({ tabGroupId: 'plain' })
+    },
+  },
+  {
+    name: '画面からの複数サイトの一括削除',
+    remove: async ({ useCases }) =>
+      useCases.deleteSites({ tabGroupIds: ['site', 'plain'] }),
+  },
+  {
     name: 'プロジェクト表示からの削除',
     remove: async ({ useCases }) =>
       useCases.removeUrlsFromCustomProject({
@@ -297,7 +309,7 @@ describe('サイトの最後の保存 URL を外したときの設定 (#1347, #1
     },
   )
 
-  it.each(removalPaths.slice(0, 7))(
+  it.each(removalPaths.slice(0, 9))(
     '$name: 直前の状態を Undo で戻せる',
     async ({ remove }) => {
       const fixture = await createFixture()
@@ -371,6 +383,24 @@ describe('サイトの最後の保存 URL を外したときの設定 (#1347, #1
         removedTabGroupIds: ['plain'],
         snapshot: { savedTabs: [{ id: 'site' }, { id: 'plain' }] },
       })
+    } finally {
+      fixture.manager.close()
+    }
+  })
+
+  it('画面からのサイト削除は、対象がすでになければ何も変更しない (#1274)', async () => {
+    const fixture = await createFixture()
+    try {
+      const before = await fixture.readSavedTabs()
+
+      await expect(
+        fixture.useCases.deleteSite({ tabGroupId: 'missing' }),
+      ).resolves.toBeNull()
+      await expect(
+        fixture.useCases.deleteSites({ tabGroupIds: ['missing'] }),
+      ).resolves.toBeNull()
+
+      expect(await fixture.readSavedTabs()).toEqual(before)
     } finally {
       fixture.manager.close()
     }

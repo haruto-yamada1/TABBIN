@@ -645,7 +645,7 @@ describe('SavedTabsApp custom search', () => {
     expect(listeners.size).toBe(0)
   })
 
-  it('helper は URL ID 抽出、カテゴリ並び替え、削除失敗復元エラーを扱う', async () => {
+  it('helper は URL ID 抽出、カテゴリ並び替え、削除失敗後の読み直しエラーを扱う', async () => {
     expect(
       buildUrlIdsToRemove(
         ['https://example.com/a', 'https://example.com/a'],
@@ -690,38 +690,37 @@ describe('SavedTabsApp custom search', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const refreshTabGroupsWithUrls = vi.fn(async () => {
-      throw new Error('restore failed')
+      throw new Error('reload failed')
     })
-
-    const restoreOpenedUrlsSnapshotView = vi.fn(async () => ({
-      savedTabs: [],
-    }))
+    const setCategories = vi.fn()
+    const setCustomProjects = vi.fn()
+    const parentCategories = [
+      { collections: [], id: 'category-1', name: 'Ordered' },
+    ]
 
     await notifyDeleteFailure({
       refreshTabGroupsWithUrls,
-      savedTabsUseCases: { restoreOpenedUrlsSnapshotView },
-      setCustomProjects: vi.fn(),
-      snapshot: {
-        customProjects: [],
-        savedTabs: [],
+      savedTabsUseCases: {
+        getCustomProjectRaws: vi.fn(async () => []),
+        getSavedTabsPageData: vi.fn(async () => ({
+          parentCategories,
+          tabGroups: [],
+          userSettings: mocked.settings,
+        })),
       },
+      setCategories,
+      setCustomProjects,
       t: (key) => key,
     })
 
+    // 一覧の読み直しに失敗しても、残りの表示は保存内容に合わせて通知する。
+    expect(refreshTabGroupsWithUrls).toHaveBeenCalledExactlyOnceWith()
+    expect(setCategories).toHaveBeenCalledWith(parentCategories)
+    expect(setCustomProjects).toHaveBeenCalledWith([])
     expect(consoleError).toHaveBeenCalledWith(
-      '削除失敗後の保存データ復元に失敗しました:',
+      '削除失敗後の保存データの読み直しに失敗しました:',
       expect.any(Error),
     )
-    expect(toast.error).toHaveBeenCalledWith('savedTabs.deleteError')
-
-    await notifyDeleteFailure({
-      refreshTabGroupsWithUrls,
-      savedTabsUseCases: { restoreOpenedUrlsSnapshotView },
-      setCustomProjects: vi.fn(),
-      snapshot: undefined,
-      t: (key) => key,
-    })
-
     expect(toast.error).toHaveBeenCalledWith('savedTabs.deleteError')
 
     consoleError.mockRestore()
@@ -2697,7 +2696,7 @@ describe('SavedTabsApp domain actions and storage synchronization', () => {
     await domainProps.handleDeleteGroups(['legacy-group'])
 
     // 新実装では URL 解決失敗は use-case 内で処理されるため、
-    // 旧形式の `console.error` ログは出ない。代わりに snapshot 復元と
+    // 旧形式の `console.error` ログは出ない。代わりに
     // `notifyDeleteFailure` 経由で toast 通知される（既存テストで検証済）。
     expect(repositoryWriteMock).toHaveBeenCalledWith({ savedTabs: [] })
 

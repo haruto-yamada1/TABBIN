@@ -5,7 +5,10 @@ import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import type { OpenedUrlsRestoreSnapshot } from '@/contexts/saved-tabs/application/commands/RestoreOpenedUrlsSnapshotCommand'
 import type { GetCustomProjectRawsQuery } from '@/contexts/saved-tabs/application/queries/GetCustomProjectRawsQuery'
 import type { CustomProjectUndoSnapshot } from '@/contexts/saved-tabs/application/queries/GetCustomProjectUndoSnapshotQuery'
-import type { SavedTabsOpeningCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
+import type {
+  SavedTabsOpeningCapability,
+  SavedTabsQueryCapability,
+} from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 import type {
   RestoreCustomProjectsSnapshotPayload,
   RestoreCustomProjectsSnapshotUseCase,
@@ -133,47 +136,51 @@ const showOpenedUrlsUndoToast = ({
   )
 }
 
-type NotifyDeleteFailureParams = UndoNotificationContext & {
-  readonly snapshot: OpenedUrlsRestoreSnapshot | undefined
+type NotifyDeleteFailureParams = Omit<
+  UndoNotificationContext,
+  'savedTabsUseCases'
+> & {
+  readonly savedTabsUseCases: Pick<
+    SavedTabsQueryCapability,
+    'getCustomProjectRaws' | 'getSavedTabsPageData'
+  >
   readonly t: (key: string, fallback?: string) => string
 }
 
 /**
- * 削除失敗時の Undo 復元とエラー通知を行う。
+ * 削除の失敗を通知し、画面を現在の保存内容に合わせる。
  *
- * 旧 `savedTabsApp.helpers.ts` の `notifyDeleteFailure` を
- * presentation service へ移設 (issue #512)。
- *
- * 1. `snapshot` があれば `RestoreOpenedUrlsSnapshotViewUseCase` 経由で復元。
- * 2. 復元後 payload を `setCustomProjects` / `setCategories` /
- *    `refreshTabGroupsWithUrls` へ反映。
- * 3. 復元で例外が出てもトースト通知は必ず行う。
+ * 削除は 1 回の commit で確定するため、失敗した削除は何も変更していない。
+ * 削除前の控えを書き戻すと、その間に成功した別の削除まで取り消すので、
+ * 保存内容は読み直すだけにする (issue #1274)。
  */
 const notifyDeleteFailure = async ({
   refreshTabGroupsWithUrls,
   savedTabsUseCases,
   setCategories,
   setCustomProjects,
-  snapshot,
   t,
 }: NotifyDeleteFailureParams): Promise<void> => {
-  if (snapshot) {
-    try {
-      const restored: RestoredSnapshotViewDto =
-        await savedTabsUseCases.restoreOpenedUrlsSnapshotView({ snapshot })
-      if (restored.customProjects) {
-        setCustomProjects(
-          restored.customProjects.map(toSavedTabsCustomProjectViewModel),
-        )
-      }
-      if (restored.parentCategories && setCategories) {
-        setCategories([...restored.parentCategories])
-      }
-      await refreshTabGroupsWithUrls(
-        restored.savedTabs.map(toSavedTabsTabGroupViewModel),
+  const reloadCategories = async () => {
+    const { parentCategories } = await savedTabsUseCases.getSavedTabsPageData()
+    setCategories?.([...parentCategories])
+  }
+  const reloadCustomProjects = async () => {
+    const projects = await savedTabsUseCases.getCustomProjectRaws()
+    setCustomProjects(projects.map(toRawStorageCustomProject))
+  }
+  // 1 つの読み直しに失敗しても、残りの表示は最新にする。
+  const results = await Promise.allSettled([
+    reloadCategories(),
+    reloadCustomProjects(),
+    refreshTabGroupsWithUrls(),
+  ])
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error(
+        '削除失敗後の保存データの読み直しに失敗しました:',
+        result.reason,
       )
-    } catch (restoreError) {
-      console.error('削除失敗後の保存データ復元に失敗しました:', restoreError)
     }
   }
 

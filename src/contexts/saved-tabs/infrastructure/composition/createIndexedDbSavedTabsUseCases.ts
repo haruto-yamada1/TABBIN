@@ -123,6 +123,14 @@ export const createIndexedDbSavedTabsUseCases = (
       runtime.session.run(async (state) =>
         createSessionUseCases(state).setSavedUrlFavorite(...args),
       ),
+    deleteSite: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteSite(...args),
+      ),
+    deleteSites: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).deleteSites(...args),
+      ),
     deleteTabGroup: async (...args) =>
       runtime.session.run(async (state) =>
         createSessionUseCases(state).deleteTabGroup(...args),

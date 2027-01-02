@@ -12,6 +12,8 @@ const createNotStubbedUseCases = (): SavedTabsUseCases => ({
   openAllSavedUrls: notStubbed('openAllSavedUrls'),
   moveUrlBetweenCustomProjects: notStubbed('moveUrlBetweenCustomProjects'),
   setSavedUrlFavorite: notStubbed('setSavedUrlFavorite'),
+  deleteSite: notStubbed('deleteSite'),
+  deleteSites: notStubbed('deleteSites'),
   deleteTabGroup: notStubbed('deleteTabGroup'),
   deleteTabGroups: notStubbed('deleteTabGroups'),
   prepareTabGroupDeletion: notStubbed('prepareTabGroupDeletion'),

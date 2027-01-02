@@ -5,6 +5,7 @@ import { createAddCategoryToCustomProjectUseCase } from './use-cases/AddCategory
 import { createAddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
 import { createAddUrlToCustomProjectUseCase } from './use-cases/AddUrlToCustomProjectUseCase'
 import { createAssignDomainToCategoryUseCase } from './use-cases/AssignDomainToCategoryUseCase'
+import { createBuildSavedTabsSnapshotUseCase } from './use-cases/BuildSavedTabsSnapshotUseCase'
 import { createCreateCustomProjectUseCase } from './use-cases/CreateCustomProjectUseCase'
 import { createCreateParentCategoryUseCase } from './use-cases/CreateParentCategoryUseCase'
 import { createDeleteCustomProjectUseCase } from './use-cases/DeleteCustomProjectUseCase'
@@ -12,6 +13,10 @@ import { createDeleteParentCategoryUseCase } from './use-cases/DeleteParentCateg
 import { createDeleteSavedUrlsUseCase } from './use-cases/DeleteSavedUrlsUseCase'
 import { createDeleteSavedUrlUseCase } from './use-cases/DeleteSavedUrlUseCase'
 import { createDeleteSelectedSavedUrlsUseCase } from './use-cases/DeleteSelectedSavedUrlsUseCase'
+import {
+  createDeleteSitesUseCase,
+  createDeleteSiteUseCase,
+} from './use-cases/DeleteSitesUseCase'
 import { createDeleteTabGroupsUseCase } from './use-cases/DeleteTabGroupsUseCase'
 import { createDeleteTabGroupUseCase } from './use-cases/DeleteTabGroupUseCase'
 import { createLoadTabGroupUrlsUseCase } from './use-cases/LoadTabGroupUrlsUseCase'
@@ -62,6 +67,58 @@ import { createUpdateCustomProjectNameUseCase } from './use-cases/UpdateCustomPr
  */
 export type { SavedTabsUseCases }
 
+/** サイト削除の各段階と、それらを 1 操作にまとめた use-case を組み立てる。 */
+const createSiteDeletionUseCases = (deps: SavedTabsUseCasesDeps) => {
+  const shared = {
+    buildSavedTabsSnapshot: createBuildSavedTabsSnapshotUseCase({
+      customProjectRepository: deps.customProjectRepository,
+      parentCategoryRepository: deps.parentCategoryRepository,
+      tabGroupRepository: deps.tabGroupRepository,
+      urlRecordRepository: deps.urlRecordRepository,
+    }),
+    removeUrlsFromCustomProjects: createRemoveUrlsFromCustomProjectsUseCase({
+      customProjectsCommandService: deps.customProjectsCommandService,
+      loadTabGroupUrls: createLoadTabGroupUrlsUseCase({
+        urlRecordRepository: deps.urlRecordRepository,
+      }),
+    }),
+  }
+  const deletionDeps = {
+    customProjectRepository: deps.customProjectRepository,
+    tabGroupRepository: deps.tabGroupRepository,
+    urlRecordRepository: deps.urlRecordRepository,
+  }
+  const preparationDeps = {
+    categoriesCommandService: deps.categoriesCommandService,
+    domainCategoryMappingRepository: deps.domainCategoryMappingRepository,
+    parentCategoryRepository: deps.parentCategoryRepository,
+    tabGroupRepository: deps.tabGroupRepository,
+  }
+  const deleteTabGroup = createDeleteTabGroupUseCase(deletionDeps)
+  const deleteTabGroups = createDeleteTabGroupsUseCase(deletionDeps)
+  const prepareTabGroupDeletion =
+    createPrepareTabGroupDeletionUseCase(preparationDeps)
+  const prepareTabGroupsDeletion =
+    createPrepareTabGroupsDeletionUseCase(preparationDeps)
+  return {
+    deleteSite: createDeleteSiteUseCase({
+      ...shared,
+      deleteTabGroup,
+      prepareTabGroupDeletion,
+    }),
+    deleteSites: createDeleteSitesUseCase({
+      ...shared,
+      deleteTabGroups,
+      prepareTabGroupsDeletion,
+    }),
+    deleteTabGroup,
+    deleteTabGroups,
+    prepareTabGroupDeletion,
+    prepareTabGroupsDeletion,
+    removeUrlsFromCustomProjects: shared.removeUrlsFromCustomProjects,
+  }
+}
+
 /**
  * `SavedTabsUseCasesDeps` から `SavedTabsUseCases` を組み立てる composition 関数。
  *
@@ -79,6 +136,7 @@ export const createSavedTabsUseCases = (
   deps: SavedTabsUseCasesDeps,
 ): SavedTabsUseCases => ({
   ...createSavedTabsQueries(deps),
+  ...createSiteDeletionUseCases(deps),
   setSavedUrlFavorite: createSetSavedUrlFavoriteUseCase({
     setSavedUrlFavoritePort: deps.setSavedUrlFavoritePort,
   }),
@@ -127,16 +185,6 @@ export const createSavedTabsUseCases = (
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
   }),
-  deleteTabGroup: createDeleteTabGroupUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
-  deleteTabGroups: createDeleteTabGroupsUseCase({
-    customProjectRepository: deps.customProjectRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-    urlRecordRepository: deps.urlRecordRepository,
-  }),
   saveCustomProjectOrder: createSaveCustomProjectOrderUseCase({
     customProjectRepository: deps.customProjectRepository,
   }),
@@ -173,18 +221,6 @@ export const createSavedTabsUseCases = (
     urlRecordRepository: deps.urlRecordRepository,
     userSettingsRepository: deps.userSettingsRepository,
   }),
-  prepareTabGroupDeletion: createPrepareTabGroupDeletionUseCase({
-    categoriesCommandService: deps.categoriesCommandService,
-    domainCategoryMappingRepository: deps.domainCategoryMappingRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-  }),
-  prepareTabGroupsDeletion: createPrepareTabGroupsDeletionUseCase({
-    categoriesCommandService: deps.categoriesCommandService,
-    domainCategoryMappingRepository: deps.domainCategoryMappingRepository,
-    parentCategoryRepository: deps.parentCategoryRepository,
-    tabGroupRepository: deps.tabGroupRepository,
-  }),
   removeDomainFromParentCategory: createRemoveDomainFromParentCategoryUseCase({
     parentCategoryRepository: deps.parentCategoryRepository,
   }),
@@ -196,12 +232,6 @@ export const createSavedTabsUseCases = (
     customProjectRepository: deps.customProjectRepository,
     tabGroupRepository: deps.tabGroupRepository,
     urlRecordRepository: deps.urlRecordRepository,
-  }),
-  removeUrlsFromCustomProjects: createRemoveUrlsFromCustomProjectsUseCase({
-    customProjectsCommandService: deps.customProjectsCommandService,
-    loadTabGroupUrls: createLoadTabGroupUrlsUseCase({
-      urlRecordRepository: deps.urlRecordRepository,
-    }),
   }),
   // URL の削除は両モードの保存データを同期更新する。所属の移動や
   // カテゴリ操作は customProjectsCommandService の個別操作を使う。

@@ -16,6 +16,8 @@ export const savedTabsOperationPolicy = {
   setSavedUrlFavorite: 'atomic-command',
   openSavedUrl: 'external-effect',
   openAllSavedUrls: 'external-effect',
+  deleteSite: 'atomic-command',
+  deleteSites: 'atomic-command',
   deleteTabGroup: 'atomic-command',
   deleteTabGroups: 'atomic-command',
   prepareTabGroupDeletion: 'atomic-command',
