@@ -1,4 +1,5 @@
 import { assert, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { createAiChatTools } from '@/app/composition/aiChatTools'
 import type { SavedTabsOrganizationCatalogDto } from '@/contexts/saved-tabs/public-api'
@@ -291,6 +292,74 @@ describe('createAiChatTools', () => {
       title: 'プロジェクトカテゴリごとの保存数',
     })
   })
+
+  it.each([
+    {
+      data: [
+        { custom: 1, domain: 1, label: 'Reading' },
+        { custom: 0, domain: 1, label: '未分類' },
+      ],
+      groupBy: 'collectionCategory',
+      title: 'コレクションカテゴリごとの保存数',
+    },
+    {
+      data: [
+        { custom: 1, domain: 0, label: 'Inbox' },
+        { custom: 0, domain: 2, label: 'react.dev' },
+      ],
+      groupBy: 'collection',
+      title: 'コレクションごとの保存数',
+    },
+  ])(
+    'AI は $groupBy を指定して、両方のモードを並べて比較できる',
+    async ({ data, groupBy, title }) => {
+      const membership = (
+        id: string,
+        collectionType: 'custom' | 'domain',
+        category?: string,
+      ) => {
+        const isDomain = collectionType === 'domain'
+        const categories = category === undefined ? [] : [category]
+        return {
+          collectionType,
+          domain: 'react.dev',
+          eventId: `${collectionType}:${id}`,
+          id,
+          metric: 'membership-added' as const,
+          parentCategories: [],
+          projectCategories: isDomain ? [] : categories,
+          savedAt: 1,
+          savedInProjects: isDomain ? [] : ['Inbox'],
+          savedInTabGroups: isDomain ? ['react.dev'] : [],
+          subCategories: isDomain ? categories : [],
+          timestampAccuracy: 'exact' as const,
+          title: id,
+          url: `https://react.dev/${id}`,
+        }
+      }
+      const { generateSavedTabsAnalytics } = createAiChatTools(records, 'ja', [
+        membership('url-1', 'domain', 'Reading'),
+        membership('url-2', 'domain'),
+        membership('url-1', 'custom', 'Reading'),
+      ])
+      // AI の入力と同じく、スキーマの検証と既定値の補完を通してから実行する。
+      const { inputSchema } = generateSavedTabsAnalytics
+      assert.instanceOf(inputSchema, z.ZodType)
+      const input = inputSchema.parse({
+        compareBy: 'mode',
+        groupBy,
+        sort: 'label-asc',
+      })
+      const result = await runExecute(generateSavedTabsAnalytics, input)
+
+      expect(result).toMatchObject({
+        chartSpecs: [
+          { data, description: '2 件の保存データをモード別に比較', title },
+        ],
+        query: { collectionType: 'all', compareBy: 'mode', groupBy },
+      })
+    },
+  )
 
   it('listOrganizationTargets は project と urlIds で絞り込む', async () => {
     const tools = createAiChatTools(records, 'ja', [], catalog)

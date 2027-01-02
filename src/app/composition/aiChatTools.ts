@@ -39,6 +39,14 @@ const createAnalyticsMessages = (language: AppLanguage) => ({
     language,
     'analytics.chart.monthlySavedTrend',
   ),
+  chartSavedCountByCollection: getMessage(
+    language,
+    'analytics.chart.savedCountByCollection',
+  ),
+  chartSavedCountByCollectionCategory: getMessage(
+    language,
+    'analytics.chart.savedCountByCollectionCategory',
+  ),
   chartSavedCountByDomain: getMessage(
     language,
     'analytics.chart.savedCountByDomain',

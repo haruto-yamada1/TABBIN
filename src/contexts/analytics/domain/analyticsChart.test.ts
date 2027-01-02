@@ -71,7 +71,8 @@ const compare = (overrides: Partial<AnalyticsQueryInput>) => {
   return chart
 }
 
-const COMPARED = '4 saved records compared by mode'
+// 両モードにある a も、全体では1件と数える。
+const COMPARED = '3 saved records compared by mode'
 const DOMAIN_ONLY =
   '2 saved records aggregated. Only Domain mode is counted with this grouping and these filters; Custom mode is not included.'
 const CUSTOM_ONLY =
