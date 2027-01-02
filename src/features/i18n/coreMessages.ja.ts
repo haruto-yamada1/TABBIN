@@ -344,7 +344,7 @@ const coreMessagesJa = {
   'options.autoDelete.30days': '30日',
   'options.autoDelete.365days': '1年',
   'options.autoDelete.7days': '7日',
-  'options.autoDelete.allWindows': '他のウィンドウを含めすべてのタブを開く',
+  'options.autoDelete.allWindows': '「すべて開く」を新しいウィンドウで開く',
   'options.autoDelete.allWindowsDescription':
     'オンにすると、「すべて開く」ボタンで新しいウィンドウを作成し、タブを開きます。',
   'options.autoDelete.apply': '設定する',

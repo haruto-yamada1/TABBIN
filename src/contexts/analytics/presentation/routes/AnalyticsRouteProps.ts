@@ -42,7 +42,10 @@ export type AnalyticsRouteProps = {
   readonly requireUserSettings: () => Promise<{
     confirmDeleteEach: boolean
     confirmDeleteAll: boolean
+    openAllInNewWindow: boolean
   }>
+  /** 1 つの新しいウィンドウでまとめて開き、全件開けたかを返す。 */
+  readonly openUrlsInNewWindow: (urls: readonly string[]) => Promise<boolean>
   /** 削除する URL を渡し、その削除だけを取り消す操作を受け取る。 */
   readonly prepareDeleteUndo: (
     urls: readonly string[],

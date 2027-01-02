@@ -87,10 +87,14 @@ type UrlOpeningOutcome = {
   readonly failure?: OpenedUrlsDto['failedUrls'][number]
 }
 
-const openRequestedUrls = async (
-  command: OpenAllSavedUrlsCommand,
-  deps: OpenAllSavedUrlsUseCaseDeps,
-  options: OpenAllSavedUrlsOptions,
+/** URL を開くだけで、保存データには触れない。分析画面の「すべて開く」も使う。 */
+export const openRequestedUrls = async (
+  command: Pick<OpenAllSavedUrlsCommand, 'mode' | 'urls'>,
+  deps: Pick<
+    OpenAllSavedUrlsUseCaseDeps,
+    'browserTabPort' | 'browserWindowPort'
+  >,
+  options: OpenAllSavedUrlsOptions = {},
 ): Promise<OpeningResult> => {
   const outcomes: (UrlOpeningOutcome | undefined)[] = Array.from({
     length: command.urls.length,
@@ -225,15 +229,16 @@ const computeRemovalPlan = ({
   const previousCustomProjects = customProjects
   const previousUrlRecords = urlRecords
 
+  const unchangedPlan: RemovalPlan = {
+    previousCustomProjects,
+    previousTabGroups,
+    removedUrlRecords: [],
+    updatedCustomProjects: [...previousCustomProjects],
+    updatedTabGroups: [...previousTabGroups],
+    urlRecordIdsToDelete: [],
+  }
   if (!removeTabAfterOpen) {
-    return {
-      previousCustomProjects,
-      previousTabGroups,
-      removedUrlRecords: [],
-      updatedCustomProjects: [...previousCustomProjects],
-      updatedTabGroups: [...previousTabGroups],
-      urlRecordIdsToDelete: [],
-    }
+    return unchangedPlan
   }
 
   // 開いた URL 文字列 → UrlRecordId への逆引き。UrlRecord に存在しない
@@ -251,14 +256,7 @@ const computeRemovalPlan = ({
       ? effectiveIds
       : new Set([...effectiveIds].filter((id) => !favoriteIds.has(id)))
   if (idsToRemove.size === 0) {
-    return {
-      previousCustomProjects,
-      previousTabGroups,
-      removedUrlRecords: [],
-      updatedCustomProjects: [...previousCustomProjects],
-      updatedTabGroups: [...previousTabGroups],
-      urlRecordIdsToDelete: [],
-    }
+    return unchangedPlan
   }
 
   const updatedTabGroups = removeUrlRecordIdsFromTabGroups({
