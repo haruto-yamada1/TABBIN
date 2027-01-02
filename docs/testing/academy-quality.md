@@ -41,9 +41,10 @@ bun run release:zip
 Firefox native の Academy 実UI検証は、全PRと develop / main への push で
 `CI` workflow の `Firefox Native Release Smoke` が実行します。Academy Quality
 workflow は同じ検証を繰り返さず、手動/毎週の実行は Chromium 統合だけです。
-Playwright の Academy Firefox spec（8レッスン・16動画の件数固定と
-`academy-native-proof.json` の添付）は、上の手元コマンドか、`CI` workflow を
-手動実行したときの `Firefox Extension Smoke` で確認します。
+この PR 時のジョブは、8レッスン・16動画の件数固定も確認し、結果の
+`academy-native-proof.json` を `academy-firefox-evidence` として14日間保存します。
+教材を増減したときは `tools/scripts/firefoxAcademyNativeProof.ts` と
+`e2e/firefox.extension.academy.spec.ts` の件数を一緒に更新します。
 
 ## 検証する契約
 
