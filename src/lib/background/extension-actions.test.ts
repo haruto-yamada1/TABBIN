@@ -195,6 +195,7 @@ describe('extension-actions モジュール', () => {
         saved: 1,
         skipped: 0,
         failed: 0,
+        unverifiedTitle: 0,
         closed: 0,
       })
       expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledWith([
@@ -230,7 +231,13 @@ describe('extension-actions モジュール', () => {
         })),
         true,
       )
-      expect(result).toEqual({ saved: 2, skipped: 4, failed: 1, closed: 1 })
+      expect(result).toEqual({
+        saved: 2,
+        skipped: 4,
+        failed: 1,
+        unverifiedTitle: 0,
+        closed: 1,
+      })
       expect(harness.remove).toHaveBeenCalledExactlyOnceWith(1)
     })
 
@@ -316,7 +323,13 @@ describe('extension-actions モジュール', () => {
 
     expect(approved).toEqual({
       status: 'done',
-      result: { saved: 2, failed: 1, skipped: 0, closed: 1 },
+      result: {
+        saved: 2,
+        failed: 1,
+        unverifiedTitle: 0,
+        skipped: 0,
+        closed: 1,
+      },
     })
     expect(duplicate).toEqual({ status: 'unavailable' })
     expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledOnce()
@@ -1179,7 +1192,7 @@ describe('extension-actions モジュール', () => {
     },
   )
 
-  it('one uncertain title aborts the whole batch with one retry notice and a later retry can succeed', async () => {
+  it('one uncertain title is left open with its count while the rest is saved, and a later retry can save it', async () => {
     mocked.getUserSettings.mockResolvedValue(buildSettings({ language: 'en' }))
     const tabs = createChromeTabsHarness()
     const captures = [
@@ -1210,10 +1223,20 @@ describe('extension-actions モジュール', () => {
           }
         : undefined,
     )
-    await expect(handleSaveWindowTabs()).rejects.toThrow('Retry saving the tab')
-    expect(mocked.showNotification).toHaveBeenCalledTimes(1)
-    expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
-    expect(tabs.remove).not.toHaveBeenCalled()
+    expect(await handleSaveWindowTabs()).toEqual([
+      { url: captures[0]?.url, title: 'First document' },
+    ])
+    expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+      'Tab saved',
+      [
+        'Saved 1 tabs. Closing the tabs now.',
+        'Not saved and left open: 1. TABBIN could not confirm the original titles, for example because the tabs are inactive. Open those tabs, then save again.',
+      ].join('\n'),
+    )
+    expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ id: 10 }),
+    ])
+    expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(10)
     tabs.sendMessage.mockImplementation(async (id: number) => ({
       baseTitle: id === 10 ? 'First document' : 'Second document',
       displayTitle: captures[id === 10 ? 0 : 1]?.title,
@@ -1223,9 +1246,184 @@ describe('extension-actions モジュール', () => {
       { url: captures[0]?.url, title: 'First document' },
       { url: captures[1]?.url, title: 'Second document' },
     ])
-    expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledTimes(1)
-    expect(tabs.remove.mock.calls.flat()).toEqual([10, 11])
+    expect(mocked.dataPlaneSaveTabs).toHaveBeenCalledTimes(2)
+    expect(tabs.remove.mock.calls.flat()).toEqual([10, 10, 11])
     expect(mocked.showNotification).toHaveBeenCalledTimes(2)
+  })
+
+  describe('元のタイトルを確認できない休止中のタブ (#1276)', () => {
+    const setup = (sleepingIds: readonly number[]) => {
+      const harness = createChromeTabsHarness()
+      const sources = [1, 2, 3].map((id) => ({
+        ...tab({
+          title: sleepingIds.includes(id) ? `✓ Page ${id}` : `Page ${id}`,
+        }),
+        id,
+        url: `https://example.test/${id}`,
+        discarded: sleepingIds.includes(id),
+        highlighted: true,
+        incognito: false,
+        windowId: 10,
+      }))
+      harness.setTabs(sources)
+      harness.sendMessage.mockRejectedValue(
+        new Error('Receiving end does not exist.'),
+      )
+      return { harness, sources }
+    }
+    const summary = (count: number) =>
+      `${count}個のタブは、休止中などの理由で元のタイトルを確認できないため保存せず、開いたままにしました。タブを表示してから、もう一度保存してください。`
+
+    it.each([
+      ['window', handleSaveWindowTabs, [1, 3]],
+      ['all windows', handleSaveAllWindowsTabs, [1, 3]],
+      ['domain', handleSaveSameDomainTabs, [1, 3]],
+      ['selected', async () => handleSaveSelectedTabs(10), [1, 3]],
+      ['window (keep open)', handleSaveWindowTabsOnly, []],
+    ] as const)(
+      'ほかのタブは保存し、確認できないタブだけ閉じずに件数を通知する: %s',
+      async (_name, save, closedIds) => {
+        const { harness } = setup([2])
+
+        expect((await save()).map(({ url }) => url)).toEqual([
+          'https://example.test/1',
+          'https://example.test/3',
+        ])
+
+        expect(harness.remove.mock.calls.flat()).toEqual(closedIds)
+        expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+          'タブ保存',
+          expect.stringContaining(summary(1)),
+        )
+      },
+    )
+
+    it('同じURLの確認済みタブを保存しても、確認できないタブは閉じない', async () => {
+      const { harness, sources } = setup([2])
+      harness.setTabs(
+        sources.map((source) => ({ ...source, url: 'https://example.test/' })),
+      )
+
+      await handleSaveWindowTabs()
+
+      expect(harness.remove.mock.calls.flat()).toEqual([1, 3])
+    })
+
+    it('1件も確認できない場合は何も保存せず、件数を通知する', async () => {
+      const { harness } = setup([1, 2, 3])
+
+      await expect(handleSaveWindowTabs()).rejects.toThrow(
+        'Retry saving the tab',
+      )
+
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(harness.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブを保存できませんでした',
+        expect.stringContaining(summary(3)),
+      )
+    })
+
+    it('残りのタブも保存結果に含まれない場合は、確認できない件数も通知する', async () => {
+      const { harness } = setup([2])
+      mocked.dataPlaneSaveTabs.mockResolvedValueOnce({ savedUrls: [] })
+
+      expect(await handleSaveWindowTabs()).toEqual([])
+
+      expect(harness.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブは保存されませんでした',
+        expect.stringContaining(summary(1)),
+      )
+    })
+
+    it('確認画面からの保存では、確認できないタブを失敗件数に数えて閉じない', async () => {
+      const { harness } = setup([2])
+      await handleSaveWindowTabs({ windowId: 10, preview: 'always' })
+
+      expect(await handleCapturePreview('saveAndClose', 9998)).toEqual({
+        status: 'done',
+        result: {
+          saved: 2,
+          failed: 1,
+          unverifiedTitle: 1,
+          skipped: 0,
+          closed: 2,
+        },
+      })
+      expect(harness.remove.mock.calls.flat()).toEqual([1, 3])
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        `保存 2 件 · 失敗 1 件 · 未処理 0 件 · 閉鎖 2 件\n${summary(1)}`,
+      )
+    })
+
+    it('確認画面から1件も保存できない場合も、確認できない件数を返して理由を通知する', async () => {
+      const { harness, sources } = setup([2])
+      harness.setTabs(sources.filter(({ id }) => id === 2))
+      await handleSaveWindowTabs({ windowId: 10, preview: 'always' })
+
+      expect(await handleCapturePreview('saveAndClose', 9998)).toEqual({
+        status: 'done',
+        result: {
+          saved: 0,
+          failed: 1,
+          unverifiedTitle: 1,
+          skipped: 0,
+          closed: 0,
+        },
+      })
+      expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+      expect(harness.remove).not.toHaveBeenCalled()
+      expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+        'タブ保存',
+        `保存 0 件 · 失敗 1 件 · 未処理 0 件 · 閉鎖 0 件\n${summary(1)}`,
+      )
+    })
+
+    it.each([
+      [
+        'ja',
+        'タブを保存できませんでした',
+        '対象のタブは休止中のため、元のタイトルを確認できません。保存せず、開いたままにしました。タブを表示してから、もう一度保存してください。',
+      ],
+      [
+        'en',
+        'Tabs were not saved',
+        'The tab is inactive, so TABBIN could not confirm its original title. It was not saved and was left open. Open the tab, then save again.',
+      ],
+    ] as const)(
+      '休止中の1件だけを保存できないときは、休止中であることと次の操作を通知する: %s',
+      async (language, title, message) => {
+        mocked.getUserSettings.mockResolvedValue(buildSettings({ language }))
+        const { harness, sources } = setup([2])
+        harness.setTabs(sources.filter(({ id }) => id === 2))
+
+        await expect(handleSaveSelectedTabs(10)).rejects.toThrow(
+          'Retry saving the tab',
+        )
+
+        expect(mocked.dataPlaneSaveTabs).not.toHaveBeenCalled()
+        expect(harness.remove).not.toHaveBeenCalled()
+        expect(mocked.showNotification).toHaveBeenCalledExactlyOnceWith(
+          title,
+          message,
+        )
+      },
+    )
+
+    it('開いているタブ画面からの保存でも、確認できないタブだけ残す', async () => {
+      const { harness, sources } = setup([2])
+
+      expect(await saveOpenTabs(sources, true)).toEqual({
+        saved: 2,
+        failed: 1,
+        unverifiedTitle: 1,
+        skipped: 0,
+        closed: 2,
+      })
+      expect(harness.remove.mock.calls.flat()).toEqual([1, 3])
+    })
   })
 
   it.each(['empty', 'unavailable'] as const)(

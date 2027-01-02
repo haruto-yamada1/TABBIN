@@ -35,6 +35,10 @@ const backgroundContextMenuMessagesJa = {
     '拡張機能のページは保存できません。',
   'background.saveTabs.notReopenableSummary':
     '{{count}}個のタブは、TABBINから開き直せないURL（file:// など）のため保存せず、開いたままにしました。',
+  'background.saveTabs.discardedTabMessage':
+    '対象のタブは休止中のため、元のタイトルを確認できません。保存せず、開いたままにしました。タブを表示してから、もう一度保存してください。',
+  'background.saveTabs.unverifiedTitleSummary':
+    '{{count}}個のタブは、休止中などの理由で元のタイトルを確認できないため保存せず、開いたままにしました。タブを表示してから、もう一度保存してください。',
   'background.saveTabs.noneSavedPinned':
     'ピン留めタブを除外する設定が有効なため、対象のピン留めタブは保存されませんでした。',
   'background.saveTabs.noneSavedTitle': 'タブは保存されませんでした',

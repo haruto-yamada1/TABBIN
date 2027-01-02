@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { formatCaptureResult } from '@/features/i18n/lib/captureResultMessage'
 import { saveOpenTabs } from '@/lib/background/extension-actions'
 import { focusOpenTab, observeOpenTabs } from '@/lib/browser/open-tabs-page'
 import type { OpenTab } from '@/lib/browser/open-tabs-page'
@@ -258,12 +259,10 @@ export const OpenTabsPage = () => {
       try {
         const result = await saveOpenTabs(chosen, close)
         setNotice(
-          t('capturePreview.result', undefined, {
-            saved: String(result.saved),
-            failed: String(result.failed),
-            skipped: String(result.skipped),
-            closed: String(result.closed),
-          }),
+          formatCaptureResult(
+            (key, values) => t(key, undefined, values),
+            result,
+          ),
         )
         if (result.saved > 0) {
           setSelected([])
@@ -343,7 +342,7 @@ export const OpenTabsPage = () => {
           </Button>
         </div>
       </div>
-      <output className='text-sm not-empty:pt-3'>
+      <output className='text-sm whitespace-pre-line not-empty:pt-3'>
         {busy ? t('capturePreview.saving') : notice}
       </output>
       <div className='min-h-0 flex-1 space-y-5 overflow-y-auto py-5'>

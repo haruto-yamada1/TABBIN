@@ -206,6 +206,7 @@
       "src/features/i18n/dndMessages.ja.ts",
       "src/features/i18n/favoriteMessages.en.ts",
       "src/features/i18n/favoriteMessages.ja.ts",
+      "src/features/i18n/lib/captureResultMessage.ts",
       "src/features/i18n/lib/date-format.ts",
       "src/features/i18n/lib/language.ts",
       "src/features/i18n/lib/title.ts",

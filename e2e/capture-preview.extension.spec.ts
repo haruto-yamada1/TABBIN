@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { AxeBuilder } from '@axe-core/playwright'
 import type { BrowserContext, Worker } from '@playwright/test'
 
+import { openPreviewPage, requestMenuPreview } from './helpers/capture-preview'
 import {
   createBaseSeed,
   defaultUserSettings,
@@ -37,37 +38,6 @@ const savedUrls = async (worker: Worker) =>
   (await readPersistenceV2SavedTabsSnapshot(worker)).urls
     .map(({ url }) => url)
     .toSorted((a, b) => a.localeCompare(b))
-
-const openPreviewPage = async (context: BrowserContext) => {
-  const findPreview = () =>
-    context.pages().find((page) => page.url().endsWith('/capture-preview.html'))
-  await expect.poll(() => Boolean(findPreview())).toBe(true)
-  const page = findPreview()
-  assert.ok(page)
-  return page
-}
-
-const requestMenuPreview = async (
-  worker: Worker,
-  sourceUrl: string,
-  menuId: 'saveAllTabs' | 'saveAllWindowsTabs',
-) =>
-  worker.evaluate(
-    async ({ url, menuItemId }) => {
-      const [tab] = await chrome.tabs.query({ url })
-      const event = chrome.contextMenus.onClicked as unknown as {
-        dispatch?: (
-          info: chrome.contextMenus.OnClickData,
-          tab: chrome.tabs.Tab,
-        ) => void
-      }
-      if (!tab || !event.dispatch) {
-        throw new Error('Cannot dispatch the native context menu event')
-      }
-      event.dispatch({ editable: false, menuItemId }, tab)
-    },
-    { url: sourceUrl, menuItemId: menuId },
-  )
 
 test.beforeEach(async ({ extensionContext, serviceWorker }) => {
   await allowFixturePages(extensionContext)

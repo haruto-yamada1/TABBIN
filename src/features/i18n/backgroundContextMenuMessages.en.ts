@@ -33,6 +33,10 @@ const backgroundContextMenuMessagesEn = {
     'Extension pages cannot be saved.',
   'background.saveTabs.notReopenableSummary':
     'Not saved and left open: {{count}}. TABBIN cannot reopen URLs such as file://.',
+  'background.saveTabs.discardedTabMessage':
+    'The tab is inactive, so TABBIN could not confirm its original title. It was not saved and was left open. Open the tab, then save again.',
+  'background.saveTabs.unverifiedTitleSummary':
+    'Not saved and left open: {{count}}. TABBIN could not confirm the original titles, for example because the tabs are inactive. Open those tabs, then save again.',
   'background.saveTabs.noneSavedPinned':
     'Pinned tabs were not saved because the setting to exclude pinned tabs is on.',
   'background.saveTabs.noneSavedTitle': 'No tabs saved',

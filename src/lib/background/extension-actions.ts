@@ -2,6 +2,7 @@ import { browser } from 'wxt/browser'
 
 import { getBackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlane'
 import type { BackgroundSavedTabsDataPlane } from '@/app/composition/backgroundSavedTabsDataPlaneTypes'
+import { formatCaptureResult } from '@/features/i18n/lib/captureResultMessage'
 import {
   getBrowserUiLocale,
   getMessage,
@@ -224,15 +225,28 @@ const notReopenableSummary = (language: AppLanguage, count: number): string =>
     count: String(count),
   })
 
+/** 元のタイトルを確認できず、保存も閉鎖もしなかったタブの件数 (#1276)。 */
+const unverifiedTitleSummary = (language: AppLanguage, count: number): string =>
+  getMessage(
+    language,
+    'background.saveTabs.unverifiedTitleSummary',
+    undefined,
+    { count: String(count) },
+  )
+
 const notifyNoneSaved = async (
   language: AppLanguage,
   messageKey: string | undefined,
   notReopenableCount = 0,
+  unverifiedTitleCount = 0,
 ): Promise<void> => {
   const lines =
     messageKey === undefined ? [] : [getMessage(language, messageKey)]
   if (notReopenableCount > 0) {
     lines.push(notReopenableSummary(language, notReopenableCount))
+  }
+  if (unverifiedTitleCount > 0) {
+    lines.push(unverifiedTitleSummary(language, unverifiedTitleCount))
   }
   await showNotification(
     getMessage(language, 'background.saveTabs.noneSavedTitle'),
@@ -368,22 +382,48 @@ const buildCaptureSavedMessage = ({
     )
   }
   lines.push(...buildSkippedLines(language, scope, skipped))
+  if (outcome.unverifiedTitleCount > 0) {
+    lines.push(unverifiedTitleSummary(language, outcome.unverifiedTitleCount))
+  }
   if (postSaveAction === 'saveOnly') {
     lines.push(getMessage(language, 'background.saveTabs.keptOpen'))
   }
   return lines.join('\n')
 }
 
+/** 1件も確認できず保存を止めたときの本文。休止中の1件は、表示すれば保存できる。 */
+const titleCaptureErrorMessage = (
+  language: AppLanguage,
+  { allDiscarded, unverifiedCount }: NativeSavedTabTitleCaptureError,
+): string => {
+  if (unverifiedCount === 1 && allDiscarded) {
+    return getMessage(language, 'background.saveTabs.discardedTabMessage')
+  }
+  const message = getMessage(
+    language,
+    'background.saveTabs.titleCaptureErrorMessage',
+  )
+  // 1件だけなら本文で足りる。複数のときは何件確認できなかったかを添える。
+  return unverifiedCount > 1
+    ? `${message}\n${unverifiedTitleSummary(language, unverifiedCount)}`
+    : message
+}
+
 const notifyCaptureError = async (
   language: AppLanguage,
   error: unknown,
 ): Promise<void> => {
-  let prefix = 'background.saveTabs.captureError'
-  if (error instanceof TabFilteringError) {
-    prefix = 'background.saveTabs.filterError'
-  } else if (error instanceof NativeSavedTabTitleCaptureError) {
-    prefix = 'background.saveTabs.titleCaptureError'
+  if (error instanceof NativeSavedTabTitleCaptureError) {
+    await showNotification(
+      getMessage(language, 'background.saveTabs.titleCaptureErrorTitle'),
+      titleCaptureErrorMessage(language, error),
+    )
+    return
   }
+  const prefix =
+    error instanceof TabFilteringError
+      ? 'background.saveTabs.filterError'
+      : 'background.saveTabs.captureError'
   await showNotification(
     getMessage(language, `${prefix}Title`),
     getMessage(language, `${prefix}Message`),
@@ -400,6 +440,8 @@ type CaptureSaveOutcome = {
   resavedMovedCount: number
   /** savedUrls に含まれず保存されなかった対象タブの件数 (issue #892)。 */
   unsavedCount: number
+  /** 元のタイトルを確認できず、保存対象から外したタブの件数 (#1276)。 */
+  unverifiedTitleCount: number
 }
 
 const saveCaptureTabs = async (
@@ -427,6 +469,7 @@ const saveCaptureTabs = async (
     // savedUrls に含まれなかった対象タブ（無効URLなど）をタブ単位で数える。
     // savedTabs と同じ基準で、同一URLの複数タブも1タブずつ数える。
     unsavedCount: tabs.length - savedTabs.length,
+    unverifiedTitleCount: plan.includedTabs.length - tabs.length,
   }
 }
 
@@ -506,6 +549,7 @@ const executeImmediateCapture = async (
       language,
       'background.saveTabs.noneSavedUrlPolicy',
       skipped?.notReopenableCount,
+      outcome.unverifiedTitleCount,
     )
     return []
   }
@@ -629,6 +673,7 @@ const executeReviewedCapture = async ({
   const result: CapturePreviewResult = {
     saved: 0,
     failed: 0,
+    unverifiedTitle: 0,
     skipped: excluded,
     closed: 0,
   }
@@ -658,7 +703,8 @@ const executeReviewedCapture = async ({
       if (attempted > 0) {
         const outcome = await saveCaptureTabs(plan)
         result.saved = outcome.savedTabs.length
-        result.failed = outcome.unsavedCount
+        result.failed = outcome.unsavedCount + outcome.unverifiedTitleCount
+        result.unverifiedTitle = outcome.unverifiedTitleCount
         const targetIds = new Set(closeTargetIds)
         const savedCloseTargets = plan.closeTargetIds.filter((id) =>
           targetIds.has(id),
@@ -672,9 +718,12 @@ const executeReviewedCapture = async ({
           (await closeCaptureTabs(savedCloseTargets, outcome.savedTabs, tabId))
       }
     }
-  } catch {
+  } catch (error) {
     logger.warn('background_capture_preview_execution_failed')
     result.failed = attempted - result.saved
+    if (error instanceof NativeSavedTabTitleCaptureError) {
+      result.unverifiedTitle = error.unverifiedCount
+    }
   }
   return result
 }
@@ -719,12 +768,10 @@ export const handleCapturePreview = async (
   })
   await showNotification(
     getMessage(pending.language, 'background.saveTabs.notificationTitle'),
-    getMessage(pending.language, 'capturePreview.result', undefined, {
-      saved: String(result.saved),
-      failed: String(result.failed),
-      skipped: String(result.skipped),
-      closed: String(result.closed),
-    }),
+    formatCaptureResult(
+      (key, values) => getMessage(pending.language, key, undefined, values),
+      result,
+    ),
   )
   return { status: 'done', result }
 }

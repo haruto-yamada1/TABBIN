@@ -246,6 +246,39 @@ describe('normalizeSavedTabTitles', () => {
     },
   )
 
+  it('drops only the tabs whose original title cannot be verified', async () => {
+    proof.mockResolvedValue(false)
+    const tabs = [
+      capturedTab({ title: 'Ordinary title' }),
+      capturedTab({ id: 11, discarded: true }),
+      capturedTab({ id: 12 }),
+      capturedTab({ id: 13 }),
+    ]
+    sendMessage.mockImplementation(async (id: number) => {
+      if (id === 12) {
+        return readResult
+      }
+      if (id === 13) {
+        return { ...readResult, url: `${url}-navigated` }
+      }
+      throw new Error('Receiving end does not exist.')
+    })
+
+    expect(await normalizeSavedTabTitles(tabs)).toEqual([
+      tabs[0],
+      { ...tabs[2], title: 'Site title' },
+    ])
+  })
+
+  it('reports how many tabs were unverified when none can be saved', async () => {
+    proof.mockResolvedValue(false)
+    sendMessage.mockRejectedValue(new Error('Receiving end does not exist.'))
+
+    await expect(
+      normalizeSavedTabTitles([capturedTab(), capturedTab({ id: 11 })]),
+    ).rejects.toMatchObject({ unverifiedCount: 2 })
+  })
+
   it('rejects an ambiguous capture when messaging is unavailable and ownership is unknown', async () => {
     vi.stubGlobal('chrome', undefined)
     proof.mockResolvedValue(false)

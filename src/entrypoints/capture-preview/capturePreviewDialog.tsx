@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useI18n } from '@/features/i18n/context/I18nProvider'
+import { formatCaptureResult } from '@/features/i18n/lib/captureResultMessage'
 import { capturePreviewResponseSchema } from '@/types/capture-preview'
 import type {
   CapturePreview,
@@ -144,15 +145,12 @@ const PreviewStatus = ({
 }) => {
   const { t } = useI18n()
   if (state.status === 'done') {
-    const { saved, failed, skipped, closed } = state.result
     return (
-      <output className='rounded-lg bg-muted p-3 text-sm'>
-        {t('capturePreview.result', undefined, {
-          saved: String(saved),
-          failed: String(failed),
-          skipped: String(skipped),
-          closed: String(closed),
-        })}
+      <output className='rounded-lg bg-muted p-3 text-sm whitespace-pre-line'>
+        {formatCaptureResult(
+          (key, values) => t(key, undefined, values),
+          state.result,
+        )}
       </output>
     )
   }
