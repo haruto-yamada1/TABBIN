@@ -5,6 +5,7 @@ import type { GetCustomProjectUndoSnapshotQuery } from './queries/GetCustomProje
 import type { GetSavedTabsPageDataQuery } from './queries/GetSavedTabsPageDataQuery'
 import type { GetSavedTabsQuery } from './queries/GetSavedTabsQuery'
 import type { SemanticSearchService } from './services/SemanticSearchService'
+import type { AddCategoryKeywordUseCase } from './use-cases/AddCategoryKeywordUseCase'
 import type { AddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import type { AddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
 import type { AddUrlToCustomProjectUseCase } from './use-cases/AddUrlToCustomProjectUseCase'
@@ -125,6 +126,7 @@ export type SavedTabsUseCases = {
   readonly loadTabGroupUrls: LoadTabGroupUrlsUseCase
   readonly findUrlRecordByUrl: FindUrlRecordByUrlUseCase
   readonly setCategoryKeywords: SetCategoryKeywordsUseCase
+  readonly addCategoryKeyword: AddCategoryKeywordUseCase
   readonly renameParentCategory: RenameParentCategoryUseCase
   readonly addDomainToParentCategory: AddDomainToParentCategoryUseCase
   readonly removeDomainFromParentCategory: RemoveDomainFromParentCategoryUseCase
@@ -311,6 +313,7 @@ export type SavedTabsQueryCapability = Pick<
 /** カテゴリ操作だけを必要とする consumer へ渡す capability。 */
 export type SavedTabsCategoryCapability = Pick<
   SavedTabsUseCases,
+  | 'addCategoryKeyword'
   | 'addDomainToParentCategory'
   | 'assignDomainToCategory'
   | 'createParentCategory'

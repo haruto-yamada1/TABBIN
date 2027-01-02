@@ -1,6 +1,7 @@
 import { createSavedTabsQueries } from './createSavedTabsQueries'
 import type { SavedTabsUseCases } from './SavedTabsUseCases'
 import type { SavedTabsUseCasesDeps } from './SavedTabsUseCasesDeps'
+import { createAddCategoryKeywordUseCase } from './use-cases/AddCategoryKeywordUseCase'
 import { createAddCategoryToCustomProjectUseCase } from './use-cases/AddCategoryToCustomProjectUseCase'
 import { createAddDomainToParentCategoryUseCase } from './use-cases/AddDomainToParentCategoryUseCase'
 import { createAddUrlToCustomProjectUseCase } from './use-cases/AddUrlToCustomProjectUseCase'
@@ -139,6 +140,10 @@ export const createSavedTabsUseCases = (
   ...createSiteDeletionUseCases(deps),
   setSavedUrlFavorite: createSetSavedUrlFavoriteUseCase({
     setSavedUrlFavoritePort: deps.setSavedUrlFavoritePort,
+  }),
+  addCategoryKeyword: createAddCategoryKeywordUseCase({
+    setCategoryKeywordsPort: deps.setCategoryKeywordsPort,
+    tabGroupRepository: deps.tabGroupRepository,
   }),
   addDomainToParentCategory: createAddDomainToParentCategoryUseCase({
     parentCategoryRepository: deps.parentCategoryRepository,

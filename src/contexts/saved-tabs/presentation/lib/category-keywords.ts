@@ -1,34 +1,37 @@
 import type { SavedTabsCategoryCapability } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
 
 /**
- * キーワードの保存を処理する関数。
+ * 足したキーワード1件の保存を処理する関数。
  *
  * `@/lib/storage/tabs.setCategoryKeywords` 直叩きを置換し、
- * use-case 経由で副作用を委譲する（issue #501）。
+ * use-case 経由で副作用を委譲する（issue #501）。画面の一覧は古いことが
+ * あるため、一覧ではなく足した1件だけを渡す（issue #1348）。
  *
  * @param useCases - SavedTabs の use-case バンドル
  * @param groupId - 対象 TabGroup ID
  * @param categoryName - カテゴリ名
- * @param keywords - キーワード一覧
+ * @param keyword - 足すキーワード
+ * @throws {unknown} 保存できなかった場合。呼び出し元が画面の表示を戻して知らせる
  */
-export const handleSaveKeywords = async (
-  useCases: Pick<SavedTabsCategoryCapability, 'setCategoryKeywords'>,
+export const handleSaveKeyword = async (
+  useCases: Pick<SavedTabsCategoryCapability, 'addCategoryKeyword'>,
   groupId: string,
   categoryName: string,
-  keywords: string[],
+  keyword: string,
 ) => {
   try {
-    await useCases.setCategoryKeywords({
+    await useCases.addCategoryKeyword({
       tabGroupId: groupId,
       categoryName,
-      keywords,
+      keyword,
     })
     console.log('カテゴリキーワードを保存しました:', {
       categoryName,
       groupId,
-      keywords,
+      keyword,
     })
   } catch (error) {
     console.error('カテゴリキーワード保存エラー:', error)
+    throw error
   }
 }

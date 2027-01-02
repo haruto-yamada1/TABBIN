@@ -215,6 +215,10 @@ export const createIndexedDbSavedTabsUseCases = (
       runtime.session.run(async (state) =>
         createSessionUseCases(state).setCategoryKeywords(...args),
       ),
+    addCategoryKeyword: async (...args) =>
+      runtime.session.run(async (state) =>
+        createSessionUseCases(state).addCategoryKeyword(...args),
+      ),
     renameParentCategory: async (...args) =>
       runtime.session.run(async (state) =>
         createSessionUseCases(state).renameParentCategory(...args),

@@ -67,7 +67,7 @@ export const KeywordEditor = () => {
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key === 'Enter' && !isImeComposing(e)) {
         e.preventDefault()
-        keywordsState.handleAddKeyword()
+        void keywordsState.handleAddKeyword()
       }
     },
     [keywordsState],
@@ -75,7 +75,7 @@ export const KeywordEditor = () => {
 
   const handleBlur = useCallback(() => {
     if (keywordsState.newKeyword.trim()) {
-      keywordsState.handleAddKeyword()
+      void keywordsState.handleAddKeyword()
     }
   }, [keywordsState])
 

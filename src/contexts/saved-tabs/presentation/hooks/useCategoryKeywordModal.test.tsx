@@ -574,14 +574,16 @@ describe('useCategoryKeywordModal', () => {
       expect(result.current.keywords.newKeyword).toBe(' beta ')
     })
 
-    act(() => {
-      result.current.keywords.handleAddKeyword()
+    await act(async () => {
+      await result.current.keywords.handleAddKeyword()
     })
 
-    expect(onSave).toHaveBeenCalledWith('group-1', 'Existing subcategory', [
-      'Alpha',
+    expect(onSave).toHaveBeenCalledWith(
+      'group-1',
+      'Existing subcategory',
       'beta',
-    ])
+    )
+    expect(result.current.keywords.keywords).toStrictEqual(['Alpha', 'beta'])
     expect(result.current.keywords.newKeyword).toBe('')
 
     act(() => {
@@ -592,8 +594,8 @@ describe('useCategoryKeywordModal', () => {
       expect(result.current.keywords.newKeyword).toBe('ALPHA')
     })
 
-    act(() => {
-      result.current.keywords.handleAddKeyword()
+    await act(async () => {
+      await result.current.keywords.handleAddKeyword()
     })
 
     expect(toast.error).toHaveBeenCalledWith(
@@ -608,12 +610,91 @@ describe('useCategoryKeywordModal', () => {
       expect(result.current.keywords.newKeyword).toBe(' ')
     })
 
-    act(() => {
-      result.current.keywords.handleAddKeyword()
+    await act(async () => {
+      await result.current.keywords.handleAddKeyword()
     })
 
     expect(onSave).toHaveBeenCalledTimes(1)
   })
+
+  it('保存データの更新に表示を合わせ、入力中の改名は続けられる', () => {
+    const groupWith = (keywords: string[]) =>
+      createGroup({
+        categoryKeywords: [{ categoryName: 'Existing subcategory', keywords }],
+      })
+    const { props } = renderModalHook()
+    const { rerender, result } = renderHook(
+      ({ group }) => useCategoryKeywordModal({ ...props, group }),
+      { initialProps: { group: groupWith(['Alpha']) } },
+    )
+    act(() => {
+      result.current.rename.handleStartRenaming()
+    })
+    act(() => {
+      result.current.rename.handleRenameCategoryNameChange(
+        createChangeEvent('Typing'),
+      )
+    })
+
+    rerender({ group: groupWith(['Alpha', 'Added elsewhere']) })
+
+    expect(result.current.keywords.keywords).toStrictEqual([
+      'Alpha',
+      'Added elsewhere',
+    ])
+    expect(result.current.rename.isRenaming).toBe(true)
+    expect(result.current.rename.newCategoryName).toBe('Typing')
+  })
+
+  it.each([
+    ['同じカテゴリを表示中なら取り消す', undefined, ['Alpha']],
+    ['別のカテゴリの表示は変えない', 'Other', ['beta']],
+  ])(
+    'キーワード追加の保存に失敗したら知らせ、%s',
+    async (_name, nextCategory, expected) => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      let rejectSave: ((error: Error) => void) | undefined
+      const { result } = renderModalHook({
+        group: createGroup({
+          categoryKeywords: [
+            { categoryName: 'Existing subcategory', keywords: ['Alpha'] },
+            { categoryName: 'Other', keywords: ['beta'] },
+          ],
+          subCategories: ['Existing subcategory', 'Other'],
+        }),
+        onSave: async () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectSave = reject
+          }),
+      })
+      act(() => {
+        result.current.keywords.setNewKeyword('beta')
+      })
+      let saving: Promise<void> | undefined
+      act(() => {
+        saving = result.current.keywords.handleAddKeyword()
+      })
+      expect(result.current.keywords.keywords).toStrictEqual(['Alpha', 'beta'])
+      if (nextCategory) {
+        act(() => {
+          result.current.subcategory.setActiveCategory(nextCategory)
+        })
+      }
+
+      await act(async () => {
+        rejectSave?.(new Error('save failed'))
+        await saving
+      })
+
+      expect(result.current.keywords.keywords).toStrictEqual(expected)
+      expect(toast.error).toHaveBeenCalledWith(
+        'キーワードを追加できませんでした。もう一度お試しください。',
+      )
+      consoleError.mockRestore()
+    },
+  )
 
   it('親カテゴリIDあり・閉じた状態・空カテゴリの初期値を扱う', async () => {
     const { result } = renderModalHook({

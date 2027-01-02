@@ -431,6 +431,7 @@
       "src/contexts/saved-tabs/application/testing/PersistenceOperationGateStub.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationFixtures.ts",
       "src/contexts/saved-tabs/application/testing/SavedTabsPresentationStubs.ts",
+      "src/contexts/saved-tabs/application/use-cases/AddCategoryKeywordUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/AddCategoryToCustomProjectUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/AddDomainToParentCategoryUseCase.ts",
       "src/contexts/saved-tabs/application/use-cases/AddUrlToCustomProjectUseCase.ts",

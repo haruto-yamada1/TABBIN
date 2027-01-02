@@ -753,6 +753,8 @@ const coreMessagesEn = {
   'savedTabs.keywords.activeCategoryLabel':
     'Keywords for the "{{name}}" subcategory',
   'savedTabs.keywords.addAria': 'Add keyword',
+  'savedTabs.keywords.addError':
+    'The keyword could not be added. Please try again.',
   'savedTabs.keywords.autoAssignHint':
     'If the title contains a keyword, it is automatically assigned to this subcategory.',
   'savedTabs.keywords.deleteAria': 'Delete keyword',

@@ -51,8 +51,12 @@ type UseCategoryKeywordModalParams = {
   group: TabGroup
   /** モーダル開閉状態 */
   isOpen: boolean
-  /** 保存ハンドラ */
-  onSave: (groupId: string, categoryName: string, keywords: string[]) => void
+  /** 足したキーワード1件の保存ハンドラ。保存できなければ reject する */
+  onSave: (
+    groupId: string,
+    categoryName: string,
+    keyword: string,
+  ) => void | Promise<void>
   /** カテゴリ削除ハンドラ */
   onDeleteCategory: (
     groupId: string,
@@ -96,6 +100,59 @@ const resolveSelectedParentCategoryId = (
   )
   return matchedCategory ? matchedCategory.id : 'none'
 }
+/**
+ * `group` が持つ、子カテゴリのキーワードを返す。
+ * 改名・追加の直後など、`group` にまだその名前が無ければ `undefined`。
+ */
+const findStoredKeywords = (
+  group: TabGroup,
+  categoryName: string,
+): string[] | undefined =>
+  group.categoryKeywords?.find((entry) => entry.categoryName === categoryName)
+    ?.keywords ?? (group.subCategories?.includes(categoryName) ? [] : undefined)
+
+/**
+ * 選択中のカテゴリか、その保存済みキーワードが変わったら表示を合わせる。
+ * `group` は改名・追加の保存後に遅れて更新される。選択中の名前が `group` に
+ * まだ無い間は「キーワードなし」とみなさず、表示中の一覧を保つ (issue #1348)。
+ *
+ * @param group 対象の TabGroup
+ * @param syncedCategory 選択中のカテゴリ。モーダルを閉じている間は空文字
+ * @param updateCategoryEditState 表示中の状態を更新する関数
+ */
+const useStoredKeywordsSync = (
+  group: TabGroup,
+  syncedCategory: string,
+  updateCategoryEditState: (updates: Partial<CategoryEditState>) => void,
+): void => {
+  const storedKeywords = syncedCategory
+    ? findStoredKeywords(group, syncedCategory)
+    : undefined
+  const storedKeywordsKey = storedKeywords && JSON.stringify(storedKeywords)
+  const [prevKeywordSync, setPrevKeywordSync] = useState<{
+    category: string | null
+    keywordsKey: string | undefined
+  }>({ category: null, keywordsKey: undefined })
+
+  if (
+    syncedCategory !== prevKeywordSync.category ||
+    storedKeywordsKey !== prevKeywordSync.keywordsKey
+  ) {
+    setPrevKeywordSync({
+      category: syncedCategory,
+      keywordsKey: storedKeywordsKey,
+    })
+    if (syncedCategory) {
+      updateCategoryEditState({
+        ...(storedKeywords ? { keywords: storedKeywords } : {}),
+        ...(syncedCategory === prevKeywordSync.category
+          ? {}
+          : { isRenaming: false, newCategoryName: '' }),
+      })
+    }
+  }
+}
+
 /**
  * CategoryKeywordModal の状態ロジックを管理するカスタムフック
  * @param params フックの引数
@@ -194,18 +251,21 @@ export const useCategoryKeywordModal = ({
   // loadParentCategories の再生成で useEffect が無限ループしないように ref 経由で
   // 読み取る。コミット後に ref を同期してコールバック本体を安定化し、
   // `useEffect` の依存に入れても再実行を避ける。
+  const activeCategoryRef = useRef(activeCategory)
   const groupRef = useRef(group)
   const onUpdateParentCategoriesRef = useRef(onUpdateParentCategories)
   const getSavedTabsPageDataQueryRef = useRef(getSavedTabsPageDataQuery)
   const tRef = useRef(t)
   const storageChangePortRef = useRef(storageChangePort)
   useLayoutEffect(() => {
+    activeCategoryRef.current = activeCategory
     groupRef.current = group
     onUpdateParentCategoriesRef.current = onUpdateParentCategories
     getSavedTabsPageDataQueryRef.current = getSavedTabsPageDataQuery
     tRef.current = t
     storageChangePortRef.current = storageChangePort
   }, [
+    activeCategory,
     group,
     onUpdateParentCategories,
     getSavedTabsPageDataQuery,
@@ -269,29 +329,14 @@ export const useCategoryKeywordModal = ({
   }, [isOpen, loadParentCategories])
 
   // --- カテゴリ変更時のキーワード読み込み ---
-  const keywordSyncKey = isOpen && activeCategory ? activeCategory : ''
-  const [prevKeywordSyncKey, setPrevKeywordSyncKey] = useState<string | null>(
-    null,
+  useStoredKeywordsSync(
+    group,
+    isOpen ? activeCategory : '',
+    updateCategoryEditState,
   )
 
-  if (keywordSyncKey !== prevKeywordSyncKey) {
-    setPrevKeywordSyncKey(keywordSyncKey)
-    if (isOpen && activeCategory) {
-      const categoryKeywords = group.categoryKeywords?.find(
-        (ck) => ck.categoryName === activeCategory,
-      )
-      const loadedKeywords = categoryKeywords?.keywords ?? []
-      setCategoryEditState((current) => ({
-        ...current,
-        isRenaming: false,
-        keywords: loadedKeywords,
-        newCategoryName: '',
-      }))
-    }
-  }
-
   // --- キーワード追加 ---
-  const handleAddKeyword = useCallback(() => {
+  const handleAddKeyword = useCallback(async () => {
     if (!newKeyword.trim()) {
       return
     }
@@ -303,10 +348,21 @@ export const useCategoryKeywordModal = ({
       toast.error(t('savedTabs.keywords.duplicate'))
       return
     }
-    const updatedKeywords = [...keywords, trimmedKeyword]
-    updateCategoryEditState({ keywords: updatedKeywords })
+    updateCategoryEditState({ keywords: [...keywords, trimmedKeyword] })
     setNewKeyword('')
-    onSave(group.id, activeCategory, updatedKeywords)
+    try {
+      // 表示中の一覧は古いことがあるため、足した1件だけを渡す (issue #1348)。
+      await onSave(group.id, activeCategory, trimmedKeyword)
+    } catch (error) {
+      console.error('キーワード追加に伴う保存処理に失敗しました:', error)
+      if (activeCategoryRef.current === activeCategory) {
+        setCategoryEditState((current) => ({
+          ...current,
+          keywords: current.keywords.filter((k) => k !== trimmedKeyword),
+        }))
+      }
+      toast.error(t('savedTabs.keywords.addError'))
+    }
   }, [
     newKeyword,
     keywords,
@@ -392,6 +448,7 @@ export const useCategoryKeywordModal = ({
         { kind: 'add', name: validName },
       )
       setActiveCategory(validName)
+      updateCategoryEditState({ keywords: [] })
       setNewSubCategory('')
       setSubCategoryNameError(null)
       toast.success(
@@ -413,6 +470,7 @@ export const useCategoryKeywordModal = ({
     isProcessing,
     newSubCategory,
     t,
+    updateCategoryEditState,
     validateCategoryName,
   ])
 
