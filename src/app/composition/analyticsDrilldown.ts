@@ -40,4 +40,38 @@ const prepareDeleteUndo = async (urls: readonly string[]) => {
   return async () => plane.restoreDeletedUrls(snapshot, urls)
 }
 
-export { prepareDeleteUndo, removeUrlFromStorage, removeUrlRecordsFromStorage }
+/**
+ * 「開いたら保存一覧から削除する」設定で、開けた URL を削除する。
+ * 保護するお気に入りと、開いている間に消えた URL は数えない。
+ */
+const removeOpenedRecords = async (
+  urlIds: readonly string[],
+  { protectFavorite }: { readonly protectFavorite: boolean },
+) => {
+  const plane = getBackgroundSavedTabsDataPlane()
+  const snapshot = await plane.readUndoSnapshot()
+  const openedIds = new Set(urlIds)
+  const targets = snapshot.savedTabs.urls.filter(
+    ({ id, isFavorite }) =>
+      openedIds.has(id) && !(protectFavorite && isFavorite === true),
+  )
+  if (targets.length === 0) {
+    return null
+  }
+  await removeUrlRecordsFromStorage(targets.map(({ id }) => id))
+  return {
+    count: targets.length,
+    undo: async () =>
+      plane.restoreDeletedUrls(
+        snapshot,
+        targets.map(({ url }) => url),
+      ),
+  }
+}
+
+export {
+  prepareDeleteUndo,
+  removeOpenedRecords,
+  removeUrlFromStorage,
+  removeUrlRecordsFromStorage,
+}

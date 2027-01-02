@@ -52,7 +52,11 @@ for (const openAllInNewWindow of [false, true]) {
         urls: records,
       },
       storage: createBaseSeed({
-        userSettings: { ...defaultUserSettings, openAllInNewWindow },
+        userSettings: {
+          ...defaultUserSettings,
+          openAllInNewWindow,
+          removeTabAfterOpen: false,
+        },
       }),
     })
     const before = await readPersistenceV2SavedTabsSnapshot(serviceWorker)
@@ -204,4 +208,78 @@ test('analytics "Open all" shows the real count, keeps tabs in the background an
       }, origin),
     )
     .toEqual({ active: 0, count: started })
+  // 開いた分だけを保存一覧から削除し、止めて開かなかった分は残す。
+  await expect
+    .poll(
+      async () =>
+        (await readPersistenceV2SavedTabsSnapshot(serviceWorker)).urls.length,
+    )
+    .toBe(total - started)
+})
+
+test('analytics "Open all" removes opened tabs when "remove after opening" is on, keeps favorites and can be undone (#1279)', async ({
+  extensionContext,
+  extensionId,
+  page,
+  serviceWorker,
+}) => {
+  await extensionContext.route(`${origin}/**`, async (route) =>
+    route.fulfill({
+      body: '<!doctype html><title>Opened</title>',
+      contentType: 'text/html',
+    }),
+  )
+  const now = Date.now()
+  const records = ['favorite', 'first', 'second'].map((id) => ({
+    ...createUrlFixture(id, `${origin}/${id}`, `Page ${id}`, now),
+    ...(id === 'favorite' ? { isFavorite: true } : {}),
+  }))
+  await seedSavedTabsFixture(serviceWorker, {
+    persistence: {
+      categories: [],
+      collections: [
+        createDomainCollectionFixture(
+          'remove-domain',
+          new URL(origin).host,
+          now,
+        ),
+      ],
+      groups: [],
+      memberships: records.map(({ id }, index) =>
+        createMembershipFixture('remove-domain', id, now, index),
+      ),
+      urls: records,
+    },
+    storage: createBaseSeed({
+      userSettings: {
+        ...defaultUserSettings,
+        protectFavoriteFromAutoRemoval: true,
+        removeTabAfterOpen: true,
+      },
+    }),
+  })
+  const readSavedIds = async () =>
+    (await readPersistenceV2SavedTabsSnapshot(serviceWorker)).urls
+      .map(({ id }) => id)
+      .toSorted((left, right) => left.localeCompare(right))
+  await page.goto(getExtensionUrl(extensionId, 'app.html#/analytics'))
+  await page
+    .getByRole('button', { name: 'Review uncategorized tabs', exact: true })
+    .click()
+  const panel = page.getByTestId('analytics-drilldown-panel')
+  await panel
+    .getByRole('button', { name: 'Open all tabs in this item' })
+    .click()
+
+  const removed = page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: 'Removed 2 opened tabs from saved data' })
+  await expect(removed).toBeVisible()
+  expect(await readSavedIds()).toEqual(['favorite'])
+  await expect(panel).toContainText('Page favorite')
+  await expect(panel).not.toContainText('Page first')
+
+  await removed.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect.poll(readSavedIds).toEqual(['favorite', 'first', 'second'])
+  await expect(panel).toContainText('Page first')
 })

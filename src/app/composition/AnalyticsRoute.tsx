@@ -12,6 +12,7 @@ import { requireUserSettings } from '@/lib/storage/settings'
 
 import {
   prepareDeleteUndo,
+  removeOpenedRecords,
   removeUrlFromStorage,
   removeUrlRecordsFromStorage,
 } from './analyticsDrilldown'
@@ -38,6 +39,7 @@ export const AnalyticsRoute = () => (
     requireUserSettings={requireUserSettings}
     openUrls={openAnalyticsUrls}
     prepareDeleteUndo={prepareDeleteUndo}
+    removeOpenedRecords={removeOpenedRecords}
     removeUrlFromStorage={removeUrlFromStorage}
     removeUrlRecordsFromStorage={removeUrlRecordsFromStorage}
   />

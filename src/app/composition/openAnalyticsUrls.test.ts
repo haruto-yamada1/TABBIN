@@ -42,7 +42,10 @@ describe('openAnalyticsUrls (#1342)', () => {
     const { createTab, createWindow } = stubBrowser()
     const urls = urlsOf(7)
 
-    await expect(open(urls)).resolves.toBe(true)
+    await expect(open(urls)).resolves.toEqual({
+      hasFailure: false,
+      openedUrls: urls,
+    })
 
     expect(createWindow).toHaveBeenCalledExactlyOnceWith({
       focused: true,
@@ -57,11 +60,14 @@ describe('openAnalyticsUrls (#1342)', () => {
     )
   })
 
-  it('ウィンドウを作れなければ false を返し、今のウィンドウには開かない', async () => {
+  it('ウィンドウを作れなければ失敗を返し、今のウィンドウには開かない', async () => {
     const { createTab, createWindow } = stubBrowser()
     createWindow.mockRejectedValueOnce(new Error('no window'))
 
-    await expect(open(urlsOf(7))).resolves.toBe(false)
+    await expect(open(urlsOf(7))).resolves.toEqual({
+      hasFailure: true,
+      openedUrls: [],
+    })
 
     expect(createTab).not.toHaveBeenCalled()
   })
@@ -105,7 +111,10 @@ describe('openAnalyticsUrls の段階実行 (#1279)', () => {
       // eslint-disable-next-line eslint/no-await-in-loop
       await Promise.resolve()
     }
-    await expect(result).resolves.toBe(true)
+    await expect(result).resolves.toEqual({
+      hasFailure: false,
+      openedUrls: urlsOf(30),
+    })
   })
 
   it('中止した後は、残りの URL を開かず、失敗にも数えない', async () => {
@@ -124,7 +133,11 @@ describe('openAnalyticsUrls の段階実行 (#1279)', () => {
       resolve()
     }
 
-    await expect(result).resolves.toBe(true)
+    // 開けた分だけを返すので、残りは保存一覧からも削除されない。
+    await expect(result).resolves.toEqual({
+      hasFailure: false,
+      openedUrls: urlsOf(5),
+    })
     expect(createTab).toHaveBeenCalledTimes(5)
   })
 
