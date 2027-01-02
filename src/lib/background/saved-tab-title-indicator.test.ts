@@ -7,12 +7,15 @@ const mocked = vi.hoisted(() => ({
   contains: vi.fn(async () => true),
   query: vi.fn(async () => []),
   executeScript: vi.fn(async () => []),
-  sendMessage: vi.fn(async () => {}),
-  get: vi.fn(async () => ({
-    id: 2,
-    url: 'https://example.com/',
-    incognito: false,
-  })),
+  sendMessage: vi.fn(async (): Promise<unknown> => undefined),
+  get: vi.fn(
+    async (): Promise<{
+      id: number
+      url: string
+      title?: string
+      incognito: boolean
+    }> => ({ id: 2, url: 'https://example.com/', incognito: false }),
+  ),
   refresh: vi.fn(async () => {}),
   update: vi.fn(async () => {}),
   removed: vi.fn(),
@@ -177,5 +180,56 @@ describe('native title background lifecycle', () => {
       action: 'tabbinNativeSavedTitle',
       command: 'restore',
     })
+  })
+
+  const restoreDeps = async (): Promise<NativeTitleStateDeps> => {
+    await import('./saved-tab-title-indicator')
+    return mocked.createState.mock.calls[0]?.[0]
+  }
+
+  it.each([
+    ['no receiver', '✓ Article'],
+    ['no answer', '✓'],
+  ])(
+    'restores from the page record when a marked tab has %s (#1335)',
+    async (failure, title) => {
+      const deps = await restoreDeps()
+      if (failure === 'no receiver') {
+        mocked.sendMessage.mockRejectedValueOnce(
+          new Error('Receiving end does not exist.'),
+        )
+      }
+      mocked.get.mockResolvedValue({
+        id: 5,
+        url: 'https://example.com/',
+        title,
+        incognito: false,
+      })
+
+      await deps.restore(5)
+
+      expect(mocked.executeScript).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          target: { tabId: 5 },
+          args: [false, 'https://example.com/'],
+        }),
+      )
+    },
+  )
+
+  it('does not inject into a tab without a mark or with a live listener', async () => {
+    const deps = await restoreDeps()
+    mocked.get.mockResolvedValue({
+      id: 5,
+      url: 'https://example.com/',
+      title: 'Article',
+      incognito: false,
+    })
+    await deps.restore(5)
+    mocked.sendMessage.mockResolvedValueOnce({})
+    await deps.restore(5)
+
+    expect(mocked.get).toHaveBeenCalledOnce()
+    expect(mocked.executeScript).not.toHaveBeenCalled()
   })
 })

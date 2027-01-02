@@ -222,6 +222,80 @@ describe('applySavedTabTitle', () => {
   )
 })
 
+/** 拡張機能の更新後と同じく、実行領域の状態だけを失わせる。DOM は残る。 */
+const loseIsolatedState = () => {
+  Reflect.deleteProperty(globalThis, '__tabbinNativeSavedTitle')
+  listeners.clear()
+}
+
+describe('marked titles after an extension update (#1335)', () => {
+  it('keeps a single mark across repeated updates', () => {
+    applySavedTabTitle(true, location.href)
+    for (let update = 0; update < 3; update += 1) {
+      loseIsolatedState()
+      expect(applySavedTabTitle(true, location.href)).toEqual({
+        baseTitle: 'Article title',
+        displayTitle: '✓ Article title',
+        url: location.href,
+      })
+    }
+    expect(document.title).toBe('✓ Article title')
+    expect(listeners.size).toBe(1)
+  })
+
+  it('reports the original title to a save after an update', () => {
+    applySavedTabTitle(true, location.href)
+    loseIsolatedState()
+    applySavedTabTitle(true, location.href)
+
+    expect(dispatch(request('read'))).toHaveBeenCalledExactlyOnceWith({
+      baseTitle: 'Article title',
+      displayTitle: '✓ Article title',
+      url: location.href,
+    })
+  })
+
+  it.each([
+    'Article title',
+    '✓ Site-owned title',
+    // 元の題名が空の場合。
+    '',
+  ])('restores the original title without a listener: %j', (title) => {
+    document.title = title
+    applySavedTabTitle(true, location.href)
+    loseIsolatedState()
+    applySavedTabTitle(false, location.href)
+
+    expect(document.title).toBe(title)
+    expect(document.documentElement.hasAttributes()).toBe(false)
+  })
+
+  it('ignores a record that no longer matches the displayed title', () => {
+    applySavedTabTitle(true, location.href)
+    loseIsolatedState()
+    document.title = '✓ Site-owned update'
+
+    applySavedTabTitle(false, location.href)
+    expect(document.title).toBe('✓ Site-owned update')
+    applySavedTabTitle(true, location.href)
+    expect(document.title).toBe('✓ ✓ Site-owned update')
+  })
+
+  it('never strips a checkmark that has no record', () => {
+    document.title = '✓ Site-owned title'
+    applySavedTabTitle(true, location.href)
+
+    expect(document.title).toBe('✓ ✓ Site-owned title')
+  })
+
+  it('removes the record when the mark is turned off', () => {
+    applySavedTabTitle(true, location.href)
+    applySavedTabTitle(false, location.href)
+
+    expect(document.documentElement.hasAttributes()).toBe(false)
+  })
+})
+
 describe('native title messages', () => {
   beforeEach(() => {
     applySavedTabTitle(true, location.href)

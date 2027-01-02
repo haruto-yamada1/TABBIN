@@ -4,8 +4,10 @@ import { normalizeSavedTabTitles } from './normalize-saved-tab-titles'
 import { NATIVE_SAVED_TAB_TITLE_ACTION } from './saved-tab-title'
 
 const proof = vi.hoisted(() => vi.fn())
+const recover = vi.hoisted(() => vi.fn())
 vi.mock('./prove-unmarked-tab-title', () => ({
   proveCapturedTitleUnowned: proof,
+  recoverRecordedBaseTitle: recover,
 }))
 
 const url = 'https://example.test/article#section'
@@ -33,6 +35,7 @@ beforeEach(() => {
   vi.stubGlobal('chrome', { tabs: { sendMessage } })
   sendMessage.mockResolvedValue(readResult)
   proof.mockResolvedValue(true)
+  recover.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -295,5 +298,26 @@ describe('normalizeSavedTabTitles', () => {
     const tabs = [capturedTab({ title: 'Ordinary site title' })]
     expect(await normalizeSavedTabTitles(tabs)).toEqual(tabs)
     expect(proof).not.toHaveBeenCalled()
+  })
+
+  it.each(['Site title', ''])(
+    'saves the recorded original title of a tab that lost its listener: %j (#1335)',
+    async (baseTitle) => {
+      sendMessage.mockRejectedValue(new Error('Receiving end does not exist.'))
+      recover.mockResolvedValue(baseTitle)
+      const tab = capturedTab()
+
+      expect(await normalizeSavedTabTitles([tab])).toEqual([
+        { ...tab, title: baseTitle },
+      ])
+      expect(recover).toHaveBeenCalledExactlyOnceWith(tab)
+      expect(proof).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not look for a record on an unmarked title', async () => {
+    sendMessage.mockRejectedValue(new Error('Receiving end does not exist.'))
+    await normalizeSavedTabTitles([capturedTab({ title: 'Site title' })])
+    expect(recover).not.toHaveBeenCalled()
   })
 })

@@ -18,6 +18,19 @@ import { handlePromiseSettlement } from '@/utils/handlePromiseSettlement'
 
 import { createSavedTabTitleState } from './saved-tab-title-state'
 
+/** 拡張機能の更新で受け口を失ったタブは、ページに残した記録から戻す (#1335)。 */
+const restoreFromPageRecord = async (id: number): Promise<void> => {
+  const { url, title } = await browser.tabs.get(id)
+  if (url === undefined || (title !== '✓' && !title?.startsWith('✓ '))) {
+    return
+  }
+  await browser.scripting.executeScript({
+    target: { tabId: id },
+    func: applySavedTabTitle,
+    args: [false, url],
+  })
+}
+
 const state = createSavedTabTitleState({
   readEnabled: async () =>
     (await readSavedTabTitleEnabled()) &&
@@ -35,10 +48,18 @@ const state = createSavedTabTitleState({
     })
   },
   restore: async (id) => {
-    await browser.tabs.sendMessage(id, {
-      action: NATIVE_SAVED_TAB_TITLE_ACTION,
-      command: 'restore',
-    })
+    let response: unknown
+    try {
+      response = await browser.tabs.sendMessage(id, {
+        action: NATIVE_SAVED_TAB_TITLE_ACTION,
+        command: 'restore',
+      })
+    } catch {
+      // No receiver: the page record below is the remaining way back.
+    }
+    if (response === undefined) {
+      await restoreFromPageRecord(id)
+    }
   },
 })
 

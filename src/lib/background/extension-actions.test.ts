@@ -10,9 +10,11 @@ const mocked = vi.hoisted(() => ({
   openSavedTabsPage: vi.fn(),
   showNotification: vi.fn(),
   proveCapturedTitleUnowned: vi.fn(),
+  recoverRecordedBaseTitle: vi.fn(),
 }))
 vi.mock('@/lib/browser/prove-unmarked-tab-title', () => ({
   proveCapturedTitleUnowned: mocked.proveCapturedTitleUnowned,
+  recoverRecordedBaseTitle: mocked.recoverRecordedBaseTitle,
 }))
 vi.mock('wxt/browser', () => ({
   get browser() {

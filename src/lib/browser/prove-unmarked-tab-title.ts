@@ -1,7 +1,10 @@
 import { SAVED_TAB_TITLE_ENABLED_KEY } from '@/constants/savedTabTitleIndicator'
 
 import { isObjectLike } from './chrome-global'
-import { isCapturedTabTitleUnowned } from './saved-tab-title'
+import {
+  isCapturedTabTitleUnowned,
+  readRecordedSavedTabBaseTitle,
+} from './saved-tab-title'
 
 export type NativeTitleCapture = {
   readonly id: number
@@ -13,7 +16,9 @@ type ScriptingApi = {
   scripting: {
     executeScript: (details: {
       target: { tabId: number }
-      func: typeof isCapturedTabTitleUnowned
+      func:
+        | typeof isCapturedTabTitleUnowned
+        | typeof readRecordedSavedTabBaseTitle
       args: [string, string]
     }) => Promise<unknown>
   }
@@ -90,6 +95,33 @@ const proveNeverUsed = async (): Promise<boolean> => {
     )
   } catch {
     return false
+  }
+}
+
+/** 受け口が無いタブの元の題名を、ページに残した記録から復元する (#1335)。 */
+export const recoverRecordedBaseTitle = async (
+  tab: NativeTitleCapture,
+): Promise<string | undefined> => {
+  const api = getApi(isScriptingApi)
+  if (!api || typeof tab.title !== 'string') {
+    return undefined
+  }
+  try {
+    const results: unknown = await api.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: readRecordedSavedTabBaseTitle,
+      args: [tab.url, tab.title],
+    })
+    const result: unknown =
+      Array.isArray(results) && results.length === 1 ? results[0] : undefined
+    if (!isObjectLike(result) || Reflect.get(result, 'frameId') !== 0) {
+      return undefined
+    }
+    const baseTitle: unknown = Reflect.get(result, 'result')
+    return typeof baseTitle === 'string' ? baseTitle : undefined
+  } catch {
+    // Missing access or a closed document leaves the record unreadable.
+    return undefined
   }
 }
 
