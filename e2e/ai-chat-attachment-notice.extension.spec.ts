@@ -76,3 +76,44 @@ for (const { files, message, title } of rejections) {
     await expect(page.locator('[data-sonner-toaster]')).toHaveCount(1)
   })
 }
+
+test('AI チャットは OS の種類判定が違う CSV と YAML を添付でき、文字コード不明なら送信時に通知する', async ({
+  extensionId,
+  page,
+  serviceWorker,
+}) => {
+  const seed = createBaseSeed()
+  await seedStorage(serviceWorker, {
+    ...seed,
+    userSettings: {
+      ...seed.userSettings,
+      language: 'en',
+      ollamaModel: 'test-model',
+    },
+  })
+  await waitForPersistenceV2Ready(serviceWorker)
+  await page.goto(getExtensionUrl(extensionId, 'app.html#/ai-chat'))
+
+  await attach(page, [
+    {
+      // EUC-JP の「日本語」
+      buffer: Buffer.from('c6fccbdcb8ec', 'hex'),
+      mimeType: 'application/vnd.ms-excel',
+      name: 'report.csv',
+    },
+    {
+      buffer: Buffer.from('a: 1'),
+      mimeType: 'application/yaml',
+      name: 'config.yaml',
+    },
+  ])
+  await expect(page.getByText('report.csv', { exact: true })).toBeVisible()
+  await expect(page.getByText('config.yaml', { exact: true })).toBeVisible()
+
+  await page.locator('textarea').fill('Summarize')
+  await page.locator('textarea').press('Enter')
+  await expect(
+    page.getByText('Could not read report.csv because'),
+  ).toBeVisible()
+  await expect(page.getByText('config.yaml', { exact: true })).toBeVisible()
+})

@@ -3,6 +3,8 @@ import type { coreMessagesEn } from './coreMessages.en'
 const coreMessagesJa = {
   'aiChat.attachments.add': 'ファイルを添付',
   'aiChat.attachments.contextTitle': '添付ファイルの内容:',
+  'aiChat.attachments.decodeError':
+    '{{filename}} の文字コードを判別できず、読み取れませんでした。UTF-8 のテキストとして保存し直してから、もう一度添付してください。',
   'aiChat.attachments.defaultName': '添付ファイル',
   'aiChat.attachments.deleteAria': '{{filename}}を削除',
   'aiChat.attachments.maxFileSize': '添付ファイルは 2 MB 以下にしてください。',
