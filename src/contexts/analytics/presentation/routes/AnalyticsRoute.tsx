@@ -179,6 +179,12 @@ const useAnalyticsRouteOptions = (t: (key: string) => string) => {
     () => ({
       chartDailySavedTrend: t('analytics.chart.dailySavedTrend'),
       chartDescriptionAggregated: t('analytics.chart.descriptionAggregated'),
+      chartDescriptionCompareCustomOnly: t(
+        'analytics.chart.descriptionCompareCustomOnly',
+      ),
+      chartDescriptionCompareDomainOnly: t(
+        'analytics.chart.descriptionCompareDomainOnly',
+      ),
       chartDescriptionCompareMode: t('analytics.chart.descriptionCompareMode'),
       chartMonthlySavedTrend: t('analytics.chart.monthlySavedTrend'),
       chartSavedCountByCollection: t('analytics.chart.savedCountByCollection'),

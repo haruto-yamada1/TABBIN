@@ -240,6 +240,58 @@ describe('createAiChatTools', () => {
     await runExecute(withAnalyticsRecords.generateSavedTabsAnalytics, base)
   })
 
+  it('モード比較は指定した分類の題名と、数えないモードの説明を返す', async () => {
+    const tools = createAiChatTools(records, 'ja', [
+      {
+        collectionType: 'custom',
+        domain: 'react.dev',
+        eventId: 'inbox:url-1',
+        id: 'url-1',
+        metric: 'membership-added',
+        parentCategories: [],
+        projectCategories: ['Catchup'],
+        savedAt: records[0]?.savedAt ?? 0,
+        savedInProjects: ['Inbox'],
+        savedInTabGroups: [],
+        subCategories: [],
+        timestampAccuracy: 'exact',
+        title: 'React Learn',
+        url: 'https://react.dev/learn',
+      },
+    ])
+    const result = (await runExecute(tools.generateSavedTabsAnalytics, {
+      chartType: 'bar',
+      compareBy: 'mode',
+      filters: {
+        excludedDomains: [],
+        excludedParentCategories: [],
+        excludedProjectCategories: [],
+        excludedProjects: [],
+        excludedSubCategories: [],
+        includedDomains: [],
+        includedParentCategories: [],
+        includedProjectCategories: [],
+        includedProjects: [],
+        includedSubCategories: [],
+      },
+      groupBy: 'projectCategory',
+      limit: 8,
+      mode: 'both',
+      normalize: false,
+      sort: 'value-desc',
+      stacked: false,
+      timeBucket: 'day',
+      timeRange: 'all',
+    })) as { chartSpecs: unknown[] }
+
+    expect(result.chartSpecs[0]).toMatchObject({
+      data: [{ custom: 1, domain: 0, label: 'Catchup' }],
+      description:
+        '1 件の保存データを集計。この分類と条件で数えるのはカスタム保存だけで、ドメイン保存は含みません',
+      title: 'プロジェクトカテゴリごとの保存数',
+    })
+  })
+
   it('listOrganizationTargets は project と urlIds で絞り込む', async () => {
     const tools = createAiChatTools(records, 'ja', [], catalog)
     const all = (await runExecute(tools.listOrganizationTargets, {

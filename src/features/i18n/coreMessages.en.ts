@@ -194,6 +194,10 @@ const coreMessagesEn = {
   'analytics.canvasTitle': 'Analytics canvas',
   'analytics.chart.dailySavedTrend': 'Daily saved trend',
   'analytics.chart.descriptionAggregated': '{{count}} saved records aggregated',
+  'analytics.chart.descriptionCompareCustomOnly':
+    '{{count}} saved records aggregated. Only Custom mode is counted with this grouping and these filters; Domain mode is not included.',
+  'analytics.chart.descriptionCompareDomainOnly':
+    '{{count}} saved records aggregated. Only Domain mode is counted with this grouping and these filters; Custom mode is not included.',
   'analytics.chart.descriptionCompareMode':
     '{{count}} saved records compared by mode',
   'analytics.chart.monthlySavedTrend': 'Monthly saved trend',
