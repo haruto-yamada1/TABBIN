@@ -43,9 +43,17 @@ export type AnalyticsRouteProps = {
     confirmDeleteEach: boolean
     confirmDeleteAll: boolean
     openAllInNewWindow: boolean
+    openUrlInBackground: boolean
   }>
-  /** 1 つの新しいウィンドウでまとめて開き、全件開けたかを返す。 */
-  readonly openUrlsInNewWindow: (urls: readonly string[]) => Promise<boolean>
+  /** 段階的に開く。中止で開かなかった分を除き、全件開けたかを返す。 */
+  readonly openUrls: (
+    urls: readonly string[],
+    options: {
+      readonly openInBackground: boolean
+      readonly openInNewWindow: boolean
+      readonly signal: AbortSignal
+    },
+  ) => Promise<boolean>
   /** 削除する URL を渡し、その削除だけを取り消す操作を受け取る。 */
   readonly prepareDeleteUndo: (
     urls: readonly string[],
