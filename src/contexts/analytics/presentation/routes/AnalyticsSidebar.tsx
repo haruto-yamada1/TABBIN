@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import type { ChangeEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -313,15 +313,25 @@ const LimitInput = ({
   query: AnalyticsQuery
   t: (key: string, fallback?: string, values?: Record<string, string>) => string
 }) => {
+  // 打ち直しのために欄を空にしている間は、条件を変えずに空のまま表示する。
+  const [isCleared, setIsCleared] = useState(false)
   const handleChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
+      const { value } = event.target
+      setIsCleared(value === '')
+      if (value === '') {
+        return
+      }
       onApplyQuery({
         ...query,
-        limit: Math.max(1, Number(event.target.value) || 1),
+        limit: Math.max(1, Number(value) || 1),
       })
     },
     [onApplyQuery, query],
   )
+  const handleBlur = useCallback(() => {
+    setIsCleared(false)
+  }, [])
 
   return (
     <div className='grid gap-1.5'>
@@ -333,9 +343,10 @@ const LimitInput = ({
         className='rounded-xl bg-background'
         id='analytics-limit'
         min={1}
+        onBlur={handleBlur}
         onChange={handleChange}
         type='number'
-        value={query.limit}
+        value={isCleared ? '' : query.limit}
       />
     </div>
   )

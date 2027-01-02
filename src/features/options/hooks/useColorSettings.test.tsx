@@ -194,6 +194,7 @@ describe('useColorSettings', () => {
       'カラー primary 保存エラー:',
       expect.any(Error),
     )
+    expect(mocks.toastError).toHaveBeenCalledWith('options.color.saveError')
   })
 
   it('resets colors and syncs the already persisted system theme', async () => {
