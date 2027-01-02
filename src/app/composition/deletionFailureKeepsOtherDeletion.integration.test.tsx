@@ -225,6 +225,16 @@ const deletions: readonly {
     removed: [mine.url, mineToo.url],
   },
   {
+    name: 'handleDeleteVisibleUrls',
+    remove: async (screen, siteId) =>
+      screen
+        .handlers()
+        .handleDeleteVisibleUrls([
+          { domain: 'mine.example', id: siteId, urls: [mine, mineToo] },
+        ]),
+    removed: [mine.url, mineToo.url],
+  },
+  {
     name: 'handleDeleteGroup',
     remove: async (screen, siteId) =>
       screen.handlers().handleDeleteGroup(siteId),
@@ -348,4 +358,120 @@ describe('削除の失敗が、ほかの削除に影響しない (#1274)', () =>
       expect(await fixture.savedUrls()).toEqual(without())
     },
   )
+})
+
+describe('検索中の「すべて削除」は、複数サイトを1回で削除する (#1277)', () => {
+  /** 検索に一致した URL。mine.example の `mineToo` は一致せず、表示されていない。 */
+  const visibleSites = async (fixture: Fixture) => [
+    {
+      domain: 'mine.example',
+      id: await fixture.siteId('mine.example'),
+      urls: [mine],
+    },
+    {
+      domain: 'theirs.example',
+      id: await fixture.siteId('theirs.example'),
+      urls: [theirs],
+    },
+    {
+      domain: 'untouched.example',
+      id: await fixture.siteId('untouched.example'),
+      urls: [untouched],
+    },
+  ]
+
+  it('1回の書き込みで表示中の URL だけを消し、1回の「元に戻す」で全件が戻る', async () => {
+    const fixture = await createFixture()
+    const screen = await fixture.openScreen()
+    const projectUrlIds = await fixture.projectUrlIds()
+    const sites = await visibleSites(fixture)
+
+    await act(async () => screen.handlers().handleDeleteVisibleUrls(sites))
+
+    expect(screen.writes.count).toBe(1)
+    expect(await fixture.savedUrls()).toEqual([mineToo.url])
+    expect(screen.shownUrls()).toEqual([mineToo.url])
+    expect(notifications.error).not.toHaveBeenCalled()
+    expect(notifications.info).toHaveBeenCalledOnce()
+
+    const [notification] = notifications.info.mock.calls
+    assert.isDefined(notification)
+    await act(async () => notification[1].action.onClick())
+
+    expect(await fixture.savedUrls()).toEqual(without())
+    expect(screen.shownUrls()).toEqual(without())
+    expect(await fixture.projectUrlIds()).toEqual(projectUrlIds)
+    expect(screen.shownCategories()).toEqual([
+      { domains: ['mine.example'], name: 'Work' },
+    ])
+    expect(notifications.error).not.toHaveBeenCalled()
+    expect(notifications.success).toHaveBeenCalledOnce()
+  })
+
+  it('URL を表示していないサイトは削除しない', async () => {
+    const fixture = await createFixture()
+    const screen = await fixture.openScreen()
+    const [mineSite, theirsSite] = await visibleSites(fixture)
+    assert.isDefined(mineSite)
+    assert.isDefined(theirsSite)
+    const { urls: _urls, ...withoutUrls } = theirsSite
+
+    await act(async () =>
+      screen.handlers().handleDeleteVisibleUrls([withoutUrls]),
+    )
+    expect(screen.writes.count).toBe(0)
+    expect(notifications.info).not.toHaveBeenCalled()
+
+    await act(async () =>
+      screen.handlers().handleDeleteVisibleUrls([withoutUrls, mineSite]),
+    )
+    expect(await fixture.savedUrls()).toEqual(without(mine.url))
+    expect(notifications.info).toHaveBeenCalledOnce()
+    expect(notifications.error).not.toHaveBeenCalled()
+  })
+
+  it('処理中にもう一度押しても、削除と通知は1回だけになる', async () => {
+    const fixture = await createFixture()
+    const screen = await fixture.openScreen()
+    const sites = await visibleSites(fixture)
+
+    await act(async () => {
+      const { handleDeleteVisibleUrls } = screen.handlers()
+      await Promise.all([
+        handleDeleteVisibleUrls(sites),
+        handleDeleteVisibleUrls(sites),
+      ])
+    })
+
+    expect(screen.writes.count).toBe(1)
+    expect(await fixture.savedUrls()).toEqual([mineToo.url])
+    expect(notifications.info).toHaveBeenCalledOnce()
+    expect(notifications.error).not.toHaveBeenCalled()
+  })
+
+  it('途中で競合したら1件も消さずに1回だけ通知し、やり直せる', async () => {
+    const fixture = await createFixture()
+    const screen = await fixture.openScreen()
+    const other = await fixture.openScreen()
+    const sites = await visibleSites(fixture)
+    const mineId = await fixture.siteId('mine.example')
+    screen.writes.interruptAt.set(1, async () =>
+      other.handlers().handleDeleteUrl(mineId, mineToo.url),
+    )
+
+    await act(async () => screen.handlers().handleDeleteVisibleUrls(sites))
+
+    expect(await fixture.savedUrls()).toEqual(without(mineToo.url))
+    expect(screen.shownUrls()).toEqual(without(mineToo.url))
+    expect(notifications.error).toHaveBeenCalledExactlyOnceWith(
+      'savedTabs.deleteError',
+    )
+    // 「元に戻す」は、ほかの画面で成功した1件だけ。
+    expect(notifications.info).toHaveBeenCalledOnce()
+
+    await act(async () => screen.handlers().handleDeleteVisibleUrls(sites))
+
+    expect(await fixture.savedUrls()).toEqual([])
+    expect(notifications.info).toHaveBeenCalledTimes(2)
+  })
 })

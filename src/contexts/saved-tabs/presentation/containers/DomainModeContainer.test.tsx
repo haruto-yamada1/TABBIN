@@ -180,6 +180,7 @@ const createProps = () => ({
   handleDeleteGroups: vi.fn(),
   handleDeleteUrl: vi.fn(),
   handleDeleteUrls: vi.fn(),
+  handleDeleteVisibleUrls: vi.fn(),
   handleOpenTab: vi.fn(),
   handleUpdateUrls: vi.fn(),
   handleUpdateDomainsOrder: vi.fn(),
@@ -741,9 +742,44 @@ describe('DomainModeContainer', () => {
     })
   })
 
-  it('検索中の未分類ヘッダーのすべて削除は表示中URLだけを group 単位で削除する', async () => {
+  it.each([
+    { disabled: true, isReorderMode: true, searchQuery: 'example' },
+    { disabled: false, isReorderMode: false, searchQuery: 'example' },
+    { disabled: false, isReorderMode: true, searchQuery: '' },
+    { disabled: false, isReorderMode: true, searchQuery: '  ' },
+  ])(
+    '未分類のすべて削除は、検索中で並び替えが未確定の間だけ押せない: 検索「$searchQuery」・並び替え中 $isReorderMode (#1277)',
+    ({ disabled, isReorderMode, searchQuery }) => {
+      const props = createProps()
+      render(
+        <DomainModeContainer
+          {...props}
+          state={{
+            ...props.state,
+            isUncategorizedReorderMode: isReorderMode,
+            shouldShowUncategorizedList: true,
+            shouldShowUncategorizedSectionHeader: true,
+          }}
+          searchQuery={searchQuery}
+          uncategorizedForDisplay={uncategorizedGroups}
+          hasContentTabGroupsCount={uncategorizedGroups.length}
+        />,
+      )
+
+      expect(
+        screen
+          .getByRole('button', {
+            name: '「未分類のドメイン」のすべてのタブを削除',
+          })
+          .hasAttribute('disabled'),
+      ).toBe(disabled)
+    },
+  )
+
+  it('検索中の未分類ヘッダーのすべて削除は表示中URLだけを1回でまとめて削除する (#1277)', async () => {
     const user = userEvent.setup()
-    const handleDeleteUrls = vi.fn().mockResolvedValue(undefined)
+    const handleDeleteVisibleUrls = vi.fn().mockResolvedValue(undefined)
+    const handleDeleteUrls = vi.fn()
     const handleDeleteGroup = vi.fn()
     const handleDeleteGroups = vi.fn()
 
@@ -751,6 +787,7 @@ describe('DomainModeContainer', () => {
       <DomainModeContainer
         {...createProps()}
         searchQuery='docs'
+        handleDeleteVisibleUrls={handleDeleteVisibleUrls}
         handleDeleteUrls={handleDeleteUrls}
         handleDeleteGroup={handleDeleteGroup}
         handleDeleteGroups={handleDeleteGroups}
@@ -781,60 +818,21 @@ describe('DomainModeContainer', () => {
       }),
     )
 
-    await waitFor(() => {
-      expect(handleDeleteUrls).toHaveBeenNthCalledWith(1, 'group-1', [
-        'https://example.com/docs',
-      ])
-      expect(handleDeleteUrls).toHaveBeenNthCalledWith(2, 'group-2', [
-        'https://sample.com/docs',
-      ])
-    })
-
+    expect(handleDeleteVisibleUrls).toHaveBeenCalledExactlyOnceWith([
+      {
+        id: 'group-1',
+        domain: 'example.com',
+        urls: [{ url: 'https://example.com/docs', title: 'Docs' }],
+      },
+      {
+        id: 'group-2',
+        domain: 'sample.com',
+        urls: [{ url: 'https://sample.com/docs', title: 'Guide' }],
+      },
+    ])
+    expect(handleDeleteUrls).not.toHaveBeenCalled()
     expect(handleDeleteGroup).not.toHaveBeenCalled()
     expect(handleDeleteGroups).not.toHaveBeenCalled()
-  })
-
-  it('検索中の未分類一括削除は URL がない group をスキップする', async () => {
-    const user = userEvent.setup()
-    const handleDeleteUrls = vi.fn().mockResolvedValue(undefined)
-
-    render(
-      <DomainModeContainer
-        {...createProps()}
-        searchQuery='docs'
-        handleDeleteUrls={handleDeleteUrls}
-        state={{
-          ...createProps().state,
-          shouldShowUncategorizedList: true,
-          shouldShowUncategorizedSectionHeader: true,
-        }}
-        uncategorizedForDisplay={[
-          {
-            id: 'empty-group',
-            domain: 'empty.example.com',
-          },
-          {
-            id: 'group-1',
-            domain: 'example.com',
-            urls: [{ url: 'https://example.com/docs', title: 'Docs' }],
-          },
-        ]}
-        hasContentTabGroupsCount={2}
-      />,
-    )
-
-    await user.click(
-      screen.getByRole('button', {
-        name: '「未分類のドメイン」のすべてのタブを削除',
-      }),
-    )
-
-    await waitFor(() => {
-      expect(handleDeleteUrls).toHaveBeenCalledOnce()
-    })
-    expect(handleDeleteUrls).toHaveBeenCalledWith('group-1', [
-      'https://example.com/docs',
-    ])
   })
 
   it('未分類が空の一括削除は削除ハンドラを呼ばない', async () => {

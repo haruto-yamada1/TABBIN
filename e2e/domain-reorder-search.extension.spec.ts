@@ -114,13 +114,40 @@ for (const categorized of [false, true]) {
     await expect(headings).toHaveText(domains)
 
     const search = page.getByRole('textbox', { exact: true, name: 'Search' })
+    const confirm = page.getByRole('button', { name: /^Confirm .*reorder/iu })
+    const cancel = page.getByRole('button', { name: /^Cancel .*reorder/iu })
+    // 見出しの「すべて削除」1 個と、表示中の foo 2 サイトの「すべて削除」。
+    const deleteAllButtons = page.getByRole('button', {
+      name: new RegExp(
+        `^Delete all tabs for "(${categorized ? 'Work' : 'Uncategorized domains'}|foo-.*)"$`,
+        'u',
+      ),
+    })
+    const disabledDeleteAllButtons = deleteAllButtons.and(
+      page.locator(':disabled'),
+    )
     await search.fill('foo')
     await expect(headings).toHaveText(['foo-a.example', 'foo-c.example'])
+    await expect(deleteAllButtons).toHaveCount(3)
+    await expect(disabledDeleteAllButtons).toHaveCount(0)
+
+    // 並び替えが未確定の間だけ、検索結果の一括削除を止める (#1277)。
     await dragDomain(page, 'foo-a.example', 'foo-c.example')
     await expect(headings).toHaveText(['foo-c.example', 'foo-a.example'])
-    const confirm = page.getByRole('button', { name: /^Confirm .*reorder/iu })
+    await expect(disabledDeleteAllButtons).toHaveCount(3)
+    await cancel.click()
+    await expect(cancel).toBeHidden()
+    await expect(headings).toHaveText(['foo-a.example', 'foo-c.example'])
+    await expect(deleteAllButtons).toHaveCount(3)
+    await expect(disabledDeleteAllButtons).toHaveCount(0)
+
+    await dragDomain(page, 'foo-a.example', 'foo-c.example')
+    await expect(headings).toHaveText(['foo-c.example', 'foo-a.example'])
+    await expect(disabledDeleteAllButtons).toHaveCount(3)
     await confirm.click()
     await expect(confirm).toBeHidden()
+    await expect(deleteAllButtons).toHaveCount(3)
+    await expect(disabledDeleteAllButtons).toHaveCount(0)
 
     await search.fill('')
     await expect(headings).toHaveText(reorderedDomains)

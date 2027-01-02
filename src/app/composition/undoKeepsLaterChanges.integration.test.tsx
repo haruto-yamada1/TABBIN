@@ -513,6 +513,33 @@ describe('削除後の変更を残して元に戻す (#1273)', () => {
     })
   })
 
+  it('検索中に複数サイトをまとめて削除しても、1回の「元に戻す」で全件が戻り、削除後の変更も残る (#1277)', async () => {
+    const fixture = await createFixture()
+    await fixture.background.saveTabs([first, second, other])
+    await addSiteSettings(fixture)
+    await fixture.handlers.deletion.handleDeleteVisibleUrls([
+      { domain: SITE, id: await fixture.siteId(), urls: [first, second] },
+      {
+        domain: 'other.example',
+        id: await fixture.siteId('other.example'),
+        urls: [other],
+      },
+    ])
+    expect(notifications.info).toHaveBeenCalledOnce()
+    expect((await fixture.listed()).sites).toEqual({ [SITE]: [] })
+    await fixture.background.saveTabs([later])
+
+    await fixture.undo()
+
+    expect(await fixture.listed()).toEqual({
+      categories: [{ domains: [SITE], name: 'Work' }],
+      sites: {
+        'other.example': ['Other'],
+        [SITE]: ['First', 'Later', 'Second'],
+      },
+    })
+  })
+
   it.each([false, true])(
     'プロジェクト表示からの削除でも、削除後の変更が残る (サイトの設定: %s)',
     async (hasSettings) => {

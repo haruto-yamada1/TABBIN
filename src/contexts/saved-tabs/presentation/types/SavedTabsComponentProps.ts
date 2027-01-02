@@ -30,6 +30,8 @@ export type DomainCardActionHandlers = {
 export type CategoryGroupProps = DomainCardActionHandlers & {
   category: ParentCategory
   domains: TabGroup[]
+  /** 検索中の「すべて削除」。複数サイトの URL を 1 回でまとめて削除する。 */
+  handleDeleteVisibleUrls: (groups: readonly TabGroup[]) => Promise<void>
   handleUpdateDomainsOrder?: (
     categoryId: string,
     updatedDomains: TabGroup[],

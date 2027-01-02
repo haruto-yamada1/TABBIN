@@ -130,6 +130,8 @@ type DomainModeContainerProps = {
   handleDeleteUrl: (groupId: string, url: string) => Promise<void>
   handleDeleteUrls?: (groupId: string, urls: string[]) => Promise<void>
   handleDeleteSelectedUrls?: (items: SavedTabSelectionItem[]) => Promise<void>
+  /** 検索中の「すべて削除」。複数サイトの URL を 1 回でまとめて削除する。 */
+  handleDeleteVisibleUrls: (groups: readonly TabGroup[]) => Promise<void>
   handleOpenTab: (url: string) => Promise<void>
   handleUpdateUrls: (
     groupId: string,
@@ -185,9 +187,6 @@ type DomainModeContainerProps = {
   categoryManagementModalUseCases: CategoryManagementModalUseCases
 }
 
-const getVisibleGroupUrls = (group: TabGroup): string[] =>
-  (group.urls ?? []).map((item) => item.url)
-
 /** 設定だけが残る URL 0件のサイトは、保存タブとして数えない (#1347)。 */
 const countGroupsWithUrls = (groups: readonly TabGroup[]): number =>
   groups.filter((group) => (group.urls ?? group.memberships ?? []).length > 0)
@@ -227,20 +226,6 @@ const resolveSearchNoResults = ({
     return undefined
   }
   return { handleClearSearch: onClearSearch, query }
-}
-const deleteVisibleUrlsForGroups = async (
-  groups: TabGroup[],
-  handleDeleteUrls: (groupId: string, urls: string[]) => Promise<void>,
-): Promise<void> => {
-  await Promise.all(
-    groups.map(async (group) => {
-      const visibleUrls = getVisibleGroupUrls(group)
-      if (visibleUrls.length === 0) {
-        return
-      }
-      await handleDeleteUrls(group.id, visibleUrls)
-    }),
-  )
 }
 
 type UncategorizedDomainSectionState = {
@@ -389,6 +374,10 @@ const UncategorizedDomainSection = ({
                 onOpenAll={handleOpenAll}
                 // eslint-disable-next-line typescript/no-misused-promises
                 onDeleteAll={handleDeleteAll}
+                // 並び替えが確定するまで、検索結果の一括削除はできない (#1277)。
+                isDeleteAllDisabled={
+                  isReorderMode && searchQuery.trim().length > 0
+                }
                 openAllAriaLabel={getScopedNounActionLabel(
                   t,
                   targetName,
@@ -569,6 +558,7 @@ export const DomainModeContainer = ({
   handleDeleteUrl,
   handleDeleteUrls,
   handleDeleteSelectedUrls,
+  handleDeleteVisibleUrls,
   handleOpenTab,
   handleUpdateUrls,
   handleUpdateDomainsOrder,
@@ -642,11 +632,8 @@ export const DomainModeContainer = ({
     void handleOpenAllTabs(uncategorizedUrlsToOpen)
   }, [handleOpenAllTabs, uncategorizedUrlsToOpen])
   const handleDeleteAllUncategorized = useCallback(async () => {
-    if (searchQuery.trim().length > 0 && handleDeleteUrls) {
-      await deleteVisibleUrlsForGroups(
-        uncategorizedForDisplay,
-        handleDeleteUrls,
-      )
+    if (searchQuery.trim().length > 0) {
+      await handleDeleteVisibleUrls(uncategorizedForDisplay)
       return
     }
 
@@ -659,7 +646,7 @@ export const DomainModeContainer = ({
   }, [
     handleDeleteGroup,
     handleDeleteGroups,
-    handleDeleteUrls,
+    handleDeleteVisibleUrls,
     searchQuery,
     uncategorizedForDisplay,
   ])
@@ -748,6 +735,7 @@ export const DomainModeContainer = ({
                     {...(handleDeleteUrls !== undefined
                       ? { handleDeleteUrls }
                       : {})}
+                    handleDeleteVisibleUrls={handleDeleteVisibleUrls}
                     // eslint-disable-next-line typescript/no-misused-promises
                     handleOpenTab={handleOpenTab}
                     handleUpdateUrls={handleUpdateUrls}

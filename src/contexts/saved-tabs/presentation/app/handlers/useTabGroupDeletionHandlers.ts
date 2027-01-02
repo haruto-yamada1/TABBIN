@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 
 import type { SavedTabsUseCases } from '@/contexts/saved-tabs/application/createSavedTabsUseCases'
@@ -19,6 +19,8 @@ import type {
 } from '@/contexts/saved-tabs/presentation/types/SavedTabsCompatibilityViewModel'
 import type { TranslateFn } from '@/features/i18n/context/I18nProvider'
 import { redactUrlForLog } from '@/lib/logging/redact-url'
+
+import { useSelectedSavedTabsDeletion } from './useSelectedSavedTabsDeletion'
 
 type UseTabGroupDeletionHandlersDeps = {
   isUncategorizedReorderMode: boolean
@@ -227,6 +229,39 @@ export const useTabGroupDeletionHandlers = ({
       t,
     ],
   )
+  const deleteSelectedUrls = useSelectedSavedTabsDeletion({
+    refreshTabGroupsWithUrls,
+    savedTabsUseCases,
+    setCategories,
+    setCustomProjects,
+    t,
+  })
+  const isDeletingVisibleUrlsRef = useRef(false)
+  /**
+   * 検索中の「すべて削除」。サイトごとに分けて削除すると書き込みが競合するため、
+   * 表示中の URL を 1 回の commit でまとめて消し、「元に戻す」も 1 件にする。
+   * 処理中にもう一度押されても、2 回目の削除は始めない (issue #1277)。
+   */
+  const handleDeleteVisibleUrls = useCallback(
+    async (groups: readonly TabGroup[]) => {
+      if (isDeletingVisibleUrlsRef.current) {
+        return
+      }
+      isDeletingVisibleUrlsRef.current = true
+      try {
+        await deleteSelectedUrls(
+          groups.flatMap(({ id, urls = [] }) =>
+            urls.map(({ title, url }) => ({ groupId: id, title, url })),
+          ),
+        )
+      } catch {
+        await notifyFailure()
+      } finally {
+        isDeletingVisibleUrlsRef.current = false
+      }
+    },
+    [deleteSelectedUrls, notifyFailure],
+  )
   const handleUpdateUrls = useCallback(
     async (groupId: string, _updatedUrls: TabGroup['urls']) => {
       await Promise.resolve()
@@ -240,6 +275,7 @@ export const useTabGroupDeletionHandlers = ({
     handleDeleteGroups,
     handleDeleteUrl,
     handleDeleteUrls,
+    handleDeleteVisibleUrls,
     handleUpdateUrls,
   }
 }
