@@ -12,15 +12,15 @@ ncu は `.ncurc.json` の cooldown で候補を絞る。Bun は `bunfig.toml` �
 
 ### 通常更新の範囲
 
-| 対象                                              | 扱い                                                                                                                                                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 既存の直接依存・開発依存・optional 依存           | 安定版を、現在の単純な `^` または `~` の範囲内で同じ major の上位版へ更新する。範囲記号を保持する。                                                                                                                 |
-| ライセンス審査で保留中の依存                      | [ローカル更新ポリシー](../../tools/scripts/local-dependency-policy.ts) の保留理由に従う。保留の解除には個別審査が必要。                                                                                             |
-| exact pin                                         | manifest の宣言から判定し、手動審査に回す。ルートの TypeScript、ローカル ncu、legacy tooling が該当する。                                                                                                           |
-| Node の型定義                                     | `.node-version` と `@types/node` の major を既存のツールチェーン検証で照合する。                                                                                                                                    |
-| override・patch                                   | manifest の `overrides` と `patchedDependencies` から対象を判定する。PostCSS のような直接依存と override の組、Stryker のような patch と対応パッケージは個別審査に回す。node-forge は既存のリリースポリシーに従う。 |
-| 一緒に更新するツール                              | Vitest、Playwright、Storybook など、同じ版を使うグループは全体で整合する場合だけ候補になる。Oxlint と `oxlint-tsgolint` は npm の peer range を確認する個別審査に回す。                                             |
-| major・依存の追加や削除・override や patch の変更 | 設計担当と本人が影響と検証を確認する。patch には既存のセキュリティレビューも適用する。                                                                                                                              |
+| 対象                                              | 扱い                                                                                                                                                                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 既存の直接依存・開発依存・optional 依存           | 安定版を、現在の単純な `^` または `~` の範囲内で同じ major の上位版へ更新する。範囲記号を保持する。                                                                                                                           |
+| ライセンス審査で保留中の依存                      | [ローカル更新ポリシー](../../tools/scripts/local-dependency-policy.ts) の保留理由に従う。保留の解除には個別審査が必要。                                                                                                       |
+| exact pin                                         | manifest の宣言から判定し、手動審査に回す。ルートの TypeScript、ローカル ncu、legacy tooling が該当する。                                                                                                                     |
+| Node の型定義                                     | `.node-version` と `@types/node` の major を既存のツールチェーン検証で照合する。                                                                                                                                              |
+| override・patch                                   | manifest の `overrides` と `patchedDependencies` から対象を判定する。PostCSS のような直接依存と override の組、Stryker のような patch と対応パッケージは個別審査に回す。node-forge は既存のリリースポリシーに従う。           |
+| 一緒に更新するツール                              | Vitest、Playwright、Storybook など、同じ版を使うグループは全体で整合する場合だけ候補になる。Oxlint と `oxlint-tsgolint` は npm の peer range を確認する個別審査に回す。                                                       |
+| major・依存の追加や削除・override や patch の変更 | 設計担当と本人が影響と検証を確認する。Renovate が提案した High / Critical の修正版への更新だけは[待機の例外手順](#セキュリティ更新の待機の例外手順)に従い、毎回の承認は不要。patch には既存のセキュリティレビューも適用する。 |
 
 `deps:check` と `deps:update` は同じポリシーと候補計算を使う。その場で適用できる候補だけを
 表示し、保留の理由は候補と区別して案内する。ncu のローカル固定版で候補を取得し、
@@ -63,7 +63,8 @@ ncu は `.ncurc.json` の cooldown で候補を絞る。Bun は `bunfig.toml` �
 Bun が公開直後の版を解決できない場合は、該当版の npm 公開日時から7日が過ぎるまで作業を止める。
 例えば node-forge 1.6.0 の公開は 2026-12-29 00:21:49.292 UTC で、再開できるのは
 2027-01-05 00:21:49.292 UTC 以降。待機が明けるまで再実行せず、cooldown、Bun の設定、
-除外リストを変更しない。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
+除外リストを変更しない。High / Critical のセキュリティ更新だけは
+[待機の例外手順](#セキュリティ更新の待機の例外手順) を使える。原因が特定できない解決エラーは、公開日時と Bun の診断を確認する。
 
 install が失敗すると、対象 manifest と lockfile を更新開始前の状態へ復元する。
 実行中に HEAD、対象ファイルの index、manifest のいずれかが変わった場合は、差分を残して停止する。
@@ -92,6 +93,64 @@ Dashboard 承認は [Renovate の責務](#renovate-の責務) に従う。
 
 参照 [Bun minimum release age](https://bun.com/docs/pm/cli/install#minimum-release-age)、
 [npm-check-updates cooldown](https://github.com/raineorshine/npm-check-updates/blob/v23.1.1/README.md#cooldown)。
+
+### セキュリティ更新の待機の例外手順
+
+通常更新の7日待機は変えず、公開済みの High / Critical の勧告を直す更新だけ待機を緩める
+（2027-01-01 決定、対象の深刻度と lockfile の置き場所は 2027-01-02 決定、Issue #1290）。
+
+この手順を使うのに、毎回の承認は不要（2027-01-02 決定）。下の表の範囲に収まる限り、担当者は
+本人の確認を待たずに lockfile を更新し、Renovate ブランチへ push する。範囲はコマンドが検査し、
+使った記録は手順5で PR に残す。PR のレビューと手動マージは、ほかの依存更新と同じ。
+
+Medium 以下（Low と深刻度不明を含む）の勧告には、この手順を使えない。修正版と採用済みの版が
+公開から7日を過ぎるまで待ち、その後に Renovate の PR の rebase/retry で lockfile を作り直す。
+
+Renovate はセキュリティ更新を待機なしで提案する（`vulnerabilityAlerts` に
+`minimumReleaseAge` を設定しない）。一方、lockfile は Bun が `bunfig.toml` の7日待機で解決する。
+このため、次のどちらかに当たると Renovate は `bun.lock` を更新できず、
+PR に `Artifact update problem` を表示し、CI は `bun install --frozen-lockfile` で失敗する。
+
+- 修正版の公開から7日たっていない。
+- lockfile にある採用済みの別の依存が、まだ公開から7日以内にある。Bun 1.3.14 は
+  `overrides` が変わると、採用済みの版にも待機を適用する（#1254、#1255 の原因）。
+
+Renovate には Bun の待機をセキュリティ更新だけ外す設定がないため、High / Critical の場合の lockfile は次の手順で更新する。
+
+1. Renovate の PR ブランチ（manifest に修正版が入り、`bun.lock` は更新前のもの）を専用 worktree に取り出す。
+   ブランチが古くてコマンドがない場合は、commit を足す前に rebase/retry で作り直す。
+2. `.bun-version` の Bun で、対象を1件だけ指定して実行する。
+
+   ```sh
+   bun run deps:security-lock -- --advisory GHSA-xxxx-xxxx-xxxx --package <name> --version <version>
+   ```
+
+3. `git diff -- bun.lock` を確認し、通常設定のまま `bun install --frozen-lockfile`、
+   `bun run verify:dependency-licenses`、`bun run security:audit`、品質ゲートを実行する。
+4. `bun.lock` は、その Renovate ブランチに新しい commit として足して push する。
+   別のブランチや PR は作らない。
+5. コマンドが出力した JSON を PR のコメントに載せる（Renovate は PR 本文を書き換えることがある）。
+   例外にした版、公開日時、待機が明ける日時が残る。
+
+Renovate の commit は amend しない。commit を足したブランチは、Renovate が以後の更新を止める。
+rebase/retry を選ぶと足した commit は捨てられるため、衝突などで作り直した場合はこの手順をやり直す。
+
+例外の範囲と期限はコマンドが強制する。
+
+| 項目 | 内容                                                                                                                                                 |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 対象 | 深刻度が High / Critical の勧告だけ。GitHub の審査済みで取り下げられていない勧告が、lockfile の版に該当し、指定した版で直る場合に限る。              |
+| 範囲 | 待機で実際に止まった依存のうち、指定した版と、lockfile にある採用済みの版だけ。待機中の新しい依存や別の版が必要なら、`bun.lock` を変えずに失敗する。 |
+| 期限 | その1回の解決だけ。除外は一時ディレクトリの設定に書いて破棄し、`bunfig.toml` と除外リストは変えない。後の版や次の更新には引き継がない。              |
+
+指定した版を解決できても、別の依存の下などに勧告の脆弱範囲の版が残る場合は、`bun.lock` を変えずに失敗する。
+
+コマンドが失敗した場合は待機設定を手で緩めず、原因と必要な判断を本人に報告する。
+Bun 本体の更新は `bun.lock` の解決を伴わないため、この手順を使わない。
+[Runtime toolchain updates](#runtime-toolchain-updates) に従い、独立した PR で判断する。
+
+参照 [Renovate のセキュリティ更新と待機](https://docs.renovatebot.com/key-concepts/minimum-release-age/#what-happens-to-security-updates)、
+[Renovate ブランチを編集した場合](https://docs.renovatebot.com/updating-rebasing/)。
 
 ### 緊急セキュリティ更新（2026-12-01、PR #1216）
 
@@ -439,6 +498,7 @@ Node / Bun runtime version は `.node-version` / `.bun-version` を canonical so
 - CI の各 job では `bun install --frozen-lockfile` の前に `bun run verify:toolchain-versions` を実行する
 - `sync:toolchain-versions` は Renovate runtime PR automation の primary path ではなく、
   ローカルでの診断 / 手動補助ツールとして残している
+- Bun の版を検査するツールとテストは `.bun-version` を読み、版を直接書かない
 - Bun update 後は `bun install --frozen-lockfile`、`bun run security:audit`、
   `bun run quality:check`、`bun run build`、`bun run build:firefox` を review 時に確認する
 - runtime update は human manual merge とする

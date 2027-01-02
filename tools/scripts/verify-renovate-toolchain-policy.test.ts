@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
 const readRepositoryFile = (path: string): string => readFileSync(path, 'utf8')
+const pinnedBunVersion = readRepositoryFile('.bun-version').trim()
 
 type RenovatePackageRule = {
   automerge?: boolean
@@ -223,7 +225,7 @@ describe('Renovate toolchain update automation policy', () => {
     )
     const match = new RegExp(manager?.matchStrings[0] ?? '').exec(packageJson)
 
-    expect(match?.groups?.currentValue).toBe('1.3.14')
+    expect(match?.groups?.currentValue).toBe(pinnedBunVersion)
     expect(manager?.datasourceTemplate).toBe('npm')
     expect(manager?.versioningTemplate).toBe('npm')
     expect(manager?.autoReplaceStringTemplate).toBe('"bun": "{{{newVersion}}}"')
@@ -238,12 +240,33 @@ describe('Renovate toolchain update automation policy', () => {
     )
     const match = new RegExp(manager?.matchStrings[0] ?? '').exec(packageJson)
 
-    expect(match?.groups?.currentValue).toBe('1.3.14')
+    expect(match?.groups?.currentValue).toBe(pinnedBunVersion)
     expect(manager?.datasourceTemplate).toBe('npm')
     expect(manager?.versioningTemplate).toBe('npm')
     expect(manager?.autoReplaceStringTemplate).toBe(
       '"packageManager": "bun@{{{newVersion}}}"',
     )
+  })
+
+  it('reads the Bun version from .bun-version instead of hardcoding it in tools', () => {
+    const escapedVersion = pinnedBunVersion.replaceAll('.', String.raw`\.`)
+    const sources = execFileSync(
+      'git',
+      ['ls-files', '--', 'tools/*.ts', 'tools/*.mjs', '*.config.ts'],
+      { encoding: 'utf8' },
+    )
+      .split('\n')
+      .filter((file) => file !== '' && !/\.test\.\w+$/.test(file))
+
+    expect(sources).toContain('tools/codex-issues/runner.ts')
+    expect(
+      sources.filter((file) => {
+        const source = readRepositoryFile(file)
+        return (
+          source.includes(pinnedBunVersion) || source.includes(escapedVersion)
+        )
+      }),
+    ).toEqual([])
   })
 
   it('captures currentValue in every custom manager match string', () => {

@@ -349,7 +349,7 @@ export const buildUpdatePlan = (input: {
   }
 }
 
-const writeFileAtomically = (
+export const writeFileAtomically = (
   filePath: string,
   content: string,
   expectedCurrent?: string,

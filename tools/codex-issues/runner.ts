@@ -122,12 +122,22 @@ export function loadManifest(
   }
   return manifest
 }
-function commandVersion(command: string, expected: RegExp): string {
-  const version = spawnSync(command, ['--version'], { encoding: 'utf8' })
-  if (version.status !== 0 || !expected.test(version.stdout.trim())) {
+function commandVersion(
+  command: string,
+  isExpected: (version: string) => boolean,
+): string {
+  const result = spawnSync(command, ['--version'], { encoding: 'utf8' })
+  const version = result.status === 0 ? result.stdout.trim() : ''
+  if (!isExpected(version)) {
     throw new Error('Required pinned runtime unavailable')
   }
-  return version.stdout.trim()
+  return version
+}
+function pinnedBunVersion(): string {
+  return readFileSync(
+    path.resolve(import.meta.dirname, '../../.bun-version'),
+    'utf8',
+  ).trim()
 }
 async function prepare(
   root: string,
@@ -627,8 +637,8 @@ async function runSuite(options: EvaluationOptions) {
   const version = {
     codex: null,
     runnerSha256: implementationFingerprint(import.meta.dirname),
-    node: commandVersion('node', /^v24\./u),
-    bun: commandVersion('bun', /^1\.3\.14$/u),
+    node: commandVersion('node', (version) => version.startsWith('v24.')),
+    bun: commandVersion('bun', (version) => version === pinnedBunVersion()),
   }
   const records: Record<string, unknown>[] = []
   const report: EvaluationReport = {

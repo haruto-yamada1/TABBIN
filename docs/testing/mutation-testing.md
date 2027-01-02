@@ -5,7 +5,7 @@ Issue #933 のローカル手動計測を Issue #1208 で拡張する。通常�
 
 ## 実行と生成物
 
-`.node-version` の Node 24 と `.bun-version` の Bun 1.3.14 を使う。
+`.node-version` の Node 24 と `.bun-version` の Bun を使う。
 
 ```sh
 bun install --frozen-lockfile
