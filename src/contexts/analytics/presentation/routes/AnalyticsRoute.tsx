@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 
 import { Card } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Toaster } from '@/components/ui/sonner'
 import { UNDO_TOAST_DURATION_MS } from '@/components/ui/undo-toast'
 import type {
   AnalyticsChart,
@@ -919,8 +918,6 @@ const useAnalyticsRouteView = (props: AnalyticsRouteProps) => {
         historyVariant='dropdown'
         onMessagesChange={handleMessagesChange}
       />
-
-      <Toaster />
 
       <AnalyticsDialogs
         deleteTarget={deleteTarget}

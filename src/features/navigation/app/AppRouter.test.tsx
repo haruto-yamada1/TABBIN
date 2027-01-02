@@ -9,6 +9,11 @@ const routeModuleLoads = vi.hoisted(() => ({
   failingFeature: '',
 }))
 
+// jsdom には matchMedia が無い。通知表示は AppLayout.toaster.test.tsx で検証する。
+vi.mock('@/components/ui/sonner', () => ({
+  Toaster: () => null,
+}))
+
 vi.mock('@/hooks/useMobile', () => ({
   useIsMobile: () => false,
 }))

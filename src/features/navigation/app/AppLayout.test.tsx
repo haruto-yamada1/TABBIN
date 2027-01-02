@@ -15,6 +15,11 @@ vi.mock('@/features/i18n/context/I18nProvider', () => ({
   }),
 }))
 
+// jsdom には matchMedia が無い。通知表示は AppLayout.toaster.test.tsx で検証する。
+vi.mock('@/components/ui/sonner', () => ({
+  Toaster: () => null,
+}))
+
 import { AppLayout } from './AppLayout'
 
 describe('AppLayout', () => {

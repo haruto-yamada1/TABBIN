@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react'
 
-import { Toaster } from '@/components/ui/sonner'
 import { savedTabsDefaultUserSettings as defaultUserSettings } from '@/contexts/saved-tabs/application/dto/SavedTabsPresentationDefaultsDto'
 import type { SavedTabsPresentationPorts } from '@/contexts/saved-tabs/application/ports/SavedTabsPresentationPorts'
 import { selectSavedTabsActions } from '@/contexts/saved-tabs/application/SavedTabsUseCases'
@@ -570,54 +569,49 @@ const useSavedTabsAppView = ({
   const isDomainEmptyState =
     viewMode === 'domain' && hasContentTabGroups.length === 0
   return (
-    <>
-      <Toaster />
-      <div
-        data-testid='saved-tabs-layout'
-        className={`${
-          isAiSidebarOpen
-            ? 'min-h-screen w-full px-2 sm:px-4'
-            : 'container mx-auto min-h-screen px-2 sm:px-4'
-        } py-2${isDomainEmptyState ? ' relative' : ''}`}
+    <div
+      data-testid='saved-tabs-layout'
+      className={`${
+        isAiSidebarOpen
+          ? 'min-h-screen w-full px-2 sm:px-4'
+          : 'container mx-auto min-h-screen px-2 sm:px-4'
+      } py-2${isDomainEmptyState ? ' relative' : ''}`}
+    >
+      <h1 className='sr-only'>{t('sidebar.tabList')}</h1>
+      <SavedTabsSearchView
+        semanticSearch={savedTabsUseCases.semanticSearch}
+        includeParentCategories={settings.enableCategories}
+        sourceCategories={categories}
+        onOpenSavedTab={handleOpenSavedTab}
+        tabGroups={tabGroups}
+        filteredTabGroups={headerFilteredTabGroups}
+        customProjects={customProjects}
+        filteredCustomProjects={filteredCustomProjects}
+        // eslint-disable-next-line typescript/no-misused-promises
+        onCreateProject={handleCreateProject}
+        currentMode={viewMode}
+        // eslint-disable-next-line typescript/no-misused-promises
+        onModeChange={handleViewModeChange}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchHistoryPort={deps.searchHistoryPort}
+        getSavedTabsPageDataQuery={savedTabsUseCases.getSavedTabsPageData}
+        createParentCategoryUseCase={savedTabsUseCases.createParentCategory}
+        deleteParentCategoryUseCase={savedTabsUseCases.deleteParentCategory}
+        assignDomainToCategoryUseCase={savedTabsUseCases.assignDomainToCategory}
       >
-        <h1 className='sr-only'>{t('sidebar.tabList')}</h1>
-        <SavedTabsSearchView
-          semanticSearch={savedTabsUseCases.semanticSearch}
-          includeParentCategories={settings.enableCategories}
-          sourceCategories={categories}
-          onOpenSavedTab={handleOpenSavedTab}
-          tabGroups={tabGroups}
-          filteredTabGroups={headerFilteredTabGroups}
-          customProjects={customProjects}
-          filteredCustomProjects={filteredCustomProjects}
+        <SavedTabsCardCollapseContext value={cardCollapsePolicy}>
+          {mainContent}
+        </SavedTabsCardCollapseContext>
+      </SavedTabsSearchView>
+      {shouldShowCategoryReorderFooter && (
+        <CategoryReorderFooter
           // eslint-disable-next-line typescript/no-misused-promises
-          onCreateProject={handleCreateProject}
-          currentMode={viewMode}
-          // eslint-disable-next-line typescript/no-misused-promises
-          onModeChange={handleViewModeChange}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchHistoryPort={deps.searchHistoryPort}
-          getSavedTabsPageDataQuery={savedTabsUseCases.getSavedTabsPageData}
-          createParentCategoryUseCase={savedTabsUseCases.createParentCategory}
-          deleteParentCategoryUseCase={savedTabsUseCases.deleteParentCategory}
-          assignDomainToCategoryUseCase={
-            savedTabsUseCases.assignDomainToCategory
-          }
-        >
-          <SavedTabsCardCollapseContext value={cardCollapsePolicy}>
-            {mainContent}
-          </SavedTabsCardCollapseContext>
-        </SavedTabsSearchView>
-        {shouldShowCategoryReorderFooter && (
-          <CategoryReorderFooter
-            // eslint-disable-next-line typescript/no-misused-promises
-            onConfirmCategoryReorder={handleConfirmCategoryReorder}
-            onCancelCategoryReorder={handleCancelCategoryReorder}
-          />
-        )}
-      </div>
-    </>
+          onConfirmCategoryReorder={handleConfirmCategoryReorder}
+          onCancelCategoryReorder={handleCancelCategoryReorder}
+        />
+      )}
+    </div>
   )
 }
 

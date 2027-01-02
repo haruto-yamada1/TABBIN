@@ -94,10 +94,6 @@ vi.mock('sonner', () => ({
   },
 }))
 
-vi.mock('@/components/ui/sonner', () => ({
-  Toaster: () => <div data-testid='analytics-toaster' />,
-}))
-
 vi.mock('@/features/i18n/context/I18nProvider', async () => {
   const { getMessage } = await vi.importActual<
     // eslint-disable-next-line typescript/consistent-type-imports
@@ -1469,12 +1465,6 @@ describe('AnalyticsRoute', () => {
     expect(drilldownSource).toContain("from '@/components/ui/badge'")
     expect(drilldownSource).toContain("contentVisibility: 'auto'")
     expect(drilldownSource).toContain("containIntrinsicSize: '96px'")
-  })
-
-  it('Undo トーストを表示するための Toaster を配置する', async () => {
-    render(<AnalyticsRoute />)
-
-    expect(await screen.findByTestId('analytics-toaster')).toBeTruthy()
   })
 
   it('初期ロード中に unmount されても state 更新しない', async () => {
