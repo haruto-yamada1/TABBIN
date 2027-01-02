@@ -144,18 +144,24 @@ describe('PR audit: vulnerabilities introduced since the base lockfile', () => {
     ).toEqual({ introduced: blocking, preexisting: [] })
   })
 
-  it('treats every changed version as affected when the range is unreadable', () => {
-    const unreadable = run({
-      picomatch: [{ ...advisory, vulnerable_versions: 'not a range' }],
-    }).blocking
-    expect(
-      splitIntroducedAdvisories(
-        unreadable,
-        lock('picomatch@4.0.7'),
-        lock('picomatch@4.0.8'),
-      ).introduced,
-    ).toEqual(unreadable)
-  })
+  it.each([
+    ['a changed version', ['picomatch@4.0.7'], ['picomatch@4.0.8']],
+    [
+      'a new version beside an existing git snapshot',
+      ['picomatch@github:owner/picomatch#abc1234'],
+      ['picomatch@github:owner/picomatch#abc1234', 'picomatch@4.0.7'],
+    ],
+  ])(
+    'treats %s as affected when the range is unreadable',
+    (_name, base, head) => {
+      const unreadable = run({
+        picomatch: [{ ...advisory, vulnerable_versions: 'not a range' }],
+      }).blocking
+      expect(
+        splitIntroducedAdvisories(unreadable, lock(...base), lock(...head)),
+      ).toEqual({ introduced: unreadable, preexisting: [] })
+    },
+  )
 
   it.each(['', '{}', '{"packages":{"picomatch":[]}}'])(
     'fails closed for an unreadable base lockfile: %s',

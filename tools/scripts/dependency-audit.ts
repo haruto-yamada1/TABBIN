@@ -1,5 +1,5 @@
 import JSON5 from 'json5'
-import { satisfies, valid } from 'semver'
+import { satisfies, valid, validRange } from 'semver'
 import { z } from 'zod'
 
 import { extractNameAndVersion } from './generate-release-provenance'
@@ -74,15 +74,18 @@ export function splitIntroducedAdvisories(
   const head = lockedVersions(headLock)
   const isPreexisting = (advisory: BlockingAdvisory): boolean => {
     const versions = [...(head.get(advisory.package) ?? [])]
+    const readable = validRange(advisory.vulnerable_versions) !== null
     // git 参照など semver でない版は範囲と比べられないため、常に対象へ含める。
+    // 範囲を解釈できない場合は、そのパッケージの全ての版を対象にする。
     const matched = versions.filter(
       (version) =>
+        !readable ||
         valid(version) === null ||
         satisfies(version, advisory.vulnerable_versions, {
           includePrerelease: true,
         }),
     )
-    // 範囲を解釈できない場合は、そのパッケージの全ての版を対象にする。
+    // 読める範囲に一致する版が無い場合も、全ての版を対象にする。
     const affected = matched.length ? matched : versions
     return (
       affected.length > 0 &&
