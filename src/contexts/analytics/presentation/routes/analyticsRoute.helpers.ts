@@ -22,6 +22,22 @@ import type { AnalyticsChatMessage } from './AnalyticsRouteProps'
 export const FIT_SCROLL_CONTENT_CLASS =
   '[&>[data-radix-scroll-area-viewport]>div]:!block'
 
+const ANALYTICS_DRILLDOWN_HEADING_ID = 'analytics-drilldown-heading'
+
+/** 詳細を描画したあとで画面内へ送り、見出しへフォーカスを移す。 */
+const focusAnalyticsDrilldownHeading = (): void => {
+  requestAnimationFrame(() => {
+    const heading = document.querySelector<HTMLElement>(
+      `#${ANALYTICS_DRILLDOWN_HEADING_ID}`,
+    )
+    heading?.focus({ preventScroll: true })
+    const panel = heading?.closest('section')
+    if (panel && typeof panel.scrollIntoView === 'function') {
+      panel.scrollIntoView({ block: 'start' })
+    }
+  })
+}
+
 const parseGroupBy = (value: string): AnalyticsQuery['groupBy'] => {
   switch (value) {
     case 'collection':
@@ -321,6 +337,8 @@ type AnalyticsDrilldownSelection = {
   matchingRecords: SavedTabsInsightRecord[]
   seriesKey?: string
   specTitle: string
+  /** 項目の一覧から開いた詳細。グラフの固定を外し、見出しを隠さない。 */
+  shouldFocusDetail?: boolean
 }
 
 type ViewNameValidationError = 'duplicate' | 'required'
@@ -515,7 +533,9 @@ export type {
   ViewNameValidationError,
 }
 export {
+  ANALYTICS_DRILLDOWN_HEADING_ID,
   awaitableEmptyRecords,
+  focusAnalyticsDrilldownHeading,
   getAnalyticsChartDatumLabels,
   getAnalyticsDateLocale,
   getDeleteAllAction,

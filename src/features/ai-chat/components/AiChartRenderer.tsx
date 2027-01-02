@@ -10,6 +10,12 @@ import {
 } from '@/components/ui/chart'
 import type { ChartConfig } from '@/components/ui/chart'
 import { isRenderableChartSpec } from '@/contexts/ai-chat/public-api'
+import { AiChartPointList } from '@/features/ai-chat/components/AiChartPointList'
+import {
+  formatChartValue,
+  getChartCategoryKey,
+} from '@/features/ai-chat/components/aiChartPoints'
+import type { AiChartPointSelection } from '@/features/ai-chat/components/aiChartPoints'
 import type { AiChartSeries, AiChartSpec } from '@/features/ai-chat/types'
 import {
   Area,
@@ -29,13 +35,6 @@ import {
   YAxis,
 } from '@/lib/lazy-recharts'
 import { cn } from '@/lib/utils'
-
-type AiChartPointSelection = {
-  label: string
-  seriesKey?: string
-  spec: AiChartSpec
-  value?: number
-}
 
 const PIE_CHART_COLOR_TOKENS = [
   'chart-1',
@@ -78,25 +77,6 @@ const createChartConfig = (series: AiChartSeries[]): ChartConfig =>
       },
     ]),
   )
-
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
-
-const formatChartValue = (
-  value: unknown,
-  format?: AiChartSpec['valueFormat'],
-) => {
-  if (!isFiniteNumber(value)) {
-    // eslint-disable-next-line typescript/no-base-to-string
-    return String(value ?? '')
-  }
-
-  if (format === 'percent') {
-    return `${Math.round(value)}%`
-  }
-
-  return value.toLocaleString()
-}
 
 const ChartLegendBlock = ({
   nameKey,
@@ -229,13 +209,15 @@ const renderPieChart = ({
   })
 
   return (
-    <PieChart>
+    <PieChart aria-label={spec.title}>
       <ChartTooltipWithFormat valueFormat={spec.valueFormat} />
       <Pie
         data={getPieChartData(spec)}
         dataKey={primarySeries.dataKey}
         nameKey={categoryKey}
         outerRadius={80}
+        // 扇のまとまりはキー操作も名前も持たないので、Tab の移動先にしない。
+        rootTabIndex={-1}
         {...(handleChartPointClick !== undefined
           ? { onClick: handleChartPointClick }
           : {})}
@@ -301,6 +283,7 @@ const BarChartRenderer = (props: CartesianChartRenderProps) => {
   return props.spec.xKey ? (
     <BarChart
       accessibilityLayer
+      aria-label={props.spec.title}
       data={props.spec.data}
       {...(handleTooltipClick !== undefined
         ? { onClick: handleTooltipClick }
@@ -349,6 +332,7 @@ const LineChartRenderer = (props: CartesianChartRenderProps) => {
   return props.spec.xKey ? (
     <LineChart
       accessibilityLayer
+      aria-label={props.spec.title}
       data={props.spec.data}
       {...(handleTooltipClick !== undefined
         ? { onClick: handleTooltipClick }
@@ -385,6 +369,7 @@ const AreaChartRenderer = (props: CartesianChartRenderProps) => {
   return props.spec.xKey ? (
     <AreaChart
       accessibilityLayer
+      aria-label={props.spec.title}
       data={props.spec.data}
       {...(handleTooltipClick !== undefined
         ? { onClick: handleTooltipClick }
@@ -433,6 +418,7 @@ const renderRadarChart = ({
   return (
     <RadarChart
       accessibilityLayer
+      aria-label={spec.title}
       data={spec.data}
       {...(handleTooltipClick !== undefined
         ? { onClick: handleTooltipClick }
@@ -557,7 +543,7 @@ const AiChart = ({
   if (!primarySeries) {
     return null
   }
-  const categoryKey = spec.categoryKey || spec.xKey || 'label' // eslint-disable-line typescript/prefer-nullish-coalescing -- chain: empty string keys should fall through
+  const categoryKey = getChartCategoryKey(spec)
   const shouldShowLegend = spec.showLegend ?? spec.series.length > 1
   const chartContent = renderChartContent({
     categoryKey,
@@ -598,6 +584,10 @@ const AiChart = ({
           {chartContent}
         </ChartContainer>
       </div>
+
+      {onChartPointClick ? (
+        <AiChartPointList onChartPointClick={onChartPointClick} spec={spec} />
+      ) : null}
     </section>
   )
 }

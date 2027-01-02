@@ -216,6 +216,8 @@ const coreMessagesEn = {
   'analytics.chart.seriesSavedCount': 'Saved count',
   'analytics.chart.seriesShare': 'Share',
   'analytics.chart.weeklySavedTrend': 'Weekly saved trend',
+  'analytics.chartPoints.listAria': 'Items in {{title}}',
+  'analytics.chartPoints.summary': 'Open an item from a list',
   'analytics.chartType.area': 'Area chart',
   'analytics.chartType.bar': 'Bar chart',
   'analytics.chartType.line': 'Line chart',
