@@ -5,9 +5,9 @@ import type {
   SettingsEditorPort,
   UserSettings,
 } from '@/contexts/settings/application/ports/SettingsEditorPort'
+import { useI18n } from '@/features/i18n/context/I18nProvider'
 
 const normalizeExcludePattern = (pattern: string) => pattern.trim()
-const SETTINGS_SAVE_ERROR_MESSAGE = '設定の保存に失敗しました'
 
 export const useSettings = (editor: SettingsEditorPort) => {
   const {
@@ -16,6 +16,7 @@ export const useSettings = (editor: SettingsEditorPort) => {
     save: saveUserSettings,
     resetInvalid: resetInvalidUserSettings,
   } = editor
+  const { t } = useI18n()
   const [settingsState, setSettingsState] = useState({
     isLoading: true,
     settings: defaultSettings,
@@ -66,9 +67,9 @@ export const useSettings = (editor: SettingsEditorPort) => {
     failedSettings: UserSettings,
     rollbackSettings: UserSettings,
   ) => {
-    toast.error(SETTINGS_SAVE_ERROR_MESSAGE, {
+    toast.error(t('options.settingsSave.error'), {
       action: {
-        label: '再試行',
+        label: t('options.settingsSave.retry'),
         // eslint-disable-next-line typescript/no-misused-promises
         onClick: async () =>
           retrySaveSettings(failedSettings, rollbackSettings),

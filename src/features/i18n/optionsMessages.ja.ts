@@ -14,6 +14,8 @@ const optionsMessagesJa = {
   'background.settings.readErrorTitle': '設定を確認できません',
   'background.settings.readErrorMessage':
     'データを保護するため操作を中止しました。設定画面で設定を再読み込み・復旧してから再試行してください。',
+  'options.settingsSave.error': '設定の保存に失敗しました',
+  'options.settingsSave.retry': '再試行',
   'options.settingsRead.title': '設定を読み込めませんでした',
   'options.settingsRead.unavailable':
     '保存済みの設定を読み込めません。設定を保護するため編集を停止しています。再読み込みしてください。',
