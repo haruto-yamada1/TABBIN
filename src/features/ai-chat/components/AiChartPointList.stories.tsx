@@ -33,7 +33,7 @@ const meta = {
 
 type Story = StoryObj<typeof AiChartPointList>
 
-export const Default: Story = {}
+export const SavedCountByDomain: Story = {}
 
 export const ManyLongNames: Story = {
   args: {
