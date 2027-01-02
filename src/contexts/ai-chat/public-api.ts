@@ -11,6 +11,7 @@ export type {
 export {
   buildConversationTitle,
   createConversationRecord,
+  interruptStreamingMessage,
   normalizeConversationHistory,
 } from './domain/conversation'
 export type {

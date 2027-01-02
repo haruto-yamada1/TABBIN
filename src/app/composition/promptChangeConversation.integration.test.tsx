@@ -292,7 +292,12 @@ describe('changing the system prompt during a conversation', () => {
           messages: [
             ...originalMessages,
             expect.objectContaining({ content: 'Pending question' }),
-            expect.objectContaining({ role: 'assistant' }),
+            expect.objectContaining({
+              content:
+                'The previous response was interrupted. Send your message again if needed.',
+              isStreaming: false,
+              role: 'assistant',
+            }),
           ],
         }),
       )
